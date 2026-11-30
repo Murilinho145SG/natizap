@@ -518,7 +518,7 @@ impl Render for Root {
             )
             .font(base_font())
             .text_color(rgb(theme.text))
-            .child(window_frame(window, title, content, theme))
+            .child(window_frame(window, cx, title, content, theme))
             .into_any_element()
     }
 }

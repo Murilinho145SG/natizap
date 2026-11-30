@@ -55,7 +55,7 @@ impl Render for CallWindow {
             .size_full()
             .font(base_font())
             .text_color(rgb(theme.text))
-            .child(window_frame(window, title, self.stage.clone(), theme))
+            .child(window_frame(window, cx, title, self.stage.clone(), theme))
             .child(self.picker.clone())
     }
 }

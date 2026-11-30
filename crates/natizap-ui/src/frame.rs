@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Bounds, CursorStyle, Decorations, Hitbox, HitboxBehavior, Hsla, MouseButton,
+    AnyElement, App, Bounds, CursorStyle, Decorations, Hitbox, HitboxBehavior, Hsla, MouseButton,
     Pixels, Point, ResizeEdge, SharedString, Size, Tiling, TitlebarOptions, Window, canvas, div,
     point, px, rgb, svg, transparent_black,
 };
@@ -45,6 +45,7 @@ pub fn titlebar_options(title: impl Into<SharedString>) -> TitlebarOptions {
 /// of the title bar, which also moves the window when dragged.
 pub fn window_frame(
     window: &mut Window,
+    cx: &mut App,
     title: impl IntoElement,
     content: impl IntoElement,
     theme: Theme,
@@ -58,7 +59,7 @@ pub fn window_frame(
         .bg(rgb(theme.deep))
         .cursor(CursorStyle::Arrow)
         .on_mouse_move(|_, _, cx| cx.stop_propagation())
-        .child(title_bar(window, title, decorations, theme))
+        .child(title_bar(window, cx, title, decorations, theme))
         .child(div().flex_1().min_h_0().child(content));
 
     let Decorations::Client { tiling } = decorations else {
@@ -118,12 +119,17 @@ pub fn window_frame(
 }
 
 fn title_bar(
-    window: &Window,
+    window: &mut Window,
+    cx: &mut App,
     title: impl IntoElement,
     decorations: Decorations,
     theme: Theme,
 ) -> AnyElement {
     let maximized = window.is_maximized();
+    // A press only arms the move; the drag that follows starts it. Starting
+    // it on the press hands the pointer to the compositor, so a button in the
+    // title (the updater's, the call bar's) would never see its click.
+    let armed = window.use_keyed_state("title-bar-move", cx, |_, _| false);
     div()
         .id("title-bar")
         .h(TITLE_BAR_HEIGHT)
@@ -140,14 +146,31 @@ fn title_bar(
         .pr_1()
         .border_b_1()
         .border_color(rgb(theme.line))
-        .on_mouse_down(MouseButton::Left, |event, window, _| {
-            if event.click_count != 2 {
+        .on_mouse_down(MouseButton::Left, {
+            let armed = armed.clone();
+            move |event, window, cx| {
+                if event.click_count != 2 {
+                    armed.write(cx, true);
+                } else if cfg!(target_os = "macos") {
+                    // Zooms or minimizes, as the user set in System Settings.
+                    window.titlebar_double_click();
+                } else {
+                    window.zoom_window();
+                }
+            }
+        })
+        .on_mouse_up(MouseButton::Left, {
+            let armed = armed.clone();
+            move |_, _, cx| armed.write(cx, false)
+        })
+        .on_mouse_up_out(MouseButton::Left, {
+            let armed = armed.clone();
+            move |_, _, cx| armed.write(cx, false)
+        })
+        .on_mouse_move(move |event, window, cx| {
+            if *armed.read(cx) && event.dragging() {
+                armed.write(cx, false);
                 window.start_window_move();
-            } else if cfg!(target_os = "macos") {
-                // Zooms or minimizes, as the user set in System Settings.
-                window.titlebar_double_click();
-            } else {
-                window.zoom_window();
             }
         })
         .on_mouse_down(MouseButton::Right, |event, window, _| {
@@ -224,7 +247,7 @@ fn window_button(
         )
 }
 
-fn resize_hitbox(_: Bounds<Pixels>, window: &mut Window, _: &mut gpui::App) -> Hitbox {
+fn resize_hitbox(_: Bounds<Pixels>, window: &mut Window, _: &mut App) -> Hitbox {
     let size = window.viewport_size();
     window.insert_hitbox(
         Bounds::new(point(px(0.0), px(0.0)), size),

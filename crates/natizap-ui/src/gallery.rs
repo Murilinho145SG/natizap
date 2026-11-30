@@ -128,7 +128,7 @@ impl Render for Gallery {
             .size_full()
             .font(base_font())
             .text_color(rgb(theme.text))
-            .child(window_frame(window, title, sections, theme))
+            .child(window_frame(window, cx, title, sections, theme))
     }
 }
 
