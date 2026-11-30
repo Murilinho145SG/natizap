@@ -25,6 +25,7 @@ mod backlog;
 pub(crate) mod calls;
 mod downloads;
 mod members;
+mod records;
 mod sending;
 mod typing;
 mod uploads;
@@ -33,6 +34,7 @@ mod worker;
 pub use backlog::StoredStatus;
 use downloads::{Background, Failed, Then};
 pub(crate) use members::Mentionable;
+pub use records::MessageRecord;
 pub(crate) use typing::Typer;
 pub use typing::TypingLook;
 

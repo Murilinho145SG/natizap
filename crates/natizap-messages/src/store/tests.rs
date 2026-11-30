@@ -53,6 +53,27 @@ fn returns_the_newest_messages_of_every_address_oldest_first() -> rusqlite::Resu
 }
 
 #[test]
+fn pages_back_through_a_chat_before_a_given_time() -> rusqlite::Result<()> {
+    let mut store = MessageStore::in_memory()?;
+    store.apply(&[
+        MessageChange::Received(message("1@lid", "a", 10, "first")),
+        MessageChange::Received(message("1@lid", "b", 20, "second")),
+        MessageChange::Received(message("1@lid", "c", 30, "third")),
+    ])?;
+
+    let chats = [ChatId::new("1@lid")];
+    assert_eq!(
+        texts(&store.history(&chats, Some(30), 1)?),
+        [Some("second")]
+    );
+    assert_eq!(
+        texts(&store.history(&chats, None, 10)?),
+        [Some("first"), Some("second"), Some("third")]
+    );
+    Ok(())
+}
+
+#[test]
 fn keeps_the_first_copy_and_applies_edits_and_deletions() -> rusqlite::Result<()> {
     let mut store = MessageStore::in_memory()?;
     let chat = ChatId::new("1@lid");

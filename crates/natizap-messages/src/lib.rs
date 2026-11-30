@@ -39,7 +39,9 @@ mod voice;
 mod voice_view;
 mod zoom;
 
-pub use log::{ForwardRequested, MessageLog, MessageSent, OpenChat, StoredStatus, TypingLook};
+pub use log::{
+    ForwardRequested, MessageLog, MessageRecord, MessageSent, OpenChat, StoredStatus, TypingLook,
+};
 pub use overview::{ChatOverview, MediaTile, TileImage};
 pub use search_view::{MessageSearch, SearchHitOpened};
 pub use settings_view::ChatSettings;

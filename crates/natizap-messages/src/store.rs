@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use natizap_protocol::{ChatId, Forwarding, Media, Unread};
+use rusqlite::types::Value;
 use rusqlite::{Connection, TransactionBehavior, params, params_from_iter};
 
 use crate::message::{Delivery, Message, MessageChange, Reaction};
@@ -245,14 +246,31 @@ impl MessageStore {
 
     /// The newest `limit` messages filed under any of `chats`, oldest first.
     pub(crate) fn latest(&self, chats: &[ChatId], limit: usize) -> rusqlite::Result<Vec<Message>> {
+        self.history(chats, None, limit)
+    }
+
+    /// The newest `limit` messages filed under any of `chats` and sent
+    /// before the Unix second `before`, when given; oldest first.
+    pub(crate) fn history(
+        &self,
+        chats: &[ChatId],
+        before: Option<i64>,
+        limit: usize,
+    ) -> rusqlite::Result<Vec<Message>> {
         let placeholders = vec!["?"; chats.len()].join(", ");
         let mut statement = self.connection.prepare(&format!(
-            "SELECT * FROM messages WHERE chat IN ({placeholders})
+            "SELECT * FROM messages WHERE chat IN ({placeholders}) AND sent_at < ?
              ORDER BY sent_at DESC, rowid DESC LIMIT {limit}"
         ))?;
+        let before = before.unwrap_or(i64::MAX);
         let mut messages = statement
             .query_map(
-                params_from_iter(chats.iter().map(ChatId::as_str)),
+                params_from_iter(
+                    chats
+                        .iter()
+                        .map(|chat| Value::from(chat.as_str().to_owned()))
+                        .chain([Value::from(before)]),
+                ),
                 message_from_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -310,7 +328,7 @@ impl MessageStore {
             "SELECT * FROM messages WHERE chat IN ({placeholders}) AND pinned_until > ?
              ORDER BY pinned_until DESC LIMIT 1"
         ))?;
-        let mut values: Vec<rusqlite::types::Value> = chats
+        let mut values: Vec<Value> = chats
             .iter()
             .map(|chat| chat.as_str().to_owned().into())
             .collect();

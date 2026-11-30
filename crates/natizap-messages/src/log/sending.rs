@@ -25,9 +25,37 @@ impl MessageLog {
         mentions: &[ChatId],
         cx: &mut Context<Self>,
     ) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing() else {
+        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
             return;
         };
+        self.send_text(chat, text, reply, mentions, cx).detach();
+    }
+
+    /// Sends `text` to `chat`, whether it is on screen or not, as
+    /// [`MessageLog::send`] does.
+    ///
+    /// # Errors
+    ///
+    /// The task fails when WhatsApp does not accept the message; it
+    /// resolves to the id WhatsApp gave it otherwise.
+    pub fn send_to(
+        &mut self,
+        chat: ChatId,
+        text: String,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<String, ActionError>> {
+        self.send_text(chat, text, None, &[], cx)
+    }
+
+    fn send_text(
+        &mut self,
+        chat: ChatId,
+        text: String,
+        reply: Option<Reply>,
+        mentions: &[ChatId],
+        cx: &mut Context<Self>,
+    ) -> Task<Result<String, ActionError>> {
+        let (local_id, sent_at) = (self.next_local_id(), Local::now().timestamp());
         let mut message = outgoing_message(&chat, &local_id, sent_at, reply.as_ref());
         message.text = Some(text.clone());
         self.send_input(Input::from(MessageChange::Sending(message)));
@@ -42,7 +70,7 @@ impl MessageLog {
             .protocol
             .read(cx)
             .send_text(&chat, text, reply, mentions, cx);
-        self.settle(chat, local_id, sending, cx);
+        self.settle(chat, local_id, sending, cx)
     }
 
     /// Answers `offered`, a business's message in the open chat, by tapping
@@ -70,7 +98,7 @@ impl MessageLog {
             .protocol
             .read(cx)
             .send_answer(&chat, label, answer, offered, cx);
-        self.settle(chat, local_id, sending, cx);
+        self.settle(chat, local_id, sending, cx).detach();
     }
 
     /// Sends shared contacts or a poll to the open chat.
@@ -95,27 +123,28 @@ impl MessageLog {
         });
         self.send_input(Input::from(MessageChange::Sending(message)));
         let sending = self.protocol.read(cx).send_extra(&chat, extra, cx);
-        self.settle(chat, local_id, sending, cx);
+        self.settle(chat, local_id, sending, cx).detach();
     }
 
     /// Files what becomes of the message sent as `local_id` once WhatsApp
-    /// answers `sending`.
+    /// answers `sending`, then hands on WhatsApp's id for it.
     pub(super) fn settle(
         &self,
         chat: ChatId,
         local_id: String,
         sending: Task<Result<Sent, ActionError>>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Task<Result<String, ActionError>> {
         let inputs = self.inputs.clone();
         cx.background_spawn(async move {
-            let change = match sending.await {
+            let sent = sending.await;
+            let change = match &sent {
                 Ok(sent) => MessageChange::Accepted {
                     chat,
                     local_id,
-                    id: sent.id,
+                    id: sent.id.clone(),
                     media: None,
-                    secret: sent.secret,
+                    secret: sent.secret.clone(),
                 },
                 Err(error) => {
                     tracing::warn!(%error, "message not sent");
@@ -124,8 +153,8 @@ impl MessageLog {
             };
             // Only fails while shutting down, when nothing is left to update.
             let _ = inputs.send(Input::from(change)).await;
+            sent.map(|sent| sent.id)
         })
-        .detach();
     }
 
     /// The open chat, a fresh local id and the time, for a message about to
