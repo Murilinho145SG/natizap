@@ -4,6 +4,7 @@
 // A Windows release opens without a console window behind it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agents;
 mod history;
 mod instance;
 #[cfg(target_os = "macos")]
@@ -20,6 +21,7 @@ use gpui::{
 };
 use natizap_calls::{CallDesk, CallLog, call_keys};
 use natizap_chats::ChatList;
+use natizap_mcp::McpServer;
 use natizap_messages::MessageLog;
 use natizap_notifications::Notifier;
 use natizap_profiles::ProfilePictures;
@@ -32,7 +34,7 @@ use natizap_ui::{Assets, Gallery, bind_text_input_keys, load_fonts, titlebar_opt
 use natizap_update::Updater;
 use tracing_subscriber::EnvFilter;
 
-use crate::instance::{Claim, Instance, ask_to_show};
+use crate::instance::{Asked, Claim, Instance, ask_to_show, reach_mcp};
 use crate::root::Features;
 use crate::shell::Shell;
 
@@ -51,9 +53,17 @@ fn main() -> anyhow::Result<()> {
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
+        // Standard output is the MCP channel under `natizap mcp`.
+        .with_writer(std::io::stderr)
         .init();
 
     let data_dir = data_dir()?;
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|argument| argument == "mcp")
+    {
+        return serve_mcp(&data_dir);
+    }
     let instance = match Instance::claim(&data_dir).context("could not claim the data folder")? {
         Claim::First(instance) => instance,
         Claim::Running => {
@@ -63,7 +73,7 @@ fn main() -> anyhow::Result<()> {
             return Ok(());
         }
     };
-    let show_requests = instance.listen();
+    let asked = instance.listen();
     // Read now: a rebuild replaces the file, and the path the running
     // process reports for it afterwards no longer opens.
     let executable = std::env::current_exe().context("could not find natizap's executable")?;
@@ -107,18 +117,35 @@ fn main() -> anyhow::Result<()> {
                 Err(error) => tracing::warn!(%error, "the launcher keeps the package's icon"),
             }
         });
-        for requests in [show_requests.clone(), reopened.clone()] {
-            let shell = shell.clone();
-            cx.spawn(async move |cx| {
-                while requests.recv().await.is_ok() {
-                    shell.update(cx, |shell, cx| shell.show(None, cx));
-                }
-            })
-            .detach();
-        }
+        let asking = shell.clone();
+        let asked = asked.clone();
+        cx.spawn(async move |cx| {
+            while let Ok(ask) = asked.recv().await {
+                asking.update(cx, |shell, cx| match ask {
+                    Asked::Show => shell.show(None, cx),
+                    Asked::Mcp(stream) => shell.serve_agent(stream, cx),
+                });
+            }
+        })
+        .detach();
+        let reopening = shell.clone();
+        let reopened = reopened.clone();
+        cx.spawn(async move |cx| {
+            while reopened.recv().await.is_ok() {
+                reopening.update(cx, |shell, cx| shell.show(None, cx));
+            }
+        })
+        .detach();
         cx.activate(true);
     });
     Ok(())
+}
+
+/// `natizap mcp`: an MCP server over standard input and output for AI
+/// agents, served by the natizap already running from `data_dir`.
+fn serve_mcp(data_dir: &Path) -> anyhow::Result<()> {
+    let natizap = reach_mcp(data_dir).context("natizap is not running; open it, then try again")?;
+    natizap_mcp::relay(&natizap).context("lost natizap")
 }
 
 /// natizap's own shortcuts. `secondary` is Cmd on macOS and Ctrl
@@ -226,6 +253,11 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
             cx,
         )
     });
+    // An AppImage runs from a mount that goes when natizap ends; agents
+    // start the image itself.
+    let reachable =
+        std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
+    let mcp = cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable));
     Features {
         session,
         chats,
@@ -239,6 +271,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         calls,
         desk,
         themes,
+        mcp,
     }
 }
 

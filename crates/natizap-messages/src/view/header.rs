@@ -3,9 +3,11 @@
 use std::path::PathBuf;
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Context, Div, FontWeight, Stateful, Window, div, px, rgb};
+use gpui::{
+    App, ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
+};
 use natizap_protocol::ChatId;
-use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Menu, avatar, verified_seal};
 
 use super::{CallRequested, ConversationView, ProfileRequested};
@@ -18,6 +20,7 @@ pub(super) fn header(
     picture: Option<PathBuf>,
     members: Option<String>,
     presence: Option<String>,
+    agent: Option<SharedString>,
     cx: &mut Context<ConversationView>,
 ) -> Stateful<Div> {
     let theme = *cx.theme();
@@ -80,13 +83,7 @@ pub(super) fn header(
                                     title.child(verified_seal(16.0, theme))
                                 }),
                         )
-                        .children(subtitle.map(|subtitle| {
-                            div()
-                                .truncate()
-                                .text_size(px(12.5))
-                                .text_color(rgb(theme.muted))
-                                .child(subtitle)
-                        })),
+                        .children(subtitle_line(subtitle, agent, theme)),
                 ),
         )
         .child(
@@ -120,6 +117,36 @@ pub(super) fn header(
                         })),
                 ),
         )
+}
+
+/// The line under the chat's name: what an AI agent does here, which
+/// outranks the usual line as someone typing does on the phone, else the
+/// group's members or the person's presence or number.
+fn subtitle_line(
+    subtitle: Option<String>,
+    agent: Option<SharedString>,
+    theme: Theme,
+) -> Option<Div> {
+    let line = div().text_size(px(12.5));
+    match agent {
+        Some(agent) => Some(
+            line.flex()
+                .items_center()
+                .gap_1()
+                .text_color(rgb(theme.accent))
+                .child(
+                    svg()
+                        .path(Icon::Agent.path())
+                        .size(px(12.0))
+                        .flex_none()
+                        .text_color(rgb(theme.accent)),
+                )
+                .child(div().truncate().child(agent)),
+        ),
+        None => {
+            subtitle.map(|subtitle| line.truncate().text_color(rgb(theme.muted)).child(subtitle))
+        }
+    }
 }
 
 /// The buttons that call `peer`, with the camera on and without.

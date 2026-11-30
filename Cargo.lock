@@ -4218,6 +4218,7 @@ dependencies = [
  "anyhow",
  "async-channel",
  "dirs",
+ "getrandom 0.4.3",
  "gpui",
  "gpui_platform",
  "gpui_tokio",
@@ -4225,6 +4226,7 @@ dependencies = [
  "natizap-chats",
  "natizap-contacts",
  "natizap-launcher",
+ "natizap-mcp",
  "natizap-messages",
  "natizap-notifications",
  "natizap-player",
@@ -4292,6 +4294,21 @@ dependencies = [
  "gpui",
  "image",
  "natizap-ui",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "natizap-mcp"
+version = "0.3.0"
+dependencies = [
+ "async-channel",
+ "chrono",
+ "gpui",
+ "natizap-protocol",
+ "natizap-ui",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "tracing",
 ]

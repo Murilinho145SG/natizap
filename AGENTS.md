@@ -68,7 +68,7 @@ file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list, `messages.db` for messages, `notifications.conf` for notification
 settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
-the call history, `media/` for downloaded
+the call history, `mcp.conf` for what AI agents may do, `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
 drawn in the theme in use and `updates/` for downloaded update packages).
@@ -108,7 +108,7 @@ binary draws the navigation rail (`natizap-ui`'s `Rail`) itself: its
 Settings button opens `natizap-ui`'s `SettingsWindow`, a sidebar of
 categories whose pages each feature brings: the themes' `ThemeSettings`,
 the notifications' `NotificationSettings`, the messages'
-`ChatSettings` and the calls' `CallSettings`, and
+`ChatSettings`, the calls' `CallSettings` and the agents' `AgentSettings`, and
 your avatar opens the contacts' `OwnProfile` in place of the chat list,
 which emits `OwnProfileClosed` to go back. Its Status button shows the
 status' `StatusPane` there instead; the pane's `StatusOpened` and the chat
@@ -143,6 +143,22 @@ the title bar. The `ThemeBook` emits `ThemeChosen`, which the binary
 passes to the `Tray` (`Tray::set_theme`) and, on Linux, to the
 `Launcher`, so natizap's icon (`natizap-ui`'s `app_icon`) follows the
 theme in the tray and in the dock.
+
+`natizap mcp` makes natizap an MCP server for AI agents: it relays its
+standard input and output (`natizap_mcp::relay`) to the natizap already
+running, over the same local port a later launch asks to be shown on,
+with the secret written beside the port (`natizap.port`, readable by the
+user alone). There the `Shell`'s `McpServer` speaks the protocol and emits
+`AgentAsked` for what each tool needs, which the binary answers from
+`ChatList` and from `MessageLog::history`, `MessageLog::find` and
+`MessageLog::send_to`, window or not. Agents are kept out until the
+user lets them in on the settings' Agents page (`AgentSettings`), which
+also shows how to add natizap to the agents people use most. While an
+agent works, the chats it works in say so, as someone typing does: the
+binary hands `McpServer::at_work` to `ChatListView::set_agents_at_work`
+and `ConversationView::set_agents_at_work`. It also shows the agents'
+`AgentActivity` in the title bar, a badge that lists what they did lately
+when clicked; its `AgentChatOpened` opens that chat.
 
 The binary builds the features once per run and keeps them in its `Shell`,
 not in the window: closing the window leaves natizap running in the tray
@@ -203,6 +219,7 @@ organizing rule of the codebase.
 | `natizap-tray`     | feature | The tray icon that reopens or quits natizap.             |
 | `natizap-launcher` | feature | The Linux desktop entry giving the dock the theme's icon. |
 | `natizap-update`   | feature | Finds, downloads and installs new releases from GitHub.   |
+| `natizap-mcp`      | feature | MCP server: agents list chats and contacts, read, search and send messages. |
 
 Keep this table current when a crate is added, renamed or removed.
 

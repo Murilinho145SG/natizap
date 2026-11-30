@@ -61,6 +61,8 @@ ffmpeg-next = { version = "9.1", default-features = false, features = [
     "software-scaling",
 ] }
 futures = "0.3"
+# The secret that lets `natizap mcp` speak for the running natizap.
+getrandom = "0.4"
 # Encodes a call's camera as H.264 (Constrained Baseline, what WhatsApp
 # sends), built from Cisco's source: FFmpeg has no H.264 encoder of its own.
 openh264 = "0.9"
@@ -109,6 +111,7 @@ natizap-outbox = { path = "crates/natizap-outbox" }
 natizap-playback = { path = "crates/natizap-playback" }
 natizap-profiles = { path = "crates/natizap-profiles" }
 natizap-launcher = { path = "crates/natizap-launcher" }
+natizap-mcp = { path = "crates/natizap-mcp" }
 natizap-tray = { path = "crates/natizap-tray" }
 natizap-player = { path = "crates/natizap-player" }
 natizap-protocol = { path = "crates/natizap-protocol" }

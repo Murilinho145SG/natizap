@@ -50,6 +50,8 @@ pub struct ChatListView {
     message_results: Option<AnyView>,
     /// Who has a status, and whether it holds something unseen.
     rings: HashMap<ChatId, bool>,
+    /// What AI agents do in which chats.
+    agents: HashMap<ChatId, SharedString>,
     /// A chat's right-click menu or one of its questions, when open.
     popup: Option<ChatPopup>,
 }
@@ -98,7 +100,21 @@ impl ChatListView {
             query: String::new(),
             message_results: None,
             rings: HashMap::new(),
+            agents: HashMap::new(),
             popup: None,
+        }
+    }
+
+    /// Says, in place of their last message, which chats AI agents work in
+    /// and how: "Claude Code is reading…", by any address of the chat.
+    pub fn set_agents_at_work(
+        &mut self,
+        agents: HashMap<ChatId, SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.agents != agents {
+            self.agents = agents;
+            cx.notify();
         }
     }
 
@@ -267,9 +283,17 @@ impl ChatListView {
                             }
                             None => status_ring(face, None, theme).into_any_element(),
                         };
-                        let typing = this.list.read(cx).typing_line(row);
+                        let agent = row
+                            .addresses
+                            .iter()
+                            .chain([&row.id])
+                            .find_map(|address| this.agents.get(address).cloned());
+                        let line = match agent {
+                            Some(agent) => Some(Line::Agent(agent)),
+                            None => this.list.read(cx).typing_line(row).map(Line::Typing),
+                        };
                         div().w_full().px_2().child(
-                            chat_row(row, face, typing, now, theme)
+                            chat_row(row, face, line, now, theme)
                                 .when(selected, |row| row.bg(rgb(theme.raised)))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.select(clicked.clone(), cx);
@@ -431,12 +455,19 @@ fn archive_row(count: usize, theme: Theme) -> Stateful<Div> {
         .child(div().text_size(px(12.5)).child(count.to_string()))
 }
 
-/// One chat's row; `typing` says who types in it, in place of the last
-/// message.
+/// What a chat's row says in place of its last message.
+enum Line {
+    /// Who types in it.
+    Typing(SharedString),
+    /// What an AI agent does in it.
+    Agent(SharedString),
+}
+
+/// One chat's row; `line`, when given, shows in place of the last message.
 fn chat_row(
     row: &ChatRow,
     face: AnyElement,
-    typing: Option<SharedString>,
+    typing: Option<Line>,
     now: DateTime<Local>,
     theme: Theme,
 ) -> Stateful<Div> {
@@ -517,18 +548,7 @@ fn chat_row(
                                     .map(|icon| status_icon(icon, theme)),
                             )
                         })
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .map(|line| match typing {
-                                    Some(typing) => {
-                                        line.text_color(rgb(theme.accent)).child(typing)
-                                    }
-                                    None => line.children(row.preview.clone()),
-                                }),
-                        )
+                        .child(preview_text(row, typing, theme))
                         .when(row.muted, |line| {
                             line.child(status_icon(Icon::Muted, theme))
                         })
@@ -536,6 +556,25 @@ fn chat_row(
                         .children(badge),
                 ),
         )
+}
+
+/// The chat's last message, or `line` in its place.
+fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme) -> Div {
+    let text = div().flex_1().min_w_0().truncate();
+    let shown = div().flex_1().min_w_0().flex().items_center().gap_1();
+    match line {
+        Some(Line::Typing(said)) => shown.child(text.text_color(rgb(theme.accent)).child(said)),
+        Some(Line::Agent(said)) => shown
+            .child(
+                svg()
+                    .path(Icon::Agent.path())
+                    .size(px(13.0))
+                    .flex_none()
+                    .text_color(rgb(theme.accent)),
+            )
+            .child(text.text_color(rgb(theme.accent)).child(said)),
+        None => shown.child(text.children(row.preview.clone())),
+    }
 }
 
 /// How many messages are unread, or a dot for a chat marked unread; grey

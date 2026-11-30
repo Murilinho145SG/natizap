@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -70,6 +70,8 @@ const ARRIVAL_RISE: f32 = 14.0;
 #[derive(Debug)]
 pub struct ConversationView {
     log: Entity<MessageLog>,
+    /// What AI agents do in which chats.
+    agents: HashMap<ChatId, SharedString>,
     pictures: Entity<ProfilePictures>,
     composer: Entity<TextInput>,
     messages: ListState,
@@ -251,6 +253,7 @@ impl ConversationView {
         .detach();
         Self {
             log,
+            agents: HashMap::new(),
             pictures,
             composer,
             messages,
@@ -406,6 +409,19 @@ impl ConversationView {
         )
     }
 
+    /// Says in the header when AI agents work in the open chat and how:
+    /// "Claude Code is reading…", by any address of the chat.
+    pub fn set_agents_at_work(
+        &mut self,
+        agents: HashMap<ChatId, SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.agents != agents {
+            self.agents = agents;
+            cx.notify();
+        }
+    }
+
     /// Backs out of whatever is open, innermost first: a message's menu or
     /// question, popups, then the reply being composed. Returns whether
     /// anything was open; escape and the back button both use it.
@@ -535,6 +551,10 @@ impl Render for ConversationView {
             return placeholder(theme).into_any_element();
         };
         let pinned = log.pinned().cloned();
+        let agent = chat
+            .addresses
+            .iter()
+            .find_map(|address| self.agents.get(address).cloned());
         let messages = self.message_list(&chat.id, window, cx);
 
         div()
@@ -548,7 +568,7 @@ impl Render for ConversationView {
                 this.stage(dropped.paths().to_vec(), false, window, cx);
             }))
             .on_key_down(cx.listener(Self::key_down))
-            .child(header(&chat, picture, members, presence, cx))
+            .child(header(&chat, picture, members, presence, agent, cx))
             .children(self.find_bar(cx))
             .when_some(self.sending.clone(), |pane, preview| {
                 pane.child(div().flex_1().min_h_0().child(preview))

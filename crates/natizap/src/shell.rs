@@ -4,16 +4,19 @@
 //! state.
 
 use std::collections::HashSet;
+use std::net::TcpStream;
 
 use gpui::{App, AppContext as _, Context, Entity, WindowHandle, WindowId};
 use natizap_calls::{CallRang, CallsFiled};
-use natizap_messages::StoredStatus;
+use natizap_mcp::AgentAsked;
+use natizap_messages::{MessageSent, StoredStatus};
 use natizap_notifications::NotificationOpened;
 use natizap_protocol::ChatId;
 use natizap_status::Post;
 use natizap_themes::ThemeChosen;
 use natizap_tray::{Tray, TrayAction};
 
+use crate::agents;
 use crate::main_window_options;
 use crate::root::{Features, Root};
 
@@ -49,6 +52,23 @@ impl Shell {
             messages.read(cx).file_calls(calls);
         })
         .detach();
+        // A message sent from this computer, on screen or by an agent with
+        // the window closed, heads its chat in the list.
+        let sent_chats = features.chats.clone();
+        cx.subscribe(&features.messages, move |_, _, sent: &MessageSent, cx| {
+            sent_chats.read(cx).record_sent(
+                sent.chat.clone(),
+                sent.kind,
+                sent.text.clone(),
+                sent.sent_at,
+            );
+        })
+        .detach();
+        let (chats, messages) = (features.chats.clone(), features.messages.clone());
+        cx.subscribe(&features.mcp, move |_, _, AgentAsked(ask), cx| {
+            agents::answer(ask, &chats, &messages, cx);
+        })
+        .detach();
         Self::hand_over_backlog(&features, cx);
         let shell = cx.weak_entity();
         cx.on_window_closed(move |cx, closed| {
@@ -60,6 +80,13 @@ impl Shell {
             window: None,
             tray: None,
         }
+    }
+
+    /// Serves the agent `natizap mcp` connected through `stream`.
+    pub(crate) fn serve_agent(&self, stream: TcpStream, cx: &mut Context<Self>) {
+        self.features
+            .mcp
+            .update(cx, |server, cx| server.serve(stream, cx));
     }
 
     /// Gives the status and the call history what the message store kept

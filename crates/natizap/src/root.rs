@@ -11,9 +11,10 @@ use natizap_chats::{
     ChatList, ChatListView, ChatPicker, ChatRow, ChatSelected, ChatsPicked, PickerDismissed,
 };
 use natizap_contacts::{OwnProfile, ProfilePanel};
+use natizap_mcp::{AgentActivity, McpServer};
 use natizap_messages::{
     ChatClosed, ChatRequested, ContactsRequested, ConversationView, ForwardRequested, MessageLog,
-    MessageSent, MuteRequested, OpenChat, PlayRequested,
+    MuteRequested, OpenChat, PlayRequested,
 };
 use natizap_notifications::Notifier;
 use natizap_player::PlayerView;
@@ -31,6 +32,7 @@ use crate::history::History;
 use calls::CallViews;
 use opening::Opening;
 
+mod agents;
 mod calls;
 mod layout;
 mod list_menu;
@@ -58,6 +60,7 @@ pub(crate) struct Features {
     pub(crate) calls: Entity<CallLog>,
     pub(crate) desk: Entity<CallDesk>,
     pub(crate) themes: Entity<ThemeBook>,
+    pub(crate) mcp: Entity<McpServer>,
 }
 
 /// What the side column shows.
@@ -113,6 +116,10 @@ pub(crate) struct Root {
     /// Posting a status.
     status_composer: Option<Entity<StatusComposer>>,
     notifier: Entity<Notifier>,
+    /// Serves AI agents; its page shows in the settings.
+    mcp: Entity<McpServer>,
+    /// What agents are doing, live, in the title bar.
+    agents: Entity<AgentActivity>,
     /// The splash, while natizap opens.
     opening: Option<Opening>,
     /// Shown in the title bar once an update is out.
@@ -134,6 +141,7 @@ impl Root {
             calls,
             desk,
             themes,
+            mcp,
         } = features;
         let (messages, pictures) = (&messages, &pictures);
         cx.observe(&chats, |_, _, cx| cx.notify()).detach();
@@ -154,16 +162,6 @@ impl Root {
         cx.subscribe(&chat_list, |root, _, ChatSelected(row), cx| {
             root.history.visit(row.id.clone());
             root.open_chat(row, cx);
-        })
-        .detach();
-        let sent_chats = chats.clone();
-        cx.subscribe(messages, move |_, _, sent: &MessageSent, cx| {
-            sent_chats.read(cx).record_sent(
-                sent.chat.clone(),
-                sent.kind,
-                sent.text.clone(),
-                sent.sent_at,
-            );
         })
         .detach();
         cx.subscribe_in(
@@ -191,6 +189,7 @@ impl Root {
         Self::follow_status(&status, &chats, &chat_list, window, cx);
         Self::follow_calls(&calls, &chats, cx);
         let call_views = Self::follow_desk(&desk, pictures, &conversation, cx);
+        let agents = Self::follow_agents(&mcp, &chat_list, &conversation, cx);
 
         Self {
             session,
@@ -220,6 +219,8 @@ impl Root {
             status_viewer: None,
             status_composer: None,
             notifier,
+            mcp,
+            agents,
             opening: Some(Opening::start(cx)),
             updater,
         }
@@ -488,7 +489,8 @@ impl Render for Root {
             .child(
                 wordmark(self.session.read(cx).state(), theme)
                     .flex_none()
-                    .child(div().ml_4().child(self.updater.clone())),
+                    .child(div().ml_4().child(self.updater.clone()))
+                    .child(div().ml_3().child(self.agents.clone())),
             )
             .child(
                 div()
