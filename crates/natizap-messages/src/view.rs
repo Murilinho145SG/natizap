@@ -4,9 +4,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyView, App, ClipboardItem, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle,
-    Focusable, FontWeight, KeyDownEvent, ListAlignment, ListState, Pixels, Point, SharedString,
-    Window, anchored, deferred, div, px, rgb, svg,
+    AnyView, App, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
+    FontWeight, ListAlignment, ListState, Pixels, Point, SharedString, Window, div, px, rgb, svg,
 };
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
@@ -43,10 +42,12 @@ mod list;
 mod marking;
 mod mentions;
 mod message_menu;
+mod reacting;
 mod recorder;
 mod saving;
 mod scrolling;
 mod stickers;
+mod text;
 mod tray;
 mod typing;
 mod viewer;
@@ -65,6 +66,7 @@ pub use header::{ChatClosed, MuteRequested};
 use marking::Marking;
 use message_menu::MessagePopup;
 pub use stickers::StickerFavoriteToggled;
+pub(crate) use text::author_name;
 use tray::Tray;
 
 /// Width of the column a community's announcements read in.
@@ -406,42 +408,6 @@ impl ConversationView {
         }
     }
 
-    /// Opens the full emoji picker at `position` to react to message `id`.
-    pub(crate) fn open_reaction_picker(
-        &mut self,
-        id: SharedString,
-        position: Point<Pixels>,
-        cx: &mut Context<Self>,
-    ) {
-        self.close_popups(cx);
-        self.reaction_picker = Some((id, position));
-        cx.notify();
-    }
-
-    fn reaction_picker(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let theme = *cx.theme();
-        let (_, position) = self.reaction_picker.as_ref()?;
-        let view = cx.weak_entity();
-        Some(
-            deferred(
-                anchored()
-                    .position(*position)
-                    .snap_to_window_with_margin(px(8.0))
-                    .child(
-                        div()
-                            .occlude()
-                            .on_mouse_down_out(move |_, _, cx| {
-                                let _ = view.update(cx, ConversationView::close_popups);
-                            })
-                            .h(px(crate::emoji::HEIGHT))
-                            .map(|tray| tray::frame(tray, theme))
-                            .child(self.reaction_emojis.clone()),
-                    ),
-            )
-            .with_priority(1),
-        )
-    }
-
     /// Says in the header when AI agents work in the open chat and how:
     /// "Claude Code is reading…", by any address of the chat.
     pub fn set_agents_at_work(
@@ -485,98 +451,9 @@ impl ConversationView {
         true
     }
 
-    /// Opens or closes the quick reactions of the bubble `id`.
-    pub(crate) fn toggle_reactions(&mut self, id: &SharedString, cx: &mut Context<Self>) {
-        self.reacting = if self.reacting.as_ref() == Some(id) {
-            None
-        } else {
-            Some(id.clone())
-        };
-        cx.notify();
-    }
-
-    /// Reacts to `bubble` with `emoji`; reacting again with the same emoji
-    /// takes the reaction back.
-    pub(crate) fn react(&mut self, bubble: &Bubble, emoji: &str, cx: &mut Context<Self>) {
-        let emoji = (bubble.my_reaction.as_deref() != Some(emoji)).then(|| emoji.to_owned());
-        let (id, sender) = (bubble.reply.id.clone(), bubble.reply.sender.clone());
-        self.log
-            .update(cx, |log, cx| log.react(id, sender, emoji, cx));
-        self.reacting = None;
-        cx.notify();
-    }
-
     /// Votes for `options` on the poll `ballot` is for.
     pub(crate) fn vote(&mut self, ballot: &Ballot, options: Vec<String>, cx: &mut Context<Self>) {
         self.log.update(cx, |log, cx| log.vote(ballot, options, cx));
-    }
-}
-
-impl ConversationView {
-    /// The text selected in a message, if any.
-    pub(crate) fn text_selection(&self) -> Option<&Selection> {
-        self.selection.as_ref()
-    }
-
-    /// Escape steps back out of what is open; the copy shortcut copies the
-    /// text selected in a message.
-    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let keystroke = &event.keystroke;
-        if keystroke.key == "escape" {
-            self.step_back(cx);
-        } else if keystroke.key == "c"
-            && keystroke.modifiers.secondary(cx)
-            && let Some(selected) = self.selected_text(cx)
-        {
-            cx.write_to_clipboard(ClipboardItem::new_string(selected));
-            cx.stop_propagation();
-        }
-    }
-
-    /// Lights up `link`, or nothing, as the pointer moves over the text
-    /// stretch `key`. Leaving a stretch clears only its own link, since the
-    /// pointer may already rest on another stretch's.
-    pub(crate) fn hover_link(
-        &mut self,
-        key: &SharedString,
-        link: Option<HoveredLink>,
-        cx: &mut Context<Self>,
-    ) {
-        let hovered = match link {
-            Some(link) => Some(link),
-            None if self
-                .hovered_link
-                .as_ref()
-                .is_some_and(|hovered| hovered.is_in(key)) =>
-            {
-                None
-            }
-            None => return,
-        };
-        if self.hovered_link != hovered {
-            self.hovered_link = hovered;
-            cx.notify();
-        }
-    }
-
-    /// The selected text, ready to paste, if any is selected.
-    pub(crate) fn selected_text(&self, cx: &App) -> Option<String> {
-        let log = self.log.read(cx);
-        let chat = log.open_chat()?.title.clone();
-        self.selection
-            .as_ref()?
-            .copied(log.items(), |bubble| author_name(bubble, &chat))
-    }
-
-    /// Selects text in messages, or nothing.
-    pub(crate) fn select_text(&mut self, selection: Option<Selection>, cx: &mut Context<Self>) {
-        if selection.is_some() {
-            self.composer.update(cx, TextInput::deselect);
-        }
-        if self.selection != selection {
-            self.selection = selection;
-            cx.notify();
-        }
     }
 }
 
@@ -698,18 +575,5 @@ impl ConversationView {
         if !chat.is_group() {
             cx.emit(CallRequested { peer: chat, video });
         }
-    }
-}
-
-/// Who wrote `bubble`, as copied text names them: "You", the group
-/// member, or `chat`, the other side of a one-to-one chat.
-pub(crate) fn author_name(bubble: &Bubble, chat: &SharedString) -> SharedString {
-    if bubble.from_me {
-        "You".into()
-    } else {
-        bubble
-            .sender
-            .as_ref()
-            .map_or_else(|| chat.clone(), |sender| sender.name.clone())
     }
 }
