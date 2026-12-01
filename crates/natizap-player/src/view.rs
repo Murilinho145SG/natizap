@@ -12,7 +12,7 @@ use gpui::{
 use image::{Frame, RgbaImage};
 use natizap_playback::Playback;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, Icon, progress};
+use natizap_ui::{Button, ButtonSize, Icon, Tr as _, fill, progress};
 
 /// Plays a video, with its own decoder and sound output: nothing outside
 /// natizap is opened. It fills the element it is placed in; whoever shows
@@ -109,9 +109,15 @@ impl Render for PlayerView {
         }
 
         let stage = match (&status.error, &self.picture, status.has_video) {
-            (Some(error), ..) => notice(format!("Could not play this file: {error}"), theme),
+            (Some(error), ..) => notice(
+                fill(
+                    cx.tr("Could not play this file: {error}"),
+                    &[("error", error.as_str())],
+                ),
+                theme,
+            ),
             (None, Some(picture), true) => frame(picture.clone()),
-            (None, None, true) => notice("Loading…".to_owned(), theme),
+            (None, None, true) => notice(cx.tr("Loading…").to_owned(), theme),
             (None, _, false) => div()
                 .size_full()
                 .flex()
@@ -173,11 +179,11 @@ impl PlayerView {
                     .icon(if playing { Icon::Pause } else { Icon::Play })
                     .size(ButtonSize::Large)
                     .round()
-                    .tooltip(if playing {
+                    .tooltip(cx.tr(if playing {
                         "Pause (Space)"
                     } else {
                         "Play (Space)"
-                    })
+                    }))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_pause(cx))),
             )
             .child(
