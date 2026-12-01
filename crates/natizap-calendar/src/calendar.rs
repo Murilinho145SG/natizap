@@ -1,0 +1,369 @@
+//! The calendar, kept in step with the chats in the background: every
+//! message heard goes through the [`Detector`], plans agreed become
+//! suggestions, and the events the user keeps are stored.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use chrono::{Local, NaiveDateTime, TimeZone as _};
+use gpui::{AppContext as _, Context, Entity, SharedString, Task};
+use natizap_protocol::whatsapp_rust::prelude::{Event, EventKind};
+use natizap_protocol::whatsapp_rust::types::events::InboundMessage;
+use natizap_protocol::{ChatId, Content, Protocol};
+
+use crate::detect::{Author, Detector, Said, Suggestion};
+use crate::store::{Event as Planned, NewEvent, Store};
+
+/// What the calendar's worker hears.
+enum Input {
+    Event(Arc<Event>),
+    /// A message sent from this computer, which WhatsApp does not echo.
+    Sent {
+        chat: ChatId,
+        text: String,
+        sent_at: i64,
+    },
+    Add(NewEvent),
+    Remove(i64),
+    Dismiss(String),
+}
+
+/// What the calendar shows: its events and the plans waiting for an
+/// answer.
+struct Snapshot {
+    events: Vec<Planned>,
+    suggestions: Vec<Suggestion>,
+}
+
+/// The user's calendar: events from today on, and plans agreed in chats
+/// offered for it.
+pub struct Calendar {
+    events: Vec<Planned>,
+    suggestions: Vec<Suggestion>,
+    /// What people and chats are called, by every address they go by.
+    names: HashMap<ChatId, SharedString>,
+    inputs: async_channel::Sender<Input>,
+    _tasks: [Task<()>; 3],
+}
+
+impl std::fmt::Debug for Calendar {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Calendar")
+            .field("events", &self.events.len())
+            .field("suggestions", &self.suggestions.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Calendar {
+    /// Keeps the calendar in the store at `path`, reading plans in the
+    /// messages heard through `protocol`.
+    pub fn new(protocol: &Entity<Protocol>, path: PathBuf, cx: &mut Context<Self>) -> Self {
+        let events = protocol.read(cx).subscribe(&[EventKind::Messages]);
+        let (inputs_tx, inputs) = async_channel::unbounded();
+        let forward_tx = inputs_tx.clone();
+        let forward = cx.background_spawn(async move {
+            while let Ok(event) = events.recv().await {
+                if forward_tx.send(Input::Event(event)).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let (snapshots_tx, snapshots) = async_channel::unbounded();
+        let work = cx.background_spawn(async move {
+            let opened = Store::open(&path).or_else(|error| {
+                tracing::error!(%error, "could not open the calendar; keeping it in memory");
+                Store::in_memory()
+            });
+            let mut store = match opened {
+                Ok(store) => store,
+                Err(error) => {
+                    tracing::error!(%error, "no calendar at all");
+                    return;
+                }
+            };
+            let suggestions = store
+                .waiting(Local::now().date_naive())
+                .unwrap_or_else(|error| {
+                    tracing::error!(%error, "could not read the plans waiting");
+                    Vec::new()
+                });
+            let mut worker = Worker {
+                detector: Detector::default(),
+                suggestions,
+            };
+            loop {
+                let snapshot = Snapshot {
+                    events: store
+                        .from(Local::now().date_naive())
+                        .unwrap_or_else(|error| {
+                            tracing::error!(%error, "could not read the calendar");
+                            Vec::new()
+                        }),
+                    suggestions: worker.suggestions.clone(),
+                };
+                if snapshots_tx.send(snapshot).await.is_err() {
+                    return;
+                }
+                // Waits for something that changes what shows.
+                loop {
+                    let Ok(input) = inputs.recv().await else {
+                        return;
+                    };
+                    if worker.take(input, &mut store) {
+                        break;
+                    }
+                }
+            }
+        });
+        let apply = cx.spawn(async move |this, cx| {
+            while let Ok(snapshot) = snapshots.recv().await {
+                let applied = this.update(cx, |calendar, cx| {
+                    calendar.events = snapshot.events;
+                    calendar.suggestions = snapshot.suggestions;
+                    cx.notify();
+                });
+                if applied.is_err() {
+                    break;
+                }
+            }
+        });
+        Self {
+            events: Vec::new(),
+            suggestions: Vec::new(),
+            names: HashMap::new(),
+            inputs: inputs_tx,
+            _tasks: [forward, work, apply],
+        }
+    }
+
+    /// Learns what people and chats are called, to show them by name.
+    pub fn set_names(&mut self, names: HashMap<ChatId, SharedString>, cx: &mut Context<Self>) {
+        self.names = names;
+        cx.notify();
+    }
+
+    /// What the person or chat at `address` is called: their name, or
+    /// their number.
+    #[must_use]
+    pub fn name(&self, address: &ChatId) -> SharedString {
+        self.names.get(address).cloned().unwrap_or_else(|| {
+            let number = address.as_str().split('@').next().unwrap_or_default();
+            SharedString::from(format!("+{number}"))
+        })
+    }
+
+    /// The events from today on, soonest first.
+    #[must_use]
+    pub fn events(&self) -> &[Planned] {
+        &self.events
+    }
+
+    /// The plans agreed in chats, waiting for the user to keep or drop
+    /// them, oldest first.
+    #[must_use]
+    pub fn suggestions(&self) -> &[Suggestion] {
+        &self.suggestions
+    }
+
+    /// The plans waiting in the chat known by any of `addresses`.
+    pub fn suggestions_in<'a>(
+        &'a self,
+        addresses: &'a [ChatId],
+    ) -> impl Iterator<Item = &'a Suggestion> + 'a {
+        self.suggestions
+            .iter()
+            .filter(move |suggestion| addresses.contains(&suggestion.chat))
+    }
+
+    /// The events with the person or in the chat known by any of
+    /// `addresses`, soonest first.
+    pub fn with<'a>(&'a self, addresses: &'a [ChatId]) -> impl Iterator<Item = &'a Planned> + 'a {
+        self.events.iter().filter(move |event| {
+            event.people.iter().any(|person| addresses.contains(person))
+                || event
+                    .chat
+                    .as_ref()
+                    .is_some_and(|chat| addresses.contains(chat))
+        })
+    }
+
+    /// Hears a message sent from this computer: WhatsApp does not echo
+    /// those back, and a plan the user proposes counts as well.
+    pub fn heard_sent(&self, chat: ChatId, text: String, sent_at: i64) {
+        self.send(Input::Sent {
+            chat,
+            text,
+            sent_at,
+        });
+    }
+
+    /// Puts `event` on the calendar.
+    pub fn add(&self, event: NewEvent) {
+        self.send(Input::Add(event));
+    }
+
+    /// Puts the plan `suggestion` offers on the calendar, as `title`.
+    pub fn accept(&self, suggestion: &Suggestion, title: String) {
+        self.add(NewEvent {
+            title,
+            when: suggestion.when,
+            chat: Some(suggestion.chat.clone()),
+            people: suggestion.people.clone(),
+            proposal: Some(suggestion.proposal.clone()),
+        });
+    }
+
+    /// Drops `suggestion` for good.
+    pub fn dismiss(&self, suggestion: &Suggestion) {
+        self.send(Input::Dismiss(suggestion.proposal.clone()));
+    }
+
+    /// Takes event `id` off the calendar.
+    pub fn remove(&self, id: i64) {
+        self.send(Input::Remove(id));
+    }
+
+    fn send(&self, input: Input) {
+        if self.inputs.try_send(input).is_err() {
+            tracing::error!("the calendar's worker stopped");
+        }
+    }
+}
+
+/// The worker's own state beside the store.
+struct Worker {
+    detector: Detector,
+    suggestions: Vec<Suggestion>,
+}
+
+impl Worker {
+    /// Takes `input`; whether what shows changed.
+    fn take(&mut self, input: Input, store: &mut Store) -> bool {
+        match input {
+            Input::Event(event) => {
+                let mut changed = false;
+                for inbound in event.messages() {
+                    if let Some(heard) = heard(inbound) {
+                        changed |= self.hear(&heard, store);
+                    }
+                }
+                changed
+            }
+            Input::Sent {
+                chat,
+                text,
+                sent_at,
+            } => {
+                let Some(sent_at) = local(sent_at) else {
+                    return false;
+                };
+                let heard = Heard {
+                    chat,
+                    id: format!("sent-{}", sent_at.and_utc().timestamp()),
+                    author: Author::Me,
+                    sent_at,
+                    text,
+                };
+                self.hear(&heard, store)
+            }
+            Input::Add(event) => {
+                if let Err(error) = store.add(&event) {
+                    tracing::error!(%error, "could not keep an event");
+                }
+                if let Some(proposal) = &event.proposal {
+                    self.suggestions
+                        .retain(|suggestion| suggestion.proposal != *proposal);
+                }
+                true
+            }
+            Input::Remove(id) => {
+                if let Err(error) = store.remove(id) {
+                    tracing::error!(%error, "could not remove an event");
+                }
+                true
+            }
+            Input::Dismiss(proposal) => {
+                if let Err(error) = store.answer(&proposal) {
+                    tracing::error!(%error, "could not keep a dismissed plan");
+                }
+                self.suggestions
+                    .retain(|suggestion| suggestion.proposal != proposal);
+                true
+            }
+        }
+    }
+
+    fn hear(&mut self, heard: &Heard, store: &Store) -> bool {
+        let Some(suggestion) = self.detector.hear(Said {
+            chat: &heard.chat,
+            id: &heard.id,
+            author: &heard.author,
+            sent_at: heard.sent_at,
+            text: &heard.text,
+        }) else {
+            return false;
+        };
+        let answered = store
+            .answered(&suggestion.proposal)
+            .unwrap_or_else(|error| {
+                tracing::error!(%error, "could not read the plans answered");
+                false
+            });
+        if answered
+            || self
+                .suggestions
+                .iter()
+                .any(|known| known.proposal == suggestion.proposal)
+        {
+            return false;
+        }
+        tracing::info!(title = %suggestion.title, "a plan was agreed in a chat");
+        if let Err(error) = store.wait(&suggestion) {
+            tracing::error!(%error, "could not keep a plan agreed");
+        }
+        self.suggestions.push(suggestion);
+        true
+    }
+}
+
+/// A message, owned, as the detector reads it.
+struct Heard {
+    chat: ChatId,
+    id: String,
+    author: Author,
+    sent_at: NaiveDateTime,
+    text: String,
+}
+
+/// `inbound` as the detector reads it: a message with text in a chat,
+/// not a status update or a channel post.
+fn heard(inbound: &InboundMessage) -> Option<Heard> {
+    use natizap_protocol::whatsapp_rust::wacore_binary::JidExt as _;
+    let source = &inbound.info.source;
+    if source.chat.is_status_broadcast() || source.chat.is_newsletter() {
+        return None;
+    }
+    let text = Content::of(&inbound.message)?.text?;
+    let sent_at = local(inbound.info.timestamp.as_secs())?;
+    Some(Heard {
+        chat: ChatId::new(&source.chat.to_string()),
+        id: inbound.info.id.to_string(),
+        author: if source.is_from_me {
+            Author::Me
+        } else {
+            Author::Them(ChatId::new(&source.sender.to_string()))
+        },
+        sent_at,
+        text,
+    })
+}
+
+/// Unix `seconds` as a local date and time.
+fn local(seconds: i64) -> Option<NaiveDateTime> {
+    Local
+        .timestamp_opt(seconds, 0)
+        .single()
+        .map(|moment| moment.naive_local())
+}
