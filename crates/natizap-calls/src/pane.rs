@@ -9,7 +9,7 @@ use gpui::{Context, Entity, EventEmitter, FontWeight, SharedString, Window, div,
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{CallOutcome, CallRecord, ChatId};
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, avatar};
+use natizap_ui::{Button, ButtonVariant, Icon, avatar, call_length};
 
 use crate::group::CallGroup;
 use crate::log::CallLog;
@@ -232,19 +232,15 @@ fn summary(call: &CallRecord, theme: Theme) -> impl IntoElement + use<> {
         (true, CallOutcome::Missed) => (Icon::CallMissed, "Missed"),
         (true, CallOutcome::Declined) => (Icon::CallMissed, "Declined"),
         (true, CallOutcome::Answered) => (Icon::Call, "Incoming"),
-        (true, CallOutcome::AnsweredElsewhere) => (Icon::Call, "Answered on another device"),
+        (true, CallOutcome::AnsweredElsewhere) => (Icon::Call, "Answered elsewhere"),
         (false, CallOutcome::Missed) => (Icon::Call, "Not answered"),
         (false, CallOutcome::Declined) => (Icon::Call, "Declined"),
         (false, CallOutcome::Answered | CallOutcome::AnsweredElsewhere) => (Icon::Call, "Outgoing"),
     };
-    let kind = if call.video { "video" } else { "voice" };
-    let length = call.seconds.map(|seconds| {
-        if seconds >= 60 {
-            format!(" · {} min", seconds.div_ceil(60))
-        } else {
-            format!(" · {seconds} s")
-        }
-    });
+    let kind = if call.video { "Video" } else { "Voice" };
+    let length = call
+        .seconds
+        .map(|seconds| format!(" · {}", call_length(seconds)));
     div()
         .flex()
         .items_center()
@@ -266,11 +262,11 @@ fn summary(call: &CallRecord, theme: Theme) -> impl IntoElement + use<> {
                     theme.muted
                 })),
         )
-        .child(format!(
-            "{word} {kind} · {}{}",
+        .child(div().min_w_0().truncate().child(format!(
+            "{kind} · {word} · {}{}",
             when(call.at),
             length.unwrap_or_default()
-        ))
+        )))
 }
 
 /// When a call rang: the time today, else the date and time.

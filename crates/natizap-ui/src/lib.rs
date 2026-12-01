@@ -11,6 +11,7 @@
 mod app_icon;
 mod assets;
 mod avatar;
+mod call_length;
 mod components;
 mod copied_files;
 mod frame;
@@ -29,6 +30,7 @@ pub mod theme;
 pub use app_icon::app_icon;
 pub use assets::{Assets, Icon, load_fonts};
 pub use avatar::{avatar, name_color, name_tint, status_ring};
+pub use call_length::call_length;
 pub use components::alert::{Alert, AlertTone};
 pub use components::alert_dialog::AlertDialog;
 pub use components::badge::{BadgeTone, badge, count_label, verified_seal};

@@ -5,8 +5,8 @@
 use gpui::prelude::*;
 use gpui::{Div, FontWeight, WeakEntity, div, px, rgb, svg};
 use natizap_protocol::{CallDetails, CallOutcome};
-use natizap_ui::Icon;
 use natizap_ui::theme::Theme;
+use natizap_ui::{Icon, call_length};
 
 use crate::view::ConversationView;
 
@@ -89,7 +89,7 @@ fn badge(video: bool, details: CallDetails, theme: Theme) -> (Icon, u32) {
 /// ended.
 fn line(details: CallDetails) -> String {
     match (details.outcome, details.incoming, details.seconds) {
-        (CallOutcome::Answered, _, Some(seconds)) => length(seconds),
+        (CallOutcome::Answered, _, Some(seconds)) => call_length(seconds),
         (CallOutcome::Answered, true, None) => "Answered".into(),
         (CallOutcome::Answered, false, None) => "Outgoing".into(),
         (CallOutcome::AnsweredElsewhere, ..) => "Answered on another device".into(),
@@ -99,23 +99,11 @@ fn line(details: CallDetails) -> String {
     }
 }
 
-/// How long a call lasted, as the phone says it: `31 s`, `4 min`, `1 h 5 min`.
-fn length(seconds: u32) -> String {
-    match seconds {
-        0..60 => format!("{seconds} s"),
-        60..3600 => format!("{} min", seconds / 60),
-        _ => match (seconds / 3600, seconds % 3600 / 60) {
-            (hours, 0) => format!("{hours} h"),
-            (hours, minutes) => format!("{hours} h {minutes} min"),
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use natizap_protocol::{CallDetails, CallOutcome};
 
-    use super::{length, line};
+    use super::line;
 
     fn call(incoming: bool, outcome: CallOutcome, seconds: Option<u32>) -> String {
         line(CallDetails {
@@ -134,13 +122,5 @@ mod tests {
         );
         assert_eq!(call(true, CallOutcome::Missed, None), "Missed");
         assert_eq!(call(false, CallOutcome::Missed, None), "No answer");
-    }
-
-    #[test]
-    fn a_length_reads_as_the_phone_says_it() {
-        assert_eq!(length(59), "59 s");
-        assert_eq!(length(240), "4 min");
-        assert_eq!(length(3900), "1 h 5 min");
-        assert_eq!(length(7200), "2 h");
     }
 }
