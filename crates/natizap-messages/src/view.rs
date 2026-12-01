@@ -44,6 +44,7 @@ mod list;
 mod marking;
 mod mentions;
 mod message_menu;
+mod quick;
 mod reacting;
 mod recorder;
 mod replying;
@@ -125,6 +126,8 @@ pub struct ConversationView {
     later_at: Option<Point<Pixels>>,
     /// The message whose info shows.
     info: Option<MessageInfo>,
+    /// Which listed quick reply Enter uses.
+    quick_lit: usize,
     /// A poll being written.
     poll_draft: Option<Entity<PollComposer>>,
     /// The poll bubble whose votes show, by id.
@@ -297,6 +300,7 @@ impl ConversationView {
             attach_at: None,
             later_at: None,
             info: None,
+            quick_lit: 0,
             poll_draft: None,
             votes_shown: None,
             selection: None,

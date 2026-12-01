@@ -246,8 +246,10 @@ impl ConversationView {
             .border_t_1()
             .border_color(rgb(theme.line))
             .map(|composer| Self::with_edit_key(composer, cx))
+            .map(|composer| Self::with_quick_keys(composer, cx))
             .map(|composer| Self::with_mention_keys(composer, cx))
             .children(self.mention_list(window, cx))
+            .children(self.quick_list(cx))
             .children(self.tray_popover(cx))
             .children(self.edit_bar(cx).map(|bar| rise_in("editing-in", bar, 8.0)))
             .children(self.reply_bar(cx).map(|bar| {

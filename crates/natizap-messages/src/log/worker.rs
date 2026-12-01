@@ -9,7 +9,7 @@ use chrono::Local;
 use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::{Account, Anchor, ChatId, ContentKind, Ringing, Unread};
 
-use super::{Input, OpenChat, Output, Pinned, SHOWN_MESSAGES};
+use super::{Aside, Input, OpenChat, Output, Pinned, SHOWN_MESSAGES};
 use crate::items::{Members, items, summary};
 use crate::media::{fetch_on_sight, posters_on_sight};
 use crate::message::{Message, MessageChange};
@@ -90,9 +90,7 @@ pub(super) async fn sync(
                     arrived.extend(arrivals(open.as_ref(), &changes));
                     log_error(store.apply(&changes), "could not store messages");
                 }
-                aside @ (Input::Draft(..) | Input::Schedule(_) | Input::Unschedule(_)) => {
-                    keep_aside(&store, &aside);
-                }
+                Input::Aside(aside) => keep_aside(&store, &aside),
                 Input::Apply(change) => {
                     refresh |= touches(open.as_ref(), std::slice::from_ref(&change));
                     log_error(store.apply(&[*change]), "could not store a message");
@@ -273,14 +271,14 @@ fn log_error(result: rusqlite::Result<()>, context: &str) {
     }
 }
 
-/// Keeps what waits beside the messages: drafts and messages to send
-/// later.
-fn keep_aside(store: &MessageStore, input: &Input) {
-    let kept = match input {
-        Input::Draft(chat, text) => store.keep_draft(chat, text.as_deref()),
-        Input::Schedule(scheduled) => store.schedule(scheduled),
-        Input::Unschedule(id) => store.unschedule(id),
-        _ => Ok(()),
+/// Keeps what waits beside the messages: drafts, messages to send later
+/// and quick replies.
+fn keep_aside(store: &MessageStore, aside: &Aside) {
+    let kept = match aside {
+        Aside::Draft(chat, text) => store.keep_draft(chat, text.as_deref()),
+        Aside::Schedule(scheduled) => store.schedule(scheduled),
+        Aside::Unschedule(id) => store.unschedule(id),
+        Aside::QuickReply(word, text) => store.keep_quick_reply(word, text.as_deref()),
     };
     log_error(kept, "could not keep a draft or a scheduled message");
 }

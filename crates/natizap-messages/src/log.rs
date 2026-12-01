@@ -16,7 +16,7 @@ use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
 use crate::overview::{self, ChatOverview};
 use crate::presence::Presence;
-use crate::store::{MessageStore, Scheduled};
+use crate::store::{MessageStore, QuickReply, Scheduled};
 use crate::sync::Sync;
 use crate::text_search::Case;
 
@@ -27,6 +27,7 @@ pub(crate) mod calls;
 mod downloads;
 mod members;
 mod prefs;
+mod quick;
 mod records;
 mod scheduled;
 use scheduled::Schedule;
@@ -92,6 +93,12 @@ enum Input {
     Members(ChatId, Members),
     /// What people are called.
     Names(Arc<HashMap<ChatId, PersonName>>),
+    /// Something kept beside the messages, touching none.
+    Aside(Aside),
+}
+
+/// What the store keeps beside the messages.
+enum Aside {
     /// What was written in a chat and not sent, by the chat's address;
     /// `None` forgets it.
     Draft(String, Option<String>),
@@ -99,6 +106,8 @@ enum Input {
     Schedule(Scheduled),
     /// A message sent or given up, by id.
     Unschedule(String),
+    /// A quick reply saved under a word; `None` forgets the word.
+    QuickReply(String, Option<String>),
 }
 
 impl From<MessageChange> for Input {
@@ -169,7 +178,9 @@ pub struct MessageLog {
     typing: Typing,
     /// Messages waiting to go out later.
     schedule: Schedule,
-    _tasks: [Task<()>; 6],
+    /// Texts saved under a short word.
+    quick_replies: Vec<QuickReply>,
+    _tasks: [Task<()>; 7],
 }
 
 impl EventEmitter<MessageSent> for MessageLog {}
@@ -283,6 +294,7 @@ impl MessageLog {
         });
 
         let scheduler = Self::run_schedule(store_path.clone(), cx);
+        let quick = Self::load_quick_replies(store_path.clone(), cx);
         Self {
             protocol,
             inputs: inputs_tx,
@@ -304,7 +316,8 @@ impl MessageLog {
             seen: Presence::default(),
             typing: Typing::default(),
             schedule: Schedule::default(),
-            _tasks: [forward, sync, apply, seen, retry, scheduler],
+            quick_replies: Vec::new(),
+            _tasks: [forward, sync, apply, seen, retry, scheduler, quick],
         }
     }
 

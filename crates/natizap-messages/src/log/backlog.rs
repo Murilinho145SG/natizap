@@ -8,7 +8,7 @@ use std::sync::Arc;
 use gpui::{App, AppContext as _, SharedString, Task};
 use natizap_protocol::{CallOutcome, CallRecord, ChatId, ContentKind, Media};
 
-use super::{Input, MessageLog};
+use super::{Aside, Input, MessageLog};
 use crate::store::MessageStore;
 
 /// What one person's phone said about a message this account sent.
@@ -88,7 +88,7 @@ impl MessageLog {
 
     /// Keeps `text` as `chat`'s draft for the next launch, or forgets it.
     pub(crate) fn keep_draft(&self, chat: &str, text: Option<String>) {
-        self.send_input(Input::Draft(chat.to_owned(), text));
+        self.send_input(Input::Aside(Aside::Draft(chat.to_owned(), text)));
     }
 
     /// The status updates the store kept since `since`, oldest first.

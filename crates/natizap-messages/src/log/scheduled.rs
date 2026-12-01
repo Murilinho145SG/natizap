@@ -8,7 +8,7 @@ use chrono::Local;
 use gpui::{AppContext as _, Context, Task};
 
 use super::backlog::read;
-use super::{Input, MessageLog};
+use super::{Aside, Input, MessageLog};
 use crate::store::{MessageStore, Scheduled};
 
 /// How often due messages are looked for: close enough to the minute
@@ -65,7 +65,7 @@ impl MessageLog {
             .partition(|scheduled| scheduled.at <= now);
         self.schedule.waiting = waiting;
         for scheduled in due {
-            self.send_input(Input::Unschedule(scheduled.id));
+            self.send_input(Input::Aside(Aside::Unschedule(scheduled.id)));
             let sending = self.send_to(scheduled.chat, scheduled.text, cx);
             cx.background_spawn(async move {
                 if let Err(error) = sending.await {
@@ -88,7 +88,7 @@ impl MessageLog {
             text,
             at,
         };
-        self.send_input(Input::Schedule(scheduled.clone()));
+        self.send_input(Input::Aside(Aside::Schedule(scheduled.clone())));
         let at = self
             .schedule
             .waiting
@@ -100,7 +100,7 @@ impl MessageLog {
     /// Gives up the scheduled message `id`.
     pub(crate) fn unschedule(&mut self, id: &str, cx: &mut Context<Self>) {
         self.schedule.waiting.retain(|scheduled| scheduled.id != id);
-        self.send_input(Input::Unschedule(id.to_owned()));
+        self.send_input(Input::Aside(Aside::Unschedule(id.to_owned())));
         cx.notify();
     }
 

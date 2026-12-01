@@ -132,6 +132,8 @@ const MIGRATIONS: &[&str] = &[
         read_at INTEGER,
         PRIMARY KEY (message_id, reader)
     );",
+    // Texts saved under a short word, typed after a slash.
+    "CREATE TABLE quick_replies (word TEXT PRIMARY KEY, text TEXT NOT NULL);",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -599,6 +601,8 @@ mod votes;
 pub(crate) use votes::Vote;
 mod backlog;
 mod drafts;
+mod quick;
+pub(crate) use quick::QuickReply;
 mod receipts;
 mod scheduled;
 pub(crate) use scheduled::Scheduled;
