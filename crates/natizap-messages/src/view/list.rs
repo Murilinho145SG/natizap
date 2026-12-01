@@ -14,11 +14,13 @@ use natizap_protocol::ChatId;
 use natizap_ui::motion::rise_in;
 use natizap_ui::scrollbar;
 
+use super::backdrop::dot_grid;
 use super::marking::Marking;
 use super::unread::{UnreadBand, unread_band};
 use super::{ARRIVAL_RISE, CENTERED_WIDTH, ConversationView};
 use crate::bubble::{Attachments, LIT_FOR, render_item};
 use crate::items::Item;
+use crate::log::Backdrop;
 use crate::poll_view::Faces;
 use crate::rich_text::TextFocus;
 
@@ -112,6 +114,7 @@ impl ConversationView {
         let focus = self.text_focus(&items, cx);
 
         let scrollbar = scrollbar("messages-scrollbar", &self.messages, window, cx);
+        let dotted = self.log.read(cx).backdrop() == Backdrop::Dots;
         let messages: Div = div()
             .relative()
             .flex_1()
@@ -127,6 +130,7 @@ impl ConversationView {
                     cx.notify();
                 }
             }))
+            .when(dotted, |pane| pane.child(dot_grid(theme)))
             // Clicking the conversation closes the emoji and stickers tray;
             // the quick reactions close themselves.
             .on_mouse_down(

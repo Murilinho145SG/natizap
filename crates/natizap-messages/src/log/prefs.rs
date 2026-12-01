@@ -1,0 +1,90 @@
+//! How the user likes the conversation shown, kept in the chat settings
+//! file as `key=value` lines, so a key this version does not know stays
+//! harmless.
+
+use std::path::Path;
+
+use super::typing::TypingLook;
+
+/// What draws behind the messages.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Backdrop {
+    /// The pane's colour alone.
+    #[default]
+    Plain,
+    /// A faint grid of dots.
+    Dots,
+}
+
+impl Backdrop {
+    const ALL: [Self; 2] = [Self::Plain, Self::Dots];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Plain => "plain",
+            Self::Dots => "dots",
+        }
+    }
+}
+
+/// Every chat setting, read and written together.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct ChatPrefs {
+    pub(super) typing: TypingLook,
+    pub(super) backdrop: Backdrop,
+}
+
+impl ChatPrefs {
+    /// The settings kept at `path`; the defaults for any it keeps none of.
+    pub(super) fn read(path: &Path) -> Self {
+        Self::parse(&std::fs::read_to_string(path).unwrap_or_default())
+    }
+
+    fn parse(text: &str) -> Self {
+        let value = |wanted: &str| {
+            text.lines()
+                .filter_map(|line| line.split_once('='))
+                .find(|(key, _)| key.trim() == wanted)
+                .map(|(_, value)| value.trim().to_owned())
+        };
+        Self {
+            typing: value("typing")
+                .and_then(|value| TypingLook::ALL.into_iter().find(|look| look.key() == value))
+                .unwrap_or_default(),
+            backdrop: value("backdrop")
+                .and_then(|value| Backdrop::ALL.into_iter().find(|look| look.key() == value))
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The file's text.
+    pub(super) fn format(self) -> String {
+        format!(
+            "typing={}\nbackdrop={}\n",
+            self.typing.key(),
+            self.backdrop.key()
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_back_what_it_writes_and_defaults_the_rest() {
+        let prefs = ChatPrefs {
+            typing: TypingLook::FacesOnly,
+            backdrop: Backdrop::Dots,
+        };
+        assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
+        // Files written before the backdrop existed.
+        assert_eq!(
+            ChatPrefs::parse("typing=faces\n"),
+            ChatPrefs {
+                typing: TypingLook::FacesOnly,
+                backdrop: Backdrop::Plain
+            }
+        );
+    }
+}

@@ -30,6 +30,7 @@ use crate::voice::Voices;
 
 mod arrivals;
 mod attach;
+mod backdrop;
 mod carousel;
 mod composer;
 mod drafts;

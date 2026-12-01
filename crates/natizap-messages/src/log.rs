@@ -26,6 +26,7 @@ pub(crate) use backlog::Seen;
 pub(crate) mod calls;
 mod downloads;
 mod members;
+mod prefs;
 mod records;
 mod scheduled;
 use scheduled::Schedule;
@@ -37,6 +38,8 @@ mod worker;
 pub use backlog::StoredStatus;
 use downloads::{Background, Failed, Then};
 pub(crate) use members::Mentionable;
+pub(crate) use prefs::Backdrop;
+use prefs::ChatPrefs;
 pub use records::MessageRecord;
 pub(crate) use typing::Typer;
 pub use typing::TypingLook;
@@ -157,7 +160,7 @@ pub struct MessageLog {
     /// What people are called, by address.
     names: Arc<HashMap<ChatId, PersonName>>,
     /// How the conversation shows who is typing.
-    typing_look: TypingLook,
+    prefs: ChatPrefs,
     /// The chat settings file.
     settings_path: PathBuf,
     /// Whether the person in the open one-to-one chat is around.
@@ -296,7 +299,7 @@ impl MessageLog {
             pinned: None,
             group: None,
             names: Arc::default(),
-            typing_look: TypingLook::read(&settings_path),
+            prefs: ChatPrefs::read(&settings_path),
             settings_path,
             seen: Presence::default(),
             typing: Typing::default(),

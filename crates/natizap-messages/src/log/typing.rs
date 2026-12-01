@@ -1,12 +1,11 @@
 //! Who is typing or recording in the open chat, as the conversation shows
 //! them, and how the user likes that shown.
 
-use std::path::Path;
-
 use gpui::{App, AppContext as _, Context, SharedString};
 use natizap_protocol::ChatId;
 
 use super::MessageLog;
+use super::prefs::Backdrop;
 use natizap_protocol::Activity;
 
 /// How the conversation shows who is typing.
@@ -20,31 +19,14 @@ pub enum TypingLook {
 }
 
 impl TypingLook {
+    pub(super) const ALL: [Self; 2] = [Self::NamesAndFaces, Self::FacesOnly];
+
     /// How the settings file spells it.
-    fn key(self) -> &'static str {
+    pub(super) fn key(self) -> &'static str {
         match self {
             Self::NamesAndFaces => "names",
             Self::FacesOnly => "faces",
         }
-    }
-
-    /// The look the settings file at `path` keeps; the default when it
-    /// keeps none.
-    pub(super) fn read(path: &Path) -> Self {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| {
-                text.lines()
-                    .filter_map(|line| line.split_once('='))
-                    .find(|(key, _)| key.trim() == "typing")
-                    .map(|(_, value)| value.trim().to_owned())
-            })
-            .and_then(|value| {
-                [Self::NamesAndFaces, Self::FacesOnly]
-                    .into_iter()
-                    .find(|look| look.key() == value)
-            })
-            .unwrap_or_default()
     }
 }
 
@@ -100,15 +82,31 @@ impl MessageLog {
     /// How the conversation shows who is typing.
     #[must_use]
     pub fn typing_look(&self) -> TypingLook {
-        self.typing_look
+        self.prefs.typing
     }
 
     /// Shows who is typing as `look` from now on, and keeps the choice.
     pub fn set_typing_look(&mut self, look: TypingLook, cx: &mut Context<Self>) {
-        self.typing_look = look;
-        let path = self.settings_path.clone();
+        self.prefs.typing = look;
+        self.keep_prefs(cx);
+    }
+
+    /// What draws behind the messages.
+    #[must_use]
+    pub fn backdrop(&self) -> Backdrop {
+        self.prefs.backdrop
+    }
+
+    /// Draws `backdrop` behind the messages from now on, and keeps it.
+    pub fn set_backdrop(&mut self, backdrop: Backdrop, cx: &mut Context<Self>) {
+        self.prefs.backdrop = backdrop;
+        self.keep_prefs(cx);
+    }
+
+    fn keep_prefs(&mut self, cx: &mut Context<Self>) {
+        let (path, text) = (self.settings_path.clone(), self.prefs.format());
         cx.background_spawn(async move {
-            if let Err(error) = std::fs::write(&path, format!("typing={}\n", look.key())) {
+            if let Err(error) = std::fs::write(&path, text) {
                 tracing::warn!(%error, "could not keep the chat settings");
             }
         })
