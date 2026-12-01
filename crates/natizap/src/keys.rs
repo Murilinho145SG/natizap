@@ -17,6 +17,8 @@ actions!(
         OpenSettings,
         /// Lists every keyboard shortcut.
         ShowShortcuts,
+        /// Opens the command palette, to run any action by name.
+        ShowPalette,
         /// Backs out of what is open, or goes to the chat before.
         GoBack,
         /// Returns to the chat last gone back from.
@@ -33,6 +35,11 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
             Shortcut::new("secondary-/"),
             "Keyboard shortcuts",
             ShowShortcuts,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-p"),
+            "Command palette",
+            ShowPalette,
         ),
         Hotkey::new(Shortcut::new("alt-left"), "Back", GoBack),
         Hotkey::new(Shortcut::new("alt-right"), "Forward", GoForward),

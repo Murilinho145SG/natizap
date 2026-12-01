@@ -45,6 +45,12 @@ impl Hotkey {
     pub fn what(&self) -> &'static str {
         self.what
     }
+
+    /// The action the shortcut fires.
+    #[must_use]
+    pub fn action(&self) -> &dyn Action {
+        self.action.as_ref()
+    }
 }
 
 /// A feature's shortcuts under one heading.

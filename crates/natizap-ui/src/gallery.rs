@@ -1,6 +1,8 @@
 //! Every component in every state, in a window of its own: where the look
 //! is reviewed, and where a component lives until a feature uses it.
 
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString, Window,
@@ -13,6 +15,7 @@ use crate::components::badge::{BadgeTone, badge, count_label, verified_seal};
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::code_block::code_block;
 use crate::components::color_picker::ColorPicker;
+use crate::components::command_palette::CommandPalette;
 use crate::components::empty_state::empty_state;
 use crate::components::keycaps::keycaps;
 use crate::components::menu::Menu;
@@ -37,6 +40,8 @@ pub struct Gallery {
     settings: Option<Entity<SettingsWindow>>,
     /// The colour picker on show, made at the first draw.
     picker: Option<Entity<ColorPicker>>,
+    /// The command palette on show, made at the first draw.
+    palette: Option<Entity<CommandPalette>>,
     switch_on: bool,
     /// Where the demo slider stands.
     slider_value: f32,
@@ -50,6 +55,7 @@ impl Render for Gallery {
             .picker
             .get_or_insert_with(|| cx.new(|_| ColorPicker::new(theme.accent, false)))
             .clone();
+        let palette = self.palette(window, cx);
         let title = div()
             .font_family(DISPLAY_FONT)
             .font_weight(FontWeight::BOLD)
@@ -115,6 +121,7 @@ impl Render for Gallery {
             .child(section("Color picker", row().child(picker), theme))
             .child(section("Shortcuts sheet", shortcuts_sample(theme), theme))
             .child(section("Keycaps", keycaps_sample(theme), theme))
+            .child(section("Command palette", row().child(palette), theme))
             .child(section("Empty state", empty_sample(theme), theme))
             .children(self.settings.clone())
             .when(self.dialog_open, |sections| {
@@ -141,6 +148,17 @@ impl Render for Gallery {
 }
 
 impl Gallery {
+    /// The command palette on show, made at the first draw.
+    fn palette(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<CommandPalette> {
+        if let Some(palette) = &self.palette {
+            return palette.clone();
+        }
+        let groups: Rc<[HotkeyGroup]> = Rc::from(vec![sample_hotkeys()]);
+        let palette = cx.new(|cx| CommandPalette::new(groups, window, cx));
+        self.palette = Some(palette.clone());
+        palette
+    }
+
     /// Buttons that open an alert dialog and a settings window.
     fn dialog_buttons(cx: &mut Context<Self>) -> Div {
         row()
@@ -465,4 +483,16 @@ fn empty_sample(theme: Theme) -> Div {
             &[(Shortcut::new("secondary-k"), "Go to a chat")],
             theme,
         ))
+}
+
+/// A few made-up shortcuts for the palette to search.
+fn sample_hotkeys() -> HotkeyGroup {
+    HotkeyGroup::new(
+        "Chats",
+        vec![
+            Hotkey::new(Shortcut::new("secondary-k"), "Go to a chat", NoAction),
+            Hotkey::new(Shortcut::new("secondary-n"), "New chat", NoAction),
+            Hotkey::new(Shortcut::new("alt-down"), "Next chat", NoAction),
+        ],
+    )
 }

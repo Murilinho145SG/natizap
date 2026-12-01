@@ -37,6 +37,7 @@ pub use components::badge::{BadgeTone, badge, count_label, verified_seal};
 pub use components::button::{Button, ButtonSize, ButtonVariant};
 pub use components::code_block::code_block;
 pub use components::color_picker::{ColorPicked, ColorPicker, ColorPickerDismissed};
+pub use components::command_palette::{CommandChosen, CommandPalette, PaletteDismissed};
 pub use components::dialog::dialog;
 pub use components::empty_state::empty_state;
 pub use components::keycaps::keycaps;

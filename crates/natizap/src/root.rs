@@ -27,7 +27,7 @@ use natizap_status::{StatusBook, StatusComposer, StatusPane, StatusViewer};
 use natizap_stickers::StickerShelf;
 use natizap_themes::ThemeBook;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme, base_font};
-use natizap_ui::{HotkeyGroup, SettingsWindow, window_frame};
+use natizap_ui::{CommandPalette, HotkeyGroup, SettingsWindow, window_frame};
 use natizap_update::Updater;
 
 use crate::history::History;
@@ -87,6 +87,8 @@ pub(crate) struct Root {
     shortcuts_shown: bool,
     /// Going to a chat by name, while open.
     switcher: Option<Entity<ChatSwitcher>>,
+    /// Running an action by name, while open.
+    palette: Option<Entity<CommandPalette>>,
     /// Takes the keyboard when nothing inside does, so the shortcuts work
     /// before a chat is open.
     focus: FocusHandle,
@@ -213,6 +215,7 @@ impl Root {
             hotkeys,
             shortcuts_shown: false,
             switcher: None,
+            palette: None,
             focus: cx.focus_handle(),
             session,
             chats,
@@ -454,6 +457,7 @@ impl Root {
     fn go_back(&mut self, cx: &mut Context<Self>) {
         if std::mem::take(&mut self.shortcuts_shown)
             || self.switcher.take().is_some()
+            || self.palette.take().is_some()
             || self.picker.take().is_some()
             || self.settings.take().is_some()
             || self.status_viewer.take().is_some()
@@ -527,6 +531,7 @@ impl Render for Root {
             );
         let opening = self.opening_layer(cx);
         let shortcuts = self.shortcuts_layer(window, cx);
+        let palette = self.palette_layer(window, cx);
         let content = div()
             .size_full()
             .relative()
@@ -553,6 +558,7 @@ impl Render for Root {
             .text_color(rgb(theme.text))
             .child(window_frame(window, cx, title, content, theme))
             .children(shortcuts)
+            .children(palette)
             .children(self.switcher.clone())
             .into_any_element()
     }

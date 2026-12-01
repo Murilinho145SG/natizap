@@ -144,7 +144,9 @@ the `StickerShelf`. The `Updater` stands alone: the binary only shows it in
 the title bar. Each feature with keyboard shortcuts hands them over as
 `natizap-ui`'s `Hotkey`s (its `hotkeys()`); the binary binds them all at
 once (`bind_hotkeys`) and lists them in the shortcuts sheet (Ctrl+/), so
-a shortcut is declared in one place. The chats' `SwitchChat` (Ctrl+K)
+a shortcut is declared in one place. The same table feeds `natizap-ui`'s
+`CommandPalette` (Ctrl+Shift+P), whose `CommandChosen` the binary
+dispatches where the keyboard was. The chats' `SwitchChat` (Ctrl+K)
 and `NewChat` (Ctrl+N) make the binary show their `ChatSwitcher`, whose
 `ChatSelected` opens that chat as the list's does and whose
 `PersonChosen`, a contact or a number with no chat yet, starts one.

@@ -1,6 +1,8 @@
 //! The window's answers to the app's own shortcuts, and the sheet listing
 //! every shortcut.
 
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{Action, AnyElement, App, Context, Div, Focusable as _, KeyDownEvent, Window};
 use natizap_chats::{
@@ -8,10 +10,10 @@ use natizap_chats::{
     PickerDismissed, PreviousChat, SwitchChat,
 };
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{dialog, shortcuts_sheet};
+use natizap_ui::{CommandChosen, CommandPalette, PaletteDismissed, dialog, shortcuts_sheet};
 
 use super::{Place, Root};
-use crate::keys::{GoBack, GoForward, OpenSettings, ShowShortcuts};
+use crate::keys::{GoBack, GoForward, OpenSettings, ShowPalette, ShowShortcuts};
 
 impl Root {
     /// Makes `root`, the window's outermost element, answer the app's
@@ -22,6 +24,9 @@ impl Root {
                 root.shortcuts_shown = !root.shortcuts_shown;
                 cx.notify();
             }))
+            .on_action(
+                cx.listener(|root, _: &ShowPalette, window, cx| root.open_palette(window, cx)),
+            )
             .on_action(cx.listener(|root, _: &GoBack, _, cx| root.go_back(cx)))
             .on_action(cx.listener(|root, _: &GoForward, _, cx| root.go_forward(cx)))
             .on_action(
@@ -83,7 +88,7 @@ impl Root {
                 root.place = Place::Chats;
                 root.history.visit(row.id.clone());
                 root.open_chat(row, cx);
-                window.focus(&root.conversation.focus_handle(cx), cx);
+                root.restore_focus(window, cx);
                 cx.notify();
             },
         )
@@ -96,7 +101,7 @@ impl Root {
                 root.close_own_profile(cx);
                 root.place = Place::Chats;
                 root.chat_with(&person.address, person.title.clone(), cx);
-                window.focus(&root.conversation.focus_handle(cx), cx);
+                root.restore_focus(window, cx);
                 cx.notify();
             },
         )
@@ -106,13 +111,79 @@ impl Root {
             window,
             |root, _, _: &PickerDismissed, window, cx| {
                 root.switcher = None;
-                window.focus(&root.conversation.focus_handle(cx), cx);
+                root.restore_focus(window, cx);
                 cx.notify();
             },
         )
         .detach();
         self.switcher = Some(switcher);
         cx.notify();
+    }
+
+    /// Gives the keyboard back after a dialog took it: to the conversation
+    /// when a chat is open, else to the window itself, so that shortcuts
+    /// and actions still have somewhere to land.
+    fn restore_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.messages.read(cx).open_chat().is_some() {
+            window.focus(&self.conversation.focus_handle(cx), cx);
+        } else {
+            window.focus(&self.focus, cx);
+        }
+    }
+
+    /// Opens the command palette, or closes it when it is open.
+    fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.palette.take().is_some() {
+            self.restore_focus(window, cx);
+            cx.notify();
+            return;
+        }
+        let groups = Rc::clone(&self.hotkeys);
+        let palette = cx.new(|cx| CommandPalette::new(groups, window, cx));
+        // The action runs where the keyboard was before the palette took
+        // it, so actions of the conversation reach it.
+        cx.subscribe_in(
+            &palette,
+            window,
+            |root, _, CommandChosen(action), window, cx| {
+                root.palette = None;
+                root.restore_focus(window, cx);
+                window.dispatch_action(action.boxed_clone(), cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        cx.subscribe_in(
+            &palette,
+            window,
+            |root, _, _: &PaletteDismissed, window, cx| {
+                root.palette = None;
+                root.restore_focus(window, cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        self.palette = Some(palette);
+        cx.notify();
+    }
+
+    /// The command palette over the window, while open.
+    pub(super) fn palette_layer(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let palette = self.palette.clone()?;
+        let theme = *cx.theme();
+        let root = cx.weak_entity();
+        let close = move |window: &mut Window, cx: &mut App| {
+            let _ = root.update(cx, |root, cx| {
+                root.palette = None;
+                root.restore_focus(window, cx);
+                cx.notify();
+            });
+        };
+        Some(dialog(window, palette, close, theme).into_any_element())
     }
 
     /// The shortcuts sheet over the window, while it is asked for.
