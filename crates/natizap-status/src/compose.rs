@@ -4,13 +4,13 @@ use std::path::PathBuf;
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Div, Entity, EventEmitter, Focusable as _, FontWeight, PathPromptOptions,
+    App, Context, Div, Entity, EventEmitter, Focusable as _, FontWeight, PathPromptOptions,
     SharedString, Window, div, px, rgb, rgba,
 };
 use natizap_ui::theme::{ActiveTheme as _, STATUS_BACKGROUNDS, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, TextInput, dialog, separator};
+use natizap_ui::{Button, ButtonVariant, Icon, TextInput, Tr as _, dialog, separator};
 
-use crate::book::StatusBook;
+use crate::book::{PostError, StatusBook};
 
 /// The user closed the composer, after posting or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +46,7 @@ impl EventEmitter<ComposerClosed> for StatusComposer {}
 impl StatusComposer {
     /// Posts through `book`, starting on a text status.
     pub fn new(book: Entity<StatusBook>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let words = cx.new(|cx| TextInput::new("Type a status", cx).wrapping());
+        let words = cx.new(|cx| TextInput::new(cx.tr("Type a status"), cx).wrapping());
         window.focus(&words.focus_handle(cx), cx);
         cx.observe(&words, |_, _, cx| cx.notify()).detach();
         Self {
@@ -63,7 +63,7 @@ impl StatusComposer {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(cx.tr("Choose").into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(mut paths))) = picking.await else {
@@ -86,7 +86,7 @@ impl StatusComposer {
         let posting = match self.draft.clone() {
             Draft::Text { background } => {
                 if words.is_empty() {
-                    self.error = Some("Write something to post".into());
+                    self.error = Some(cx.tr("Write something to post").into());
                     cx.notify();
                     return;
                 }
@@ -110,7 +110,7 @@ impl StatusComposer {
                     Ok(()) => cx.emit(ComposerClosed),
                     Err(error) => {
                         tracing::warn!(%error, "could not post a status");
-                        composer.error = Some(error.to_string().into());
+                        composer.error = Some(reason(&error, cx));
                     }
                 }
                 cx.notify();
@@ -213,7 +213,7 @@ impl Render for StatusComposer {
                         div()
                             .flex_1()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Post a status"),
+                            .child(cx.tr("Post a status")),
                     )
                     .child(
                         Button::new("close-composer")
@@ -229,7 +229,7 @@ impl Render for StatusComposer {
                     .gap_2()
                     .child(
                         Button::new("compose-text")
-                            .label("Text")
+                            .label(cx.tr("Text"))
                             .variant(ButtonVariant::Secondary)
                             .selected(matches!(self.draft, Draft::Text { .. }))
                             .on_click(cx.listener(|composer, _, _, cx| {
@@ -240,7 +240,7 @@ impl Render for StatusComposer {
                     .child(
                         Button::new("compose-file")
                             .icon(Icon::Camera)
-                            .label("Photo or video")
+                            .label(cx.tr("Photo or video"))
                             .variant(ButtonVariant::Secondary)
                             .selected(matches!(self.draft, Draft::File(_)))
                             .on_click(cx.listener(|_, _, _, cx| Self::pick_file(cx))),
@@ -258,7 +258,7 @@ impl Render for StatusComposer {
             .child(
                 div().flex().justify_end().child(
                     Button::new("post")
-                        .label(if self.posting { "Posting…" } else { "Post" })
+                        .label(cx.tr(if self.posting { "Posting…" } else { "Post" }))
                         .on_click(cx.listener(|composer, _, _, cx| {
                             if !composer.posting {
                                 composer.post(cx);
@@ -275,5 +275,16 @@ impl Render for StatusComposer {
             },
             theme,
         )
+    }
+}
+
+/// Why a status could not be posted, as the user reads it.
+fn reason(error: &PostError, cx: &App) -> SharedString {
+    match error {
+        PostError::NotPhotoOrVideo => cx
+            .tr("Only photos and MP4 videos can be posted as a status.")
+            .into(),
+        PostError::NoAudience => cx.tr("Your contacts are not known yet.").into(),
+        PostError::File(_) | PostError::Refused(_) => error.to_string().into(),
     }
 }

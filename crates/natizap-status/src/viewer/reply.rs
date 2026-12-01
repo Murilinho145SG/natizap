@@ -6,7 +6,7 @@ use gpui::{Context, MouseButton, SharedString, Window, div, px, rgb, rgba};
 use natizap_playback::Recorder;
 use natizap_protocol::Reply;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, Icon};
+use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, fill};
 
 use super::{QUICK, ReplyBody, StatusReply, StatusViewer};
 use crate::post::Post;
@@ -87,7 +87,10 @@ impl StatusViewer {
             })
             .child(
                 Button::new("status-viewers")
-                    .label(format!("Seen by {count}"))
+                    .label(fill(
+                        cx.tr("Seen by {count}"),
+                        &[("count", &count.to_string())],
+                    ))
                     .variant(ButtonVariant::Ghost)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.viewers_open = !this.viewers_open;
@@ -146,7 +149,7 @@ impl StatusViewer {
                             .child(if recording {
                                 div()
                                     .text_color(rgb(theme.muted))
-                                    .child("Recording… press the microphone to send")
+                                    .child(cx.tr("Recording… press the microphone to send"))
                                     .into_any_element()
                             } else {
                                 self.reply.clone().into_any_element()
@@ -161,11 +164,11 @@ impl StatusViewer {
                                 ButtonVariant::Ghost
                             })
                             .round()
-                            .tooltip(if recording {
+                            .tooltip(cx.tr(if recording {
                                 "Send voice reply"
                             } else {
                                 "Record a voice reply"
-                            })
+                            }))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_recording(window, cx);
                             })),

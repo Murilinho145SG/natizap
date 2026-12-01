@@ -3,11 +3,13 @@
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb};
+use gpui::{
+    App, Context, Div, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb,
+};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::ChatId;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, avatar, status_ring};
+use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, avatar, fill, status_ring};
 
 use crate::book::StatusBook;
 use crate::post::Poster;
@@ -68,9 +70,15 @@ impl StatusPane {
         let chat = poster.poster.clone();
         let count = poster.posts.len();
         let detail = if count > 1 {
-            format!("{} · {count} updates", when(poster.latest()))
+            fill(
+                cx.tr("{when} · {count} updates"),
+                &[
+                    ("when", &when(poster.latest(), cx)),
+                    ("count", &count.to_string()),
+                ],
+            )
         } else {
-            when(poster.latest())
+            when(poster.latest(), cx)
         };
         div()
             .id(SharedString::from(format!(
@@ -120,8 +128,8 @@ impl StatusPane {
             .pictures
             .update(cx, |pictures, cx| pictures.picture(&me, cx));
         let detail = mine.as_ref().map_or_else(
-            || "Tap to add a status update".to_owned(),
-            |mine| when(mine.latest()),
+            || cx.tr("Tap to add a status update").to_owned(),
+            |mine| when(mine.latest(), cx),
         );
         let posted = mine.is_some();
         Some(
@@ -158,7 +166,11 @@ impl StatusPane {
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(div().font_weight(FontWeight::MEDIUM).child("My status"))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(cx.tr("My status")),
+                        )
                         .child(
                             div()
                                 .text_size(px(12.5))
@@ -207,14 +219,14 @@ impl Render for StatusPane {
                             .font_family(DISPLAY_FONT)
                             .text_size(px(24.0))
                             .font_weight(FontWeight::BOLD)
-                            .child("Status"),
+                            .child(cx.tr("Status")),
                     )
                     .child(
                         Button::new("post-status")
                             .icon(Icon::Plus)
                             .variant(ButtonVariant::Ghost)
                             .round()
-                            .tooltip("Add status")
+                            .tooltip(cx.tr("Add status"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PostRequested))),
                     ),
             )
@@ -227,11 +239,11 @@ impl Render for StatusPane {
                     .pb_3()
                     .children(self.mine(cx))
                     .when(!recent.is_empty(), |list| {
-                        list.child(heading("Recent updates", theme))
+                        list.child(heading(cx.tr("Recent updates"), theme))
                             .children(recent)
                     })
                     .when(!viewed.is_empty(), |list| {
-                        list.child(heading("Viewed updates", theme))
+                        list.child(heading(cx.tr("Viewed updates"), theme))
                             .children(viewed)
                     })
                     .when(empty, |list| {
@@ -241,7 +253,9 @@ impl Render for StatusPane {
                                 .pt_6()
                                 .text_size(px(13.5))
                                 .text_color(rgb(theme.muted))
-                                .child("No status updates from your contacts in the last day."),
+                                .child(
+                                    cx.tr("No status updates from your contacts in the last day."),
+                                ),
                         )
                     }),
             )
@@ -260,14 +274,20 @@ fn heading(label: &'static str, theme: Theme) -> Div {
 }
 
 /// When a post went up: the time today, else "Yesterday" and the time.
-pub(crate) fn when(sent_at: i64) -> String {
+pub(crate) fn when(sent_at: i64, cx: &App) -> String {
     let Some(sent) = Local.timestamp_opt(sent_at, 0).single() else {
         return String::new();
     };
     let today = Local::now().date_naive();
     if sent.date_naive() == today {
-        format!("Today, {}", sent.format("%H:%M"))
+        fill(
+            cx.tr("Today, {time}"),
+            &[("time", &sent.format("%H:%M").to_string())],
+        )
     } else {
-        format!("Yesterday, {}", sent.format("%H:%M"))
+        fill(
+            cx.tr("Yesterday, {time}"),
+            &[("time", &sent.format("%H:%M").to_string())],
+        )
     }
 }

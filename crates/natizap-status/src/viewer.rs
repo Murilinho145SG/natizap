@@ -15,7 +15,7 @@ use natizap_playback::{Heard, Recorder};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply, StatusLink};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, avatar};
+use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, Tr as _, avatar};
 
 use crate::book::StatusBook;
 use crate::pane::when;
@@ -137,7 +137,7 @@ impl StatusViewer {
                 (false, others[from..].to_vec())
             }
         };
-        let reply = cx.new(|cx| TextInput::new("Reply…", cx));
+        let reply = cx.new(|cx| TextInput::new(cx.tr("Reply…"), cx));
         cx.subscribe_in(&reply, window, |viewer, _, Submitted(text), window, cx| {
             let text = text.trim().to_owned();
             if !text.is_empty() {
@@ -363,7 +363,7 @@ impl Render for StatusViewer {
         }
         let viewport = window.viewport_size();
         let title = if self.mine {
-            "My status".into()
+            cx.tr("My status").into()
         } else {
             self.book.read(cx).title(&poster.poster)
         };
@@ -462,7 +462,7 @@ impl StatusViewer {
                                     .gap_2()
                                     .text_size(px(12.5))
                                     .text_color(rgb(theme.muted))
-                                    .child(when(post.sent_at))
+                                    .child(when(post.sent_at, cx))
                                     .children(post.link.clone().map(link_button)),
                             ),
                     )
@@ -471,7 +471,7 @@ impl StatusViewer {
                             .icon(Icon::Close)
                             .variant(ButtonVariant::Ghost)
                             .round()
-                            .tooltip("Close (Esc)")
+                            .tooltip(cx.tr("Close (Esc)"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(StatusClosed))),
                     ),
             )
