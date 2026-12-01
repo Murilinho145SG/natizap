@@ -182,6 +182,8 @@ fn render_bubble(
         });
     let actions = if reacting {
         quick_reactions(bubble, view, theme).into_any_element()
+    } else if focus.choosing {
+        div().into_any_element()
     } else {
         hover_actions(bubble, view).into_any_element()
     };
@@ -311,7 +313,11 @@ fn body(
                     }
                     None => (None, Vec::new()),
                 };
-                selectable(body.children(shown), hits, view)
+                if focus.choosing {
+                    body.children(shown)
+                } else {
+                    selectable(body.children(shown), hits, view)
+                }
             }),
     }
 }

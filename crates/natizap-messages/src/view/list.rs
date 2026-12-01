@@ -58,6 +58,7 @@ impl ConversationView {
                 .map_or_else(HashMap::new, |selection| selection.spans(items)),
             hovered_link: self.hovered_link.clone(),
             found: self.found(cx),
+            choosing: self.marking.is_some(),
         }
     }
 

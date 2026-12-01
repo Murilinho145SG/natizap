@@ -43,6 +43,9 @@ pub(crate) struct TextFocus {
     pub(crate) selected: HashMap<SharedString, Range<usize>>,
     pub(crate) hovered_link: Option<HoveredLink>,
     pub(crate) found: Option<Found>,
+    /// Messages are being chosen: a click marks one, so neither text
+    /// selection nor the buttons shown under the pointer apply.
+    pub(crate) choosing: bool,
 }
 
 /// A search in the open conversation, lit in every message holding it.

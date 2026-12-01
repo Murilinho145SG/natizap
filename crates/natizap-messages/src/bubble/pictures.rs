@@ -182,7 +182,12 @@ fn framed(
                 // beside it.
                 .child(div().max_w_full().min_w_0().child(shown))
                 .child(meta.ml_auto().pb(px(1.0)));
-            (picture, Some(selectable(caption, hits, view)))
+            let caption = if focus.choosing {
+                caption
+            } else {
+                selectable(caption, hits, view)
+            };
+            (picture, Some(caption))
         }
         None => (
             picture.child(
