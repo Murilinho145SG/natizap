@@ -8,6 +8,7 @@
 //! update itself and exits, for the service running natizap to start the
 //! new version.
 
+mod i18n;
 mod install;
 mod release;
 
@@ -17,11 +18,13 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{Context, SharedString, Task, Window, div, px, rgb};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Tr as _, fill};
 use semver::Version;
 
 use crate::install::{Install, Staged};
 use crate::release::Release;
+
+pub use i18n::PT_BR;
 
 /// How long after natizap starts it first looks: opening comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(30);
@@ -268,13 +271,22 @@ impl Render for Updater {
         let (note, action): (SharedString, Option<&'static str>) = match &self.stage {
             Stage::Current => return div().into_any_element(),
             Stage::Ready { version, .. } => (
-                format!("natizap {version} is ready").into(),
+                fill(
+                    cx.tr("natizap {version} is ready"),
+                    &[("version", &version.to_string())],
+                )
+                .into(),
                 Some("Restart"),
             ),
-            Stage::Installing => ("Installing the update…".into(), None),
-            Stage::Offered { version, .. } => {
-                (format!("natizap {version} is out").into(), Some("Download"))
-            }
+            Stage::Installing => (cx.tr("Installing the update…").into(), None),
+            Stage::Offered { version, .. } => (
+                fill(
+                    cx.tr("natizap {version} is out"),
+                    &[("version", &version.to_string())],
+                )
+                .into(),
+                Some("Download"),
+            ),
         };
         div()
             .flex()
@@ -288,7 +300,7 @@ impl Render for Updater {
             )
             .children(action.map(|label| {
                 Button::new("update")
-                    .label(label)
+                    .label(cx.tr(label))
                     .size(ButtonSize::Small)
                     .variant(ButtonVariant::Primary)
                     .on_click(cx.listener(|this, _, _, cx| this.apply(cx)))
