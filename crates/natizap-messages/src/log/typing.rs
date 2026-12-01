@@ -5,7 +5,7 @@ use gpui::{App, AppContext as _, Context, SharedString};
 use natizap_protocol::ChatId;
 
 use super::MessageLog;
-use super::prefs::Backdrop;
+use super::prefs::{Backdrop, SpeechLanguage};
 use natizap_protocol::Activity;
 
 /// How the conversation shows who is typing.
@@ -112,6 +112,18 @@ impl MessageLog {
     /// Holds messages back a moment from now on, or not, and keeps it.
     pub fn set_undo_send(&mut self, undo: bool, cx: &mut Context<Self>) {
         self.prefs.undo_send = undo;
+        self.keep_prefs(cx);
+    }
+
+    /// The language voice notes are transcribed in.
+    #[must_use]
+    pub(crate) fn speech_language(&self) -> SpeechLanguage {
+        self.prefs.speech
+    }
+
+    /// Transcribes voice notes in `language` from now on, and keeps it.
+    pub(crate) fn set_speech_language(&mut self, language: SpeechLanguage, cx: &mut Context<Self>) {
+        self.prefs.speech = language;
         self.keep_prefs(cx);
     }
 

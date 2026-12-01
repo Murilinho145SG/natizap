@@ -3,6 +3,7 @@
 
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::prelude::*;
@@ -53,6 +54,19 @@ impl ConversationView {
 
     /// The messages of the open chat `chat`, which rise in as a whole when
     /// the chat opens.
+    /// What the bubbles draw beyond the messages themselves.
+    fn attachments(&mut self, theme: Theme, cx: &mut Context<Self>) -> Attachments {
+        let faces = self.voter_faces(cx);
+        let log = self.log.read(cx);
+        Attachments {
+            voice: self.voices.ui(),
+            downloads: log.downloads(),
+            faces,
+            theme,
+            transcripts: Arc::clone(log.transcripts()),
+        }
+    }
+
     /// What the messages' texts show lit.
     fn text_focus(&self, items: &[Item], cx: &Context<Self>) -> TextFocus {
         TextFocus {
@@ -73,7 +87,7 @@ impl ConversationView {
         cx: &mut Context<Self>,
     ) -> AnimationElement<Div> {
         let theme = *cx.theme();
-        let faces = self.voter_faces(cx);
+        let shown = self.attachments(theme, cx);
         let log = self.log.read(cx);
         let items = log.items().clone();
         let pictures = self.pictures.clone();
@@ -86,12 +100,6 @@ impl ConversationView {
         let reacting = self.reacting.clone();
         let marking = self.marking.clone();
         let unread = self.unread.clone();
-        let shown = Attachments {
-            voice: self.voices.ui(),
-            downloads: log.downloads(),
-            faces,
-            theme,
-        };
         // Downloads move on between draws; their bars follow.
         if !shown.downloads.is_empty() {
             window.request_animation_frame();

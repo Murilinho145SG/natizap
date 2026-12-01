@@ -30,6 +30,9 @@ pub enum MediaFileError {
     /// The file has no picture to take a still from.
     #[error("the file has no video")]
     NoVideo,
+    /// The file has no sound to listen to.
+    #[error("the file has no sound")]
+    NoAudio,
     /// The still could not be encoded.
     #[error("could not encode the still: {0}")]
     Encode(#[from] image::ImageError),

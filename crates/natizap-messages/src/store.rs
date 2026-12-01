@@ -158,6 +158,8 @@ const MIGRATIONS: &[&str] = &[
             VALUES (new.rowid, new.text, new.media_name);
      END;
      INSERT INTO messages_fts (messages_fts) VALUES ('rebuild');",
+    // What voice notes say, as the speech model heard them.
+    "CREATE TABLE transcripts (message_id TEXT PRIMARY KEY, text TEXT NOT NULL);",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -626,6 +628,7 @@ pub(crate) use votes::Vote;
 mod backlog;
 mod drafts;
 mod quick;
+mod transcripts;
 pub(crate) use quick::QuickReply;
 mod receipts;
 mod scheduled;

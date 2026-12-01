@@ -279,6 +279,7 @@ fn keep_aside(store: &MessageStore, aside: &Aside) {
         Aside::Schedule(scheduled) => store.schedule(scheduled),
         Aside::Unschedule(id) => store.unschedule(id),
         Aside::QuickReply(word, text) => store.keep_quick_reply(word, text.as_deref()),
+        Aside::Transcript(id, text) => store.keep_transcript(id, text),
     };
     log_error(kept, "could not keep a draft or a scheduled message");
 }

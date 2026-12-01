@@ -12,6 +12,7 @@ license = "AGPL-3.0-or-later"
 repository = "https://github.com/Murilinho145SG/natizap"
 
 [workspace.dependencies]
+whisper-rs = { version = "0.16", features = ["tracing_backend"] }
 # GPUI is not released on a stable cadence; pin Zed to a known-good commit.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "482e76524bd33d8cbdfc352f1fef3eefbf2fad92" }
 # Without a display backend feature GPUI silently runs headless on Linux.
@@ -115,6 +116,7 @@ natizap-mcp = { path = "crates/natizap-mcp" }
 natizap-tray = { path = "crates/natizap-tray" }
 natizap-player = { path = "crates/natizap-player" }
 natizap-protocol = { path = "crates/natizap-protocol" }
+natizap-speech = { path = "crates/natizap-speech" }
 natizap-ui = { path = "crates/natizap-ui" }
 natizap-session = { path = "crates/natizap-session" }
 natizap-status = { path = "crates/natizap-status" }

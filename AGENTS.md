@@ -68,7 +68,8 @@ file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list, `messages.db` for messages, `notifications.conf` for notification
 settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
-the call history, `mcp.conf` for what AI agents may do, `media/` for downloaded
+the call history, `mcp.conf` for what AI agents may do, `models/` for the speech model voice notes are transcribed with (downloaded
+once, when the user agrees), `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
 drawn in the theme in use and `updates/` for downloaded update packages).
@@ -229,6 +230,7 @@ organizing rule of the codebase.
 | `natizap-playback` | shared | Media engine: static FFmpeg decoding, cpal sound, clock. |
 | `natizap-player`   | feature | The video player the media carousel plays videos on.     |
 | `natizap-profiles` | shared  | Profile pictures: fetched on sight, cached on disk.        |
+| `natizap-speech`   | shared  | Speech to text on this computer: whisper.cpp and its model. |
 | `natizap-ui`       | shared  | Theme, fonts, icons, window frame and the component library. |
 | `natizap-themes`   | feature | Native and user-made themes, the one in use, and their editor. |
 | `natizap-tray`     | feature | The tray icon that reopens or quits natizap.             |

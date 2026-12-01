@@ -7,7 +7,7 @@ use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, rgb}
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput};
 
-use crate::log::{Backdrop, MessageLog, TypingLook};
+use crate::log::{Backdrop, MessageLog, SpeechLanguage, TypingLook};
 
 /// Shows and changes how `log`'s conversation shows who is typing.
 pub struct ChatSettings {
@@ -31,6 +31,24 @@ impl ChatSettings {
         let word = cx.new(|cx| TextInput::new("word", cx));
         let text = cx.new(|cx| TextInput::new("What it sends", cx));
         Self { log, word, text }
+    }
+
+    /// Buttons choosing the language voice notes are transcribed in.
+    fn speech_languages(&self, cx: &mut Context<Self>) -> Div {
+        let chosen = self.log.read(cx).speech_language();
+        div()
+            .flex()
+            .gap_1()
+            .children(SpeechLanguage::ALL.into_iter().map(|language| {
+                let log = self.log.clone();
+                Button::new(SharedString::from(format!("speech-{}", language.label())))
+                    .label(language.label())
+                    .variant(ButtonVariant::Ghost)
+                    .selected(language == chosen)
+                    .on_click(move |_, _, cx| {
+                        log.update(cx, |log, cx| log.set_speech_language(language, cx));
+                    })
+            }))
     }
 
     /// Saves the quick reply typed in, and empties the fields.
@@ -154,6 +172,13 @@ impl Render for ChatSettings {
                 Switch::new("undo-send", undo).on_toggle(move |on, _, cx| {
                     holding.update(cx, |log, cx| log.set_undo_send(on, cx));
                 }),
+                theme,
+            ))
+            .child(heading("Voice notes", theme))
+            .child(setting(
+                "Language",
+                "Auto can miss on short notes",
+                self.speech_languages(cx),
                 theme,
             ))
             .child(heading("Quick replies", theme))

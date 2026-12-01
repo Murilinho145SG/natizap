@@ -27,6 +27,45 @@ impl Backdrop {
     }
 }
 
+/// The language voice notes are transcribed in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum SpeechLanguage {
+    /// Told from each note, which goes wrong on short ones.
+    #[default]
+    Auto,
+    Portuguese,
+    English,
+    Spanish,
+}
+
+impl SpeechLanguage {
+    pub(crate) const ALL: [Self; 4] = [Self::Auto, Self::Portuguese, Self::English, Self::Spanish];
+
+    fn key(self) -> &'static str {
+        self.code().unwrap_or("auto")
+    }
+
+    /// The ISO 639-1 code the speech model takes, `None` to tell it.
+    pub(crate) fn code(self) -> Option<&'static str> {
+        match self {
+            Self::Auto => None,
+            Self::Portuguese => Some("pt"),
+            Self::English => Some("en"),
+            Self::Spanish => Some("es"),
+        }
+    }
+
+    /// How the settings name it, each in its own language.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto",
+            Self::Portuguese => "Português",
+            Self::English => "English",
+            Self::Spanish => "Español",
+        }
+    }
+}
+
 /// Every chat setting, read and written together.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct ChatPrefs {
@@ -34,6 +73,8 @@ pub(super) struct ChatPrefs {
     pub(super) backdrop: Backdrop,
     /// Messages wait a moment before going, so they can be taken back.
     pub(super) undo_send: bool,
+    /// The language voice notes are transcribed in.
+    pub(super) speech: SpeechLanguage,
 }
 
 impl ChatPrefs {
@@ -57,16 +98,24 @@ impl ChatPrefs {
                 .and_then(|value| Backdrop::ALL.into_iter().find(|look| look.key() == value))
                 .unwrap_or_default(),
             undo_send: value("undo").is_some_and(|value| value == "on"),
+            speech: value("speech")
+                .and_then(|value| {
+                    SpeechLanguage::ALL
+                        .into_iter()
+                        .find(|language| language.key() == value)
+                })
+                .unwrap_or_default(),
         }
     }
 
     /// The file's text.
     pub(super) fn format(self) -> String {
         format!(
-            "typing={}\nbackdrop={}\nundo={}\n",
+            "typing={}\nbackdrop={}\nundo={}\nspeech={}\n",
             self.typing.key(),
             self.backdrop.key(),
-            if self.undo_send { "on" } else { "off" }
+            if self.undo_send { "on" } else { "off" },
+            self.speech.key()
         )
     }
 }
@@ -81,6 +130,7 @@ mod tests {
             typing: TypingLook::FacesOnly,
             backdrop: Backdrop::Dots,
             undo_send: true,
+            speech: SpeechLanguage::Portuguese,
         };
         assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
         // Files written before the backdrop existed.
@@ -90,6 +140,7 @@ mod tests {
                 typing: TypingLook::FacesOnly,
                 backdrop: Backdrop::Plain,
                 undo_send: false,
+                speech: SpeechLanguage::Auto,
             }
         );
     }

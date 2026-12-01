@@ -11,18 +11,21 @@ use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, avatar};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::authors::Author;
 use crate::call_bubble::call_body;
 use crate::extra_view::{render_buttons, render_extra};
 use crate::items::{Body, Bubble, Item, MediaView, QuotePreview};
+use crate::log::Transcript;
 use crate::media_view::render_media;
 use crate::message::Delivery;
 use crate::poll_view::Faces;
 use crate::quote::{name_and_phone, quoted};
 use crate::rich_text::{TextFocus, rich_text};
 use crate::selection::selectable;
+use crate::view::transcript_line;
 use crate::view::{ConversationView, ProfileRequested};
 use crate::voice::VoiceUi;
 
@@ -41,6 +44,8 @@ pub(crate) struct Attachments {
     pub(crate) faces: Faces,
     /// The theme drawn in.
     pub(crate) theme: Theme,
+    /// What voice notes say, by message id.
+    pub(crate) transcripts: Arc<HashMap<String, Transcript>>,
 }
 
 impl Attachments {
@@ -340,14 +345,28 @@ fn shape(
     });
     if let Some(media) = voice_note {
         let downloading = shown.progress(media);
-        return padded(bubble, view, theme).child(render_voice(
-            media,
-            &shown.voice,
-            downloading,
-            meta,
-            view,
-            theme,
-        ));
+        // Only voice notes are said to be transcribed; audio files are
+        // often music.
+        let transcript = (media.fetch.kind == ContentKind::VoiceMessage)
+            .then(|| {
+                transcript_line(
+                    media,
+                    shown.transcripts.get(&media.fetch.message_id),
+                    view,
+                    theme,
+                )
+            })
+            .flatten();
+        return padded(bubble, view, theme)
+            .child(render_voice(
+                media,
+                &shown.voice,
+                downloading,
+                meta,
+                view,
+                theme,
+            ))
+            .children(transcript);
     }
     if let Some(sticker) = bubble
         .media

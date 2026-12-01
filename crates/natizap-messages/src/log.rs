@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::Local;
@@ -9,6 +9,7 @@ use natizap_protocol::whatsapp_rust::types::events::EventKind;
 use natizap_protocol::{
     Anchor, ChatId, ContentKind, Forward, GroupInfo, PersonName, Protocol, Received, Typing, Unread,
 };
+use natizap_speech::SpeechModel;
 
 use crate::items::{Item, Members};
 use crate::library::Library;
@@ -31,6 +32,8 @@ use held::Held;
 mod prefs;
 mod quick;
 mod records;
+mod transcribe;
+pub(crate) use transcribe::Transcript;
 mod scheduled;
 use scheduled::Schedule;
 mod sending;
@@ -41,8 +44,8 @@ mod worker;
 pub use backlog::StoredStatus;
 use downloads::{Background, Failed, Then};
 pub(crate) use members::Mentionable;
-pub(crate) use prefs::Backdrop;
 use prefs::ChatPrefs;
+pub(crate) use prefs::{Backdrop, SpeechLanguage};
 pub use records::MessageRecord;
 pub(crate) use typing::Typer;
 pub use typing::TypingLook;
@@ -110,6 +113,8 @@ enum Aside {
     Unschedule(String),
     /// A quick reply saved under a word; `None` forgets the word.
     QuickReply(String, Option<String>),
+    /// What a voice note says, by its message id.
+    Transcript(String, String),
 }
 
 impl From<MessageChange> for Input {
@@ -184,7 +189,11 @@ pub struct MessageLog {
     quick_replies: Vec<QuickReply>,
     /// A message waiting a moment before it goes, to be taken back.
     held: Option<Held>,
-    _tasks: [Task<()>; 7],
+    /// The speech model voice notes are transcribed with.
+    speech: SpeechModel,
+    /// What voice notes say, by message id.
+    transcripts: Arc<HashMap<String, Transcript>>,
+    _tasks: [Task<()>; 8],
 }
 
 impl EventEmitter<MessageSent> for MessageLog {}
@@ -224,12 +233,14 @@ pub(crate) struct SoundReady {
 
 impl MessageLog {
     /// Follows `protocol`'s message events, storing messages at `store_path`
-    /// and downloaded attachments in `media_dir`.
+    /// and downloaded attachments in `media_dir`; the speech model voice
+    /// notes are transcribed with goes in `speech_dir`.
     pub fn new(
         protocol: Entity<Protocol>,
         store_path: PathBuf,
         media_dir: PathBuf,
         settings_path: PathBuf,
+        speech_dir: &Path,
         cx: &mut Context<Self>,
     ) -> Self {
         let (inputs_tx, inputs) = async_channel::unbounded();
@@ -299,6 +310,7 @@ impl MessageLog {
 
         let scheduler = Self::run_schedule(store_path.clone(), cx);
         let quick = Self::load_quick_replies(store_path.clone(), cx);
+        let transcribed = Self::load_transcripts(store_path.clone(), cx);
         Self {
             protocol,
             inputs: inputs_tx,
@@ -322,7 +334,18 @@ impl MessageLog {
             schedule: Schedule::default(),
             quick_replies: Vec::new(),
             held: None,
-            _tasks: [forward, sync, apply, seen, retry, scheduler, quick],
+            speech: SpeechModel::in_dir(speech_dir),
+            transcripts: Arc::default(),
+            _tasks: [
+                forward,
+                sync,
+                apply,
+                seen,
+                retry,
+                scheduler,
+                quick,
+                transcribed,
+            ],
         }
     }
 

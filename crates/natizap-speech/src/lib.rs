@@ -1,0 +1,132 @@
+//! Speech to text on this computer: whisper.cpp, with a model downloaded
+//! once, on the user's say, so voice notes are transcribed without their
+//! sound leaving the machine.
+//!
+//! Everything here blocks: call it off the UI thread.
+
+use std::fs::File;
+use std::io::{BufWriter, Read as _, Write as _};
+use std::path::{Path, PathBuf};
+use std::sync::Once;
+
+use sha2::{Digest as _, Sha256};
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+
+/// Where the model comes from: whisper.cpp's multilingual base model,
+/// small enough to download and quick on a CPU, good with Portuguese.
+const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
+/// The model's SHA-256, so a broken or altered download is refused.
+const MODEL_SHA256: &str = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe";
+const MODEL_FILE: &str = "ggml-base.bin";
+/// How big the download is, in megabytes, to tell the user before.
+pub const MODEL_MEGABYTES: u32 = 148;
+/// The sample rate whisper listens at.
+pub const SAMPLE_RATE: u32 = 16_000;
+
+/// Why speech could not be turned into text.
+#[derive(Debug, thiserror::Error)]
+pub enum SpeechError {
+    #[error("could not download the speech model: {0}")]
+    Download(#[from] ureq::Error),
+    #[error("the speech model downloaded does not match the one expected")]
+    Checksum,
+    #[error("could not keep the speech model: {0}")]
+    Disk(#[from] std::io::Error),
+    #[error("the speech model failed: {0}")]
+    Whisper(#[from] whisper_rs::WhisperError),
+    #[error("the speech model's path is not valid text")]
+    Path,
+}
+
+/// The speech model, kept in a folder of the user's data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpeechModel {
+    path: PathBuf,
+}
+
+impl SpeechModel {
+    /// The model kept in `dir`, downloaded or not.
+    #[must_use]
+    pub fn in_dir(dir: &Path) -> Self {
+        Self {
+            path: dir.join(MODEL_FILE),
+        }
+    }
+
+    /// Whether the model is on disk, ready to use.
+    #[must_use]
+    pub fn is_ready(&self) -> bool {
+        self.path.is_file()
+    }
+
+    /// Downloads the model, checking it, unless it is there already.
+    ///
+    /// # Errors
+    ///
+    /// Fails on the network, on the disk, or when the download does not
+    /// match the model expected; nothing is kept then.
+    pub fn download(&self) -> Result<(), SpeechError> {
+        if self.is_ready() {
+            return Ok(());
+        }
+        if let Some(dir) = self.path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let partial = self.path.with_extension("part");
+        let mut response = ureq::get(MODEL_URL).call()?;
+        let mut reader = response.body_mut().as_reader();
+        let mut file = BufWriter::new(File::create(&partial)?);
+        let mut hasher = Sha256::new();
+        let mut buffer = vec![0; 64 * 1024];
+        loop {
+            let read = reader.read(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+            file.write_all(&buffer[..read])?;
+        }
+        file.flush()?;
+        drop(file);
+        if format!("{:x}", hasher.finalize()) != MODEL_SHA256 {
+            std::fs::remove_file(&partial)?;
+            return Err(SpeechError::Checksum);
+        }
+        // Renamed only once whole, so a half download is never taken for
+        // the model.
+        std::fs::rename(&partial, &self.path)?;
+        Ok(())
+    }
+
+    /// What is said in `samples`, mono at [`SAMPLE_RATE`], in `language`
+    /// (an ISO 639-1 code such as `pt`), or in whatever language it is
+    /// said in when `None`: telling it is unreliable on a short note.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the model is missing or broken.
+    pub fn transcribe(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+    ) -> Result<String, SpeechError> {
+        static QUIET: Once = Once::new();
+        // whisper.cpp logs to the terminal; its lines go to tracing instead.
+        QUIET.call_once(whisper_rs::install_logging_hooks);
+        let path = self.path.to_str().ok_or(SpeechError::Path)?;
+        let context = WhisperContext::new_with_params(path, WhisperContextParameters::default())?;
+        let mut state = context.create_state()?;
+        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        params.set_language(Some(language.unwrap_or("auto")));
+        params.set_print_progress(false);
+        params.set_print_realtime(false);
+        params.set_print_timestamps(false);
+        params.set_print_special(false);
+        state.full(params, samples)?;
+        let mut text = String::new();
+        for segment in state.as_iter() {
+            text.push_str(&segment.to_str_lossy()?);
+        }
+        Ok(text.trim().to_owned())
+    }
+}

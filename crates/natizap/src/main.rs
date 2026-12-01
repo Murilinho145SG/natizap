@@ -194,6 +194,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
             data_dir.join("messages.db"),
             data_dir.join("media"),
             data_dir.join("conversation.conf"),
+            &data_dir.join("models"),
             cx,
         )
     });

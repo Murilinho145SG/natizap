@@ -1,5 +1,6 @@
 use gpui::prelude::*;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -53,6 +54,7 @@ mod scheduling;
 mod scrolling;
 mod stickers;
 mod text;
+mod transcribing;
 mod tray;
 mod typing;
 mod undo;
@@ -77,6 +79,7 @@ use message_menu::MessagePopup;
 use scrolling::Places;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
+pub(crate) use transcribing::transcript_line;
 use tray::Tray;
 use unread::UnreadBand;
 
@@ -129,6 +132,9 @@ pub struct ConversationView {
     info: Option<MessageInfo>,
     /// Which listed quick reply Enter uses.
     quick_lit: usize,
+    /// The voice note waiting on the user's word to download the speech
+    /// model, and its file.
+    transcribe_asked: Option<(String, PathBuf)>,
     /// A poll being written.
     poll_draft: Option<Entity<PollComposer>>,
     /// The poll bubble whose votes show, by id.
@@ -302,6 +308,7 @@ impl ConversationView {
             later_at: None,
             info: None,
             quick_lit: 0,
+            transcribe_asked: None,
             poll_draft: None,
             votes_shown: None,
             selection: None,
@@ -546,6 +553,7 @@ impl Render for ConversationView {
             .children(self.message_popup(cx))
             .children(self.marking_dialog(cx))
             .children(self.info_dialog(window, cx))
+            .children(self.transcribe_dialog(cx))
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
             .children(self.later_menu(cx))
