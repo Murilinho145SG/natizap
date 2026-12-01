@@ -134,9 +134,11 @@ jobs:
           "$RUNNER_TEMP/appimagetool" --appimage-extract-and-run \
             "$appdir" "dist/natizap-$version-$ARCH.AppImage"
 
-          # A plain archive, for unpacking anywhere.
+          # A plain archive, for unpacking anywhere. Its install-kind tells
+          # the updater to replace the executable in place.
           archive="$RUNNER_TEMP/natizap-$version"
           install -Dm755 target/release/natizap "$archive/natizap"
+          echo archive > "$archive/install-kind"
           install -Dm644 packaging/linux/natizap.desktop "$archive/natizap.desktop"
           install -Dm644 brand/natizap-icon.png "$archive/natizap.png"
           install -Dm644 LICENSE "$archive/LICENSE"

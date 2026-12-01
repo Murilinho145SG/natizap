@@ -91,6 +91,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Checks a downloaded update against the release's checksums.
 sha2 = "0.10"
+# Unpack the Linux archive an update to an unpacked natizap comes in;
+# flate2 is already in the tree.
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
 qrcode = { version = "0.14", default-features = false }
 thiserror = "2"
 tokio = { version = "1", default-features = false, features = ["fs"] }
