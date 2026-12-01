@@ -70,6 +70,7 @@ impl Root {
         panel.update(cx, |panel, cx| panel.set_names(names, cx));
         self.fill_profile(&panel, chat, title, cx);
         self.profile = Some(panel);
+        self.show_upcoming(cx);
         cx.notify();
     }
 

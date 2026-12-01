@@ -7,6 +7,7 @@ use gpui::{
     Context, Div, Entity, FocusHandle, FontWeight, MouseButton, NavigationDirection, Window,
     WindowHandle, div, px, rgb,
 };
+use natizap_calendar::{Calendar, CalendarPane};
 use natizap_calls::{CallDesk, CallLog, CallWindow, CallsPane};
 use natizap_chats::{
     ChatList, ChatListView, ChatPicker, ChatRow, ChatSelected, ChatSwitcher, ChatsPicked,
@@ -35,6 +36,7 @@ use opening::Opening;
 use side::open_chat;
 
 mod agents;
+mod calendar;
 mod calls;
 mod home;
 mod keys;
@@ -66,6 +68,7 @@ pub(crate) struct Features {
     pub(crate) updater: Entity<Updater>,
     pub(crate) status: Entity<StatusBook>,
     pub(crate) calls: Entity<CallLog>,
+    pub(crate) calendar: Entity<Calendar>,
     pub(crate) desk: Entity<CallDesk>,
     pub(crate) themes: Entity<ThemeBook>,
     pub(crate) mcp: Entity<McpServer>,
@@ -77,6 +80,7 @@ pub(crate) enum Place {
     Chats,
     Status,
     Calls,
+    Calendar,
 }
 
 /// The main window's content: the pairing screen until this device is linked,
@@ -125,6 +129,9 @@ pub(crate) struct Root {
     themes: Entity<ThemeBook>,
     /// The Calls place, once opened.
     calls_pane: Option<Entity<CallsPane>>,
+    calendar: Entity<Calendar>,
+    /// The Calendar place, once opened.
+    calendar_pane: Option<Entity<CalendarPane>>,
     desk: Entity<CallDesk>,
     /// The call under way and ringing.
     call_views: CallViews,
@@ -161,6 +168,7 @@ impl Root {
             updater,
             status,
             calls,
+            calendar,
             desk,
             themes,
             mcp,
@@ -202,6 +210,7 @@ impl Root {
         let side = Self::side_conversation(
             &stickers, &chat_list, &chats, messages, pictures, window, cx,
         );
+        Self::follow_calendar(&calendar, &chats, [&conversation, &side], cx);
         Self::search_messages(&chat_list, &chats, messages, &conversation, cx);
         Self::follow_status(&status, &chats, &chat_list, window, cx);
         Self::follow_calls(&calls, &chats, cx);
@@ -235,6 +244,8 @@ impl Root {
             calls,
             themes,
             calls_pane: None,
+            calendar,
+            calendar_pane: None,
             desk,
             call_views,
             call_window: None,

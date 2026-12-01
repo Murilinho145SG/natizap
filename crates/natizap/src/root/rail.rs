@@ -64,6 +64,21 @@ impl Root {
                         root.show_calls_place(window, cx);
                     })),
             )
+            .top(
+                Button::new("rail-calendar")
+                    .icon(Icon::Calendar)
+                    .variant(ButtonVariant::Ghost)
+                    .round()
+                    .selected(self.place == Place::Calendar && !on_profile)
+                    .tooltip(if self.calendar.read(cx).suggestions().is_empty() {
+                        "Calendar"
+                    } else {
+                        "Calendar · plans to add"
+                    })
+                    .on_click(cx.listener(|root, _, window, cx| {
+                        root.show_calendar_place(window, cx);
+                    })),
+            )
             .bottom(
                 Button::new("rail-settings")
                     .icon(Icon::Settings)

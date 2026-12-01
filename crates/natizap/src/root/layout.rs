@@ -134,9 +134,16 @@ impl Root {
                                     div().size_full().child(profile),
                                     -24.0,
                                 )),
-                                None => match (self.place, &self.status_pane, &self.calls_pane) {
-                                    (Place::Status, Some(status), _) => pane.child(status.clone()),
-                                    (Place::Calls, _, Some(calls)) => pane.child(calls.clone()),
+                                None => match self.place {
+                                    Place::Status if let Some(status) = &self.status_pane => {
+                                        pane.child(status.clone())
+                                    }
+                                    Place::Calls if let Some(calls) = &self.calls_pane => {
+                                        pane.child(calls.clone())
+                                    }
+                                    Place::Calendar if let Some(calendar) = &self.calendar_pane => {
+                                        pane.child(calendar.clone())
+                                    }
                                     _ => pane.child(self.chat_list.clone()),
                                 },
                             },

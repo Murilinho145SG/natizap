@@ -28,6 +28,9 @@ pub(super) fn home(place: Place, theme: Theme) -> Div {
             theme,
         ),
         Place::Calls => empty_state(Icon::Call, "Pick a call to open its chat", &[], theme),
+        Place::Calendar => {
+            empty_state(Icon::Calendar, "Pick an event to open its chat", &[], theme)
+        }
     }
 }
 

@@ -72,6 +72,12 @@ end-to-end encrypted; keys and history live only on your machine.
 - **Screen sharing** in any call, with or without a camera (WhatsApp
   needs one), the camera shown in the shared screen's corner.
 - **Calls history**: missed and answered calls, each a way to its chat.
+- **Calendar**: when someone proposes a plan in a chat ("amanhã às 15h
+  reunião?") and someone else agrees ("bora"), natizap offers it for the
+  calendar, over that chat and in the Calendar place. It reads Portuguese
+  and English by rules, on your computer: nothing leaves it, and nothing is
+  added until you say so. Events can also be typed as said ("Dentista sexta
+  14h"), and a person's profile shows what is coming up with them.
 - **Themes**: natizap's own Graphite and ports of well-known palettes
   (Catppuccin, Dracula, GitHub, Nord, …), plus themes of your own made in
   the settings, with the app icon following the theme in the tray and the

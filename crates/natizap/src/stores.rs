@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui::{App, AppContext as _, Entity};
+use natizap_calendar::Calendar;
 use natizap_calls::{CallLog, CallsFiled};
 use natizap_chats::ChatList;
 use natizap_mcp::{AgentAsked, McpServer};
@@ -29,6 +30,7 @@ pub(crate) struct Stores {
     pub(crate) stickers: Entity<StickerShelf>,
     pub(crate) status: Entity<StatusBook>,
     pub(crate) calls: Entity<CallLog>,
+    pub(crate) calendar: Entity<Calendar>,
     pub(crate) mcp: Entity<McpServer>,
 }
 
@@ -66,6 +68,7 @@ impl Stores {
             )
         });
         let calls = cx.new(|cx| CallLog::new(&protocol, data_dir.join("calls.db"), cx));
+        let calendar = cx.new(|cx| Calendar::new(&protocol, data_dir.join("calendar.db"), cx));
         // An AppImage runs from a mount that goes when natizap ends; agents
         // start the image itself.
         let reachable =
@@ -79,6 +82,7 @@ impl Stores {
             stickers,
             status,
             calls,
+            calendar,
             mcp,
         };
         stores.connect(cx);
@@ -95,8 +99,13 @@ impl Stores {
         .detach();
         // A message sent from this computer, on screen or by an agent with
         // the window closed, heads its chat in the list.
-        let chats = self.chats.clone();
+        let (chats, calendar) = (self.chats.clone(), self.calendar.clone());
         cx.subscribe(&self.messages, move |_, sent: &MessageSent, cx| {
+            // WhatsApp does not echo what this computer sends, so a plan
+            // proposed or agreed here reaches the calendar this way.
+            calendar
+                .read(cx)
+                .heard_sent(sent.chat.clone(), sent.text.clone(), sent.sent_at);
             chats.read(cx).record_sent(
                 sent.chat.clone(),
                 sent.kind,

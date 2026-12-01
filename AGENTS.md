@@ -68,7 +68,8 @@ file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list, `messages.db` for messages, `notifications.conf` for notification
 settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
-the call history, `mcp.conf` for what AI agents may do, `models/` for the speech model voice notes are transcribed with (downloaded
+the call history, `calendar.db` for the calendar's events and the plans
+waiting to be added, `mcp.conf` for what AI agents may do, `models/` for the speech model voice notes are transcribed with (downloaded
 once, when the user agrees), `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
@@ -147,7 +148,16 @@ conversation the stickers' `StickerPicker` to show from its composer, sends what
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to
 the `StickerShelf`. The `Updater` stands alone: the binary only shows it in
-the title bar. Each feature with keyboard shortcuts hands them over as
+the title bar. The `Calendar` hears messages itself and reads plans agreed
+in them by rules, on this computer; the binary hands it the messages sent
+from here (`Calendar::heard_sent`, from `MessageSent`) and what people
+are called. Its Calendar button on the rail shows the calendar's
+`CalendarPane`, whose `CalendarChatRequested` opens that chat. The binary
+offers each chat's waiting plans to the conversation
+(`ConversationView::set_plans`), answering its `PlanTaken` and
+`PlanDismissed` through the `Calendar`, and hands the profile what is
+coming up with that person (`ProfilePanel::set_upcoming`). A plan is only
+ever suggested: nothing enters the calendar until the user adds it. Each feature with keyboard shortcuts hands them over as
 `natizap-ui`'s `Hotkey`s (its `hotkeys()`); the binary binds them all at
 once (`bind_hotkeys`) and lists them in the shortcuts sheet (Ctrl+/), so
 a shortcut is declared in one place. The same table feeds `natizap-ui`'s
@@ -248,6 +258,7 @@ organizing rule of the codebase.
 | `natizap-launcher` | feature | The Linux desktop entry giving the dock the theme's icon. |
 | `natizap-update`   | feature | Finds, downloads and installs new releases from GitHub.   |
 | `natizap-mcp`      | feature | MCP server: agents list chats and contacts, read, search and send messages. |
+| `natizap-calendar` | feature | Calendar: plans agreed in chats, detected locally by rules, and events. |
 
 Keep this table current when a crate is added, renamed or removed.
 

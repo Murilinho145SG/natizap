@@ -202,6 +202,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         stickers,
         status,
         calls,
+        calendar,
         mcp,
     } = Stores::new(data_dir, executable, cx);
     let pictures =
@@ -228,6 +229,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         updater,
         status,
         calls,
+        calendar,
         desk,
         themes,
         mcp,

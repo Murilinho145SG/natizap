@@ -9,12 +9,14 @@ repository.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+chrono.workspace = true
 async-channel.workspace = true
 dirs.workspace = true
 getrandom.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui_tokio.workspace = true
+natizap-calendar.workspace = true
 natizap-calls.workspace = true
 natizap-chats.workspace = true
 natizap-contacts.workspace = true
