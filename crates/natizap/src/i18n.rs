@@ -87,6 +87,7 @@ const PT_BR: Catalog = &[
         "A conexão caiu. O natizap continua tentando.",
     ),
     ("General", "Geral"),
+    ("Go to", "Ir para"),
     ("Conversation", "Conversa"),
     ("Keyboard shortcuts", "Atalhos de teclado"),
     ("Command palette", "Paleta de comandos"),

@@ -14,11 +14,22 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{CommandChosen, CommandPalette, PaletteDismissed, dialog, shortcuts_sheet};
 
 use super::{Place, Root};
-use crate::keys::{GoBack, GoForward, OpenSettings, ShowPalette, ShowShortcuts};
+use crate::keys::{
+    GoBack, GoForward, OpenSettings, ShowCalendar, ShowCalls, ShowChannels, ShowChats,
+    ShowCommunities, ShowPalette, ShowShortcuts, ShowStatus,
+};
 
 impl Root {
     /// Makes `root`, the window's outermost element, answer the app's
     /// own shortcuts.
+    /// The handler showing `place` when action `A` fires.
+    fn go_to<A: Action>(
+        place: Place,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+        cx.listener(move |root, _: &A, window, cx| root.show_place(place, window, cx))
+    }
+
     pub(super) fn answer_keys(root: Div, cx: &mut Context<Self>) -> Div {
         root.on_action(cx.listener(|root, _: &OpenSettings, _, cx| root.open_settings(cx)))
             .on_action(cx.listener(|root, _: &ShowShortcuts, _, cx| {
@@ -30,6 +41,12 @@ impl Root {
             )
             .on_action(cx.listener(|root, _: &GoBack, _, cx| root.go_back(cx)))
             .on_action(cx.listener(|root, _: &GoForward, _, cx| root.go_forward(cx)))
+            .on_action(Self::go_to::<ShowChats>(Place::Chats, cx))
+            .on_action(Self::go_to::<ShowStatus>(Place::Status, cx))
+            .on_action(Self::go_to::<ShowCalls>(Place::Calls, cx))
+            .on_action(Self::go_to::<ShowCommunities>(Place::Communities, cx))
+            .on_action(Self::go_to::<ShowChannels>(Place::Channels, cx))
+            .on_action(Self::go_to::<ShowCalendar>(Place::Calendar, cx))
             .on_action(
                 cx.listener(|root, _: &SwitchChat, window, cx| root.open_switcher(window, cx)),
             )

@@ -22,7 +22,19 @@ actions!(
         /// Backs out of what is open, or goes to the chat before.
         GoBack,
         /// Returns to the chat last gone back from.
-        GoForward
+        GoForward,
+        /// Shows the chats in the side column.
+        ShowChats,
+        /// Shows the status updates in the side column.
+        ShowStatus,
+        /// Shows the call history in the side column.
+        ShowCalls,
+        /// Shows the communities in the side column.
+        ShowCommunities,
+        /// Shows the channels in the side column.
+        ShowChannels,
+        /// Shows the calendar in the side column.
+        ShowCalendar
     ]
 );
 
@@ -52,8 +64,19 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         .unlisted(),
         Hotkey::new(Shortcut::new("secondary-r"), "Restart", Restart).unlisted(),
     ];
+    // Alt and the place's number on the rail, top to bottom; Ctrl and a
+    // number already picks a chat in the list.
+    let places = vec![
+        Hotkey::new(Shortcut::new("alt-1"), "Chats", ShowChats),
+        Hotkey::new(Shortcut::new("alt-2"), "Status", ShowStatus),
+        Hotkey::new(Shortcut::new("alt-3"), "Calls", ShowCalls),
+        Hotkey::new(Shortcut::new("alt-4"), "Communities", ShowCommunities),
+        Hotkey::new(Shortcut::new("alt-5"), "Channels", ShowChannels),
+        Hotkey::new(Shortcut::new("alt-6"), "Calendar", ShowCalendar),
+    ];
     Rc::from([
         HotkeyGroup::new("General", app),
+        HotkeyGroup::new("Go to", places),
         HotkeyGroup::new("Chats", natizap_chats::hotkeys()),
         HotkeyGroup::new("Conversation", natizap_messages::hotkeys()),
         HotkeyGroup::new("Calls", natizap_calls::hotkeys()),
