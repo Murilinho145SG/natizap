@@ -11,7 +11,7 @@ use gpui::{
 };
 use natizap_protocol::{ContentKind, Sticker};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, Icon, Menu, dialog};
+use natizap_ui::{Button, ButtonVariant, Icon, Menu, Tr as _, dialog};
 
 use super::ConversationView;
 use crate::items::{Bubble, MediaView};
@@ -119,11 +119,11 @@ impl ConversationView {
                 .child(
                     Button::new("sticker-favorite")
                         .icon(Icon::Sticker)
-                        .label(if favorite {
+                        .label(cx.tr(if favorite {
                             "Remove from favorites"
                         } else {
                             "Add to favorites"
-                        })
+                        }))
                         .variant(ButtonVariant::Secondary)
                         .on_click(move |_, _, cx| {
                             let _ =
@@ -166,11 +166,11 @@ impl ConversationView {
         let view: WeakEntity<Self> = cx.weak_entity();
         menu.action(
             Icon::Sticker,
-            if favorite {
+            cx.tr(if favorite {
                 "Remove from favorites"
             } else {
                 "Add to favorites"
-            },
+            }),
             move |_, cx| {
                 let _ = view.update(cx, |view, cx| {
                     view.close_message_popup(cx);

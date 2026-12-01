@@ -4,6 +4,7 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Window, div, px, rgb, svg};
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon};
 
@@ -43,7 +44,7 @@ impl ConversationView {
                     div()
                         .flex_none()
                         .text_color(rgb(theme.accent))
-                        .child("Sending"),
+                        .child(cx.tr("Sending")),
                 )
                 .child(
                     div()
@@ -55,7 +56,7 @@ impl ConversationView {
                 )
                 .child(
                     Button::new("undo-send")
-                        .label("Undo")
+                        .label(cx.tr("Undo"))
                         .variant(ButtonVariant::Ghost)
                         .on_click(cx.listener(|this, _, window, cx| this.undo_send(window, cx))),
                 ),

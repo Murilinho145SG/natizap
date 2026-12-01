@@ -4,8 +4,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::SharedString;
+use gpui::{App, SharedString};
 use natizap_protocol::{ChatId, Extra};
+use natizap_ui::Tr as _;
 
 use crate::message::{Message, Reaction};
 use crate::store::Vote;
@@ -24,7 +25,19 @@ pub(crate) struct Addons<'a> {
 pub(crate) struct Voter {
     /// Their address, for their picture; `None` for this account.
     pub(crate) id: Option<ChatId>,
+    /// What others are called; this account is named by [`Voter::called`],
+    /// in the interface's language.
     pub(crate) name: SharedString,
+}
+
+impl Voter {
+    /// What the voter is called where drawn: "You" for this account.
+    pub(crate) fn called(&self, cx: &App) -> SharedString {
+        match self.id {
+            Some(_) => self.name.clone(),
+            None => cx.tr("You").into(),
+        }
+    }
 }
 
 /// A poll as its bubble shows it.
@@ -71,7 +84,10 @@ impl PollState {
                     .filter(|vote| vote.options.contains(option))
                     .map(|vote| Voter {
                         id: vote.voter.clone(),
-                        name: vote.voter.as_ref().map_or_else(|| "You".into(), &name),
+                        name: vote
+                            .voter
+                            .as_ref()
+                            .map_or_else(SharedString::default, &name),
                     })
                     .collect()
             })

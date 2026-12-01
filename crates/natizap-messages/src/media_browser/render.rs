@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, Div, Focusable as _, FontWeight, ObjectFit, SharedString, Stateful,
     WeakEntity, Window, div, img, list, px, rgb, svg,
 };
 use natizap_protocol::ContentKind;
+use natizap_ui::Tr as _;
 use natizap_ui::motion::rise_in_after;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, dialog};
@@ -20,6 +20,7 @@ use super::menu::{RIGHT, on_right_click};
 use super::{
     BrowserClosed, COLUMNS, Entrance, Line, MediaBrowser, MediaChosen, MediaUse, Pick, Tab,
 };
+use crate::day::{month_heading, short_day};
 use crate::items::MediaView;
 use crate::library::{Library, SharedLink, Shelved};
 
@@ -95,7 +96,7 @@ impl MediaBrowser {
                         div()
                             .text_size(px(16.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Media, links and docs"),
+                            .child(cx.tr("Media, links and docs")),
                     )
                     .child(
                         div()
@@ -110,7 +111,7 @@ impl MediaBrowser {
                     .icon(Icon::Close)
                     .variant(ButtonVariant::Ghost)
                     .round()
-                    .tooltip("Close")
+                    .tooltip(cx.tr("Close"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(BrowserClosed))),
             )
     }
@@ -130,8 +131,10 @@ impl MediaBrowser {
             .children(Tab::ALL.into_iter().map(|tab| {
                 let on = tab == self.tab;
                 let label: SharedString = match &library {
-                    Some(library) => format!("{} {}", tab.label(), library.count(tab)).into(),
-                    None => tab.label().into(),
+                    Some(library) => {
+                        format!("{} {}", cx.tr(tab.label()), library.count(tab)).into()
+                    }
+                    None => cx.tr(tab.label()).into(),
                 };
                 div()
                     .id(tab.label())
@@ -187,18 +190,18 @@ impl MediaBrowser {
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
         let Some(library) = self.library.clone() else {
-            return notice("Reading the chat…", theme);
+            return notice(cx.tr("Reading the chat…"), theme);
         };
         if self.lines.is_empty() {
             let searching = !self.search.read(cx).text().trim().is_empty();
             return notice(
-                match (searching, self.tab) {
+                cx.tr(match (searching, self.tab) {
                     (true, _) => "Nothing matches the search",
                     (false, Tab::Media) => "No photos or videos yet",
                     (false, Tab::Docs) => "No documents yet",
                     (false, Tab::Links) => "No links yet",
                     (false, Tab::Starred) => "No starred messages",
-                },
+                }),
                 theme,
             );
         }
@@ -208,11 +211,11 @@ impl MediaBrowser {
             .entrance
             .filter(|entrance| entrance.at.elapsed() < Entrance::LASTS)
             .map(|entrance| entrance.count);
-        list(self.list.clone(), move |index, _, _| {
+        list(self.list.clone(), move |index, _, cx| {
             let Some(line) = lines.get(index) else {
                 return div().into_any_element();
             };
-            let shown = render_line(line, &library, &made, &browser, theme);
+            let shown = render_line(line, &library, &made, &browser, theme, cx);
             match entering {
                 Some(count) if index < ENTERING_LINES => rise_in_after(
                     SharedString::from(format!("line-{count}-{index}")),
@@ -250,6 +253,7 @@ fn render_line(
     made: &HashMap<usize, PathBuf>,
     browser: &WeakEntity<MediaBrowser>,
     theme: Theme,
+    cx: &App,
 ) -> AnyElement {
     match line {
         Line::Month(month) => div()
@@ -258,7 +262,7 @@ fn render_line(
             .text_size(px(12.5))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(theme.muted))
-            .child(month.clone())
+            .child(month_heading(*month, cx))
             .into_any_element(),
         Line::Tiles(indices) => div()
             .flex()
@@ -277,15 +281,15 @@ fn render_line(
             .into_any_element(),
         Line::Doc(index) => library.docs.get(*index).map_or_else(
             || div().into_any_element(),
-            |item| doc(item, browser, Pick::Doc(*index), theme),
+            |item| doc(item, browser, Pick::Doc(*index), theme, cx),
         ),
         Line::Link(index) => library.links.get(*index).map_or_else(
             || div().into_any_element(),
-            |shown| link(shown, browser, Pick::Link(*index), theme),
+            |shown| link(shown, browser, Pick::Link(*index), theme, cx),
         ),
         Line::Starred(index) => library.starred.get(*index).map_or_else(
             || div().into_any_element(),
-            |starred| super::starred::row(starred, browser, theme),
+            |starred| super::starred::row(starred, browser, theme, cx),
         ),
     }
 }
@@ -429,7 +433,13 @@ pub(super) fn badge(icon: Icon, side: f32, theme: Theme) -> AnyElement {
         .into_any_element()
 }
 
-fn doc(item: &Shelved, browser: &WeakEntity<MediaBrowser>, pick: Pick, theme: Theme) -> AnyElement {
+fn doc(
+    item: &Shelved,
+    browser: &WeakEntity<MediaBrowser>,
+    pick: Pick,
+    theme: Theme,
+    cx: &App,
+) -> AnyElement {
     let right_click = on_right_click(browser, pick);
     let media = item.media.clone();
     let browser = browser.clone();
@@ -437,10 +447,10 @@ fn doc(item: &Shelved, browser: &WeakEntity<MediaBrowser>, pick: Pick, theme: Th
     let title = media
         .name
         .clone()
-        .unwrap_or_else(|| (if audio { "Audio" } else { "Document" }).into());
+        .unwrap_or_else(|| cx.tr(if audio { "Audio" } else { "Document" }).into());
     let below = [
-        media.detail.as_ref().map(ToString::to_string),
-        Some(day(item.sent_at)),
+        media.detail_in(cx).map(|detail| detail.to_string()),
+        Some(short_day(item.sent_at, cx)),
     ]
     .into_iter()
     .flatten()
@@ -471,6 +481,7 @@ fn link(
     browser: &WeakEntity<MediaBrowser>,
     pick: Pick,
     theme: Theme,
+    cx: &App,
 ) -> AnyElement {
     let right_click = on_right_click(browser, pick);
     let target = link.target.clone();
@@ -492,7 +503,7 @@ fn link(
             let message = link.message.replace('\n', " ");
             (message.trim() != link.shown.as_ref()).then(|| message.into())
         });
-    let place = format!("{} · {}", link.site, day(link.sent_at)).into();
+    let place = format!("{} · {}", link.site, short_day(link.sent_at, cx)).into();
     let below = about.into_iter().chain([place]).collect();
     entry(
         SharedString::from(format!("{}-{}", link.sent_at, link.target)),
@@ -509,12 +520,4 @@ fn link(
     .on_mouse_down(RIGHT, right_click)
     .on_click(move |_, _, cx| cx.open_url(&target))
     .into_any_element()
-}
-
-/// The day `sent_at` falls on: "12 Nov".
-pub(super) fn day(sent_at: i64) -> String {
-    Local
-        .timestamp_opt(sent_at, 0)
-        .single()
-        .map_or_default(|time| time.format("%-d %b").to_string())
 }

@@ -24,8 +24,9 @@ pub(crate) struct Author {
     /// Their number beside a chosen name, when known.
     pub(crate) phone: Option<SharedString>,
     pub(crate) color: Tint,
-    /// Their role under their name, e.g. "Community admin".
-    pub(crate) role: Option<SharedString>,
+    /// Their role under their name, e.g. "Community admin", in English
+    /// to translate where drawn.
+    pub(crate) role: Option<&'static str>,
 }
 
 /// The colour a name is drawn in, chosen while the theme is not at hand
@@ -204,7 +205,7 @@ impl Author {
                 .community_admins
                 .iter()
                 .any(|admin| admin == sender || admin == phone_address)
-                .then(|| "Community admin".into()),
+                .then_some("Community admin"),
         }
     }
 }

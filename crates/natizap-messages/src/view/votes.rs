@@ -2,10 +2,10 @@
 //! picture and name.
 
 use gpui::prelude::*;
-use gpui::{Context, Div, FontWeight, SharedString, Window, div, px, rgb};
+use gpui::{App, Context, Div, FontWeight, SharedString, Window, div, px, rgb};
 use natizap_protocol::Extra;
-use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, dialog, separator};
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, dialog, fill, separator};
 
 use super::ConversationView;
 use crate::items::Body;
@@ -43,7 +43,8 @@ impl ConversationView {
             .options
             .iter()
             .zip(&state.chosen_by)
-            .map(|(option, voters)| option_votes(option, voters, &faces, theme));
+            .map(|(option, voters)| option_votes(option, voters, &faces, cx))
+            .collect::<Vec<_>>();
         let panel = div()
             .w(px(400.0))
             .max_h(px(560.0))
@@ -123,7 +124,8 @@ impl ConversationView {
 }
 
 /// One option's votes: its name and count, then who chose it.
-fn option_votes(option: &str, voters: &[Voter], faces: &Faces, theme: Theme) -> Div {
+fn option_votes(option: &str, voters: &[Voter], faces: &Faces, cx: &App) -> Div {
+    let theme = *cx.theme();
     div()
         .flex()
         .flex_col()
@@ -144,8 +146,8 @@ fn option_votes(option: &str, voters: &[Voter], faces: &Faces, theme: Theme) -> 
                         .text_size(px(12.5))
                         .text_color(rgb(theme.muted))
                         .child(match voters.len() {
-                            1 => "1 vote".to_owned(),
-                            count => format!("{count} votes"),
+                            1 => cx.tr("1 vote").to_owned(),
+                            count => fill(cx.tr("{count} votes"), &[("count", &count.to_string())]),
                         }),
                 ),
         )
@@ -154,8 +156,8 @@ fn option_votes(option: &str, voters: &[Voter], faces: &Faces, theme: Theme) -> 
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(face(voter, faces, theme))
-                .child(div().truncate().child(voter.name.clone()))
+                .child(face(voter, faces, cx))
+                .child(div().truncate().child(voter.called(cx)))
         }))
         .child(div().pt_1().child(separator(theme)))
 }

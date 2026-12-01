@@ -3,6 +3,7 @@
 use gpui::prelude::*;
 use gpui::{Context, Window};
 use natizap_protocol::Extra;
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Icon, Menu, dialog};
 
@@ -45,11 +46,11 @@ impl ConversationView {
         let view = cx.weak_entity();
         Some(
             Menu::new()
-                .action(Icon::File, "Document", pick(true))
-                .action(Icon::Camera, "Photos & videos", pick(false))
-                .action(Icon::Mic, "Audio", pick(false))
-                .action(Icon::Contact, "Contact", share)
-                .action(Icon::Poll, "Poll", poll)
+                .action(Icon::File, cx.tr("Document"), pick(true))
+                .action(Icon::Camera, cx.tr("Photos & videos"), pick(false))
+                .action(Icon::Mic, cx.tr("Audio"), pick(false))
+                .action(Icon::Contact, cx.tr("Contact"), share)
+                .action(Icon::Poll, cx.tr("Poll"), poll)
                 .on_dismiss(move |_, cx| {
                     let _ = view.update(cx, |this, cx| {
                         this.attach_at = None;

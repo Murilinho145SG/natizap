@@ -3,10 +3,12 @@
 //! ended. Clicking it calls back the same way.
 
 use gpui::prelude::*;
-use gpui::{Div, FontWeight, WeakEntity, div, px, rgb, svg};
+use std::borrow::Cow;
+
+use gpui::{App, Div, FontWeight, WeakEntity, div, px, rgb, svg};
 use natizap_protocol::{CallDetails, CallOutcome};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, call_length};
+use natizap_ui::{Icon, Tr as _, call_length};
 
 use crate::view::ConversationView;
 
@@ -17,6 +19,7 @@ pub(crate) fn call_body(
     details: CallDetails,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Div {
     let (icon, color) = badge(video, details, theme);
     let view = view.clone();
@@ -52,16 +55,19 @@ pub(crate) fn call_body(
                 div()
                     .flex()
                     .flex_col()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(if video {
-                        "Video call"
-                    } else {
-                        "Voice call"
-                    }))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(cx.tr(if video { "Video call" } else { "Voice call" })),
+                    )
                     .child(
                         div()
                             .text_size(px(13.0))
                             .text_color(rgb(theme.muted))
-                            .child(line(details)),
+                            .child(match line(details) {
+                                Cow::Borrowed(ending) => cx.tr(ending).to_owned(),
+                                Cow::Owned(length) => length,
+                            }),
                     ),
             ),
     )
@@ -86,16 +92,16 @@ fn badge(video: bool, details: CallDetails, theme: Theme) -> (Icon, u32) {
 }
 
 /// What the line under the title says: how long it lasted, or how it
-/// ended.
-fn line(details: CallDetails) -> String {
+/// ended, borrowed in English to translate where drawn.
+fn line(details: CallDetails) -> Cow<'static, str> {
     match (details.outcome, details.incoming, details.seconds) {
-        (CallOutcome::Answered, _, Some(seconds)) => call_length(seconds),
-        (CallOutcome::Answered, true, None) => "Answered".into(),
-        (CallOutcome::Answered, false, None) => "Outgoing".into(),
-        (CallOutcome::AnsweredElsewhere, ..) => "Answered on another device".into(),
-        (CallOutcome::Missed, true, _) => "Missed".into(),
-        (CallOutcome::Missed, false, _) => "No answer".into(),
-        (CallOutcome::Declined, ..) => "Declined".into(),
+        (CallOutcome::Answered, _, Some(seconds)) => Cow::Owned(call_length(seconds)),
+        (CallOutcome::Answered, true, None) => Cow::Borrowed("Answered"),
+        (CallOutcome::Answered, false, None) => Cow::Borrowed("Outgoing"),
+        (CallOutcome::AnsweredElsewhere, ..) => Cow::Borrowed("Answered on another device"),
+        (CallOutcome::Missed, true, _) => Cow::Borrowed("Missed"),
+        (CallOutcome::Missed, false, _) => Cow::Borrowed("No answer"),
+        (CallOutcome::Declined, ..) => Cow::Borrowed("Declined"),
     }
 }
 
@@ -111,6 +117,7 @@ mod tests {
             outcome,
             seconds,
         })
+        .into_owned()
     }
 
     #[test]

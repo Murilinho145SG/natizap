@@ -7,7 +7,7 @@ use gpui::{
 };
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, progress};
+use natizap_ui::{Icon, Tr as _, progress};
 
 use crate::items::{MediaView, file_size};
 use crate::view::ConversationView;
@@ -26,8 +26,9 @@ pub(crate) fn render_media(
     view: &WeakEntity<ConversationView>,
     downloading: Option<f32>,
     theme: Theme,
+    cx: &App,
 ) -> AnyElement {
-    let shown = attachment(media, view, theme);
+    let shown = attachment(media, view, theme, cx);
     match downloading {
         // How far the download is, along the attachment's foot.
         Some(fraction) => div()
@@ -47,7 +48,12 @@ pub(crate) fn render_media(
     }
 }
 
-fn attachment(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -> AnyElement {
+fn attachment(
+    media: &MediaView,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> AnyElement {
     match media.fetch.kind {
         ContentKind::Photo => picture(media, theme)
             .id("media")
@@ -105,11 +111,14 @@ fn attachment(media: &MediaView, view: &WeakEntity<ConversationView>, theme: The
                         .flex()
                         .flex_col()
                         .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(media.name.clone().unwrap_or_else(|| kind.label().into())),
+                            div().font_weight(FontWeight::MEDIUM).child(
+                                media
+                                    .name
+                                    .clone()
+                                    .unwrap_or_else(|| cx.tr(kind.label()).into()),
+                            ),
                         )
-                        .children(media.detail.clone().map(|detail| {
+                        .children(media.detail_in(cx).map(|detail| {
                             div()
                                 .truncate()
                                 .text_size(px(12.5))

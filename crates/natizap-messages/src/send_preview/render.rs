@@ -5,12 +5,13 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, Stateful, Window, div, img, px,
-    rgb, svg,
+    App, Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, Stateful, Window, div,
+    img, px, rgb, svg,
 };
 use natizap_protocol::ContentKind;
-use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
+use natizap_ui::Tr as _;
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, fill};
 
 use super::{MOST_FILES, PreviewClosed, SendPreview, Staged};
 use crate::items::file_size;
@@ -39,7 +40,7 @@ impl Render for SendPreview {
                     .items_center()
                     .justify_center()
                     .p_6()
-                    .child(big_preview(&file, theme)),
+                    .child(big_preview(&file, cx)),
             )
             .child(self.caption_bar(window, cx))
             .child(self.strip(cx))
@@ -72,9 +73,12 @@ impl SendPreview {
                             .size(ButtonSize::Large)
                             .round()
                             .tooltip(if count == 1 {
-                                "Send".to_owned()
+                                cx.tr("Send").to_owned()
                             } else {
-                                format!("Send {count} files")
+                                fill(
+                                    cx.tr("Send {count} files"),
+                                    &[("count", &count.to_string())],
+                                )
                             })
                             .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
                     )
@@ -160,7 +164,7 @@ fn top_bar(file: &Staged, cx: &mut Context<SendPreview>) -> Div {
                 .icon(Icon::Close)
                 .variant(ButtonVariant::Ghost)
                 .round()
-                .tooltip("Cancel")
+                .tooltip(cx.tr("Cancel"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PreviewClosed))),
         )
         .child(
@@ -186,7 +190,8 @@ fn top_bar(file: &Staged, cx: &mut Context<SendPreview>) -> Div {
 
 /// The selected file, as large as fits: photos and video stills as
 /// pictures, anything else as a card with its kind.
-fn big_preview(file: &Staged, theme: Theme) -> Div {
+fn big_preview(file: &Staged, cx: &App) -> Div {
+    let theme = *cx.theme();
     let picture: Option<ImageSource> = match (file.kind, &file.still) {
         (ContentKind::Photo, _) => Some(file.path.clone().into()),
         (ContentKind::Video, Some(still)) => Some(Arc::clone(still).into()),
@@ -253,7 +258,7 @@ fn big_preview(file: &Staged, theme: Theme) -> Div {
             div()
                 .text_size(px(13.0))
                 .text_color(rgb(theme.muted))
-                .child(kind_line(file)),
+                .child(kind_line(file, cx)),
         )
 }
 
@@ -336,12 +341,12 @@ fn kind_icon(kind: ContentKind) -> Icon {
 }
 
 /// What the file will be sent as, and its size.
-fn kind_line(file: &Staged) -> String {
+fn kind_line(file: &Staged, cx: &App) -> String {
     let kind = match file.kind {
-        ContentKind::Audio | ContentKind::VoiceMessage => "Audio".to_owned(),
-        ContentKind::Video => "Video".to_owned(),
+        ContentKind::Audio | ContentKind::VoiceMessage => cx.tr("Audio").to_owned(),
+        ContentKind::Video => cx.tr("Video").to_owned(),
         _ => file.path.extension().map_or_else(
-            || "File".to_owned(),
+            || cx.tr("File").to_owned(),
             |extension| extension.to_string_lossy().to_uppercase(),
         ),
     };

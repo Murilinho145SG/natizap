@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use chrono::Local;
-use gpui::{AppContext as _, Context};
+use gpui::{App, AppContext as _, Context};
 use natizap_protocol::{ChatId, GroupInfo};
+use natizap_ui::Tr as _;
 
 use super::{Input, MessageLog, OpenChat, Pinned};
 use crate::items::{Item, Members};
@@ -128,7 +129,7 @@ impl MessageLog {
 
     /// Whether the person in `pane`'s one-to-one chat is online, typing or
     /// recording, or when they were last seen.
-    pub(crate) fn presence_line(&self, pane: Pane) -> Option<String> {
+    pub(crate) fn presence_line(&self, pane: Pane, cx: &App) -> Option<String> {
         let thread = self.thread(pane)?;
         let doing = Some(&thread.open)
             .filter(|open| !open.id.is_group())
@@ -138,7 +139,7 @@ impl MessageLog {
                     .first()
                     .map(|(_, doing)| *doing)
             });
-        thread.seen.label(doing, Local::now())
+        thread.seen.label(doing, Local::now(), |text| cx.tr(text))
     }
 
     /// Shows `pane`'s chat back to the messages sent at `sent_at`, so one

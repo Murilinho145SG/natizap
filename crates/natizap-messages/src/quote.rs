@@ -4,21 +4,24 @@
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{Div, FontWeight, Image, ObjectFit, SharedString, div, img, px, rgb, svg};
+use gpui::{App, Div, FontWeight, Image, ObjectFit, SharedString, div, img, px, rgb, svg};
 use natizap_protocol::ContentKind;
-use natizap_ui::Icon;
 use natizap_ui::theme::Theme;
+use natizap_ui::{Icon, Tr as _};
 
 use crate::items::QuotePreview;
 
 /// A quoted message: who wrote it over one line of what they said, marked
 /// by a bar in their color.
-pub(crate) fn quoted(quote: &QuotePreview, theme: Theme) -> Div {
+pub(crate) fn quoted(quote: &QuotePreview, theme: Theme, cx: &App) -> Div {
     quote_block(
-        quote.author.clone(),
+        quote.author.name(cx),
         quote.phone.clone(),
         quote.color.of(theme),
-        quote.text.clone(),
+        quote
+            .text
+            .clone()
+            .unwrap_or_else(|| cx.tr(quote.kind.label()).into()),
         quote.kind,
         quote.thumbnail.clone(),
         theme,

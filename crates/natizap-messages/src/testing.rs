@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 
-use chrono::Local;
 use natizap_protocol::{ChatId, ContentKind};
 
 use crate::authors::Members;
@@ -47,6 +46,5 @@ pub(crate) fn chat_items(messages: &[Message]) -> Vec<Item> {
         },
         "Ana",
         &Members::default(),
-        Local::now(),
     )
 }

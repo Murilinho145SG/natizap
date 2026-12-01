@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike as _, Local, TimeZone as _};
 use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::whatsapp_rust::types::presence::PresenceStatus;
 use natizap_protocol::{Activity, ChatId};
+use natizap_ui::fill;
 
 /// Whether the person in a one-to-one chat is here.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -31,33 +32,47 @@ impl Presence {
     }
 
     /// The header's line: what they are `doing`, "online", or when they
-    /// were last seen.
-    pub(crate) fn label(&self, doing: Option<Activity>, now: DateTime<Local>) -> Option<String> {
+    /// were last seen, its English text read through `tr`.
+    pub(crate) fn label(
+        &self,
+        doing: Option<Activity>,
+        now: DateTime<Local>,
+        tr: impl Fn(&'static str) -> &'static str,
+    ) -> Option<String> {
         match doing {
-            Some(Activity::Typing) => return Some("typing…".to_owned()),
-            Some(Activity::Recording) => return Some("recording audio…".to_owned()),
+            Some(Activity::Typing) => return Some(tr("typing…").to_owned()),
+            Some(Activity::Recording) => return Some(tr("recording audio…").to_owned()),
             None => {}
         }
         if self.online {
-            return Some("online".to_owned());
+            return Some(tr("online").to_owned());
         }
         let seen = Local.timestamp_opt(self.last_seen?, 0).single()?;
         let days_ago = (now.date_naive() - seen.date_naive()).num_days();
-        let time = seen.format("%H:%M");
-        Some(match days_ago {
-            ..=0 => format!("last seen today at {time}"),
-            1 => format!("last seen yesterday at {time}"),
-            _ if seen.year() == now.year() => {
-                format!("last seen {} at {time}", seen.format("%d/%m"))
-            }
-            _ => format!("last seen {} at {time}", seen.format("%d/%m/%Y")),
-        })
+        let (template, date) = match days_ago {
+            ..=0 => ("last seen today at {time}", String::new()),
+            1 => ("last seen yesterday at {time}", String::new()),
+            _ if seen.year() == now.year() => (
+                "last seen {date} at {time}",
+                seen.format("%d/%m").to_string(),
+            ),
+            _ => (
+                "last seen {date} at {time}",
+                seen.format("%d/%m/%Y").to_string(),
+            ),
+        };
+        let time = seen.format("%H:%M").to_string();
+        Some(fill(tr(template), &[("time", &time), ("date", &date)]))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn english(text: &'static str) -> &'static str {
+        text
+    }
 
     #[test]
     fn says_what_the_person_is_doing_or_when_they_were_here() {
@@ -75,20 +90,20 @@ mod tests {
             ..Presence::default()
         };
         assert_eq!(
-            seen.label(None, now).as_deref(),
+            seen.label(None, now, english).as_deref(),
             Some("last seen today at 05:22")
         );
         seen.last_seen = at(16, 22);
         assert_eq!(
-            seen.label(None, now).as_deref(),
+            seen.label(None, now, english).as_deref(),
             Some("last seen yesterday at 22:22")
         );
         seen.online = true;
-        assert_eq!(seen.label(None, now).as_deref(), Some("online"));
+        assert_eq!(seen.label(None, now, english).as_deref(), Some("online"));
         assert_eq!(
-            seen.label(Some(Activity::Typing), now).as_deref(),
+            seen.label(Some(Activity::Typing), now, english).as_deref(),
             Some("typing…")
         );
-        assert_eq!(Presence::default().label(None, now), None);
+        assert_eq!(Presence::default().label(None, now, english), None);
     }
 }

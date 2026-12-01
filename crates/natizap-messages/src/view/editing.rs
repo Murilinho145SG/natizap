@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{Context, Div, Focusable as _, MouseButton, Window, div, px, rgb, svg};
 use natizap_protocol::EDITABLE_FOR_SECONDS;
 use natizap_ui::Icon;
+use natizap_ui::Tr as _;
 use natizap_ui::text_input::Up;
 use natizap_ui::theme::ActiveTheme as _;
 
@@ -210,7 +211,7 @@ impl ConversationView {
                             div()
                                 .text_size(px(12.5))
                                 .text_color(rgb(theme.accent))
-                                .child("Editing message"),
+                                .child(cx.tr("Editing message")),
                         )
                         .child(
                             div()

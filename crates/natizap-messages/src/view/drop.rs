@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, ExternalPaths, FontWeight, bounce, div, ease_in_out, px, rgb,
-    rgba, svg,
+    Animation, AnimationExt as _, App, ExternalPaths, FontWeight, bounce, div, ease_in_out, px,
+    rgb, rgba, svg,
 };
 use natizap_ui::Icon;
 use natizap_ui::theme::Theme;
+use natizap_ui::{Tr as _, fill};
 
 use crate::send_preview::MOST_FILES;
 
@@ -29,7 +30,7 @@ const BOB_HEIGHT: f32 = 6.0;
 /// Shown over the conversation while files are dragged over the window,
 /// so the user knows they can be dropped here: it fades in, its arrow
 /// keeps dropping into the tray, and it lights up once the files are over it.
-pub(super) fn drop_zone(theme: Theme) -> impl IntoElement {
+pub(super) fn drop_zone(theme: Theme, cx: &App) -> impl IntoElement {
     div()
         .absolute()
         .inset_0()
@@ -93,14 +94,15 @@ pub(super) fn drop_zone(theme: Theme) -> impl IntoElement {
                         .text_size(px(16.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme.text))
-                        .child("Drop files to send them"),
+                        .child(cx.tr("Drop files to send them")),
                 )
                 .child(
                     div()
                         .text_size(px(13.0))
                         .text_color(rgb(theme.muted))
-                        .child(format!(
-                            "Photos, videos and documents, up to {MOST_FILES} at once"
+                        .child(fill(
+                            cx.tr("Photos, videos and documents, up to {count} at once"),
+                            &[("count", &MOST_FILES.to_string())],
                         )),
                 ),
         )

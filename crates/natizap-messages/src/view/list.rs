@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    AnimationElement, AnyElement, Context, Div, MouseButton, MouseDownEvent, SharedString,
+    AnimationElement, AnyElement, App, Context, Div, MouseButton, MouseDownEvent, SharedString,
     WeakEntity, Window, div, list, px,
 };
 use natizap_protocol::ChatId;
@@ -67,6 +67,19 @@ impl ConversationView {
         }
     }
 
+    /// The messages among `items` rising in at `now`.
+    fn arriving(&self, items: &[Item], now: Instant) -> HashSet<SharedString> {
+        items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Bubble(bubble) if self.arrivals.is_arriving(&bubble.id, now) => {
+                    Some(bubble.id.clone())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
     /// What the messages' texts show lit.
     fn text_focus(&self, items: &[Item], cx: &Context<Self>) -> TextFocus {
         TextFocus {
@@ -110,15 +123,7 @@ impl ConversationView {
             .flash
             .clone()
             .filter(|(_, at)| now.duration_since(*at) < LIT_FOR);
-        let arrivals: HashSet<SharedString> = items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Bubble(bubble) if self.arrivals.is_arriving(&bubble.id, now) => {
-                    Some(bubble.id.clone())
-                }
-                _ => None,
-            })
-            .collect();
+        let arrivals = self.arriving(&items, now);
         let focus = self.text_focus(&items, cx);
 
         let scrollbar = scrollbar("messages-scrollbar", &self.messages, window, cx);
@@ -164,9 +169,17 @@ impl ConversationView {
                     };
                     let lit = matches!(item, Item::Bubble(bubble)
                         if flash.as_ref().is_some_and(|(id, _)| *id == bubble.id));
-                    let shown =
-                        render_item(item, &view, reacting.as_ref(), &shown, &focus, picture, lit);
-                    let shown = decorate(shown, item, &unread, marking.as_ref(), &view, theme);
+                    let shown = render_item(
+                        item,
+                        &view,
+                        reacting.as_ref(),
+                        &shown,
+                        &focus,
+                        picture,
+                        lit,
+                        cx,
+                    );
+                    let shown = decorate(shown, item, &unread, marking.as_ref(), &view, theme, cx);
                     match item {
                         Item::Bubble(bubble) if arrivals.contains(&bubble.id) => rise_in(
                             SharedString::from(format!("arrive-{}", bubble.id)),
@@ -206,6 +219,7 @@ fn decorate(
     marking: Option<&Marking>,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> AnyElement {
     let Item::Bubble(bubble) = item else {
         return shown;
@@ -215,7 +229,7 @@ fn decorate(
             .w_full()
             .flex()
             .flex_col()
-            .child(unread_band(count, theme))
+            .child(unread_band(count, theme, cx))
             .child(shown)
             .into_any_element(),
         None => shown,

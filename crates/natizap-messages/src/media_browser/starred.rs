@@ -2,12 +2,13 @@
 //! a click goes to it in the chat.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, SharedString, WeakEntity};
-use natizap_ui::Icon;
+use gpui::{AnyElement, App, SharedString, WeakEntity};
 use natizap_ui::theme::Theme;
+use natizap_ui::{Icon, Tr as _};
 
-use super::render::{badge, day, entry};
+use super::render::{badge, entry};
 use super::{MediaBrowser, MessageWanted};
+use crate::day::short_day;
 use crate::library::Starred;
 
 /// How big the star beside each message is.
@@ -17,21 +18,22 @@ pub(super) fn row(
     starred: &Starred,
     browser: &WeakEntity<MediaBrowser>,
     theme: Theme,
+    cx: &App,
 ) -> AnyElement {
     let who = starred
         .author
         .clone()
         .filter(|author| !author.is_empty())
-        .unwrap_or_else(|| "You".into());
+        .unwrap_or_else(|| cx.tr("You").into());
     let below = vec![SharedString::from(format!(
         "{who} · {}",
-        day(starred.sent_at)
+        short_day(starred.sent_at, cx)
     ))];
     let (id, sent_at, browser) = (starred.message_id.clone(), starred.sent_at, browser.clone());
     entry(
         SharedString::from(format!("starred-{}", starred.message_id)),
         badge(Icon::Star, STAR, theme),
-        starred.summary.clone(),
+        starred.summary.read(|text| cx.tr(text)).into(),
         theme.text,
         below,
         theme,

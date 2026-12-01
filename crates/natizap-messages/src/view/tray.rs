@@ -6,7 +6,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Context, Div, SharedString, deferred, div, px, relative, rgb, svg};
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, Tooltip};
+use natizap_ui::{Icon, Tooltip, Tr as _};
 
 use super::ConversationView;
 use crate::emoji;
@@ -137,7 +137,7 @@ impl ConversationView {
             .text_color(rgb(if current { theme.text } else { theme.muted }))
             .when(current, |button| button.bg(rgb(theme.raised)))
             .hover(|button| button.text_color(rgb(theme.text)))
-            .tooltip(Tooltip::text(tab.label()))
+            .tooltip(Tooltip::text(cx.tr(tab.label())))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.tray.tab = tab;
                 cx.notify();
@@ -148,6 +148,6 @@ impl ConversationView {
                     .size(px(16.0))
                     .text_color(rgb(if current { theme.text } else { theme.muted })),
             )
-            .child(tab.label())
+            .child(cx.tr(tab.label()))
     }
 }

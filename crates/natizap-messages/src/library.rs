@@ -8,7 +8,7 @@ use std::sync::Arc;
 use gpui::{Image, ImageFormat, ImageSource, SharedString};
 use natizap_protocol::{ChatId, ContentKind, LinkKind, Mark, Marked};
 
-use crate::items::{MediaView, media_view};
+use crate::items::{MediaView, Summary, media_view};
 use crate::message::Message;
 use crate::store::MessageStore;
 use crate::thumbs;
@@ -30,7 +30,7 @@ pub(crate) struct Library {
 #[derive(Debug, Clone)]
 pub(crate) struct Starred {
     /// What it says, or what it holds.
-    pub(crate) summary: SharedString,
+    pub(crate) summary: Summary,
     /// Who wrote it: `None` for this account.
     pub(crate) author: Option<SharedString>,
     /// Its id, to go to it.
@@ -131,7 +131,7 @@ impl Library {
         for message in messages {
             if message.starred {
                 library.starred.push(Starred {
-                    summary: crate::items::summary(message).into(),
+                    summary: Summary::of(message),
                     author: (!message.from_me)
                         .then(|| message.author.clone().unwrap_or_default().into()),
                     message_id: message.id.clone().into(),

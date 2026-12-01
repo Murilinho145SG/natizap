@@ -6,7 +6,7 @@ use chrono::{DateTime, Duration, Local, NaiveTime, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{Context, Div, MouseButton, SharedString, Window, div, px, rgb, svg};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Icon, Menu};
+use natizap_ui::{Icon, Menu, Tr as _, fill};
 
 use super::ConversationView;
 
@@ -41,7 +41,7 @@ impl ConversationView {
         });
         for (label, at) in later_choices(Local::now()) {
             let view = view.clone();
-            menu = menu.action(Icon::Clock, label, move |window, cx| {
+            menu = menu.action(Icon::Clock, cx.tr(label), move |window, cx| {
                 let _ = view.update(cx, |this, cx| this.send_later(at, window, cx));
             });
         }
@@ -80,12 +80,11 @@ impl ConversationView {
                                 .flex_none()
                                 .text_color(rgb(theme.accent)),
                         )
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_color(rgb(theme.accent))
-                                .child(when(at, Local::now())),
-                        )
+                        .child(div().flex_none().text_color(rgb(theme.accent)).child(when(
+                            at,
+                            Local::now(),
+                            |text| cx.tr(text),
+                        )))
                         .child(
                             div()
                                 .flex_1()
@@ -125,8 +124,9 @@ impl ConversationView {
 }
 
 /// The times offered to send later, from `now`: in an hour, tonight at
-/// eight while that is more than an hour away, and tomorrow at nine.
-fn later_choices(now: DateTime<Local>) -> Vec<(String, i64)> {
+/// eight while that is more than an hour away, and tomorrow at nine; each
+/// named in English, to translate where drawn.
+fn later_choices(now: DateTime<Local>) -> Vec<(&'static str, i64)> {
     let at = |day: DateTime<Local>, hour: u32| {
         NaiveTime::from_hms_opt(hour, 0, 0)
             .and_then(|time| {
@@ -136,28 +136,29 @@ fn later_choices(now: DateTime<Local>) -> Vec<(String, i64)> {
             })
             .map(|time| time.timestamp())
     };
-    let mut choices = vec![(
-        "In 1 hour".to_owned(),
-        (now + Duration::hours(1)).timestamp(),
-    )];
+    let mut choices = vec![("In 1 hour", (now + Duration::hours(1)).timestamp())];
     if let Some(tonight) = at(now, 20).filter(|tonight| *tonight - now.timestamp() > 3600) {
-        choices.push(("Tonight at 20:00".to_owned(), tonight));
+        choices.push(("Tonight at 20:00", tonight));
     }
     if let Some(tomorrow) = at(now + Duration::days(1), 9) {
-        choices.push(("Tomorrow at 09:00".to_owned(), tomorrow));
+        choices.push(("Tomorrow at 09:00", tomorrow));
     }
     choices
 }
 
-/// When a scheduled message goes: the time today, else the day and time.
-fn when(at: i64, now: DateTime<Local>) -> String {
+/// When a scheduled message goes: the time today, else the day and time,
+/// its English text read through `tr`.
+fn when(at: i64, now: DateTime<Local>, tr: impl Fn(&'static str) -> &'static str) -> String {
     let Some(time) = Local.timestamp_opt(at, 0).single() else {
         return String::new();
     };
     if time.date_naive() == now.date_naive() {
         time.format("%H:%M").to_string()
     } else if time.date_naive() == (now + Duration::days(1)).date_naive() {
-        time.format("Tomorrow %H:%M").to_string()
+        fill(
+            tr("Tomorrow {time}"),
+            &[("time", &time.format("%H:%M").to_string())],
+        )
     } else {
         time.format("%d/%m %H:%M").to_string()
     }
@@ -177,7 +178,7 @@ mod tests {
     fn labels(now: DateTime<Local>) -> Vec<String> {
         later_choices(now)
             .into_iter()
-            .map(|(label, _)| label)
+            .map(|(label, _)| label.to_owned())
             .collect()
     }
 
@@ -198,7 +199,7 @@ mod tests {
             Some(at(9, 0).timestamp() + 24 * 3600)
         );
         assert_eq!(
-            when(at(9, 0).timestamp() + 24 * 3600, at(22, 0)),
+            when(at(9, 0).timestamp() + 24 * 3600, at(22, 0), |text| text),
             "Tomorrow 09:00"
         );
     }

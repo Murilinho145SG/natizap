@@ -11,6 +11,7 @@ use gpui::{
     rgb, uniform_list,
 };
 use natizap_ui::Tooltip;
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 
 /// The emoji people reach for most, in roughly that order: the first
@@ -163,7 +164,7 @@ impl Render for EmojiPicker {
                     .when(index == current, |icon| icon.bg(rgb(theme.raised)))
                     .when(index != current, |icon| icon.opacity(0.6))
                     .hover(|icon| icon.bg(rgb(theme.raised)).opacity(1.0))
-                    .tooltip(Tooltip::text(category.name))
+                    .tooltip(Tooltip::text(cx.tr(category.name)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let (_, starts) = &*LINES;
                         this.scroll
@@ -188,7 +189,7 @@ impl Render for EmojiPicker {
                             .text_size(px(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(theme.muted))
-                            .child(CATEGORIES[*category].name)
+                            .child(cx.tr(CATEGORIES[*category].name))
                             .into_any_element(),
                         Line::Emoji(range, category) => div()
                             .h(px(CELL))

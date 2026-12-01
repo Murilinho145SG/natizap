@@ -2,12 +2,12 @@
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, ClipboardItem, Div, ElementId, FontWeight, SharedString, WeakEntity, div, px, rgb,
-    svg,
+    AnyElement, App, ClipboardItem, Div, ElementId, FontWeight, SharedString, WeakEntity, div, px,
+    rgb, svg,
 };
 use natizap_protocol::{ButtonAction, Buttons, Card, ChatId, Extra, Reply};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, avatar, separator};
+use natizap_ui::{Icon, Tr as _, avatar, separator};
 
 use crate::poll::PollState;
 use crate::poll_view::{Faces, poll_view};
@@ -24,6 +24,7 @@ pub(crate) fn render_extra(
     faces: &Faces,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Option<AnyElement> {
     Some(match extra {
         Extra::Cards(cards) => div()
@@ -34,11 +35,11 @@ pub(crate) fn render_extra(
                 cards
                     .iter()
                     .enumerate()
-                    .map(|(index, card)| contact(id, index, card, view, theme)),
+                    .map(|(index, card)| contact(id, index, card, view, theme, cx)),
             )
             .into_any_element(),
         Extra::Poll(question) => {
-            poll_view(id, question, poll, faces, view, theme).into_any_element()
+            poll_view(id, question, poll, faces, view, theme, cx).into_any_element()
         }
         // Buttons sit under the text, and a call's bubble draws it whole.
         Extra::Buttons(_) | Extra::Call(_) => return None,
@@ -134,6 +135,7 @@ fn contact(
     card: &Card,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Div {
     let phone = card
         .phone
@@ -190,7 +192,7 @@ fn contact(
                         let phone = phone.clone();
                         let _ = view.update(cx, |_, cx| cx.emit(ChatRequested { phone }));
                     })
-                    .child("Message"),
+                    .child(cx.tr("Message")),
             )
         }))
 }

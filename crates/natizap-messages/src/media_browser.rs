@@ -7,13 +7,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use chrono::{Local, TimeZone as _};
+use chrono::{Datelike as _, Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
     Context, Entity, EventEmitter, Focusable as _, ListAlignment, ListState, Pixels, Point,
     SharedString, Task, Window, px,
 };
 use natizap_ui::TextInput;
+use natizap_ui::Tr as _;
 
 use crate::items::MediaView;
 use crate::library::{Library, SharedLink, Shelved, Starred};
@@ -101,7 +102,9 @@ pub(crate) enum Pick {
 /// document or a link, by index into the library's shelf.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Line {
-    Month(SharedString),
+    /// A month's heading, by year and month; `None` for messages with no
+    /// readable time.
+    Month(Option<(i32, u32)>),
     Tiles(Vec<usize>),
     Doc(usize),
     Link(usize),
@@ -156,7 +159,7 @@ impl MediaBrowser {
         tab: Tab,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search", cx));
+        let search = cx.new(|cx| TextInput::new(cx.tr("Search"), cx));
         cx.observe(&search, |this, _, cx| this.arrange(cx)).detach();
         let reading = cx.spawn(async move |this, cx| {
             let library = library.await;
@@ -251,7 +254,7 @@ impl MediaBrowser {
             ),
             Tab::Starred => lay_out(
                 &library.starred,
-                |starred| matches(&starred.summary),
+                |starred| matches(&starred.summary.read(|text| cx.tr(text))),
                 |items| items.iter().map(|&index| Line::Starred(index)).collect(),
             ),
         };
@@ -304,14 +307,14 @@ fn lay_out<T: Dated>(
     lines_of: impl Fn(&[usize]) -> Vec<Line>,
 ) -> Vec<Line> {
     let mut lines = Vec::new();
-    let mut month: Option<SharedString> = None;
+    let mut month: Option<Option<(i32, u32)>> = None;
     let mut batch: Vec<usize> = Vec::new();
     for (index, item) in items.iter().enumerate().filter(|(_, item)| keep(item)) {
         let this_month = month_of(item.sent_at());
-        if month.as_ref() != Some(&this_month) {
+        if month != Some(this_month) {
             lines.extend(lines_of(&batch));
             batch.clear();
-            lines.push(Line::Month(this_month.clone()));
+            lines.push(Line::Month(this_month));
             month = Some(this_month);
         }
         batch.push(index);
@@ -320,12 +323,12 @@ fn lay_out<T: Dated>(
     lines
 }
 
-/// The month `sent_at` falls in, as a heading: "November 2026".
-fn month_of(sent_at: i64) -> SharedString {
-    Local.timestamp_opt(sent_at, 0).single().map_or_else(
-        || "Earlier".into(),
-        |time| time.format("%B %Y").to_string().into(),
-    )
+/// The year and month `sent_at` falls in, if its time reads.
+fn month_of(sent_at: i64) -> Option<(i32, u32)> {
+    Local
+        .timestamp_opt(sent_at, 0)
+        .single()
+        .map(|time| (time.year(), time.month()))
 }
 
 #[cfg(test)]
@@ -361,10 +364,10 @@ mod tests {
         assert_eq!(
             lay_out(&items, |_| true, one_per_line),
             vec![
-                Line::Month("November 2026".into()),
+                Line::Month(Some((2026, 11))),
                 Line::Doc(0),
                 Line::Doc(1),
-                Line::Month("October 2026".into()),
+                Line::Month(Some((2026, 10))),
                 Line::Doc(2),
             ]
         );
@@ -375,7 +378,7 @@ mod tests {
         let items = [at(2026, 11, 20), at(2026, 10, 30)];
         assert_eq!(
             lay_out(&items, |item| item.0 == items[1].0, one_per_line),
-            vec![Line::Month("October 2026".into()), Line::Doc(1)]
+            vec![Line::Month(Some((2026, 10))), Line::Doc(1)]
         );
     }
 
@@ -395,7 +398,7 @@ mod tests {
         assert_eq!(
             rows,
             vec![
-                Line::Month("November 2026".into()),
+                Line::Month(Some((2026, 11))),
                 Line::Tiles(vec![0, 1, 2, 3, 4, 5]),
                 Line::Tiles(vec![6, 7]),
             ]

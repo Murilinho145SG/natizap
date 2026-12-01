@@ -39,7 +39,7 @@ fn layout(items: &[Item]) -> Vec<String> {
     items
         .iter()
         .map(|item| match item {
-            Item::Day(label) => format!("[{label}]"),
+            Item::Day(day) => format!("[{day}]"),
             Item::Bubble(bubble) => {
                 let side = if bubble.from_me { "me" } else { "them" };
                 let burst = if bubble.starts_burst { "+" } else { "" };
@@ -88,7 +88,6 @@ fn names_a_member_as_the_address_book_or_they_did() {
         },
         "",
         &members,
-        Local::now(),
     )
     .into_iter()
     .filter_map(|item| match item {
@@ -111,7 +110,6 @@ fn names_a_member_from_their_other_messages_and_the_groups_numbers() {
         phones: HashMap::from([(lid, ChatId::new("5511976543210@s.whatsapp.net"))]),
         ..Members::default()
     };
-    let now = Local::now();
     let authors: Vec<(String, Option<String>, Option<String>)> = items(
         &[named, unnamed],
         &Addons {
@@ -120,7 +118,6 @@ fn names_a_member_from_their_other_messages_and_the_groups_numbers() {
         },
         "",
         &members,
-        now,
     )
     .into_iter()
     .filter_map(|item| match item {
@@ -131,7 +128,7 @@ fn names_a_member_from_their_other_messages_and_the_groups_numbers() {
         (
             author.name.to_string(),
             author.phone.map(|phone| phone.to_string()),
-            author.role.map(|role| role.to_string()),
+            author.role.map(ToString::to_string),
         )
     })
     .collect();
@@ -145,9 +142,6 @@ fn names_a_member_from_their_other_messages_and_the_groups_numbers() {
 
 #[test]
 fn separates_days_and_groups_bursts_by_sender_and_time() {
-    let Some(now) = Local.with_ymd_and_hms(2026, 11, 16, 18, 0, 0).single() else {
-        panic!("test date must exist in the local zone");
-    };
     let ana = Some("5511@s.whatsapp.net");
     let messages = [
         message(at(15, 9, 0), false, ana),
@@ -166,12 +160,11 @@ fn separates_days_and_groups_bursts_by_sender_and_time() {
             },
             "Ana",
             &Members::default(),
-            now
         )),
         [
-            "[Yesterday]",
+            "[2026-11-15]",
             "+them~ Ana",
-            "[Today]",
+            "[2026-11-16]",
             "+them~ Ana",
             "them",
             "+me",
@@ -191,14 +184,11 @@ fn photo(seconds: i64, caption: Option<&str>) -> Message {
 
 /// Each bubble as how many pictures it shows, and its caption.
 fn pictures(messages: &[Message]) -> Vec<(usize, Option<String>)> {
-    let Some(now) = Local.with_ymd_and_hms(2026, 11, 16, 18, 0, 0).single() else {
-        panic!("test date must exist in the local zone");
-    };
     let addons = Addons {
         reactions: &HashMap::new(),
         votes: &HashMap::new(),
     };
-    items(messages, &addons, "Ana", &Members::default(), now)
+    items(messages, &addons, "Ana", &Members::default())
         .iter()
         .filter_map(|item| match item {
             Item::Bubble(bubble) => Some(bubble),
@@ -253,9 +243,6 @@ fn a_caption_or_a_pause_ends_an_album() {
 
 #[test]
 fn shows_whom_a_mention_names() {
-    let Some(now) = Local.with_ymd_and_hms(2026, 11, 16, 18, 0, 0).single() else {
-        panic!("test date must exist in the local zone");
-    };
     let mut mention = message(at(16, 10, 0), false, Some("1@lid"));
     mention.text = Some("@5511912345678 and @424242 come".into());
     let names = HashMap::from([(
@@ -273,7 +260,7 @@ fn shows_whom_a_mention_names() {
         reactions: &HashMap::new(),
         votes: &HashMap::new(),
     };
-    let shown = items(&[mention], &addons, "Group", &members, now);
+    let shown = items(&[mention], &addons, "Group", &members);
     let text = shown.iter().find_map(|item| match item {
         Item::Bubble(bubble) => match &bubble.body {
             Body::Content { text, .. } => text.clone(),

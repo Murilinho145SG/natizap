@@ -1,5 +1,6 @@
-use chrono::{DateTime, Datelike as _, Local, NaiveDate, TimeZone as _};
-use gpui::{Image, SharedString};
+use chrono::{DateTime, Local, NaiveDate, TimeZone as _};
+use gpui::{App, Image, SharedString};
+use natizap_ui::{Tr as _, fill};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,6 @@ use natizap_protocol::{
 };
 
 pub(crate) use crate::authors::Members;
-use crate::authors::Tint;
 use crate::authors::{Author, Mentioned, Senders};
 use crate::log::Forwarded;
 use crate::media::Fetch;
@@ -24,8 +24,9 @@ const BURST_GAP_SECONDS: i64 = 5 * 60;
 /// One row of a conversation.
 #[derive(Debug, Clone)]
 pub(crate) enum Item {
-    /// Separates days: "Today", "Yesterday", a weekday or a date.
-    Day(SharedString),
+    /// Separates days; the heading names the day when drawn, so it
+    /// reads in the interface's language and stays true past midnight.
+    Day(NaiveDate),
     /// A message.
     Bubble(Box<Bubble>),
 }
@@ -112,8 +113,28 @@ pub(crate) struct MediaView {
     pub(crate) size: (f32, f32),
     /// A document's name.
     pub(crate) name: Option<SharedString>,
-    /// Duration, or a document's pages, type and size.
+    /// Duration, or a document's type and size.
     pub(crate) detail: Option<SharedString>,
+    /// A paged document's pages, named before its detail where drawn
+    /// ([`MediaView::detail_in`]).
+    pub(crate) pages: Option<u32>,
+}
+
+impl MediaView {
+    /// What the line under the attachment says, in the interface's
+    /// language: a duration, or a document's pages, type and size.
+    pub(crate) fn detail_in(&self, cx: &App) -> Option<SharedString> {
+        let pages = self.pages.map(|pages| match pages {
+            1 => cx.tr("1 page").to_owned(),
+            pages => fill(cx.tr("{count} pages"), &[("count", &pages.to_string())]),
+        });
+        let detail = self.detail.as_ref().filter(|detail| !detail.is_empty());
+        match (pages, detail) {
+            (Some(pages), Some(detail)) => Some(format!("{pages} · {detail}").into()),
+            (Some(pages), None) => Some(pages.into()),
+            (None, detail) => detail.cloned(),
+        }
+    }
 }
 
 /// One emoji under a bubble and how many people reacted with it.
@@ -121,22 +142,6 @@ pub(crate) struct MediaView {
 pub(crate) struct ReactionChip {
     pub(crate) emoji: SharedString,
     pub(crate) count: usize,
-}
-
-/// The quoted message shown at the top of a reply.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct QuotePreview {
-    /// The quoted message's id, to go to it.
-    pub(crate) id: SharedString,
-    pub(crate) author: SharedString,
-    /// The author's number beside a chosen name, in groups.
-    pub(crate) phone: Option<SharedString>,
-    pub(crate) color: Tint,
-    pub(crate) text: SharedString,
-    /// What the quoted message carries, for its icon.
-    pub(crate) kind: ContentKind,
-    /// The quoted photo's or video's preview, shown beside the text.
-    pub(crate) thumbnail: Option<Arc<Image>>,
 }
 
 /// Message text with its markup read: what to show and how to style it.
@@ -200,7 +205,6 @@ pub(crate) fn items(
     addons: &Addons<'_>,
     contact: &str,
     members: &Members,
-    now: DateTime<Local>,
 ) -> Vec<Item> {
     let senders = Senders::of(messages, members);
     let by_id: HashMap<&str, &Message> = messages
@@ -225,7 +229,7 @@ pub(crate) fn items(
         }
         let new_day = previous.is_none_or(|(_, previous_day)| previous_day != day);
         if new_day {
-            items.push(Item::Day(day_label(day, now).into()));
+            items.push(Item::Day(day));
         }
         let starts_burst = new_day
             || previous.is_none_or(|(previous, _)| {
@@ -325,74 +329,6 @@ const MEDIA_BOX: (f32, f32) = (300.0, 340.0);
 /// Stickers render at a fixed size, like on the phone.
 const STICKER_SIZE: f32 = 150.0;
 
-/// The block at the top of a reply: the quoted message as loaded, else
-/// what the reply carried of it.
-fn quote_preview(
-    message: &Message,
-    by_id: &HashMap<&str, &Message>,
-    contact: &str,
-    senders: &Senders<'_>,
-) -> Option<QuotePreview> {
-    message
-        .quote
-        .as_ref()
-        .map(|quote| match by_id.get(quote.id.as_str()) {
-            Some(quoted) => {
-                let (author, color, phone) = match (&quoted.sender, quoted.from_me) {
-                    (_, true) => ("You".into(), Tint::Accent, None),
-                    (Some(sender), false) => {
-                        let author = Author::of(quoted, sender, senders);
-                        (author.name, author.color, author.phone)
-                    }
-                    (None, false) => (
-                        contact.to_owned().into(),
-                        Tint::person(quoted.chat.as_str()),
-                        None,
-                    ),
-                };
-                QuotePreview {
-                    id: quote.id.clone().into(),
-                    author,
-                    phone,
-                    color,
-                    text: quote_text(quoted).into(),
-                    kind: quoted.kind,
-                    thumbnail: quoted
-                        .media
-                        .as_ref()
-                        .and_then(|media| media.thumbnail.clone())
-                        .filter(|_| {
-                            matches!(
-                                quoted.kind,
-                                ContentKind::Photo | ContentKind::Video | ContentKind::Sticker
-                            )
-                        })
-                        .map(|bytes| preview(quoted.kind, bytes)),
-                }
-            }
-            // The quoted message is older than what is loaded, or was never
-            // synced: fall back to what the reply carried.
-            None => QuotePreview {
-                id: quote.id.clone().into(),
-                author: quote
-                    .sender
-                    .as_ref()
-                    .and_then(ChatId::phone_number)
-                    .unwrap_or_else(|| "Message".to_owned())
-                    .into(),
-                phone: None,
-                color: Tint::Muted,
-                text: quote
-                    .summary
-                    .as_deref()
-                    .map_or_default(|text| Marked::parse(text).text)
-                    .into(),
-                kind: ContentKind::Text,
-                thumbnail: None,
-            },
-        })
-}
-
 #[expect(
     clippy::cast_precision_loss,
     reason = "image sides are far below f32's exact range"
@@ -415,14 +351,6 @@ pub(crate) fn media_view(message: &Message) -> Option<MediaView> {
             .map(|seconds| format!("{}:{:02}", seconds / 60, seconds % 60)),
         ContentKind::Document => Some(
             [
-                // Files that are not paged documents come with 0 pages.
-                media
-                    .pages
-                    .filter(|pages| *pages > 0)
-                    .map(|pages| match pages {
-                        1 => "1 page".to_owned(),
-                        pages => format!("{pages} pages"),
-                    }),
                 media
                     .file_name
                     .as_deref()
@@ -459,6 +387,10 @@ pub(crate) fn media_view(message: &Message) -> Option<MediaView> {
         size,
         name: media.file_name.clone().map(Into::into),
         detail: detail.map(Into::into),
+        // Files that are not paged documents come with 0 pages.
+        pages: media
+            .pages
+            .filter(|pages| *pages > 0 && message.kind == ContentKind::Document),
         fetch,
     })
 }
@@ -497,46 +429,11 @@ fn chips(reactions: &[Reaction]) -> Vec<ReactionChip> {
         .collect()
 }
 
-/// The quoted message's line: its caption or text, a voice note's length,
-/// or else what it is. The icon beside it already says it is a photo, so a
-/// caption stands alone.
-fn quote_text(message: &Message) -> String {
-    let caption = message.text.as_deref().map(|text| Marked::parse(text).text);
-    let length = message
-        .media
-        .as_ref()
-        .and_then(|media| media.seconds)
-        .map(|seconds| format!("{}:{:02}", seconds / 60, seconds % 60));
-    match (caption, message.kind) {
-        (Some(text), _) => text,
-        (None, ContentKind::VoiceMessage | ContentKind::Audio) => {
-            length.unwrap_or_else(|| message.kind.label().to_owned())
-        }
-        (None, kind) => kind.label().to_owned(),
-    }
-}
-
-/// One plain line describing a message.
-pub(crate) fn summary(message: &Message) -> String {
-    let text = message.text.as_deref().map(|text| Marked::parse(text).text);
-    match (text, message.kind) {
-        (Some(text), ContentKind::Text) => text,
-        (Some(caption), kind) => format!("{}: {caption}", kind.label()),
-        (None, kind) => kind.label().to_owned(),
-    }
-}
-
-fn day_label(day: NaiveDate, now: DateTime<Local>) -> String {
-    match (now.date_naive() - day).num_days() {
-        ..=0 => "Today".to_owned(),
-        1 => "Yesterday".to_owned(),
-        2..=6 => day.format("%A").to_string(),
-        _ if day.year() == now.year() => day.format("%-d %B").to_string(),
-        _ => day.format("%-d %B %Y").to_string(),
-    }
-}
-
 mod album;
+mod quote;
+
+use quote::quote_preview;
+pub(crate) use quote::{QuotePreview, Summary, summary};
 
 /// Whether `message` is a call, and how it went: the missed calls the
 /// phone's history marks carry no more than that they were missed.

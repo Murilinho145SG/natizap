@@ -3,8 +3,9 @@
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, FontWeight, SharedString, Window, div, px, rgb, svg};
-use natizap_ui::theme::{ActiveTheme as _, Theme};
+use gpui::{AnyElement, App, Context, Div, FontWeight, SharedString, Window, div, px, rgb, svg};
+use natizap_ui::Tr as _;
+use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Icon, dialog};
 
 use super::ConversationView;
@@ -69,7 +70,7 @@ impl ConversationView {
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(16.0))
                     .text_color(rgb(theme.text))
-                    .child("Message info"),
+                    .child(cx.tr("Message info")),
             )
             .children(info.text.clone().map(|text| {
                 div()
@@ -88,7 +89,7 @@ impl ConversationView {
                     div()
                         .text_size(px(13.0))
                         .text_color(rgb(theme.muted))
-                        .child("Nothing yet: who gets and reads it shows here as they do."),
+                        .child(cx.tr("Nothing yet: who gets and reads it shows here as they do.")),
                 ),
                 Some(_) => panel
                     .child(section(
@@ -97,7 +98,7 @@ impl ConversationView {
                         "Read",
                         &read,
                         |seen| seen.read_at,
-                        theme,
+                        cx,
                     ))
                     .child(section(
                         Icon::Check,
@@ -105,11 +106,11 @@ impl ConversationView {
                         "Delivered",
                         &delivered,
                         |seen| seen.delivered_at,
-                        theme,
+                        cx,
                     )),
             });
         let view = cx.weak_entity();
-        let close = move |_: &mut Window, cx: &mut gpui::App| {
+        let close = move |_: &mut Window, cx: &mut App| {
             let _ = view.update(cx, |this, cx| {
                 this.info = None;
                 cx.notify();
@@ -127,8 +128,9 @@ fn section(
     title: &'static str,
     seen: &[Seen],
     at: impl Fn(&Seen) -> Option<i64>,
-    theme: Theme,
+    cx: &App,
 ) -> Div {
+    let theme = *cx.theme();
     div()
         .flex()
         .flex_col()
@@ -142,14 +144,14 @@ fn section(
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme.muted))
                 .child(svg().path(icon.path()).size(px(14.0)).text_color(rgb(tint)))
-                .child(title),
+                .child(cx.tr(title)),
         )
         .when(seen.is_empty(), |list| {
             list.child(
                 div()
                     .text_size(px(13.0))
                     .text_color(rgb(theme.muted))
-                    .child("No one yet"),
+                    .child(cx.tr("No one yet")),
             )
         })
         .children(seen.iter().map(|seen| {

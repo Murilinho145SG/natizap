@@ -11,6 +11,7 @@ use gpui::{
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply};
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{FilesPasted, Submitted, TextInput};
 
@@ -260,7 +261,7 @@ impl ConversationView {
         let messages = ListState::new(0, ListAlignment::Bottom, px(600.0));
         Self::watch_scroll(&messages, cx);
         Self::restore_drafts(&log, cx);
-        let composer = cx.new(|cx| TextInput::new("Message", cx).wrapping());
+        let composer = cx.new(|cx| TextInput::new(cx.tr("Message"), cx).wrapping());
         let (emoji_picker, reaction_emojis) = Self::emoji_pickers(window, cx);
         // The send button turns into a microphone when the field empties,
         // and an `@` offers the group's members.
@@ -394,7 +395,7 @@ impl ConversationView {
         self.cancel_edit(cx);
         let reply = bubble.reply.clone();
         let (author, color) = match (&reply.sender, &bubble.sender) {
-            (None, _) => ("You".into(), Tint::Accent),
+            (None, _) => (cx.tr("You").into(), Tint::Accent),
             (Some(_), Some(group_sender)) => (group_sender.name.clone(), group_sender.color),
             (Some(sender), None) => {
                 let title = self
@@ -519,7 +520,7 @@ impl Render for ConversationView {
         });
         let log = self.log.read(cx);
         let members = log.members_line(self.pane, cx);
-        let presence = log.presence_line(self.pane);
+        let presence = log.presence_line(self.pane, cx);
         let Some(chat) = log.open_chat(self.pane).cloned() else {
             // The app shows its own empty state with no chat open.
             return div().size_full().bg(rgb(theme.pane)).into_any_element();
@@ -564,7 +565,7 @@ impl Render for ConversationView {
                 pane.child(div().flex_1().min_h_0().child(preview))
             })
             .when(self.sending.is_none(), |pane| {
-                pane.children(pinned.map(|pinned| self.pinned_bar(pinned, cx)))
+                pane.children(pinned.map(|pinned| self.pinned_bar(&pinned, cx)))
                     .child(messages)
                     .children(self.typing_note(cx))
                     .child(match self.marking_bar(cx) {
@@ -574,7 +575,9 @@ impl Render for ConversationView {
             })
             // Only while a drag is on: the zone animates, and an animation
             // redraws every frame.
-            .when(cx.has_active_drag(), |pane| pane.child(drop_zone(theme)))
+            .when(cx.has_active_drag(), |pane| {
+                pane.child(drop_zone(theme, cx))
+            })
             .children(self.message_popup(cx))
             .children(self.marking_dialog(cx))
             .children(self.info_dialog(window, cx))

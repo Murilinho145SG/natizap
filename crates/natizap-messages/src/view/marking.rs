@@ -9,8 +9,9 @@ use gpui::{
     AnyElement, App, ClipboardItem, Context, Div, MouseButton, SharedString, WeakEntity, Window,
     div, px, rgb, svg,
 };
+use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{AlertDialog, Button, ButtonVariant, Icon};
+use natizap_ui::{AlertDialog, Button, ButtonVariant, Icon, fill};
 
 use super::{ConversationView, author_name};
 use crate::items::{Body, Bubble, Item};
@@ -95,7 +96,7 @@ impl ConversationView {
             .iter()
             .filter_map(|bubble| Some((bubble, text_of(bubble)?)))
             .collect();
-        if let Some(text) = transcript(&parts, |bubble| author_name(bubble, &chat)) {
+        if let Some(text) = transcript(&parts, |bubble| author_name(bubble, &chat, cx)) {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
         self.end_marking(cx);
@@ -211,7 +212,7 @@ impl ConversationView {
                 .border_t_1()
                 .border_color(rgb(theme.line))
                 .child(
-                    action("marking-close", Icon::Close, "Cancel").on_click(cx.listener(
+                    action("marking-close", Icon::Close, cx.tr("Cancel")).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.end_marking(cx);
                         },
@@ -223,26 +224,28 @@ impl ConversationView {
                         .text_size(px(14.0))
                         .text_color(rgb(theme.text))
                         .child(match marking.ids.len() {
-                            1 => "1 selected".to_owned(),
-                            count => format!("{count} selected"),
+                            1 => cx.tr("1 selected").to_owned(),
+                            count => {
+                                fill(cx.tr("{count} selected"), &[("count", &count.to_string())])
+                            }
                         }),
                 )
                 .when(any_text, |bar| {
                     bar.child(
-                        action("marking-copy", Icon::Copy, "Copy")
+                        action("marking-copy", Icon::Copy, cx.tr("Copy"))
                             .on_click(cx.listener(|this, _, _, cx| this.copy_marked(cx))),
                     )
                 })
                 .child(
-                    action("marking-star", Icon::Star, "Star")
+                    action("marking-star", Icon::Star, cx.tr("Star"))
                         .on_click(cx.listener(|this, _, _, cx| this.star_marked(cx))),
                 )
                 .child(
-                    action("marking-forward", Icon::Forward, "Forward")
+                    action("marking-forward", Icon::Forward, cx.tr("Forward"))
                         .on_click(cx.listener(|this, _, _, cx| this.forward_marked(cx))),
                 )
                 .child(
-                    action("marking-delete", Icon::Trash, "Delete").on_click(cx.listener(
+                    action("marking-delete", Icon::Trash, cx.tr("Delete")).on_click(cx.listener(
                         |this, _, _, cx| {
                             if let Some(marking) = this.marking.as_mut() {
                                 marking.deleting = true;
@@ -277,25 +280,32 @@ impl ConversationView {
             .iter()
             .all(|bubble| bubble.from_me && !matches!(bubble.body, Body::Deleted));
         let title = match marked.len() {
-            1 => "Delete message?".to_owned(),
-            count => format!("Delete {count} messages?"),
+            1 => cx.tr("Delete message?").to_owned(),
+            count => fill(
+                cx.tr("Delete {count} messages?"),
+                &[("count", &count.to_string())],
+            ),
         };
         let mut dialog = AlertDialog::new(title, close.clone())
-            .description(if all_mine {
+            .description(cx.tr(if all_mine {
                 "Delete them for everyone in this chat, or only from your devices."
             } else {
                 "They are deleted from your devices; others still see them."
-            })
-            .action("Cancel", ButtonVariant::Ghost, close);
+            }))
+            .action(cx.tr("Cancel"), ButtonVariant::Ghost, close);
         {
             let view = view.clone();
-            dialog = dialog.action("Delete for me", ButtonVariant::Secondary, move |_, cx| {
-                let _ = view.update(cx, |view, cx| view.delete_marked(false, cx));
-            });
+            dialog = dialog.action(
+                cx.tr("Delete for me"),
+                ButtonVariant::Secondary,
+                move |_, cx| {
+                    let _ = view.update(cx, |view, cx| view.delete_marked(false, cx));
+                },
+            );
         }
         if all_mine {
             dialog = dialog.action(
-                "Delete for everyone",
+                cx.tr("Delete for everyone"),
                 ButtonVariant::Danger,
                 move |_, cx| {
                     let _ = view.update(cx, |view, cx| view.delete_marked(true, cx));

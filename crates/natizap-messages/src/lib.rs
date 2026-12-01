@@ -9,8 +9,10 @@ mod authors;
 mod bubble;
 mod call_bubble;
 mod carousel;
+mod day;
 mod emoji;
 mod extra_view;
+mod i18n;
 mod items;
 mod keys;
 mod library;
@@ -43,6 +45,7 @@ mod voice;
 mod voice_view;
 mod zoom;
 
+pub use i18n::PT_BR;
 pub use keys::{FindInChat, hotkeys};
 pub use log::{
     ForwardRequested, MessageLog, MessageRecord, MessageSent, OpenChat, Pane, StoredStatus,

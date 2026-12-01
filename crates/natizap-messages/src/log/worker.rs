@@ -10,7 +10,7 @@ use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::{Account, Anchor, ChatId, ContentKind, Ringing, Unread};
 
 use super::{Aside, Input, OpenChat, Output, Pane, Pinned, SHOWN_MESSAGES};
-use crate::items::{Members, items, summary};
+use crate::items::{Members, Summary, items};
 use crate::media::{fetch_on_sight, posters_on_sight};
 use crate::message::{Message, MessageChange};
 use crate::poll::Addons;
@@ -218,7 +218,7 @@ fn thread(
         reactions: &reactions,
         votes: &votes,
     };
-    let rows = items(&messages, &addons, &chat.title, members, Local::now()).into();
+    let rows = items(&messages, &addons, &chat.title, members).into();
     let resend = resend(&messages);
     let fetch = fetch_on_sight(&messages);
     let posters = posters_on_sight(&messages);
@@ -230,7 +230,7 @@ fn thread(
         })
         .map(|message| Pinned {
             id: message.id.clone().into(),
-            text: summary(&message).into(),
+            text: Summary::of(&message),
         });
     let thread = Output::Thread {
         chat: chat.id.clone(),

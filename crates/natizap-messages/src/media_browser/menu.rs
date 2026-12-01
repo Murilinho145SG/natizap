@@ -6,6 +6,7 @@ use gpui::{
     App, ClipboardItem, Context, MouseButton, MouseDownEvent, Pixels, Point, SharedString,
     WeakEntity, Window, anchored, deferred, px,
 };
+use natizap_ui::Tr as _;
 use natizap_ui::{Icon, Menu};
 
 use natizap_protocol::ContentKind;
@@ -28,12 +29,12 @@ impl MediaBrowser {
         let mut menu = Menu::new()
             .action(
                 Icon::Maximize,
-                open_label(pick),
+                cx.tr(open_label(pick)),
                 act(Action::Use(MediaUse::Open)),
             )
-            .action(Icon::Chats, "Go to message", act(Action::GoTo));
+            .action(Icon::Chats, cx.tr("Go to message"), act(Action::GoTo));
         if matches!(pick, Pick::Link(_)) {
-            menu = menu.action(Icon::Copy, "Copy link", act(Action::Copy));
+            menu = menu.action(Icon::Copy, cx.tr("Copy link"), act(Action::Copy));
         } else {
             let photo = matches!(pick, Pick::Media(index) if self.library.as_ref()
                 .and_then(|library| library.media.get(index))
@@ -41,13 +42,13 @@ impl MediaBrowser {
             if photo {
                 menu = menu.action(
                     Icon::Copy,
-                    "Copy image",
+                    cx.tr("Copy image"),
                     act(Action::Use(MediaUse::CopyImage)),
                 );
             }
             menu = menu.action(
                 Icon::Download,
-                "Save as…",
+                cx.tr("Save as…"),
                 act(Action::Use(MediaUse::SaveAs)),
             );
         }

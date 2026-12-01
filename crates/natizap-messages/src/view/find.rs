@@ -10,8 +10,9 @@ use gpui::{
     Context, Div, Entity, Focusable as _, KeyDownEvent, SharedString, Task, Window, div, px, rgb,
     svg,
 };
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput};
+use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, fill};
 
 use super::ConversationView;
 use crate::rich_text::Found;
@@ -54,7 +55,7 @@ impl ConversationView {
             window.focus(&find.input.focus_handle(cx), cx);
             return;
         }
-        let input = cx.new(|cx| TextInput::new("Search in this chat", cx));
+        let input = cx.new(|cx| TextInput::new(cx.tr("Search in this chat"), cx));
         cx.observe(&input, |this, _, cx| this.search_again(cx))
             .detach();
         cx.subscribe(&input, |this, _, _: &Submitted, cx| {
@@ -204,10 +205,13 @@ impl ConversationView {
         let find = self.find.as_ref()?;
         let count = match (&find.at, find.hits.len(), find.searched) {
             _ if find.query.is_empty() => String::new(),
-            (_, _, false) => "Searching…".to_owned(),
-            (_, 0, true) => "No results".to_owned(),
-            (Some(at), total, true) => format!("{} of {total}", at + 1),
-            (None, total, true) => format!("{total} found"),
+            (_, _, false) => cx.tr("Searching…").to_owned(),
+            (_, 0, true) => cx.tr("No results").to_owned(),
+            (Some(at), total, true) => fill(
+                cx.tr("{at} of {total}"),
+                &[("at", &(at + 1).to_string()), ("total", &total.to_string())],
+            ),
+            (None, total, true) => fill(cx.tr("{total} found"), &[("total", &total.to_string())]),
         };
         Some(
             div()
@@ -247,7 +251,7 @@ impl ConversationView {
                         .label("Aa")
                         .variant(ButtonVariant::Ghost)
                         .selected(find.case == Case::Sensitive)
-                        .tooltip("Match case")
+                        .tooltip(cx.tr("Match case"))
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_case(cx))),
                 )
                 .child(
@@ -255,7 +259,7 @@ impl ConversationView {
                         .icon(Icon::ChevronUp)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Older (Enter)")
+                        .tooltip(cx.tr("Older (Enter)"))
                         .on_click(cx.listener(|this, _, _, cx| this.step_find(true, cx))),
                 )
                 .child(
@@ -263,7 +267,7 @@ impl ConversationView {
                         .icon(Icon::ChevronDown)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Newer (Shift+Enter)")
+                        .tooltip(cx.tr("Newer (Shift+Enter)"))
                         .on_click(cx.listener(|this, _, _, cx| this.step_find(false, cx))),
                 )
                 .child(
@@ -271,7 +275,7 @@ impl ConversationView {
                         .icon(Icon::Close)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Close (Esc)")
+                        .tooltip(cx.tr("Close (Esc)"))
                         .on_click(cx.listener(|this, _, _, cx| this.close_find(cx))),
                 ),
         )

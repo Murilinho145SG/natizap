@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use gpui::{App, AppContext as _, SharedString, Task};
 use natizap_protocol::{CallOutcome, CallRecord, ChatId, ContentKind, Media};
+use natizap_ui::Tr as _;
 
 use super::Pane;
 use super::{Aside, Input, MessageLog};
@@ -57,6 +58,7 @@ impl MessageLog {
             id.to_owned(),
             Arc::clone(&self.names),
         );
+        let someone = cx.tr("Someone");
         // The other side of a one-to-one chat goes by the chat's own name.
         let chat = self
             .open_chat(pane)
@@ -75,7 +77,7 @@ impl MessageLog {
                                 .and_then(|name| name.saved.clone().or_else(|| name.chosen.clone()))
                         })
                         .or_else(|| receipt.reader.phone_number())
-                        .unwrap_or_else(|| "Someone".to_owned());
+                        .unwrap_or_else(|| someone.to_owned());
                     Seen {
                         name: name.into(),
                         delivered_at: receipt.delivered_at,

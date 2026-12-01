@@ -2,8 +2,9 @@
 //! the first of them, which the chat opens at.
 
 use gpui::prelude::*;
-use gpui::{Div, SharedString, div, px, rgb};
+use gpui::{App, Div, SharedString, div, px, rgb};
 use natizap_ui::theme::Theme;
+use natizap_ui::{Tr as _, fill};
 
 use crate::items::Item;
 
@@ -74,7 +75,7 @@ fn first_unread(items: &[Item], count: u32) -> Option<SharedString> {
 }
 
 /// The band itself, across the conversation.
-pub(super) fn unread_band(count: u32, theme: Theme) -> Div {
+pub(super) fn unread_band(count: u32, theme: Theme, cx: &App) -> Div {
     div()
         .w_full()
         .my_2()
@@ -85,8 +86,11 @@ pub(super) fn unread_band(count: u32, theme: Theme) -> Div {
         .text_size(px(12.5))
         .text_color(rgb(theme.text))
         .child(match count {
-            1 => "1 unread message".to_owned(),
-            count => format!("{count} unread messages"),
+            1 => cx.tr("1 unread message").to_owned(),
+            count => fill(
+                cx.tr("{count} unread messages"),
+                &[("count", &count.to_string())],
+            ),
         })
 }
 

@@ -4,28 +4,32 @@
 use gpui::prelude::*;
 use gpui::{App, Div, Stateful, WeakEntity, div, px, rgb};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _};
 
 use super::QUICK_REACTIONS;
 use crate::items::Bubble;
 use crate::view::ConversationView;
 
 /// Reply and react buttons, shown while the pointer is over the bubble.
-pub(super) fn hover_actions(bubble: &Bubble, view: &WeakEntity<ConversationView>) -> Div {
+pub(super) fn hover_actions(bubble: &Bubble, view: &WeakEntity<ConversationView>, cx: &App) -> Div {
     div()
         .flex()
         .invisible()
         .group_hover("bubble", Styled::visible)
-        .child(hover_button("react", Icon::Emoji, "React").on_click({
-            let (view, id) = (view.clone(), bubble.id.clone());
-            move |_, _, cx| {
-                let _ = view.update(cx, |view, cx| view.toggle_reactions(&id, cx));
-            }
-        }))
-        .child(hover_button("reply", Icon::Reply, "Reply").on_click({
-            let (view, bubble) = (view.clone(), bubble.clone());
-            move |_, _, cx| reply_to(&view, &bubble, cx)
-        }))
+        .child(
+            hover_button("react", Icon::Emoji, cx.tr("React")).on_click({
+                let (view, id) = (view.clone(), bubble.id.clone());
+                move |_, _, cx| {
+                    let _ = view.update(cx, |view, cx| view.toggle_reactions(&id, cx));
+                }
+            }),
+        )
+        .child(
+            hover_button("reply", Icon::Reply, cx.tr("Reply")).on_click({
+                let (view, bubble) = (view.clone(), bubble.clone());
+                move |_, _, cx| reply_to(&view, &bubble, cx)
+            }),
+        )
 }
 
 fn hover_button(id: &'static str, icon: Icon, name: &'static str) -> Button {
@@ -43,6 +47,7 @@ pub(super) fn quick_reactions(
     bubble: &Bubble,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Stateful<Div> {
     div()
         .id("quick-reactions")
@@ -86,7 +91,7 @@ pub(super) fn quick_reactions(
                 .variant(ButtonVariant::Ghost)
                 .size(ButtonSize::Small)
                 .round()
-                .tooltip("More reactions")
+                .tooltip(cx.tr("More reactions"))
                 .on_click({
                     let (view, id) = (view.clone(), bubble.id.clone());
                     move |event, _, cx| {

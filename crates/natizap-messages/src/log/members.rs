@@ -3,6 +3,7 @@
 
 use gpui::App;
 use natizap_protocol::ChatId;
+use natizap_ui::Tr as _;
 
 use super::MessageLog;
 use super::Pane;
@@ -27,7 +28,7 @@ impl MessageLog {
         let (members, own) = self.members(pane, cx)?;
         let mut line: Vec<String> = members.into_iter().map(|member| member.name).collect();
         if own {
-            line.push("You".to_owned());
+            line.push(cx.tr("You").to_owned());
         }
         Some(line.join(", "))
     }

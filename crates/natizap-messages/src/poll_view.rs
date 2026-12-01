@@ -6,10 +6,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui::prelude::*;
-use gpui::{Div, ElementId, FontWeight, SharedString, WeakEntity, div, px, relative, rgb, svg};
+use gpui::{
+    App, Div, ElementId, FontWeight, SharedString, WeakEntity, div, px, relative, rgb, svg,
+};
 use natizap_protocol::{ChatId, Poll};
-use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, Tooltip, avatar};
+use natizap_ui::theme::{ActiveTheme as _, Theme};
+use natizap_ui::{Icon, Tooltip, Tr as _, avatar, fill};
 
 use crate::poll::{PollState, Voter};
 use crate::view::ConversationView;
@@ -30,6 +32,7 @@ pub(crate) fn poll_view(
     faces: &Faces,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Div {
     let voters = state.map_or(0, |state| state.voters);
     let hint = match (
@@ -55,7 +58,7 @@ pub(crate) fn poll_view(
                 .pb_1()
                 .text_size(px(12.0))
                 .text_color(rgb(theme.muted))
-                .child(hint),
+                .child(cx.tr(hint)),
         )
         .children(poll.options.iter().enumerate().map(|(index, option)| {
             let chosen_by = state
@@ -78,7 +81,7 @@ pub(crate) fn poll_view(
                 chosen_by,
                 (poll.multiple, chosen, share),
                 faces,
-                theme,
+                cx,
             );
             let ballot = state.and_then(|state| state.ballot.clone());
             match (ballot, state) {
@@ -96,7 +99,7 @@ pub(crate) fn poll_view(
                 _ => row.into_any_element(),
             }
         }))
-        .child(footer(id, voters, view, theme))
+        .child(footer(id, voters, view, theme, cx))
 }
 
 /// One option: filled behind as far as its `share` of the votes, in the
@@ -109,9 +112,10 @@ fn option_row(
     chosen_by: &[Voter],
     (multiple, chosen, share): (bool, bool, f32),
     faces: &Faces,
-    theme: Theme,
+    cx: &App,
 ) -> gpui::Stateful<Div> {
-    let fill = if chosen {
+    let theme = *cx.theme();
+    let filled = if chosen {
         rgb(theme.accent).opacity(0.22)
     } else {
         rgb(theme.text).opacity(0.07)
@@ -133,7 +137,7 @@ fn option_row(
                 .left_0()
                 .h_full()
                 .w(relative(share))
-                .bg(fill),
+                .bg(filled),
         )
         .child(
             div()
@@ -152,7 +156,7 @@ fn option_row(
                         .text_color(rgb(theme.text))
                         .child(option.to_owned()),
                 )
-                .child(stack(id, index, chosen_by, faces, theme))
+                .child(stack(id, index, chosen_by, faces, cx))
                 .child(
                     div()
                         .min_w(px(16.0))
@@ -165,7 +169,13 @@ fn option_row(
 }
 
 /// How many voted, and a way to every vote.
-fn footer(id: &str, voters: usize, view: &WeakEntity<ConversationView>, theme: Theme) -> Div {
+fn footer(
+    id: &str,
+    voters: usize,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> Div {
     let poll = SharedString::from(id.to_owned());
     let view = view.clone();
     div()
@@ -175,8 +185,8 @@ fn footer(id: &str, voters: usize, view: &WeakEntity<ConversationView>, theme: T
         .text_size(px(12.0))
         .text_color(rgb(theme.muted))
         .child(div().flex_1().child(match voters {
-            1 => "1 vote".to_owned(),
-            voters => format!("{voters} votes"),
+            1 => cx.tr("1 vote").to_owned(),
+            voters => fill(cx.tr("{count} votes"), &[("count", &voters.to_string())]),
         }))
         .when(voters > 0, |footer| {
             footer.child(
@@ -190,14 +200,14 @@ fn footer(id: &str, voters: usize, view: &WeakEntity<ConversationView>, theme: T
                         let poll = poll.clone();
                         let _ = view.update(cx, |view, cx| view.show_votes(poll, cx));
                     })
-                    .child("View votes"),
+                    .child(cx.tr("View votes")),
             )
         })
 }
 
 /// The faces of the first few who chose an option, overlapping, each
 /// naming its person under the pointer.
-fn stack(id: &str, option: usize, voters: &[Voter], faces: &Faces, theme: Theme) -> Div {
+fn stack(id: &str, option: usize, voters: &[Voter], faces: &Faces, cx: &App) -> Div {
     div()
         .flex()
         .items_center()
@@ -207,30 +217,30 @@ fn stack(id: &str, option: usize, voters: &[Voter], faces: &Faces, theme: Theme)
                 .take(MOST_FACES)
                 .enumerate()
                 .map(|(place, voter)| {
-                    face_sized(voter, faces, FACE, theme)
+                    face_sized(voter, faces, FACE, cx)
                         .id(ElementId::NamedInteger(
                             format!("{id}-{option}-voter").into(),
                             place as u64,
                         ))
                         .when(place > 0, |face| face.ml(px(-FACE / 3.0)))
-                        .tooltip(Tooltip::text(voter.name.clone()))
+                        .tooltip(Tooltip::text(voter.called(cx)))
                 }),
         )
 }
 
 /// A voter's round picture, ringed so overlapping faces stay apart.
-pub(crate) fn face(voter: &Voter, faces: &Faces, theme: Theme) -> Div {
-    face_sized(voter, faces, 32.0, theme)
+pub(crate) fn face(voter: &Voter, faces: &Faces, cx: &App) -> Div {
+    face_sized(voter, faces, 32.0, cx)
 }
 
-fn face_sized(voter: &Voter, faces: &Faces, size: f32, theme: Theme) -> Div {
+fn face_sized(voter: &Voter, faces: &Faces, size: f32, cx: &App) -> Div {
     let seed = voter.id.as_ref().map_or("me", ChatId::as_str);
     let picture = voter.id.as_ref().and_then(|id| faces.get(id).cloned());
     div()
         .rounded_full()
         .border_2()
-        .border_color(rgb(theme.panel))
-        .child(avatar(seed, &voter.name, picture, px(size)))
+        .border_color(rgb(cx.theme().panel))
+        .child(avatar(seed, &voter.called(cx), picture, px(size)))
 }
 
 /// The circle, or box when several may be chosen, beside an option: a

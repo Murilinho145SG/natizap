@@ -6,6 +6,7 @@ use std::time::Duration;
 use gpui::prelude::*;
 use gpui::{Context, Div, SharedString, div, px, rgb, svg};
 use natizap_playback::{RecordError, Recorder};
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
 
@@ -24,14 +25,14 @@ impl ConversationView {
                 .icon(Icon::Mic)
                 .size(ButtonSize::Large)
                 .round()
-                .tooltip("Record a voice message")
+                .tooltip(cx.tr("Record a voice message"))
                 .on_click(cx.listener(|this, _, _, cx| this.start_recording(cx)))
         } else {
             Button::new("send")
                 .icon(Icon::Send)
                 .size(ButtonSize::Large)
                 .round()
-                .tooltip("Send")
+                .tooltip(cx.tr("Send"))
                 .on_click(cx.listener(|this, _, window, cx| this.send(window, cx)))
         }
     }
@@ -62,11 +63,14 @@ impl ConversationView {
             Err(error) => {
                 tracing::warn!(%error, "could not record");
                 let problem: SharedString = match error {
-                    RecordError::NoMicrophone => "No microphone was found.".into(),
+                    RecordError::NoMicrophone => cx.tr("No microphone was found.").into(),
                     // The usual cause on Windows and macOS: the system
                     // keeps apps from the microphone until allowed.
-                    _ => "The microphone could not be opened. Check that natizap may use it \
-                          in your system's privacy settings."
+                    _ => cx
+                        .tr(
+                            "The microphone could not be opened. Check that natizap may use it \
+                             in your system's privacy settings.",
+                        )
                         .into(),
                 };
                 self.mic_problem = Some(problem.clone());
@@ -137,7 +141,7 @@ impl ConversationView {
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Large)
                     .round()
-                    .tooltip("Discard")
+                    .tooltip(cx.tr("Discard"))
                     .on_click(cx.listener(|this, _, _, cx| this.finish_recording(false, cx))),
             )
             .child(
@@ -156,7 +160,7 @@ impl ConversationView {
                         div()
                             .text_size(px(13.0))
                             .text_color(rgb(theme.muted))
-                            .child("Recording"),
+                            .child(cx.tr("Recording")),
                     ),
             )
             .child(
@@ -164,7 +168,7 @@ impl ConversationView {
                     .icon(Icon::Send)
                     .size(ButtonSize::Large)
                     .round()
-                    .tooltip("Send")
+                    .tooltip(cx.tr("Send"))
                     .on_click(cx.listener(|this, _, _, cx| this.finish_recording(true, cx))),
             )
     }

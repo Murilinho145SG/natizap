@@ -5,13 +5,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use chrono::NaiveDate;
 use gpui::prelude::*;
 use gpui::{Context, Div, ListOffset, ListState, Pixels, SharedString, div};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _};
 
 use super::ConversationView;
-use crate::bubble::day_pill;
+use crate::day::day_pill;
 use crate::items::Item;
 
 /// Where each chat left on screen was scrolled to, so it opens there
@@ -129,7 +130,7 @@ impl ConversationView {
         }
         // Read as drawn: the range a scroll event reports lags behind.
         let top = self.messages.logical_scroll_top().item_ix;
-        let label = day_above(&self.shown_items, top)?;
+        let day = day_above(&self.shown_items, top)?;
         Some(
             div()
                 .absolute()
@@ -138,7 +139,7 @@ impl ConversationView {
                 .right_0()
                 .flex()
                 .justify_center()
-                .child(day_pill(label, *cx.theme()).map(|pill| cx.theme().glass(pill))),
+                .child(day_pill(day, cx).map(|pill| cx.theme().glass(pill))),
         )
     }
 
@@ -151,7 +152,7 @@ impl ConversationView {
                     .variant(ButtonVariant::Secondary)
                     .size(ButtonSize::Large)
                     .round()
-                    .tooltip("Latest messages")
+                    .tooltip(cx.tr("Latest messages"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.messages.scroll_to_end();
                         this.away_from_end = false;
@@ -164,11 +165,11 @@ impl ConversationView {
 
 /// The day of the item at `top`, unless it is that day's heading, on
 /// screen already.
-fn day_above(items: &[Item], top: usize) -> Option<SharedString> {
+fn day_above(items: &[Item], top: usize) -> Option<NaiveDate> {
     match items.get(top)? {
         Item::Day(_) => None,
         Item::Bubble(_) => items[..top].iter().rev().find_map(|item| match item {
-            Item::Day(label) => Some(label.clone()),
+            Item::Day(day) => Some(*day),
             Item::Bubble(_) => None,
         }),
     }

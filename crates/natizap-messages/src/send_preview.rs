@@ -11,6 +11,7 @@ use gpui::{
     PathPromptOptions, SharedString, Window,
 };
 use natizap_protocol::ContentKind;
+use natizap_ui::Tr as _;
 use natizap_ui::{FilesPasted, Submitted, TextInput};
 
 use natizap_outbox::kind_of;
@@ -69,7 +70,7 @@ impl SendPreview {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| TextInput::new("Add a caption", cx).wrapping());
+        let input = cx.new(|cx| TextInput::new(cx.tr("Add a caption"), cx).wrapping());
         cx.subscribe(&input, |this, _, _: &Submitted, cx| this.send(cx))
             .detach();
         cx.subscribe_in(&input, window, |_, _, pasted: &FilesPasted, _, cx| {
@@ -168,7 +169,7 @@ impl SendPreview {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Add".into()),
+            prompt: Some(cx.tr("Add").into()),
         });
         cx.spawn(async move |this, cx| match picking.await {
             Ok(Ok(Some(paths))) => {

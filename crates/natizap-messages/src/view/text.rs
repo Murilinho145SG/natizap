@@ -2,7 +2,7 @@
 //! keyboard, and lighting up the link under the pointer.
 
 use gpui::{App, ClipboardItem, Context, KeyDownEvent, SharedString, Window};
-use natizap_ui::TextInput;
+use natizap_ui::{TextInput, Tr as _};
 
 use super::ConversationView;
 use crate::items::Bubble;
@@ -67,7 +67,9 @@ impl ConversationView {
         let chat = log.open_chat(self.pane)?.title.clone();
         self.selection
             .as_ref()?
-            .copied(log.items(self.pane), |bubble| author_name(bubble, &chat))
+            .copied(log.items(self.pane), |bubble| {
+                author_name(bubble, &chat, cx)
+            })
     }
 
     /// Selects text in messages, or nothing.
@@ -84,9 +86,9 @@ impl ConversationView {
 
 /// Who wrote `bubble`, as copied text names them: "You", the group
 /// member, or `chat`, the other side of a one-to-one chat.
-pub(crate) fn author_name(bubble: &Bubble, chat: &SharedString) -> SharedString {
+pub(crate) fn author_name(bubble: &Bubble, chat: &SharedString, cx: &App) -> SharedString {
     if bubble.from_me {
-        "You".into()
+        cx.tr("You").into()
     } else {
         bubble
             .sender

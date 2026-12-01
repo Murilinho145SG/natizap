@@ -2,8 +2,8 @@
 //! bubble, albums of them in a grid, and stickers with no bubble at all.
 
 use gpui::prelude::*;
-use gpui::{Div, FontWeight, WeakEntity, div, px, rgb};
-use natizap_ui::theme::Theme;
+use gpui::{App, Div, FontWeight, WeakEntity, div, px, rgb};
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 
 use super::{Attachments, author, forwarded, frame, jump_to_quoted};
 use crate::items::{Body, Bubble, MediaView};
@@ -22,24 +22,25 @@ pub(super) fn sticker_bubble(
     view: &WeakEntity<ConversationView>,
     downloading: Option<f32>,
     theme: Theme,
+    cx: &App,
 ) -> Div {
     div()
         .flex()
         .flex_col()
         .gap_1()
         .when(bubble.from_me, Styled::items_end)
-        .children(author(bubble, view, theme).map(Styled::px_1))
-        .children(forwarded(bubble, theme).map(Styled::px_1))
+        .children(author(bubble, view, theme, cx).map(Styled::px_1))
+        .children(forwarded(bubble, theme, cx).map(Styled::px_1))
         .children(
             bubble
                 .quote
                 .as_ref()
-                .map(|quote| jump_to_quoted(quote, view, theme)),
+                .map(|quote| jump_to_quoted(quote, view, theme, cx)),
         )
         .child(
             div()
                 .relative()
-                .child(render_media(media, view, downloading, theme))
+                .child(render_media(media, view, downloading, theme, cx))
                 .child(
                     div()
                         .absolute()
@@ -65,12 +66,13 @@ pub(super) fn picture_bubble(
     view: &WeakEntity<ConversationView>,
     focus: &TextFocus,
     downloading: Option<f32>,
-    theme: Theme,
+    cx: &App,
 ) -> Div {
+    let theme = *cx.theme();
     let picture = div()
         .relative()
-        .child(render_media(media, view, downloading, theme));
-    framed(bubble, picture, media.size.0, meta, view, focus, theme)
+        .child(render_media(media, view, downloading, theme, cx));
+    framed(bubble, picture, media.size.0, meta, view, focus, cx)
 }
 
 /// A side of an album's square tile.
@@ -90,6 +92,7 @@ pub(super) fn album_bubble(
     view: &WeakEntity<ConversationView>,
     focus: &TextFocus,
     shown: &Attachments,
+    cx: &App,
 ) -> Div {
     let theme = shown.theme;
     let pictures: Vec<&MediaView> = std::iter::once(first).chain(&bubble.album).collect();
@@ -103,7 +106,13 @@ pub(super) fn album_bubble(
             .id(("album-tile", index))
             .relative()
             .size(px(TILE))
-            .child(render_media(&square, view, shown.progress(media), theme))
+            .child(render_media(
+                &square,
+                view,
+                shown.progress(media),
+                theme,
+                cx,
+            ))
             .when(index + 1 == TILES_SHOWN && more > 0, |tile| {
                 // Over the picture, which still takes the click.
                 tile.child(
@@ -135,15 +144,7 @@ pub(super) fn album_bubble(
                 .enumerate()
                 .map(|(index, media)| tile(index, media)),
         );
-    framed(
-        bubble,
-        grid,
-        2.0 * TILE + TILE_GAP,
-        meta,
-        view,
-        focus,
-        theme,
-    )
+    framed(bubble, grid, 2.0 * TILE + TILE_GAP, meta, view, focus, cx)
 }
 
 /// `picture`, `width` wide, in its bubble with the author, the quote and
@@ -155,8 +156,9 @@ fn framed(
     meta: Div,
     view: &WeakEntity<ConversationView>,
     focus: &TextFocus,
-    theme: Theme,
+    cx: &App,
 ) -> Div {
+    let theme = *cx.theme();
     let caption = match &bubble.body {
         Body::Content {
             text: Some(text), ..
@@ -211,13 +213,13 @@ fn framed(
         .max_w_full()
         .p(px(PICTURE_PADDING))
         .gap_1()
-        .children(author(bubble, view, theme).map(|name| name.px(px(7.0)).pt(px(2.0))))
-        .children(forwarded(bubble, theme).map(|line| line.px(px(7.0))))
+        .children(author(bubble, view, theme, cx).map(|name| name.px(px(7.0)).pt(px(2.0))))
+        .children(forwarded(bubble, theme, cx).map(|line| line.px(px(7.0))))
         .children(
             bubble
                 .quote
                 .as_ref()
-                .map(|quote| jump_to_quoted(quote, view, theme)),
+                .map(|quote| jump_to_quoted(quote, view, theme, cx)),
         )
         .child(picture)
         .children(caption)

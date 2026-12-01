@@ -3,6 +3,7 @@
 
 use gpui::{App, AppContext as _, Context, SharedString};
 use natizap_protocol::ChatId;
+use natizap_ui::Tr as _;
 
 use super::MessageLog;
 use super::Pane;
@@ -52,7 +53,7 @@ impl MessageLog {
             .into_iter()
             .filter(|(who, _)| !protocol.is_own(who))
             .map(|(who, activity)| Typer {
-                name: self.first_name(pane, &who),
+                name: self.first_name(pane, &who, cx),
                 id: who,
                 activity,
             })
@@ -61,7 +62,7 @@ impl MessageLog {
 
     /// What `person` is called, briefly: the first word of their saved or
     /// chosen name, else their number.
-    fn first_name(&self, pane: Pane, person: &ChatId) -> SharedString {
+    fn first_name(&self, pane: Pane, person: &ChatId, cx: &App) -> SharedString {
         let phone = self
             .group(pane)
             .and_then(|group| group.phones.iter().find(|(other, _)| other == person))
@@ -75,7 +76,7 @@ impl MessageLog {
             .and_then(|name| name.split_whitespace().next())
             .map(str::to_owned)
             .or_else(|| phone.unwrap_or(person).phone_number())
-            .unwrap_or_else(|| "Someone".to_owned())
+            .unwrap_or_else(|| cx.tr("Someone").to_owned())
             .into()
     }
 

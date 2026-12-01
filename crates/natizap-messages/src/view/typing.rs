@@ -7,7 +7,7 @@ use gpui::prelude::*;
 use gpui::{Animation, AnimationExt as _, Context, Div, SharedString, div, px, rgb, svg};
 use natizap_ui::motion::{BREATH, swell};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, avatar};
+use natizap_ui::{Icon, Tr as _, avatar, fill};
 
 use super::ConversationView;
 use crate::log::{Typer, TypingLook};
@@ -79,7 +79,7 @@ impl ConversationView {
                         div()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(names(&typers)),
+                            .child(names(&typers, |text| cx.tr(text))),
                     )
                 })
                 .child(if recording {
@@ -91,13 +91,22 @@ impl ConversationView {
     }
 }
 
-/// "Ana", "Ana and Bruno", or "Ana and 2 others".
-fn names(typers: &[Typer]) -> SharedString {
+/// "Ana", "Ana and Bruno", or "Ana and 2 others", its English text read
+/// through `tr`.
+fn names(typers: &[Typer], tr: impl Fn(&'static str) -> &'static str) -> SharedString {
     match typers {
         [] => SharedString::default(),
         [one] => one.name.clone(),
-        [one, two] => format!("{} and {}", one.name, two.name).into(),
-        [one, rest @ ..] => format!("{} and {} others", one.name, rest.len()).into(),
+        [one, two] => fill(
+            tr("{first} and {second}"),
+            &[("first", &one.name), ("second", &two.name)],
+        )
+        .into(),
+        [one, rest @ ..] => fill(
+            tr("{first} and {count} others"),
+            &[("first", &one.name), ("count", &rest.len().to_string())],
+        )
+        .into(),
     }
 }
 
@@ -146,6 +155,10 @@ mod tests {
 
     use super::*;
 
+    fn english(text: &'static str) -> &'static str {
+        text
+    }
+
     fn typer(name: &str) -> Typer {
         Typer {
             id: ChatId::new("1@lid"),
@@ -156,13 +169,13 @@ mod tests {
 
     #[test]
     fn names_one_two_or_the_first_and_how_many_more() {
-        assert_eq!(names(&[typer("Ana")]).as_ref(), "Ana");
+        assert_eq!(names(&[typer("Ana")], english).as_ref(), "Ana");
         assert_eq!(
-            names(&[typer("Ana"), typer("Bruno")]).as_ref(),
+            names(&[typer("Ana"), typer("Bruno")], english).as_ref(),
             "Ana and Bruno"
         );
         assert_eq!(
-            names(&[typer("Ana"), typer("Bruno"), typer("Caio")]).as_ref(),
+            names(&[typer("Ana"), typer("Bruno"), typer("Caio")], english).as_ref(),
             "Ana and 2 others"
         );
     }

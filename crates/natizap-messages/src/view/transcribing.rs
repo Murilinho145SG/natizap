@@ -8,7 +8,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Div, SharedString, WeakEntity, Window, div, px, rgb};
 use natizap_speech::MODEL_MEGABYTES;
 use natizap_ui::theme::Theme;
-use natizap_ui::{AlertDialog, ButtonVariant};
+use natizap_ui::{AlertDialog, ButtonVariant, Tr as _, fill};
 
 use super::ConversationView;
 use crate::items::MediaView;
@@ -44,23 +44,29 @@ impl ConversationView {
             }
         };
         Some(
-            AlertDialog::new("Transcribe voice notes on this computer?", close.clone())
-                .description(format!(
-                    "natizap downloads a {MODEL_MEGABYTES} MB speech model once. Voice notes \
-                     are then turned into text here: their sound never leaves your computer."
-                ))
-                .action("Cancel", ButtonVariant::Ghost, close)
-                .action(
-                    "Download and transcribe",
-                    ButtonVariant::Primary,
-                    move |_, cx| {
-                        let (id, file): (String, PathBuf) = (id.clone(), file.clone());
-                        let _ = view.update(cx, |view, cx| {
-                            view.transcribe_asked = None;
-                            view.log.update(cx, |log, cx| log.transcribe(id, file, cx));
-                        });
-                    },
+            AlertDialog::new(
+                cx.tr("Transcribe voice notes on this computer?"),
+                close.clone(),
+            )
+            .description(fill(
+                cx.tr(
+                    "natizap downloads a {size} MB speech model once. Voice notes are then \
+                         turned into text here: their sound never leaves your computer.",
                 ),
+                &[("size", &MODEL_MEGABYTES.to_string())],
+            ))
+            .action(cx.tr("Cancel"), ButtonVariant::Ghost, close)
+            .action(
+                cx.tr("Download and transcribe"),
+                ButtonVariant::Primary,
+                move |_, cx| {
+                    let (id, file): (String, PathBuf) = (id.clone(), file.clone());
+                    let _ = view.update(cx, |view, cx| {
+                        view.transcribe_asked = None;
+                        view.log.update(cx, |log, cx| log.transcribe(id, file, cx));
+                    });
+                },
+            ),
         )
     }
 }
@@ -72,6 +78,7 @@ pub(crate) fn transcript_line(
     transcript: Option<&Transcript>,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Option<AnyElement> {
     let line = |text: SharedString| -> Div {
         div()
@@ -85,17 +92,19 @@ pub(crate) fn transcript_line(
         Some(Transcript::Done(text)) => line(text.clone().into())
             .text_color(rgb(theme.text))
             .into_any_element(),
-        Some(Transcript::Working) => line("Transcribing…".into()).italic().into_any_element(),
-        Some(Transcript::Fetching) => line("Downloading the speech model…".into())
+        Some(Transcript::Working) => line(cx.tr("Transcribing…").into())
+            .italic()
+            .into_any_element(),
+        Some(Transcript::Fetching) => line(cx.tr("Downloading the speech model…").into())
             .italic()
             .into_any_element(),
         Some(Transcript::Failed) => {
-            line("Could not transcribe this note".into()).into_any_element()
+            line(cx.tr("Could not transcribe this note").into()).into_any_element()
         }
         None => {
             media.file.as_ref()?;
             let (media, view) = (media.clone(), view.clone());
-            line("Transcribe".into())
+            line(cx.tr("Transcribe").into())
                 .id(SharedString::from(format!(
                     "transcribe-{}",
                     media.fetch.message_id

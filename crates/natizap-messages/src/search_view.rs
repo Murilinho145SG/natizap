@@ -8,12 +8,12 @@ use std::time::Duration;
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
-    Context, Entity, EventEmitter, FontWeight, HighlightStyle, SharedString, StyledText, Task,
+    App, Context, Entity, EventEmitter, FontWeight, HighlightStyle, SharedString, StyledText, Task,
     UniformListScrollHandle, Window, div, px, rgb, uniform_list,
 };
 use natizap_protocol::{ChatId, Marked};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, scrollbar};
+use natizap_ui::{Button, ButtonVariant, Tr as _, fill, scrollbar};
 
 use crate::log::MessageLog;
 use crate::message::Message;
@@ -142,7 +142,7 @@ impl MessageSearch {
             .gap_1()
             .children(Kind::ALL.into_iter().map(|kind| {
                 Button::new(SharedString::from(format!("search-kind-{}", kind.label())))
-                    .label(kind.label())
+                    .label(cx.tr(kind.label()))
                     .variant(ButtonVariant::Ghost)
                     .selected(self.kind == kind)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -165,15 +165,25 @@ impl Render for MessageSearch {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let status = match (self.searched, self.hits.len()) {
-            (false, _) => "Searching…".to_owned(),
-            (true, 0) => "No messages".to_owned(),
-            (true, count) if count >= MOST_HITS => format!("Newest {count}"),
+            (false, _) => cx.tr("Searching…").to_owned(),
+            (true, 0) => cx.tr("No messages").to_owned(),
+            (true, count) if count >= MOST_HITS => {
+                fill(cx.tr("Newest {count}"), &[("count", &count.to_string())])
+            }
             (true, count) => format!("{count}"),
         };
         let rows: Vec<HitRow> = self
             .hits
             .iter()
-            .map(|message| HitRow::of(message, &self.title(&message.chat), &self.query, self.case))
+            .map(|message| {
+                HitRow::of(
+                    message,
+                    &self.title(&message.chat),
+                    &self.query,
+                    self.case,
+                    cx,
+                )
+            })
             .collect();
         div()
             .size_full()
@@ -194,7 +204,7 @@ impl Render for MessageSearch {
                             .text_size(px(13.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(theme.accent))
-                            .child("Messages"),
+                            .child(cx.tr("Messages")),
                     )
                     .child(
                         div()
@@ -207,7 +217,7 @@ impl Render for MessageSearch {
                             .label("Aa")
                             .variant(ButtonVariant::Ghost)
                             .selected(self.case == Case::Sensitive)
-                            .tooltip("Match case")
+                            .tooltip(cx.tr("Match case"))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_case(cx))),
                     ),
             )
@@ -258,7 +268,7 @@ struct HitRow {
 }
 
 impl HitRow {
-    fn of(message: &Message, title: &SharedString, query: &str, case: Case) -> Self {
+    fn of(message: &Message, title: &SharedString, query: &str, case: Case, cx: &App) -> Self {
         let text = Marked::parse(message.text.as_deref().unwrap_or_default()).text;
         // A file found by its name shows the name, its text not holding
         // what was looked for.
@@ -287,7 +297,7 @@ impl HitRow {
         };
         let found = occurrences(&line, query, case);
         let by = if message.from_me {
-            Some("You".into())
+            Some(cx.tr("You").into())
         } else {
             message.author.clone().map(Into::into)
         };

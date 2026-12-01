@@ -4,6 +4,7 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, rgb};
+use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput};
 
@@ -28,8 +29,8 @@ impl ChatSettings {
     /// Shows `log`'s chat settings.
     pub fn new(log: Entity<MessageLog>, cx: &mut Context<Self>) -> Self {
         cx.observe(&log, |_, _, cx| cx.notify()).detach();
-        let word = cx.new(|cx| TextInput::new("word", cx));
-        let text = cx.new(|cx| TextInput::new("What it sends", cx));
+        let word = cx.new(|cx| TextInput::new(cx.tr("word"), cx));
+        let text = cx.new(|cx| TextInput::new(cx.tr("What it sends"), cx));
         Self { log, word, text }
     }
 
@@ -42,7 +43,7 @@ impl ChatSettings {
             .children(SpeechLanguage::ALL.into_iter().map(|language| {
                 let log = self.log.clone();
                 Button::new(SharedString::from(format!("speech-{}", language.label())))
-                    .label(language.label())
+                    .label(cx.tr(language.label()))
                     .variant(ButtonVariant::Ghost)
                     .selected(language == chosen)
                     .on_click(move |_, _, cx| {
@@ -88,7 +89,7 @@ impl ChatSettings {
                 div()
                     .text_size(px(12.5))
                     .text_color(rgb(theme.muted))
-                    .child("Type / and the word in a chat to send its text."),
+                    .child(cx.tr("Type / and the word in a chat to send its text.")),
             )
             .children(replies.into_iter().map(|reply| {
                 let (log, word) = (self.log.clone(), reply.word.clone());
@@ -116,7 +117,7 @@ impl ChatSettings {
                             .icon(Icon::Trash)
                             .variant(ButtonVariant::Ghost)
                             .round()
-                            .tooltip("Delete")
+                            .tooltip(cx.tr("Delete"))
                             .on_click(move |_, _, cx| {
                                 log.update(cx, |log, cx| log.set_quick_reply(&word, None, cx));
                             }),
@@ -131,7 +132,7 @@ impl ChatSettings {
                     .child(div().flex_1().min_w_0().child(field(&self.text)))
                     .child(
                         Button::new("add-quick-reply")
-                            .label("Add")
+                            .label(cx.tr("Add"))
                             .variant(ButtonVariant::Secondary)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.add_quick_reply(window, cx);
@@ -151,10 +152,10 @@ impl Render for ChatSettings {
         div()
             .flex()
             .flex_col()
-            .child(heading("Typing", theme))
+            .child(heading(cx.tr("Typing"), theme))
             .child(setting(
-                "Names while typing",
-                "Say who is typing beside their pictures",
+                cx.tr("Names while typing"),
+                cx.tr("Say who is typing beside their pictures"),
                 Switch::new("typing-names", names).on_toggle(move |on, _, cx| {
                     let look = if on {
                         TypingLook::NamesAndFaces
@@ -165,28 +166,28 @@ impl Render for ChatSettings {
                 }),
                 theme,
             ))
-            .child(heading("Sending", theme))
+            .child(heading(cx.tr("Sending"), theme))
             .child(setting(
-                "Undo send",
-                "Wait 5 seconds before a message goes, to take it back",
+                cx.tr("Undo send"),
+                cx.tr("Wait 5 seconds before a message goes, to take it back"),
                 Switch::new("undo-send", undo).on_toggle(move |on, _, cx| {
                     holding.update(cx, |log, cx| log.set_undo_send(on, cx));
                 }),
                 theme,
             ))
-            .child(heading("Voice notes", theme))
+            .child(heading(cx.tr("Voice notes"), theme))
             .child(setting(
-                "Language",
-                "Auto can miss on short notes",
+                cx.tr("Language"),
+                cx.tr("Auto can miss on short notes"),
                 self.speech_languages(cx),
                 theme,
             ))
-            .child(heading("Quick replies", theme))
+            .child(heading(cx.tr("Quick replies"), theme))
             .child(self.quick_replies(cx))
-            .child(heading("Background", theme))
+            .child(heading(cx.tr("Background"), theme))
             .child(setting(
-                "Dotted background",
-                "A faint grid of dots behind the messages",
+                cx.tr("Dotted background"),
+                cx.tr("A faint grid of dots behind the messages"),
                 Switch::new("backdrop-dots", dots).on_toggle(move |on, _, cx| {
                     let look = if on { Backdrop::Dots } else { Backdrop::Plain };
                     backdrop.update(cx, |log, cx| log.set_backdrop(look, cx));

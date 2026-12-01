@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use chrono::{Local, TimeZone as _};
+use chrono::{Datelike as _, Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
     AnyElement, AnyView, Context, Div, EventEmitter, ImageSource, KeyDownEvent, MouseButton,
@@ -12,9 +12,11 @@ use gpui::{
     svg,
 };
 use natizap_protocol::{ChatId, ContentKind};
+use natizap_ui::Tr as _;
+use natizap_ui::i18n::month_name;
 use natizap_ui::motion::{fade_in, slide_in};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu, fill};
 
 use super::ConversationView;
 use crate::carousel::{Carousel, Moved, Toward};
@@ -248,9 +250,24 @@ impl ConversationView {
                 .get(at)
                 .and_then(|item| Local.timestamp_opt(item.sent_at, 0).single())
                 .map_or_else(String::new, |sent| {
-                    sent.format(" · %-d %b %Y, %H:%M").to_string()
+                    let day = fill(
+                        cx.tr("{day} {month} {year}"),
+                        &[
+                            ("day", &sent.day().to_string()),
+                            ("month", cx.tr(month_name(sent.month()))),
+                            ("year", &sent.year().to_string()),
+                        ],
+                    );
+                    format!(" · {day}, {}", sent.format("%H:%M"))
                 });
-            format!("{} of {}{sent}", items.len() - at, items.len())
+            let place = fill(
+                cx.tr("{at} of {total}"),
+                &[
+                    ("at", &(items.len() - at).to_string()),
+                    ("total", &items.len().to_string()),
+                ],
+            );
+            format!("{place}{sent}")
         });
         let photo = media.fetch.kind == ContentKind::Photo;
         let going_to = carousel.at().and_then(|at| items.get(at)).map(|item| {
@@ -279,26 +296,26 @@ impl ConversationView {
             .when(photo, |bar| {
                 let media = media.clone();
                 bar.child(
-                    bar_button("carousel-copy", Icon::Copy, "Copy image").on_click(
+                    bar_button("carousel-copy", Icon::Copy, cx.tr("Copy image")).on_click(
                         cx.listener(move |this, _, _, cx| this.copy_media_image(&media, cx)),
                     ),
                 )
             })
             .child({
                 let media = media.clone();
-                bar_button("carousel-save", Icon::Download, "Save as…")
+                bar_button("carousel-save", Icon::Download, cx.tr("Save as…"))
                     .on_click(cx.listener(move |_, _, _, cx| Self::save_media_as(&media, cx)))
             })
             .children(going_to.map(|(id, sent_at, chats)| {
-                bar_button("carousel-go", Icon::Chats, "Go to message").on_click(cx.listener(
-                    move |this, _, _, cx| {
+                bar_button("carousel-go", Icon::Chats, cx.tr("Go to message")).on_click(
+                    cx.listener(move |this, _, _, cx| {
                         this.close_carousel(cx);
                         this.go_to(id.clone(), sent_at, chats.clone(), cx);
-                    },
-                ))
+                    }),
+                )
             }))
             .child(
-                bar_button("carousel-close", Icon::Close, "Close (Esc)")
+                bar_button("carousel-close", Icon::Close, cx.tr("Close (Esc)"))
                     .on_click(cx.listener(|this, _, _, cx| this.close_carousel(cx))),
             )
     }
@@ -410,7 +427,7 @@ impl ConversationView {
                     .bg(rgb(theme.deep))
                     .text_size(px(12.5))
                     .text_color(rgb(theme.muted))
-                    .child("Loading…"),
+                    .child(cx.tr("Loading…")),
             )
         })
     }
@@ -423,7 +440,7 @@ impl ConversationView {
         let mut menu = Menu::new();
         if media.fetch.kind == ContentKind::Photo {
             let (view, media) = (view.clone(), media.clone());
-            menu = menu.action(Icon::Copy, "Copy image", move |_, cx| {
+            menu = menu.action(Icon::Copy, cx.tr("Copy image"), move |_, cx| {
                 let _ = view.update(cx, |this, cx| {
                     close_menu(this);
                     this.copy_media_image(&media, cx);
@@ -432,7 +449,7 @@ impl ConversationView {
         }
         let saving = view.clone();
         let menu = menu
-            .action(Icon::Download, "Save as…", move |_, cx| {
+            .action(Icon::Download, cx.tr("Save as…"), move |_, cx| {
                 let _ = saving.update(cx, |this, cx| {
                     close_menu(this);
                     Self::save_media_as(&media, cx);
@@ -495,7 +512,7 @@ fn side_button(carousel: &Carousel, toward: Toward, cx: &mut Context<Conversatio
                 .variant(ButtonVariant::Secondary)
                 .size(ButtonSize::Large)
                 .round()
-                .tooltip(tooltip)
+                .tooltip(cx.tr(tooltip))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.step_carousel(toward, cx);

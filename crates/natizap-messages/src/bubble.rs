@@ -8,7 +8,7 @@ use gpui::{
 use natizap_protocol::{ContentKind, Extra, Forwarding};
 use natizap_ui::motion::ease_out;
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, avatar};
+use natizap_ui::{Icon, Tr as _, avatar};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use crate::authors::Author;
 use crate::call_bubble::call_body;
+use crate::day::day_pill;
 use crate::extra_view::{render_buttons, render_extra};
 use crate::items::{Body, Bubble, Item, MediaView, QuotePreview};
 use crate::log::Transcript;
@@ -88,18 +89,10 @@ fn lit_up(id: &str, shape: Div, theme: Theme) -> AnyElement {
         .into_any_element()
 }
 
-/// A day's name, as it heads the day's messages.
-pub(crate) fn day_pill(label: SharedString, theme: Theme) -> Div {
-    div()
-        .px_3()
-        .py_1()
-        .rounded_full()
-        .bg(rgb(theme.panel))
-        .text_size(px(12.0))
-        .text_color(rgb(theme.muted))
-        .child(label)
-}
-
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is its own input to the row's draw"
+)]
 pub(crate) fn render_item(
     item: &Item,
     view: &WeakEntity<ConversationView>,
@@ -108,16 +101,16 @@ pub(crate) fn render_item(
     focus: &TextFocus,
     picture: Option<PathBuf>,
     lit: bool,
+    cx: &App,
 ) -> AnyElement {
-    let theme = shown.theme;
     match item {
-        Item::Day(label) => div()
+        Item::Day(day) => div()
             .w_full()
             .flex()
             .justify_center()
             .pt_4()
             .pb_2()
-            .child(day_pill(label.clone(), theme))
+            .child(day_pill(*day, cx))
             .into_any_element(),
         Item::Bubble(bubble) => render_bubble(
             bubble,
@@ -127,10 +120,15 @@ pub(crate) fn render_item(
             focus,
             picture,
             lit,
+            cx,
         ),
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is its own input to the bubble's draw"
+)]
 fn render_bubble(
     bubble: &Bubble,
     view: &WeakEntity<ConversationView>,
@@ -139,6 +137,7 @@ fn render_bubble(
     focus: &TextFocus,
     picture: Option<PathBuf>,
     lit: bool,
+    cx: &App,
 ) -> AnyElement {
     let theme = shown.theme;
     // In groups, others' messages make room on the left for their sender's
@@ -175,7 +174,7 @@ fn render_bubble(
         .when(bubble.from_me, Styled::items_end)
         .when(!bubble.from_me, Styled::items_start)
         .child({
-            let shape = shape(bubble, view, shown, focus).max_w_full();
+            let shape = shape(bubble, view, shown, focus, cx).max_w_full();
             if lit {
                 lit_up(&bubble.id, shape, theme)
             } else {
@@ -186,11 +185,11 @@ fn render_bubble(
             message.child(reaction_chips(bubble, theme))
         });
     let actions = if reacting {
-        quick_reactions(bubble, view, theme).into_any_element()
+        quick_reactions(bubble, view, theme, cx).into_any_element()
     } else if focus.choosing {
         div().into_any_element()
     } else {
-        hover_actions(bubble, view).into_any_element()
+        hover_actions(bubble, view, cx).into_any_element()
     };
     let menu = {
         let (view, id) = (view.clone(), bubble.id.clone());
@@ -245,7 +244,7 @@ fn buttons_under(
 }
 
 /// The bubble's time, with its edited mark, star and ticks.
-fn meta(bubble: &Bubble, theme: Theme) -> Div {
+fn meta(bubble: &Bubble, theme: Theme, cx: &App) -> Div {
     div()
         .flex()
         .items_center()
@@ -255,7 +254,7 @@ fn meta(bubble: &Bubble, theme: Theme) -> Div {
         .text_color(rgb(theme.muted))
         .when(
             matches!(bubble.body, Body::Content { edited: true, .. }),
-            |meta| meta.child("edited"),
+            |meta| meta.child(cx.tr("edited")),
         )
         .when(bubble.starred, |meta| {
             meta.child(
@@ -269,7 +268,7 @@ fn meta(bubble: &Bubble, theme: Theme) -> Div {
         // A call was not sent: it has no ticks.
         .when(
             bubble.from_me && !matches!(bubble.body, Body::Call { .. }),
-            |meta| meta.child(delivery_mark(bubble.delivery, theme)),
+            |meta| meta.child(delivery_mark(bubble.delivery, theme, cx)),
         )
 }
 
@@ -279,14 +278,15 @@ fn body(
     view: &WeakEntity<ConversationView>,
     shown: &Attachments,
     focus: &TextFocus,
+    cx: &App,
 ) -> Div {
     let theme = shown.theme;
     match &bubble.body {
         Body::Deleted => div()
             .italic()
             .text_color(rgb(theme.muted))
-            .child("This message was deleted"),
-        Body::Call { video, details } => call_body(&bubble.id, *video, *details, view, theme),
+            .child(cx.tr("This message was deleted")),
+        Body::Call { video, details } => call_body(&bubble.id, *video, *details, view, theme, cx),
         Body::Content {
             media, text, extra, ..
         } => div()
@@ -301,6 +301,7 @@ fn body(
                     &shown.faces,
                     view,
                     theme,
+                    cx,
                 )
             }))
             .children(media.map(|media| {
@@ -308,7 +309,7 @@ fn body(
                     .text_size(px(12.5))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme.muted))
-                    .child(media)
+                    .child(cx.tr(media))
             }))
             .map(|body| {
                 let (shown, hits) = match text {
@@ -332,9 +333,10 @@ fn shape(
     view: &WeakEntity<ConversationView>,
     shown: &Attachments,
     focus: &TextFocus,
+    cx: &App,
 ) -> Div {
     let theme = shown.theme;
-    let meta = meta(bubble, theme);
+    let meta = meta(bubble, theme, cx);
     // A voice note carries no text, so its time and ticks sit inside the
     // player instead of on a line of their own, as on the phone.
     let voice_note = bubble.media.as_ref().filter(|media| {
@@ -354,10 +356,11 @@ fn shape(
                     shown.transcripts.get(&media.fetch.message_id),
                     view,
                     theme,
+                    cx,
                 )
             })
             .flatten();
-        return padded(bubble, view, theme)
+        return padded(bubble, view, theme, cx)
             .child(render_voice(
                 media,
                 &shown.voice,
@@ -373,41 +376,41 @@ fn shape(
         .as_ref()
         .filter(|media| media.fetch.kind == ContentKind::Sticker)
     {
-        return sticker_bubble(bubble, sticker, meta, view, shown.progress(sticker), theme);
+        return sticker_bubble(
+            bubble,
+            sticker,
+            meta,
+            view,
+            shown.progress(sticker),
+            theme,
+            cx,
+        );
     }
     let picture = bubble
         .media
         .as_ref()
         .filter(|media| matches!(media.fetch.kind, ContentKind::Photo | ContentKind::Video));
     if let Some(media) = picture.filter(|_| !bubble.album.is_empty()) {
-        return album_bubble(bubble, media, meta, view, focus, shown);
+        return album_bubble(bubble, media, meta, view, focus, shown, cx);
     }
     if let Some(media) = picture {
-        return picture_bubble(
-            bubble,
-            media,
-            meta,
-            view,
-            focus,
-            shown.progress(media),
-            theme,
-        );
+        return picture_bubble(bubble, media, meta, view, focus, shown.progress(media), cx);
     }
 
-    let body = body(bubble, view, shown, focus);
+    let body = body(bubble, view, shown, focus, cx);
 
-    padded(bubble, view, theme)
+    padded(bubble, view, theme, cx)
         .children(
             bubble
                 .media
                 .as_ref()
-                .map(|media| render_media(media, view, shown.progress(media), theme)),
+                .map(|media| render_media(media, view, shown.progress(media), theme, cx)),
         )
         .children(
             bubble
                 .quote
                 .as_ref()
-                .map(|quote| jump_to_quoted(quote, view, theme)),
+                .map(|quote| jump_to_quoted(quote, view, theme, cx)),
         )
         // Time sits beside short text and drops below text that fills the
         // bubble, as in WhatsApp.
@@ -426,17 +429,17 @@ fn shape(
 }
 
 /// [`frame`] with the room text needs around it.
-fn padded(bubble: &Bubble, view: &WeakEntity<ConversationView>, theme: Theme) -> Div {
+fn padded(bubble: &Bubble, view: &WeakEntity<ConversationView>, theme: Theme, cx: &App) -> Div {
     frame(bubble, theme)
         .gap_1()
         .px(px(10.0))
         .py(px(6.0))
-        .children(author(bubble, view, theme))
-        .children(forwarded(bubble, theme))
+        .children(author(bubble, view, theme, cx))
+        .children(forwarded(bubble, theme, cx))
 }
 
 /// "Forwarded", or "Forwarded many times", as the phone marks them.
-fn forwarded(bubble: &Bubble, theme: Theme) -> Option<Div> {
+fn forwarded(bubble: &Bubble, theme: Theme, cx: &App) -> Option<Div> {
     let label = match bubble.forwarding? {
         Forwarding::Once => "Forwarded",
         Forwarding::Often => "Forwarded many times",
@@ -455,7 +458,7 @@ fn forwarded(bubble: &Bubble, theme: Theme) -> Option<Div> {
                     .size(px(13.0))
                     .text_color(rgb(theme.muted)),
             )
-            .child(label),
+            .child(cx.tr(label)),
     )
 }
 
@@ -506,9 +509,10 @@ fn jump_to_quoted(
     quote: &QuotePreview,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
+    cx: &App,
 ) -> Stateful<Div> {
     let (id, view) = (quote.id.clone(), view.clone());
-    quoted(quote, theme)
+    quoted(quote, theme, cx)
         .id(SharedString::from(format!("quote-{id}")))
         .cursor_pointer()
         .hover(|quote| quote.opacity(0.85))
@@ -522,7 +526,12 @@ fn jump_to_quoted(
 /// Who wrote a group message: their name in their color, and their
 /// number on the right beside a chosen name. Their name opens their
 /// profile.
-fn author(bubble: &Bubble, view: &WeakEntity<ConversationView>, theme: Theme) -> Option<Div> {
+fn author(
+    bubble: &Bubble,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> Option<Div> {
     bubble.author.as_ref().map(|author| {
         div()
             .flex()
@@ -540,18 +549,18 @@ fn author(bubble: &Bubble, view: &WeakEntity<ConversationView>, theme: Theme) ->
                         theme,
                     )),
             )
-            .children(author.role.clone().map(|role| {
+            .children(author.role.map(|role| {
                 div()
                     .text_size(px(12.0))
                     .text_color(rgb(theme.muted))
-                    .child(role)
+                    .child(cx.tr(role))
             }))
     })
 }
 
 /// Where a sent message stands, as WhatsApp shows it: a clock while
 /// sending, one check when sent, two when delivered, tinted once read.
-fn delivery_mark(delivery: Delivery, theme: Theme) -> AnyElement {
+fn delivery_mark(delivery: Delivery, theme: Theme, cx: &App) -> AnyElement {
     let (icon, color) = match delivery {
         Delivery::Failed => {
             return div()
@@ -565,7 +574,7 @@ fn delivery_mark(delivery: Delivery, theme: Theme) -> AnyElement {
                         .size(px(13.0))
                         .text_color(rgb(theme.alert)),
                 )
-                .child("Not sent")
+                .child(cx.tr("Not sent"))
                 .into_any_element();
         }
         Delivery::Sending => (Icon::Clock, theme.muted),

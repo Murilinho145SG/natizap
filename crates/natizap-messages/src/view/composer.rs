@@ -9,6 +9,7 @@ use gpui::{
     Stateful, Window, div, point, px, rgb, svg,
 };
 use natizap_protocol::{Answer, ContentKind, Reply};
+use natizap_ui::Tr as _;
 use natizap_ui::motion::{fade_in, rise_in};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, FilesPasted, Icon};
@@ -149,7 +150,7 @@ impl ConversationView {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Send".into()),
+            prompt: Some(cx.tr("Send").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let paths = match picking.await {
@@ -245,7 +246,7 @@ impl ConversationView {
                 .border_color(rgb(theme.line))
                 .text_size(px(13.5))
                 .text_color(rgb(theme.muted))
-                .child(notice);
+                .child(cx.tr(notice));
         }
         div()
             .id("composer")
@@ -297,7 +298,7 @@ impl ConversationView {
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Large)
                     .round()
-                    .tooltip("Attach")
+                    .tooltip(cx.tr("Attach"))
                     .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                         // Above the pointer, clear of the button's tooltip.
                         this.attach_at = Some(event.position() - point(px(0.0), px(20.0)));
@@ -311,11 +312,11 @@ impl ConversationView {
                     .size(ButtonSize::Large)
                     .round()
                     .selected(self.tray.is_open())
-                    .tooltip(if self.sticker_picker.is_some() {
+                    .tooltip(cx.tr(if self.sticker_picker.is_some() {
                         "Emoji and stickers"
                     } else {
                         "Emoji"
-                    })
+                    }))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.tray.toggle();
                         cx.notify();

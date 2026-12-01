@@ -4,6 +4,7 @@
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, EventEmitter, Focusable as _, FontWeight, Window, div, px, rgb};
 use natizap_protocol::Poll;
+use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Switch, TextInput};
 
@@ -31,7 +32,7 @@ impl EventEmitter<PollDropped> for PollComposer {}
 
 impl PollComposer {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let question = cx.new(|cx| TextInput::new("Ask a question", cx).wrapping());
+        let question = cx.new(|cx| TextInput::new(cx.tr("Ask a question"), cx).wrapping());
         cx.observe(&question, |_, _, cx| cx.notify()).detach();
         window.focus(&question.focus_handle(cx), cx);
         let mut composer = Self {
@@ -47,7 +48,7 @@ impl PollComposer {
     /// An empty choice at the end. Typing in the last one adds the next,
     /// as on the phone.
     fn add_option(&mut self, cx: &mut Context<Self>) {
-        let option = cx.new(|cx| TextInput::new("Add option", cx).wrapping());
+        let option = cx.new(|cx| TextInput::new(cx.tr("Add option"), cx).wrapping());
         cx.observe(&option, |composer, option, cx| {
             let last = composer.options.last() == Some(&option);
             if last
@@ -105,11 +106,11 @@ impl Render for PollComposer {
                 div()
                     .text_size(px(16.0))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Create poll"),
+                    .child(cx.tr("Create poll")),
             )
-            .child(label("Question", theme))
+            .child(label(cx.tr("Question"), theme))
             .child(field(&self.question, theme))
-            .child(label("Options", theme))
+            .child(label(cx.tr("Options"), theme))
             .children(self.options.iter().map(|option| field(option, theme)))
             .child(
                 div()
@@ -117,7 +118,11 @@ impl Render for PollComposer {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().text_size(px(14.0)).child("Allow multiple answers"))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .child(cx.tr("Allow multiple answers")),
+                    )
                     .child(Switch::new("poll-multiple", self.multiple).on_toggle(
                         move |on, _, cx| {
                             let _ = composer.update(cx, |composer, cx| {
@@ -135,13 +140,13 @@ impl Render for PollComposer {
                     .gap_2()
                     .child(
                         Button::new("poll-cancel")
-                            .label("Cancel")
+                            .label(cx.tr("Cancel"))
                             .variant(ButtonVariant::Secondary)
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PollDropped))),
                     )
                     .child(
                         Button::new("poll-send")
-                            .label("Send")
+                            .label(cx.tr("Send"))
                             .variant(if ready.is_some() {
                                 ButtonVariant::Primary
                             } else {

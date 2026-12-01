@@ -7,6 +7,7 @@ use gpui::{
     App, ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
 };
 use natizap_protocol::ChatId;
+use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Menu, avatar, verified_seal};
 
@@ -27,7 +28,7 @@ pub(super) fn header(
 ) -> Stateful<Div> {
     let theme = *cx.theme();
     let subtitle = if chat.id.is_group() {
-        Some(members.unwrap_or_else(|| "Group".to_owned()))
+        Some(members.unwrap_or_else(|| cx.tr("Group").to_owned()))
     } else {
         presence.or_else(|| {
             chat.id
@@ -102,7 +103,7 @@ pub(super) fn header(
                         .icon(Icon::Search)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Search (Ctrl+F)")
+                        .tooltip(cx.tr("Search (Ctrl+F)"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.open_find(window, cx);
                         })),
@@ -112,7 +113,7 @@ pub(super) fn header(
                         .icon(Icon::More)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Menu")
+                        .tooltip(cx.tr("Menu"))
                         .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                             this.chat_menu = Some(event.position());
                             cx.notify();
@@ -126,7 +127,7 @@ pub(super) fn header(
                             .icon(Icon::Close)
                             .variant(ButtonVariant::Ghost)
                             .round()
-                            .tooltip("Close")
+                            .tooltip(cx.tr("Close"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(ChatClosed))),
                     )
                 }),
@@ -175,7 +176,7 @@ fn call_buttons(peer: &ChatId, cx: &mut Context<ConversationView>) -> [Button; 2
         .icon(if video { Icon::Video } else { Icon::Call })
         .variant(ButtonVariant::Ghost)
         .round()
-        .tooltip(if video { "Video call" } else { "Voice call" })
+        .tooltip(cx.tr(if video { "Video call" } else { "Voice call" }))
         .on_click(cx.listener(move |_, _, _, cx| {
             cx.emit(CallRequested {
                 peer: peer.clone(),
@@ -216,16 +217,16 @@ impl ConversationView {
             Menu::new()
                 .action(
                     Icon::Contact,
-                    if group { "Group info" } else { "Contact info" },
+                    cx.tr(if group { "Group info" } else { "Contact info" }),
                     act(ConversationView::request_profile),
                 )
                 .action(
                     Icon::Muted,
-                    if muted {
+                    cx.tr(if muted {
                         "Unmute notifications"
                     } else {
                         "Mute notifications"
-                    },
+                    }),
                     act(if muted {
                         |_, cx| cx.emit(MuteRequested(false))
                     } else {
@@ -233,7 +234,11 @@ impl ConversationView {
                     }),
                 )
                 .separator()
-                .action(Icon::Close, "Close chat", act(|_, cx| cx.emit(ChatClosed)))
+                .action(
+                    Icon::Close,
+                    cx.tr("Close chat"),
+                    act(|_, cx| cx.emit(ChatClosed)),
+                )
                 .on_dismiss(act(|_, _| {}))
                 .at(position),
         )

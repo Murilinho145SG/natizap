@@ -5,6 +5,7 @@
 use gpui::prelude::*;
 use gpui::{Context, Div, EventEmitter, SharedString, div, px, rgb, svg};
 use natizap_protocol::ChatId;
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
 
@@ -75,7 +76,7 @@ impl ConversationView {
                 )
                 .child(
                     Button::new(SharedString::from(format!("plan-take-{}", plan.key)))
-                        .label("Add to calendar")
+                        .label(cx.tr("Add to calendar"))
                         .size(ButtonSize::Small)
                         .variant(ButtonVariant::Primary)
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(PlanTaken(take.clone())))),
@@ -86,7 +87,7 @@ impl ConversationView {
                         .size(ButtonSize::Small)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Dismiss")
+                        .tooltip(cx.tr("Dismiss"))
                         .on_click(
                             cx.listener(move |_, _, _, cx| cx.emit(PlanDismissed(drop.clone()))),
                         ),

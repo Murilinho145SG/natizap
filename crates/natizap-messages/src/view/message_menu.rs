@@ -1,8 +1,11 @@
 //! What a right click on a message offers, and the question deleting asks.
 
 use gpui::prelude::*;
-use gpui::{ClipboardItem, Context, Pixels, Point, SharedString, WeakEntity, div, px, rgb, svg};
+use gpui::{
+    App, ClipboardItem, Context, Pixels, Point, SharedString, WeakEntity, div, px, rgb, svg,
+};
 use natizap_protocol::{ContentKind, PinFor};
+use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 
@@ -103,7 +106,7 @@ impl ConversationView {
         let view = cx.weak_entity();
         let close = {
             let view = view.clone();
-            move |_: &mut gpui::Window, cx: &mut gpui::App| {
+            move |_: &mut gpui::Window, cx: &mut App| {
                 let _ = view.update(cx, ConversationView::close_message_popup);
             }
         };
@@ -120,7 +123,7 @@ impl ConversationView {
         let failed_text = bubble.delivery == Delivery::Failed && bubble.media.is_none();
         if let (true, Some(text)) = (failed_text, &bubble.source_text) {
             let (sending, id, text) = (view.clone(), bubble.id.to_string(), text.clone());
-            menu = menu.action(Icon::Send, "Send again", move |_, cx| {
+            menu = menu.action(Icon::Send, cx.tr("Send again"), move |_, cx| {
                 let _ = sending.update(cx, |view, cx| {
                     view.close_message_popup(cx);
                     let pane = view.pane;
@@ -136,7 +139,7 @@ impl ConversationView {
         if !deleted {
             if taken {
                 let (replying, replied) = (view.clone(), bubble.clone());
-                menu = menu.action(Icon::Reply, "Reply", move |_, cx| {
+                menu = menu.action(Icon::Reply, cx.tr("Reply"), move |_, cx| {
                     let _ = replying.update(cx, |view, cx| {
                         view.close_message_popup(cx);
                         view.reply_to(&replied, cx);
@@ -145,7 +148,7 @@ impl ConversationView {
             }
             if Self::can_edit(bubble) {
                 let (editing, edited) = (view.clone(), bubble.clone());
-                menu = menu.action(Icon::Edit, "Edit", move |window, cx| {
+                menu = menu.action(Icon::Edit, cx.tr("Edit"), move |window, cx| {
                     let _ = editing.update(cx, |view, cx| {
                         view.close_message_popup(cx);
                         view.edit(&edited, window, cx);
@@ -154,24 +157,24 @@ impl ConversationView {
             }
             if let Some(selected) = selected {
                 let copying = view.clone();
-                menu = menu.action(Icon::Copy, "Copy selection", move |_, cx| {
+                menu = menu.action(Icon::Copy, cx.tr("Copy selection"), move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(selected.clone()));
                     let _ = copying.update(cx, ConversationView::close_message_popup);
                 });
             }
             if let Some(text) = text {
                 let copying = view.clone();
-                menu = menu.action(Icon::Copy, "Copy", move |_, cx| {
+                menu = menu.action(Icon::Copy, cx.tr("Copy"), move |_, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
                     let _ = copying.update(cx, ConversationView::close_message_popup);
                 });
             }
             if taken {
-                menu = Self::with_live_actions(menu, bubble, pinned, &view);
+                menu = Self::with_live_actions(menu, bubble, pinned, &view, cx);
             }
             if taken && bubble.from_me {
                 let (showing, shown) = (view.clone(), bubble.clone());
-                menu = menu.action(Icon::Checks, "Info", move |_, cx| {
+                menu = menu.action(Icon::Checks, cx.tr("Info"), move |_, cx| {
                     let _ = showing.update(cx, |view, cx| {
                         view.close_message_popup(cx);
                         view.show_info(&shown, cx);
@@ -181,7 +184,7 @@ impl ConversationView {
             menu = menu.separator();
         }
         let id = bubble.id.clone();
-        menu.danger(Icon::Trash, "Delete", move |_, cx| {
+        menu.danger(Icon::Trash, cx.tr("Delete"), move |_, cx| {
             let _ = view.update(cx, |view, cx| view.ask_to_delete(id.clone(), cx));
         })
     }
@@ -193,20 +196,21 @@ impl ConversationView {
         bubble: &Bubble,
         pinned: bool,
         view: &WeakEntity<ConversationView>,
+        cx: &App,
     ) -> Menu {
         let (reacting, id) = (view.clone(), bubble.id.clone());
-        menu = menu.action(Icon::Emoji, "React", move |_, cx| {
+        menu = menu.action(Icon::Emoji, cx.tr("React"), move |_, cx| {
             let _ = reacting.update(cx, |view, cx| {
                 view.close_message_popup(cx);
                 view.toggle_reactions(&id, cx);
             });
         });
-        menu = with_saving(menu, bubble, view);
-        menu = with_forward(menu, bubble, view);
-        menu = with_pin(menu, bubble, pinned, view);
-        menu = with_star(menu, bubble, view);
+        menu = with_saving(menu, bubble, view, cx);
+        menu = with_forward(menu, bubble, view, cx);
+        menu = with_pin(menu, bubble, pinned, view, cx);
+        menu = with_star(menu, bubble, view, cx);
         let (marking, id) = (view.clone(), bubble.id.clone());
-        menu.action(Icon::Check, "Select", move |_, cx| {
+        menu.action(Icon::Check, cx.tr("Select"), move |_, cx| {
             let _ = marking.update(cx, |view, cx| {
                 view.close_message_popup(cx);
                 view.start_marking(id.clone(), cx);
@@ -220,19 +224,20 @@ impl ConversationView {
         let view = cx.weak_entity();
         let close = {
             let view = view.clone();
-            move |_: &mut gpui::Window, cx: &mut gpui::App| {
+            move |_: &mut gpui::Window, cx: &mut App| {
                 let _ = view.update(cx, ConversationView::close_message_popup);
             }
         };
         let mine = bubble.from_me
             && !matches!(bubble.body, Body::Deleted)
             && bubble.delivery != Delivery::Failed;
-        let mut dialog = AlertDialog::new("Delete message?", close.clone()).description(if mine {
-            "Delete it for everyone in this chat, or only from your devices."
-        } else {
-            "It is deleted from your devices; others still see it."
-        });
-        dialog = dialog.action("Cancel", ButtonVariant::Ghost, close);
+        let mut dialog =
+            AlertDialog::new(cx.tr("Delete message?"), close.clone()).description(cx.tr(if mine {
+                "Delete it for everyone in this chat, or only from your devices."
+            } else {
+                "It is deleted from your devices; others still see it."
+            }));
+        dialog = dialog.action(cx.tr("Cancel"), ButtonVariant::Ghost, close);
         let (id, from_me, sender) = (
             bubble.id.to_string(),
             bubble.from_me,
@@ -240,19 +245,23 @@ impl ConversationView {
         );
         {
             let (view, id) = (view.clone(), id.clone());
-            dialog = dialog.action("Delete for me", ButtonVariant::Secondary, move |_, cx| {
-                let _ = view.update(cx, |view, cx| {
-                    view.close_message_popup(cx);
-                    let pane = view.pane;
-                    view.log.update(cx, |log, cx| {
-                        log.delete_for_me(pane, id.clone(), from_me, sender.as_ref(), cx);
+            dialog = dialog.action(
+                cx.tr("Delete for me"),
+                ButtonVariant::Secondary,
+                move |_, cx| {
+                    let _ = view.update(cx, |view, cx| {
+                        view.close_message_popup(cx);
+                        let pane = view.pane;
+                        view.log.update(cx, |log, cx| {
+                            log.delete_for_me(pane, id.clone(), from_me, sender.as_ref(), cx);
+                        });
                     });
-                });
-            });
+                },
+            );
         }
         if mine {
             dialog = dialog.action(
-                "Delete for everyone",
+                cx.tr("Delete for everyone"),
                 ButtonVariant::Danger,
                 move |_, cx| {
                     let _ = view.update(cx, |view, cx| {
@@ -272,13 +281,13 @@ impl ConversationView {
         let view = cx.weak_entity();
         let close = {
             let view = view.clone();
-            move |_: &mut gpui::Window, cx: &mut gpui::App| {
+            move |_: &mut gpui::Window, cx: &mut App| {
                 let _ = view.update(cx, ConversationView::close_message_popup);
             }
         };
-        let mut dialog = AlertDialog::new("Choose how long your pin lasts", close.clone())
-            .description("You can unpin at any time.")
-            .action("Cancel", ButtonVariant::Ghost, close);
+        let mut dialog = AlertDialog::new(cx.tr("Choose how long your pin lasts"), close.clone())
+            .description(cx.tr("You can unpin at any time."))
+            .action(cx.tr("Cancel"), ButtonVariant::Ghost, close);
         for pin in PinFor::ALL {
             let view = view.clone();
             let (id, from_me, sender) = (
@@ -286,22 +295,37 @@ impl ConversationView {
                 bubble.from_me,
                 bubble.participant.clone(),
             );
-            dialog = dialog.action(pin.label(), ButtonVariant::Secondary, move |_, cx| {
-                let _ = view.update(cx, |view, cx| {
-                    view.close_message_popup(cx);
-                    let pane = view.pane;
-                    view.log.update(cx, |log, cx| {
-                        log.set_pinned(pane, id.clone(), from_me, sender.as_ref(), Some(pin), cx);
+            dialog = dialog.action(
+                cx.tr(pin.label()),
+                ButtonVariant::Secondary,
+                move |_, cx| {
+                    let _ = view.update(cx, |view, cx| {
+                        view.close_message_popup(cx);
+                        let pane = view.pane;
+                        view.log.update(cx, |log, cx| {
+                            log.set_pinned(
+                                pane,
+                                id.clone(),
+                                from_me,
+                                sender.as_ref(),
+                                Some(pin),
+                                cx,
+                            );
+                        });
                     });
-                });
-            });
+                },
+            );
         }
         dialog
     }
 
     /// The pinned message under the header; clicking it scrolls to the
     /// message when it is among those loaded.
-    pub(super) fn pinned_bar(&self, pinned: Pinned, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn pinned_bar(
+        &self,
+        pinned: &Pinned,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let theme = *cx.theme();
         let index = self
             .log
@@ -341,7 +365,7 @@ impl ConversationView {
                     .min_w_0()
                     .truncate()
                     .text_color(rgb(theme.text))
-                    .child(pinned.text),
+                    .child(pinned.text.read(|text| cx.tr(text))),
             )
     }
 
@@ -354,13 +378,18 @@ impl ConversationView {
 
 /// Forward: asks the app which chats to send the message to.
 /// Copy image for photos, and Save as for any attachment.
-fn with_saving(mut menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>) -> Menu {
+fn with_saving(
+    mut menu: Menu,
+    bubble: &Bubble,
+    view: &WeakEntity<ConversationView>,
+    cx: &App,
+) -> Menu {
     let Some(media) = bubble.media.clone() else {
         return menu;
     };
     if media.fetch.kind == ContentKind::Photo {
         let (view, media) = (view.clone(), media.clone());
-        menu = menu.action(Icon::Copy, "Copy image", move |_, cx| {
+        menu = menu.action(Icon::Copy, cx.tr("Copy image"), move |_, cx| {
             let _ = view.update(cx, |view, cx| {
                 view.close_message_popup(cx);
                 view.copy_media_image(&media, cx);
@@ -368,7 +397,7 @@ fn with_saving(mut menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationVi
         });
     }
     let view = view.clone();
-    menu.action(Icon::Download, "Save as…", move |_, cx| {
+    menu.action(Icon::Download, cx.tr("Save as…"), move |_, cx| {
         let _ = view.update(cx, |view, cx| {
             view.close_message_popup(cx);
             ConversationView::save_media_as(&media, cx);
@@ -376,10 +405,15 @@ fn with_saving(mut menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationVi
     })
 }
 
-fn with_forward(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>) -> Menu {
+fn with_forward(
+    menu: Menu,
+    bubble: &Bubble,
+    view: &WeakEntity<ConversationView>,
+    cx: &App,
+) -> Menu {
     let view = view.clone();
     let forwarded = bubble.forwarded();
-    menu.action(Icon::Forward, "Forward", move |_, cx| {
+    menu.action(Icon::Forward, cx.tr("Forward"), move |_, cx| {
         let _ = view.update(cx, |view, cx| {
             view.close_message_popup(cx);
             MessageLog::request_forward(&view.log, vec![forwarded.clone()], cx);
@@ -393,6 +427,7 @@ fn with_pin(
     bubble: &Bubble,
     pinned: bool,
     view: &WeakEntity<ConversationView>,
+    cx: &App,
 ) -> Menu {
     let view = view.clone();
     let (id, from_me, sender) = (
@@ -402,7 +437,7 @@ fn with_pin(
     );
     menu.action(
         Icon::Pin,
-        if pinned { "Unpin" } else { "Pin" },
+        cx.tr(if pinned { "Unpin" } else { "Pin" }),
         move |_, cx| {
             let _ = view.update(cx, |view, cx| {
                 if pinned {
@@ -420,7 +455,7 @@ fn with_pin(
     )
 }
 
-fn with_star(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>) -> Menu {
+fn with_star(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>, cx: &App) -> Menu {
     let view = view.clone();
     let (id, from_me, sender, starred) = (
         bubble.id.to_string(),
@@ -430,7 +465,7 @@ fn with_star(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>) -
     );
     menu.action(
         Icon::Star,
-        if starred { "Unstar" } else { "Star" },
+        cx.tr(if starred { "Unstar" } else { "Star" }),
         move |_, cx| {
             let _ = view.update(cx, |view, cx| {
                 view.close_message_popup(cx);

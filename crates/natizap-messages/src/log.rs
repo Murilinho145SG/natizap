@@ -10,7 +10,7 @@ use natizap_protocol::{
 };
 use natizap_speech::SpeechModel;
 
-use crate::items::{Item, Members};
+use crate::items::{Item, Members, Summary};
 use crate::library::Library;
 use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
@@ -201,7 +201,7 @@ impl EventEmitter<ForwardRequested> for MessageLog {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Pinned {
     pub(crate) id: SharedString,
-    pub(crate) text: SharedString,
+    pub(crate) text: Summary,
 }
 
 /// The user wants to forward messages: the app asks which chats to send
