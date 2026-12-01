@@ -1,9 +1,11 @@
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, relative, rgb, svg};
-use natizap_ui::Icon;
+use gpui::{
+    App, Context, Div, Entity, FontWeight, SharedString, Window, div, px, relative, rgb, svg,
+};
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
+use natizap_ui::{Icon, Tr as _, fill};
 
-use crate::{QrMatrix, Session, SessionState};
+use crate::{QrMatrix, Session, SessionError, SessionState};
 
 /// Side length of the rendered QR code, quiet zone excluded.
 const QR_SIZE: f32 = 264.0;
@@ -29,25 +31,39 @@ impl Render for PairingView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let body = match self.session.read(cx).state() {
-            SessionState::AwaitingPairing(qr) => pairing(qr, theme),
-            SessionState::Starting => notice("Connecting…", "Reaching WhatsApp.", theme),
-            SessionState::Paired => notice("Linked", "Bringing your chats over from your phone…", theme),
-            SessionState::Connected => notice("Connected", "Opening your chats…", theme),
-            SessionState::Reconnecting => {
-                notice("Reconnecting…", "The connection dropped. natizap keeps trying.", theme)
-            }
+            SessionState::AwaitingPairing(qr) => pairing(qr, theme, cx),
+            SessionState::Starting => notice(cx.tr("Connecting…"), cx.tr("Reaching WhatsApp."), theme),
+            SessionState::Paired => notice(
+                cx.tr("Linked"),
+                cx.tr("Bringing your chats over from your phone…"),
+                theme,
+            ),
+            SessionState::Connected => notice(cx.tr("Connected"), cx.tr("Opening your chats…"), theme),
+            SessionState::Reconnecting => notice(
+                cx.tr("Reconnecting…"),
+                cx.tr("The connection dropped. natizap keeps trying."),
+                theme,
+            ),
             SessionState::PairingExpired => notice(
-                "The code expired",
-                "Codes refresh for a few minutes, then stop until you ask for a new one.", theme)
-            .child(Self::restart_button("Show a new code", cx)),
+                cx.tr("The code expired"),
+                cx.tr("Codes refresh for a few minutes, then stop until you ask for a new one."),
+                theme,
+            )
+            .child(Self::restart_button(cx.tr("Show a new code"), cx)),
             SessionState::LoggedOut => notice(
-                "This computer was unlinked",
-                "It was removed from Linked devices on your phone. Link it again to keep using natizap.", theme)
-            .child(Self::restart_button("Link again", cx)),
-            SessionState::Failed(error) => {
-                notice("natizap could not connect", error.to_string(), theme)
-                    .child(Self::restart_button("Try again", cx))
-            }
+                cx.tr("This computer was unlinked"),
+                cx.tr(
+                    "It was removed from Linked devices on your phone. Link it again to keep using natizap.",
+                ),
+                theme,
+            )
+            .child(Self::restart_button(cx.tr("Link again"), cx)),
+            SessionState::Failed(error) => notice(
+                cx.tr("natizap could not connect"),
+                failure(error, cx),
+                theme,
+            )
+            .child(Self::restart_button(cx.tr("Try again"), cx)),
         };
         div()
             .size_full()
@@ -101,11 +117,41 @@ fn heading(text: &'static str) -> Div {
         .child(text)
 }
 
-fn pairing(qr: &QrMatrix, theme: Theme) -> Div {
+/// Why the session stopped, as the user reads it.
+fn failure(error: &SessionError, cx: &App) -> String {
+    match error {
+        SessionError::Start(_) => error.to_string(),
+        SessionError::Qr(_) => cx
+            .tr("WhatsApp sent a pairing code that cannot be shown as a QR code.")
+            .to_owned(),
+        SessionError::Pairing(reason) => {
+            fill(cx.tr("Linking failed: {reason}"), &[("reason", reason)])
+        }
+        SessionError::NoMultiDevice => cx
+            .tr("The phone's WhatsApp does not support linked devices. Update it and try again.")
+            .to_owned(),
+        SessionError::Replaced => cx
+            .tr("This account was opened in another natizap instance.")
+            .to_owned(),
+        SessionError::Outdated => cx
+            .tr("WhatsApp rejected this client version. natizap needs an update.")
+            .to_owned(),
+        SessionError::Refused(reason) => fill(
+            cx.tr("WhatsApp refused the connection: {reason}"),
+            &[("reason", reason)],
+        ),
+        SessionError::TemporarilyBanned { expires_in } => fill(
+            cx.tr("The account is temporarily banned for {minutes} min."),
+            &[("minutes", &expires_in.as_secs().div_ceil(60).to_string())],
+        ),
+    }
+}
+
+fn pairing(qr: &QrMatrix, theme: Theme, cx: &App) -> Div {
     let steps = [
-        "Open WhatsApp on your phone",
-        "Go to Settings, then Linked devices",
-        "Tap Link a device and point the camera here",
+        cx.tr("Open WhatsApp on your phone"),
+        cx.tr("Go to Settings, then Linked devices"),
+        cx.tr("Tap Link a device and point the camera here"),
     ];
     div()
         .flex()
@@ -118,7 +164,7 @@ fn pairing(qr: &QrMatrix, theme: Theme) -> Div {
                 .flex_col()
                 .gap_6()
                 .child(
-                    heading("Link natizap to your phone")
+                    heading(cx.tr("Link natizap to your phone"))
                         .text_size(px(32.0))
                         .line_height(relative(1.1)),
                 )
@@ -164,7 +210,9 @@ fn pairing(qr: &QrMatrix, theme: Theme) -> Div {
                                 .size(px(14.0))
                                 .text_color(rgb(theme.muted)),
                         )
-                        .child("Messages stay end-to-end encrypted and are kept on this computer."),
+                        .child(cx.tr(
+                            "Messages stay end-to-end encrypted and are kept on this computer.",
+                        )),
                 ),
         )
         .child(qr_code(qr, theme))
