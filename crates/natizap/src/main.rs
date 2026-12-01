@@ -8,6 +8,7 @@
 mod agents;
 mod headless;
 mod history;
+mod i18n;
 mod instance;
 mod keys;
 #[cfg(target_os = "macos")]
@@ -194,6 +195,7 @@ fn main_window_options(cx: &App) -> WindowOptions {
 fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
     // First, so everything draws in the chosen theme from the start.
     let themes = cx.new(|cx| ThemeBook::new(data_dir, cx));
+    i18n::follow(&themes, cx);
     let Stores {
         protocol,
         session,
