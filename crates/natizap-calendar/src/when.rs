@@ -22,10 +22,11 @@ impl When {
         self.date.and_time(self.time.unwrap_or(NaiveTime::MIN))
     }
 
-    /// How it reads in one line, seen on `today`: "Tomorrow · 15:00".
+    /// How it reads in one line, seen on `today`, in the interface's
+    /// language: "Tomorrow · 15:00".
     #[must_use]
-    pub fn label(&self, today: NaiveDate) -> String {
-        let day = day_label(self.date, today);
+    pub fn label(&self, today: NaiveDate, cx: &gpui::App) -> String {
+        let day = natizap_ui::i18n::day_label(self.date, today, cx);
         match self.time {
             Some(time) => format!("{day} · {}", time.format("%H:%M")),
             None => day,
@@ -355,20 +356,6 @@ fn says_when(word: &str) -> bool {
             .trim_end_matches(|c: char| c.is_ascii_alphabetic())
             .parse::<u32>()
             .is_ok_and(|number| number <= 31)
-}
-
-/// How a day shows: "Today", "Tomorrow", or its weekday and date.
-#[must_use]
-pub(crate) fn day_label(date: NaiveDate, today: NaiveDate) -> String {
-    if date == today {
-        "Today".to_owned()
-    } else if Some(date) == today.succ_opt() {
-        "Tomorrow".to_owned()
-    } else if date.year() == today.year() {
-        date.format("%A, %-d %B").to_string()
-    } else {
-        date.format("%A, %-d %B %Y").to_string()
-    }
 }
 
 #[cfg(test)]

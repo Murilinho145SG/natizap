@@ -71,7 +71,7 @@ impl Root {
                 key: SharedString::from(plan.proposal.clone()),
                 chat: plan.chat.clone(),
                 title: SharedString::from(plan.title.clone()),
-                when: when_label(&plan.when).into(),
+                when: when_label(&plan.when, cx).into(),
             })
             .collect();
         for conversation in [&self.conversation, &self.side] {
@@ -92,7 +92,7 @@ impl Root {
             .with(&addresses)
             .map(|event| Upcoming {
                 title: SharedString::from(event.title.clone()),
-                when: when_label(&event.when).into(),
+                when: when_label(&event.when, cx).into(),
             })
             .collect();
         panel.update(cx, |panel, cx| panel.set_upcoming(upcoming, cx));
@@ -118,6 +118,6 @@ impl Root {
 }
 
 /// When something happens, in one line, as seen today.
-fn when_label(when: &When) -> String {
-    when.label(Local::now().date_naive())
+fn when_label(when: &When, cx: &gpui::App) -> String {
+    when.label(Local::now().date_naive(), cx)
 }

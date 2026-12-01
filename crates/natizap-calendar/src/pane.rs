@@ -8,14 +8,15 @@ use gpui::{
     App, Context, Div, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg,
 };
 use natizap_protocol::ChatId;
+use natizap_ui::i18n::day_label;
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Submitted, TextInput};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Submitted, TextInput, Tr as _, fill};
 
 use crate::calendar::Calendar;
 use crate::detect::Suggestion;
 use crate::store::{Event, NewEvent};
-use crate::when::{When, day_label, quick};
+use crate::when::{When, quick};
 
 /// The user picked an event or a plan: the app opens the chat it came
 /// from, or the chat with the person it is with.
@@ -40,7 +41,7 @@ impl CalendarPane {
     /// Shows `calendar` in `window`.
     pub fn new(calendar: Entity<Calendar>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&calendar, |_, _, cx| cx.notify()).detach();
-        let adding = cx.new(|cx| TextInput::new("Add an event: “Dentist Friday 2pm”", cx));
+        let adding = cx.new(|cx| TextInput::new(cx.tr("Add an event: “Dentist Friday 2pm”"), cx));
         // The day it would land on shows as it is typed.
         cx.observe(&adding, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(&adding, window, Self::submit).detach();
@@ -97,10 +98,13 @@ impl CalendarPane {
             .children(landing.map(|landing| {
                 let (note, color) = match landing {
                     Some((title, when)) => (
-                        format!("{title} · {} · Enter to add", when_label(&when)),
+                        fill(
+                            cx.tr("{title} · {when} · Enter to add"),
+                            &[("title", &title), ("when", &when_label(&when, cx))],
+                        ),
                         theme.mint,
                     ),
-                    None => ("Say when: a day or a time".to_owned(), theme.muted),
+                    None => (cx.tr("Say when: a day or a time").to_owned(), theme.muted),
                 };
                 div()
                     .px_3()
@@ -119,7 +123,7 @@ impl CalendarPane {
         let theme = *cx.theme();
         let calendar = self.calendar.read(cx);
         let chat = calendar.name(&suggestion.chat);
-        let people = names(&suggestion.people, calendar);
+        let people = names(&suggestion.people, calendar, cx);
         let (keep, drop, open) = (
             suggestion.clone(),
             suggestion.clone(),
@@ -152,7 +156,7 @@ impl CalendarPane {
                             .size(px(14.0))
                             .text_color(rgb(theme.accent)),
                     )
-                    .child(format!("Agreed in {chat}")),
+                    .child(fill(cx.tr("Agreed in {chat}"), &[("chat", &chat)])),
             )
             .child(
                 div()
@@ -164,8 +168,14 @@ impl CalendarPane {
                     .text_size(px(12.5))
                     .text_color(rgb(theme.muted))
                     .child(match people {
-                        Some(people) => format!("{} · with {people}", when_label(&suggestion.when)),
-                        None => when_label(&suggestion.when),
+                        Some(people) => fill(
+                            cx.tr("{when} · with {people}"),
+                            &[
+                                ("when", &when_label(&suggestion.when, cx)),
+                                ("people", &people),
+                            ],
+                        ),
+                        None => when_label(&suggestion.when, cx),
                     }),
             )
             .child(
@@ -174,7 +184,7 @@ impl CalendarPane {
                     .gap_2()
                     .child(
                         Button::new(SharedString::from(format!("{id}-add")))
-                            .label("Add to calendar")
+                            .label(cx.tr("Add to calendar"))
                             .size(ButtonSize::Small)
                             .variant(ButtonVariant::Primary)
                             .on_click(cx.listener(move |pane, _, _, cx| {
@@ -184,7 +194,7 @@ impl CalendarPane {
                     )
                     .child(
                         Button::new(SharedString::from(format!("{id}-drop")))
-                            .label("Dismiss")
+                            .label(cx.tr("Dismiss"))
                             .size(ButtonSize::Small)
                             .variant(ButtonVariant::Ghost)
                             .on_click(cx.listener(move |pane, _, _, cx| {
@@ -199,7 +209,7 @@ impl CalendarPane {
     fn event(&self, event: &Event, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = *cx.theme();
         let calendar = self.calendar.read(cx);
-        let people = names(&event.people, calendar);
+        let people = names(&event.people, calendar, cx);
         let chat = event.chat.clone().or_else(|| event.people.first().cloned());
         let gone = event.id;
         let id = SharedString::from(format!("event-{}", event.id));
@@ -227,7 +237,7 @@ impl CalendarPane {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme.accent))
                     .child(event.when.time.map_or_else(
-                        || "All day".to_owned(),
+                        || cx.tr("All day").to_owned(),
                         |time| time.format("%H:%M").to_string(),
                     )),
             )
@@ -243,7 +253,7 @@ impl CalendarPane {
                             .truncate()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(format!("with {people}"))
+                            .child(fill(cx.tr("with {people}"), &[("people", &people)]))
                     })),
             )
             .child(
@@ -255,7 +265,7 @@ impl CalendarPane {
                             .icon(Icon::Trash)
                             .variant(ButtonVariant::Ghost)
                             .round()
-                            .tooltip("Remove")
+                            .tooltip(cx.tr("Remove"))
                             .on_click(cx.listener(move |pane, _, _, cx| {
                                 cx.stop_propagation();
                                 pane.calendar.read(cx).remove(gone);
@@ -267,27 +277,34 @@ impl CalendarPane {
 }
 
 /// When something happens, in one line, as seen today.
-fn when_label(when: &When) -> String {
-    when.label(Local::now().date_naive())
+fn when_label(when: &When, cx: &App) -> String {
+    when.label(Local::now().date_naive(), cx)
 }
 
 /// `people` by name, "Ana, Bia and Caio"; `None` with nobody.
-fn names(people: &[ChatId], calendar: &Calendar) -> Option<String> {
+fn names(people: &[ChatId], calendar: &Calendar, cx: &App) -> Option<String> {
     let names: Vec<SharedString> = people.iter().map(|person| calendar.name(person)).collect();
     match names.as_slice() {
         [] => None,
         [one] => Some(one.to_string()),
-        [rest @ .., last] => Some(format!(
-            "{} and {last}",
-            rest.iter()
-                .map(SharedString::as_ref)
-                .collect::<Vec<_>>()
-                .join(", ")
+        [rest @ .., last] => Some(fill(
+            cx.tr("{some} and {last}"),
+            &[
+                (
+                    "some",
+                    &rest
+                        .iter()
+                        .map(SharedString::as_ref)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+                ("last", last),
+            ],
         )),
     }
 }
 
-fn day_heading(date: NaiveDate, today: NaiveDate, theme: Theme) -> Div {
+fn day_heading(date: NaiveDate, today: NaiveDate, theme: Theme, cx: &App) -> Div {
     div()
         .px_5()
         .pt_4()
@@ -299,7 +316,7 @@ fn day_heading(date: NaiveDate, today: NaiveDate, theme: Theme) -> Div {
         } else {
             theme.muted
         }))
-        .child(day_label(date, today).to_uppercase())
+        .child(day_label(date, today, cx).to_uppercase())
 }
 
 impl Render for CalendarPane {
@@ -329,7 +346,7 @@ impl Render for CalendarPane {
         for event in &events {
             if day != Some(event.when.date) {
                 day = Some(event.when.date);
-                list = list.child(day_heading(event.when.date, today, theme));
+                list = list.child(day_heading(event.when.date, today, theme, cx));
             }
             list = list.child(self.event(event, cx));
         }
@@ -343,8 +360,8 @@ impl Render for CalendarPane {
                     .gap_1()
                     .text_size(px(13.5))
                     .text_color(rgb(theme.muted))
-                    .child("Nothing planned.")
-                    .child("Plans agreed in your chats show up here to add."),
+                    .child(cx.tr("Nothing planned."))
+                    .child(cx.tr("Plans agreed in your chats show up here to add.")),
             );
         }
         div()
@@ -361,7 +378,7 @@ impl Render for CalendarPane {
                     .font_family(DISPLAY_FONT)
                     .text_size(px(24.0))
                     .font_weight(FontWeight::BOLD)
-                    .child("Calendar"),
+                    .child(cx.tr("Calendar")),
             )
             .child(self.add_field(theme, cx))
             .child(list)
