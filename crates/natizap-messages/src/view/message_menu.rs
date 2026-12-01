@@ -9,6 +9,7 @@ use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 use super::ConversationView;
 use crate::items::{Body, Bubble, Item};
 use crate::log::{MessageLog, Pinned};
+use crate::message::Delivery;
 
 /// The message a menu or the delete question is about.
 #[derive(Debug, Clone)]
@@ -106,14 +107,32 @@ impl ConversationView {
             _ => None,
         };
         let mut menu = start.on_dismiss(close);
-        if !deleted {
-            let (replying, replied) = (view.clone(), bubble.clone());
-            menu = menu.action(Icon::Reply, "Reply", move |_, cx| {
-                let _ = replying.update(cx, |view, cx| {
+        // A text alone: sending a failed photo's caption again would lose
+        // the photo.
+        let failed_text = bubble.delivery == Delivery::Failed && bubble.media.is_none();
+        if let (true, Some(text)) = (failed_text, &bubble.source_text) {
+            let (sending, id, text) = (view.clone(), bubble.id.to_string(), text.clone());
+            menu = menu.action(Icon::Send, "Send again", move |_, cx| {
+                let _ = sending.update(cx, |view, cx| {
                     view.close_message_popup(cx);
-                    view.reply_to(&replied, cx);
+                    view.log
+                        .update(cx, |log, cx| log.send_again(id.clone(), text.clone(), cx));
                 });
             });
+        }
+        // A message WhatsApp never took is only on this computer: it can be
+        // sent again, copied or deleted, nothing more.
+        let taken = bubble.delivery != Delivery::Failed;
+        if !deleted {
+            if taken {
+                let (replying, replied) = (view.clone(), bubble.clone());
+                menu = menu.action(Icon::Reply, "Reply", move |_, cx| {
+                    let _ = replying.update(cx, |view, cx| {
+                        view.close_message_popup(cx);
+                        view.reply_to(&replied, cx);
+                    });
+                });
+            }
             if Self::can_edit(bubble) {
                 let (editing, edited) = (view.clone(), bubble.clone());
                 menu = menu.action(Icon::Edit, "Edit", move |window, cx| {
@@ -137,24 +156,9 @@ impl ConversationView {
                     let _ = copying.update(cx, ConversationView::close_message_popup);
                 });
             }
-            let (reacting, id) = (view.clone(), bubble.id.clone());
-            menu = menu.action(Icon::Emoji, "React", move |_, cx| {
-                let _ = reacting.update(cx, |view, cx| {
-                    view.close_message_popup(cx);
-                    view.toggle_reactions(&id, cx);
-                });
-            });
-            menu = with_saving(menu, bubble, &view);
-            menu = with_forward(menu, bubble, &view);
-            menu = with_pin(menu, bubble, pinned, &view);
-            menu = with_star(menu, bubble, &view);
-            let (marking, id) = (view.clone(), bubble.id.clone());
-            menu = menu.action(Icon::Check, "Select", move |_, cx| {
-                let _ = marking.update(cx, |view, cx| {
-                    view.close_message_popup(cx);
-                    view.start_marking(id.clone(), cx);
-                });
-            });
+            if taken {
+                menu = Self::with_live_actions(menu, bubble, pinned, &view);
+            }
             menu = menu.separator();
         }
         let id = bubble.id.clone();
@@ -162,6 +166,34 @@ impl ConversationView {
             let _ = view.update(cx, |view, cx| {
                 view.message_popup = Some(MessagePopup::Deleting(id.clone()));
                 cx.notify();
+            });
+        })
+    }
+
+    /// React, save, forward, pin, star and select: what a message
+    /// WhatsApp has can be done with.
+    fn with_live_actions(
+        mut menu: Menu,
+        bubble: &Bubble,
+        pinned: bool,
+        view: &WeakEntity<ConversationView>,
+    ) -> Menu {
+        let (reacting, id) = (view.clone(), bubble.id.clone());
+        menu = menu.action(Icon::Emoji, "React", move |_, cx| {
+            let _ = reacting.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                view.toggle_reactions(&id, cx);
+            });
+        });
+        menu = with_saving(menu, bubble, view);
+        menu = with_forward(menu, bubble, view);
+        menu = with_pin(menu, bubble, pinned, view);
+        menu = with_star(menu, bubble, view);
+        let (marking, id) = (view.clone(), bubble.id.clone());
+        menu.action(Icon::Check, "Select", move |_, cx| {
+            let _ = marking.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                view.start_marking(id.clone(), cx);
             });
         })
     }
@@ -176,7 +208,9 @@ impl ConversationView {
                 let _ = view.update(cx, ConversationView::close_message_popup);
             }
         };
-        let mine = bubble.from_me && !matches!(bubble.body, Body::Deleted);
+        let mine = bubble.from_me
+            && !matches!(bubble.body, Body::Deleted)
+            && bubble.delivery != Delivery::Failed;
         let mut dialog = AlertDialog::new("Delete message?", close.clone()).description(if mine {
             "Delete it for everyone in this chat, or only from your devices."
         } else {

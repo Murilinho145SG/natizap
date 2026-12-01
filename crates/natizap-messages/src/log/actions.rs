@@ -31,6 +31,19 @@ impl MessageLog {
         .detach();
     }
 
+    /// Sends the text of `message_id`, a message WhatsApp did not take,
+    /// again in the open chat, in place of the failed one.
+    pub(crate) fn send_again(&mut self, message_id: String, text: String, cx: &mut Context<Self>) {
+        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+            return;
+        };
+        self.send_input(Input::from(MessageChange::Removed {
+            chat,
+            id: message_id,
+        }));
+        self.send(text, None, &[], cx);
+    }
+
     /// Puts `text` in place of the text of this account's message
     /// `message_id` in the open chat.
     pub(crate) fn edit_text(&mut self, message_id: String, text: String, cx: &mut Context<Self>) {
