@@ -424,8 +424,9 @@ impl ConversationView {
     }
 
     /// Backs out of whatever is open, innermost first: a message's menu or
-    /// question, popups, then the reply being composed. Returns whether
-    /// anything was open; escape and the back button both use it.
+    /// question, popups, the selected text, then the reply being composed.
+    /// Returns whether anything was open; escape and the back button both
+    /// use it.
     pub fn step_back(&mut self, cx: &mut Context<Self>) -> bool {
         if self.carousel.is_some() {
             self.close_carousel(cx);
@@ -440,7 +441,7 @@ impl ConversationView {
             cx.notify();
         } else if self.reacting.is_some() || self.tray.is_open() || self.reaction_picker.is_some() {
             self.close_popups(cx);
-        } else if self.replying.take().is_some() {
+        } else if self.selection.take().is_some() || self.replying.take().is_some() {
             cx.notify();
         } else {
             return false;
