@@ -415,10 +415,14 @@ pub(crate) fn media_view(message: &Message) -> Option<MediaView> {
             .map(|seconds| format!("{}:{:02}", seconds / 60, seconds % 60)),
         ContentKind::Document => Some(
             [
-                media.pages.map(|pages| match pages {
-                    1 => "1 page".to_owned(),
-                    pages => format!("{pages} pages"),
-                }),
+                // Files that are not paged documents come with 0 pages.
+                media
+                    .pages
+                    .filter(|pages| *pages > 0)
+                    .map(|pages| match pages {
+                        1 => "1 page".to_owned(),
+                        pages => format!("{pages} pages"),
+                    }),
                 media
                     .file_name
                     .as_deref()

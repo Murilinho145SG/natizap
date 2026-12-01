@@ -300,3 +300,17 @@ fn shows_whom_a_mention_names() {
         ]
     );
 }
+
+#[test]
+fn a_file_without_pages_says_only_its_type_and_size() {
+    let mut apk = message(1_000, true, None);
+    apk.kind = ContentKind::Document;
+    apk.media = Some(natizap_protocol::Media {
+        file_name: Some("app.apk".into()),
+        pages: Some(0),
+        size: Some(4_000_000),
+        ..natizap_protocol::Media::default()
+    });
+    let detail = media_view(&apk).and_then(|media| media.detail);
+    assert_eq!(detail.as_deref(), Some("APK · 4.0 MB"));
+}
