@@ -2,41 +2,21 @@
 //! its links, email addresses and phone numbers clickable.
 
 use std::ops::Range;
-use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClipboardItem, CursorStyle, Div, ElementId, FontStyle, FontWeight,
-    InteractiveText, MouseButton, SharedString, StrikethroughStyle, StyledText, TextLayout,
-    TextRun, UnderlineStyle, WeakEntity, Window, div, px, rgb, rgba,
+    AnyElement, App, ClipboardItem, ElementId, FontStyle, FontWeight, InteractiveText,
+    SharedString, StrikethroughStyle, StyledText, TextRun, UnderlineStyle, WeakEntity, Window, div,
+    px, rgb, rgba,
 };
 use natizap_protocol::{ChatId, LinkKind, Mark};
 use natizap_ui::code_block;
 use natizap_ui::theme::{MONO_FONT, Theme, base_font};
 
 use crate::items::Text;
+use crate::selection::{Selection, TextHit};
 use crate::text_search::{Case, occurrences};
 use crate::view::{ChatRequested, ConversationView, ProfileRequested};
-
-/// Text selected in one stretch of a message, by dragging over it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Selection {
-    /// Which stretch: unique among the texts on screen.
-    pub(crate) key: SharedString,
-    /// Where the drag started.
-    anchor: usize,
-    /// What is selected, as a byte range of `text`.
-    pub(crate) range: Range<usize>,
-    /// The stretch's text.
-    pub(crate) text: SharedString,
-}
-
-impl Selection {
-    /// The selected text, when any is.
-    pub(crate) fn selected(&self) -> Option<&str> {
-        Some(&self.text[self.range.clone()]).filter(|selected| !selected.is_empty())
-    }
-}
 
 /// The link under the pointer, drawn lit up so it reads as clickable.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,67 +50,6 @@ pub(crate) struct Found {
     pub(crate) case: Case,
     /// The message the search is on, lit stronger than the rest.
     pub(crate) current: Option<SharedString>,
-}
-
-/// A stretch of text on screen that mouse drags select in.
-#[derive(Clone)]
-pub(crate) struct TextHit {
-    key: SharedString,
-    layout: TextLayout,
-    text: SharedString,
-}
-
-/// Makes the texts in `hits`, drawn inside `container`, selectable by
-/// dragging; the conversation keeps the selection.
-pub(crate) fn selectable(
-    container: Div,
-    hits: Vec<TextHit>,
-    view: &WeakEntity<ConversationView>,
-) -> Div {
-    if hits.is_empty() {
-        return container;
-    }
-    let hits = Rc::new(hits);
-    let (down_hits, down_view) = (hits.clone(), view.clone());
-    let view = view.clone();
-    container
-        .cursor(CursorStyle::IBeam)
-        .on_mouse_down(MouseButton::Left, move |event, _, cx| {
-            // Only a press on a character starts a selection.
-            let Some((hit, index)) = down_hits
-                .iter()
-                .find_map(|hit| Some((hit, hit.layout.index_for_position(event.position).ok()?)))
-            else {
-                return;
-            };
-            let selection = Selection {
-                key: hit.key.clone(),
-                anchor: index,
-                range: index..index,
-                text: hit.text.clone(),
-            };
-            let _ = down_view.update(cx, |view, cx| view.select_text(Some(selection), cx));
-        })
-        .on_mouse_move(move |event, _, cx| {
-            if event.pressed_button != Some(MouseButton::Left) {
-                return;
-            }
-            let _ = view.update(cx, |view, cx| {
-                let Some(mut selection) = view.text_selection().cloned() else {
-                    return;
-                };
-                let Some(hit) = hits.iter().find(|hit| hit.key == selection.key) else {
-                    return;
-                };
-                let index = hit
-                    .layout
-                    .index_for_position(event.position)
-                    .unwrap_or_else(|nearest| nearest)
-                    .min(selection.text.len());
-                selection.range = selection.anchor.min(index)..selection.anchor.max(index);
-                view.select_text(Some(selection), cx);
-            });
-        })
 }
 
 /// `text` as paragraphs and code blocks, top to bottom, and the stretches
@@ -244,11 +163,7 @@ impl Shown<'_> {
         let (ranges, targets) = targets(text, &shown, &marks, start..end);
         let view = self.view.clone();
         let styled = StyledText::new(shown.clone()).with_runs(runs);
-        let hit = TextHit {
-            key: key.clone(),
-            layout: styled.layout().clone(),
-            text: shown,
-        };
+        let hit = TextHit::new(key.clone(), styled.layout().clone(), shown);
         let (hover_view, hover_key, hover_ranges) = (view.clone(), key.clone(), ranges.clone());
         let element = InteractiveText::new(ElementId::Name(key), styled)
             .on_click(

@@ -8,7 +8,8 @@ use natizap_ui::theme::Theme;
 use super::{Attachments, author, forwarded, frame, jump_to_quoted};
 use crate::items::{Body, Bubble, MediaView};
 use crate::media_view::render_media;
-use crate::rich_text::{TextFocus, rich_text, selectable};
+use crate::rich_text::{TextFocus, rich_text};
+use crate::selection::selectable;
 use crate::view::ConversationView;
 
 /// A sticker, as the phone shows it: no bubble, just the sticker, with

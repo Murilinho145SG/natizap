@@ -21,7 +21,8 @@ use crate::media_view::render_media;
 use crate::message::Delivery;
 use crate::poll_view::Faces;
 use crate::quote::{name_and_phone, quoted};
-use crate::rich_text::{TextFocus, rich_text, selectable};
+use crate::rich_text::{TextFocus, rich_text};
+use crate::selection::selectable;
 use crate::view::{ConversationView, ProfileRequested};
 use crate::voice::VoiceUi;
 

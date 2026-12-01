@@ -23,7 +23,8 @@ use crate::log::{MessageLog, SoundReady};
 use crate::media_browser::MediaBrowser;
 use crate::poll::Ballot;
 use crate::poll_composer::PollComposer;
-use crate::rich_text::{HoveredLink, Selection};
+use crate::rich_text::HoveredLink;
+use crate::selection::Selection;
 use crate::send_preview::SendPreview;
 use crate::voice::Voices;
 

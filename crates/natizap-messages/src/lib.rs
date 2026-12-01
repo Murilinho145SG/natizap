@@ -27,6 +27,7 @@ mod preview;
 mod quote;
 mod rich_text;
 mod search_view;
+mod selection;
 mod send_preview;
 mod settings_view;
 mod store;
