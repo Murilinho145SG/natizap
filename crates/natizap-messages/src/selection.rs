@@ -306,63 +306,25 @@ fn line_at(text: &str, index: usize) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use chrono::{Local, TimeZone as _};
-    use natizap_protocol::{ChatId, ContentKind};
 
     use super::*;
-    use crate::authors::Members;
-    use crate::items::items;
-    use crate::message::{Delivery, Message};
-    use crate::poll::Addons;
+    use crate::testing::{chat_items, text_message};
 
-    fn message(minute: u32, from_me: bool, text: &str) -> Message {
-        let sent_at = Local
+    fn at(minute: u32) -> i64 {
+        Local
             .with_ymd_and_hms(2026, 11, 20, 10, minute, 0)
             .single()
-            .map_or(0, |time| time.timestamp());
-        Message {
-            chat: ChatId::new("1@s.whatsapp.net"),
-            id: minute.to_string(),
-            from_me,
-            sender: None,
-            author: None,
-            sent_at,
-            kind: ContentKind::Text,
-            text: Some(text.into()),
-            edited: false,
-            deleted: false,
-            delivery: Delivery::Sent,
-            quote: None,
-            media: None,
-            media_file: None,
-            media_poster: None,
-            starred: false,
-            sender_phone: None,
-            extra: None,
-            forwarding: None,
-            link: None,
-            secret: None,
-        }
+            .map_or(0, |time| time.timestamp())
     }
 
     /// "good morning" from Ana at 10:01, "how are you?" from me at 10:02
     /// and "fine" from Ana at 10:03.
     fn chat() -> Vec<Item> {
-        let messages = [
-            message(1, false, "good morning"),
-            message(2, true, "how are you?"),
-            message(3, false, "fine"),
-        ];
-        let now = Local::now();
-        items(
-            &messages,
-            &Addons {
-                reactions: &HashMap::new(),
-                votes: &HashMap::new(),
-            },
-            "Ana",
-            &Members::default(),
-            now,
-        )
+        chat_items(&[
+            text_message("1", at(1), false, "good morning"),
+            text_message("2", at(2), true, "how are you?"),
+            text_message("3", at(3), false, "fine"),
+        ])
     }
 
     fn select(from: (&str, usize), to: (&str, usize)) -> Selection {

@@ -33,6 +33,8 @@ mod send_preview;
 mod settings_view;
 mod store;
 mod sync;
+#[cfg(test)]
+mod testing;
 mod text_pill;
 mod text_search;
 mod thumbs;
