@@ -105,6 +105,16 @@ const MIGRATIONS: &[&str] = &[
         UPDATE messages SET starred = (SELECT starred FROM stars WHERE id = new.id)
             WHERE rowid = new.rowid;
      END;",
+    // Calls that rang here were filed with the length WhatsApp sends when
+    // one ends, in milliseconds, taken for seconds, as the call history
+    // kept them (see natizap-calls' store, which makes the same repair on
+    // the same grounds: over three hours, a length cannot be in seconds).
+    // `extra` reads `call<TAB>1<TAB><outcome><TAB><length>`.
+    "UPDATE messages SET extra =
+        substr(extra, 1, 7 + instr(substr(extra, 8), char(9)))
+        || ((CAST(substr(extra, 8 + instr(substr(extra, 8), char(9))) AS INTEGER) + 500) / 1000)
+     WHERE extra LIKE 'call' || char(9) || '1' || char(9) || '%'
+        AND CAST(substr(extra, 8 + instr(substr(extra, 8), char(9))) AS INTEGER) > 10800;",
 ];
 
 /// Every message natizap has seen, on disk.

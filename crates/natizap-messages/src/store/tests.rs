@@ -630,3 +630,31 @@ fn a_new_store_opened_twice_at_once_migrates_once() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn call_lengths_filed_in_milliseconds_become_seconds() -> rusqlite::Result<()> {
+    let connection = Connection::open_in_memory()?;
+    let last = MIGRATIONS.len() - 1;
+    for migration in &MIGRATIONS[..last] {
+        connection.execute_batch(migration)?;
+    }
+    connection.execute_batch(&format!("PRAGMA user_version = {last};"))?;
+    connection.execute_batch(
+        "INSERT INTO messages (chat, id, from_me, sent_at, kind, edited, deleted, delivery, extra)
+         VALUES ('1@lid', 'rang', 0, 20, 'voice_call', 0, 0, 'sent',
+                 'call' || char(9) || '1' || char(9) || 'answered' || char(9) || '1798038'),
+                ('1@lid', 'made', 1, 10, 'voice_call', 0, 0, 'sent',
+                 'call' || char(9) || '0' || char(9) || 'answered' || char(9) || '346');",
+    )?;
+    let store = MessageStore::init(connection)?;
+    let extra = |id: &str| -> rusqlite::Result<String> {
+        store
+            .connection
+            .query_row("SELECT extra FROM messages WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
+    };
+    assert_eq!(extra("rang")?, "call\t1\tanswered\t1798");
+    assert_eq!(extra("made")?, "call\t0\tanswered\t346");
+    Ok(())
+}

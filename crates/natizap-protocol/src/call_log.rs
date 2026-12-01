@@ -221,12 +221,16 @@ impl CallFollower {
                     video: ringing.video,
                     outcome,
                     at: ringing.at,
-                    seconds: duration.filter(|_| {
-                        matches!(
-                            outcome,
-                            CallOutcome::Answered | CallOutcome::AnsweredElsewhere
-                        )
-                    }),
+                    // The stanza gives the length in milliseconds, unlike the
+                    // call history, which gives seconds.
+                    seconds: duration
+                        .map(|millis| millis.saturating_add(500) / 1000)
+                        .filter(|_| {
+                            matches!(
+                                outcome,
+                                CallOutcome::Answered | CallOutcome::AnsweredElsewhere
+                            )
+                        }),
                 })
             }
             _ => None,
@@ -337,7 +341,7 @@ mod tests {
         assert_eq!(
             ended(
                 &mut follower,
-                &terminate(Some("accepted_elsewhere"), Some(73))
+                &terminate(Some("accepted_elsewhere"), Some(73_400))
             ),
             Some((CallOutcome::AnsweredElsewhere, Some(73)))
         );
@@ -350,8 +354,8 @@ mod tests {
         follower.hear(&offer());
         answered.insert("CALL1");
         assert_eq!(
-            ended(&mut follower, &terminate(None, Some(42))),
-            Some((CallOutcome::Answered, Some(42)))
+            ended(&mut follower, &terminate(None, Some(1_798_038))),
+            Some((CallOutcome::Answered, Some(1798)))
         );
     }
 

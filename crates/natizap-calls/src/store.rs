@@ -7,7 +7,8 @@ use rusqlite::{Connection, params};
 
 /// Schema history: `MIGRATIONS[n]` upgrades a store from version `n` to
 /// `n + 1`. Stores are migrated, never rebuilt.
-const MIGRATIONS: &[&str] = &["CREATE TABLE calls (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE calls (
         id TEXT PRIMARY KEY,
         peer TEXT NOT NULL,
         grp TEXT,
@@ -17,7 +18,15 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE calls (
         at INTEGER NOT NULL,
         seconds INTEGER
     );
-    CREATE INDEX calls_by_time ON calls (at);"];
+    CREATE INDEX calls_by_time ON calls (at);",
+    // Calls that rang here were kept with the length WhatsApp sends when
+    // one ends, in milliseconds, taken for seconds. Those kept from the
+    // history the phone sends are in seconds, and nothing tells the two
+    // apart; a length over three hours cannot be a call the history kept
+    // (its longest run under two), so those are the ones made right.
+    "UPDATE calls SET seconds = (seconds + 500) / 1000
+        WHERE incoming = 1 AND seconds > 10800;",
+];
 
 /// How many calls the history shows.
 const SHOWN: i64 = 500;
@@ -154,6 +163,27 @@ mod tests {
             [("b", CallOutcome::Answered), ("a", CallOutcome::Answered)]
         );
         assert_eq!(kept[0].seconds, Some(12));
+        Ok(())
+    }
+
+    #[test]
+    fn lengths_kept_in_milliseconds_become_seconds() -> rusqlite::Result<()> {
+        let connection = Connection::open_in_memory()?;
+        connection.execute_batch(&format!("{} PRAGMA user_version = 1;", MIGRATIONS[0]))?;
+        connection.execute_batch(
+            "INSERT INTO calls VALUES ('rang', '1@lid', NULL, 1, 0, 'answered', 20, 1798038);
+             INSERT INTO calls VALUES ('history', '1@lid', NULL, 1, 0, 'answered', 10, 6943);",
+        )?;
+        let store = CallStore::init(connection)?;
+        let lengths: Vec<(String, Option<u32>)> = store
+            .recent()?
+            .into_iter()
+            .map(|call| (call.id, call.seconds))
+            .collect();
+        assert_eq!(
+            lengths,
+            [("rang".into(), Some(1798)), ("history".into(), Some(6943))]
+        );
         Ok(())
     }
 }
