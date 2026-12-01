@@ -134,6 +134,18 @@ impl TextInput {
         }
     }
 
+    /// Drops the selection, leaving the caret where it was. For text
+    /// selected elsewhere while the field keeps the focus: the copy
+    /// shortcut copies the field's own selection first.
+    pub fn deselect(&mut self, cx: &mut Context<Self>) {
+        if !self.selected_range.is_empty() {
+            let caret = self.cursor_offset();
+            self.selected_range = caret..caret;
+            self.selection_reversed = false;
+            cx.notify();
+        }
+    }
+
     /// Empties the field.
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.content = SharedString::default();
@@ -356,18 +368,25 @@ impl TextInput {
         }
     }
 
+    /// With nothing selected here, the shortcut goes on to what holds the
+    /// field: text may be selected elsewhere on screen while the field
+    /// keeps the focus, as in a conversation, where the composer does.
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
-            let selected = self.content[self.selected_range.clone()].to_string();
-            cx.write_to_clipboard(ClipboardItem::new_string(selected));
+        if self.selected_range.is_empty() {
+            cx.propagate();
+            return;
         }
+        let selected = self.content[self.selected_range.clone()].to_string();
+        cx.write_to_clipboard(ClipboardItem::new_string(selected));
     }
 
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        self.copy(&Copy, window, cx);
-        if !self.selected_range.is_empty() {
-            self.replace_text_in_range(None, "", window, cx);
+        if self.selected_range.is_empty() {
+            cx.propagate();
+            return;
         }
+        self.copy(&Copy, window, cx);
+        self.replace_text_in_range(None, "", window, cx);
     }
 
     fn on_mouse_down(

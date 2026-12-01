@@ -526,6 +526,9 @@ impl ConversationView {
 
     /// Selects text in a message, or nothing.
     pub(crate) fn select_text(&mut self, selection: Option<Selection>, cx: &mut Context<Self>) {
+        if selection.is_some() {
+            self.composer.update(cx, TextInput::deselect);
+        }
         if self.selection != selection {
             self.selection = selection;
             cx.notify();
