@@ -17,6 +17,10 @@ pub fn empty_state(
     hints: &[(Shortcut, &'static str)],
     theme: Theme,
 ) -> Div {
+    let title = title.into();
+    // Rises in each time the place changes, so switching places on the
+    // rail shows where the user went.
+    let id = SharedString::from(format!("empty-{title}"));
     div()
         .size_full()
         .flex()
@@ -25,18 +29,27 @@ pub fn empty_state(
         .justify_center()
         .gap_3()
         .bg(rgb(theme.pane))
-        .child(
-            svg()
-                .path(icon.path())
-                .size(px(56.0))
-                .text_color(rgb(theme.line)),
-        )
-        .child(
+        .child(crate::motion::rise_in(
+            id,
             div()
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(theme.text))
-                .child(title.into()),
-        )
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap_3()
+                .child(
+                    svg()
+                        .path(icon.path())
+                        .size(px(56.0))
+                        .text_color(rgb(theme.line)),
+                )
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(theme.text))
+                        .child(title),
+                ),
+            10.0,
+        ))
         .when(!hints.is_empty(), |state| {
             state.child(
                 div()

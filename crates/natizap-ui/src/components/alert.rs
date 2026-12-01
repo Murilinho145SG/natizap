@@ -53,7 +53,8 @@ impl RenderOnce for Alert {
             AlertTone::Warning => theme.accent,
             AlertTone::Error => theme.alert,
         };
-        div()
+        let id = SharedString::from(format!("alert-{}", self.title));
+        let alert = div()
             .flex()
             .items_start()
             .gap_3()
@@ -87,6 +88,8 @@ impl RenderOnce for Alert {
                             .text_color(rgb(theme.muted))
                             .child(text)
                     })),
-            )
+            );
+        // It drops in from above, where the eye is not, to be noticed.
+        crate::motion::rise_in(id, alert, -8.0)
     }
 }

@@ -164,7 +164,14 @@ impl SettingsWindow {
                     .min_h_0()
                     .overflow_y_scroll()
                     .py_2()
-                    .children(page.map(|page| page.view.clone())),
+                    // Each page fades in as it is picked, so the change
+                    // reads as a move rather than a flicker.
+                    .children(page.map(|page| {
+                        crate::motion::fade_in(
+                            ("settings-page", self.shown),
+                            div().child(page.view.clone()),
+                        )
+                    })),
             )
     }
 }
