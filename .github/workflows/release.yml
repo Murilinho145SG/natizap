@@ -363,8 +363,13 @@ jobs:
 
   publish:
     needs: [linux, windows, macos]
-    # A run by hand stops at the artifacts.
-    if: github.ref_type == 'tag'
+    # A run by hand stops at the artifacts. GitHub sometimes has no macOS
+    # runner to give ("not acquired by Runner … capacity constraints"): the
+    # release still goes out with what was built, as long as Linux and
+    # Windows were, and a Mac that finds no file for it waits for the next.
+    if: >-
+      always() && github.ref_type == 'tag'
+      && needs.linux.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
