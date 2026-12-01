@@ -33,10 +33,15 @@ impl Root {
             .on_action(Self::step_chats::<NextUnreadChat>(cx))
             .on_action(Self::step_chats::<ChatAt>(cx))
             // Ahead of the conversation, which would take escape to close
-            // what it has open.
+            // what it has open beneath the sheet or the settings.
             .capture_key_down(cx.listener(|root, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" && root.shortcuts_shown {
-                    root.shortcuts_shown = false;
+                if event.keystroke.key != "escape" {
+                    return;
+                }
+                // What lies over everything closes first.
+                let closed =
+                    std::mem::take(&mut root.shortcuts_shown) || root.settings.take().is_some();
+                if closed {
                     cx.stop_propagation();
                     cx.notify();
                 }
