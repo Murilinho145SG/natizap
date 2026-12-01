@@ -10,6 +10,7 @@ use natizap_ui::theme::ActiveTheme as _;
 
 use super::ConversationView;
 use crate::items::{Body, Bubble, Item};
+use crate::message::Delivery;
 
 /// The message being edited in the composer.
 #[derive(Debug, Clone)]
@@ -67,8 +68,8 @@ impl EditState {
 }
 
 /// Whether `bubble` can still be edited at `now`, in seconds since the
-/// epoch: this account's own text, as WhatsApp lets it be edited only for
-/// a while after sending.
+/// epoch: this account's own text, accepted by WhatsApp, as it lets it be
+/// edited only for a while after sending.
 pub(super) fn editable(bubble: &Bubble, now: i64) -> bool {
     let text_only = matches!(
         &bubble.body,
@@ -80,7 +81,8 @@ pub(super) fn editable(bubble: &Bubble, now: i64) -> bool {
         }
     ) && bubble.media.is_none()
         && bubble.poll.is_none();
-    bubble.from_me && text_only && now - bubble.sent_at < EDITABLE_FOR_SECONDS
+    let accepted = !matches!(bubble.delivery, Delivery::Failed | Delivery::Sending);
+    bubble.from_me && text_only && accepted && now - bubble.sent_at < EDITABLE_FOR_SECONDS
 }
 
 fn now() -> i64 {
@@ -153,9 +155,11 @@ impl ConversationView {
                 .is_empty()
                 .then(|| this.last_editable(cx))
                 .flatten();
-            match last {
-                Some(bubble) => this.edit(&bubble, window, cx),
-                None => cx.propagate(),
+            // Caught on its way down, the key would still reach the field
+            // and move its caret, unless stopped here.
+            if let Some(bubble) = last {
+                this.edit(&bubble, window, cx);
+                cx.stop_propagation();
             }
         }))
     }
@@ -253,7 +257,11 @@ mod tests {
     use crate::testing::{chat_items, text_message};
 
     fn bubble(from_me: bool) -> Bubble {
-        let items = chat_items(&[text_message("1", 1_000, from_me, "hello")]);
+        bubble_of(text_message("1", 1_000, from_me, "hello"))
+    }
+
+    fn bubble_of(message: crate::message::Message) -> Bubble {
+        let items = chat_items(&[message]);
         items
             .into_iter()
             .find_map(|item| match item {
@@ -269,5 +277,12 @@ mod tests {
         assert!(editable(&mine, 1_000 + 60));
         assert!(!editable(&mine, 1_000 + EDITABLE_FOR_SECONDS));
         assert!(!editable(&bubble(false), 1_000 + 60));
+    }
+
+    #[test]
+    fn a_message_whatsapp_never_took_cannot_be_edited() {
+        let mut failed = text_message("1", 1_000, true, "hello");
+        failed.delivery = Delivery::Failed;
+        assert!(!editable(&bubble_of(failed), 1_000 + 60));
     }
 }
