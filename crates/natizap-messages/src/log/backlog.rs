@@ -6,7 +6,7 @@ use std::path::Path;
 use gpui::{App, AppContext as _, Task};
 use natizap_protocol::{CallOutcome, CallRecord, ChatId, ContentKind, Media};
 
-use super::MessageLog;
+use super::{Input, MessageLog};
 use crate::store::MessageStore;
 
 /// A status update the message store kept.
@@ -28,6 +28,18 @@ pub struct StoredStatus {
 }
 
 impl MessageLog {
+    /// The drafts kept from before, as `(chat, text)`. Read off the UI
+    /// thread.
+    pub(crate) fn kept_drafts(&self, cx: &App) -> Task<Vec<(String, String)>> {
+        let path = self.store_path.clone();
+        cx.background_spawn(async move { read(&path, MessageStore::drafts) })
+    }
+
+    /// Keeps `text` as `chat`'s draft for the next launch, or forgets it.
+    pub(crate) fn keep_draft(&self, chat: &str, text: Option<String>) {
+        self.send_input(Input::Draft(chat.to_owned(), text));
+    }
+
     /// The status updates the store kept since `since`, oldest first.
     /// Read off the UI thread.
     pub fn stored_statuses(&self, since: i64, cx: &App) -> Task<Vec<StoredStatus>> {

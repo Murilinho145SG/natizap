@@ -3,10 +3,11 @@
 
 use std::collections::HashMap;
 
-use gpui::{Context, SharedString, Window};
+use gpui::{Context, Entity, SharedString, Window};
 use natizap_protocol::ChatId;
 
 use super::ConversationView;
+use crate::log::MessageLog;
 
 /// What was written and not sent changed, by chat: the chat list shows
 /// it in place of their last message.
@@ -18,12 +19,15 @@ pub struct DraftsChanged(pub HashMap<ChatId, SharedString>);
 pub(super) struct Drafts(HashMap<SharedString, String>);
 
 impl Drafts {
-    /// Keeps `text` as `chat`'s draft, or forgets it when blank.
-    fn keep(&mut self, chat: SharedString, text: &str) {
+    /// Keeps `text` as `chat`'s draft, or forgets it when blank. Returns
+    /// the draft kept, if any.
+    fn keep(&mut self, chat: SharedString, text: &str) -> Option<String> {
         if text.trim().is_empty() {
             self.0.remove(&chat);
+            None
         } else {
             self.0.insert(chat, text.to_owned());
+            Some(text.to_owned())
         }
     }
 
@@ -42,6 +46,22 @@ impl Drafts {
 }
 
 impl ConversationView {
+    /// Brings back the drafts kept from before natizap last closed.
+    pub(super) fn restore_drafts(log: &Entity<MessageLog>, cx: &mut Context<Self>) {
+        let kept = log.read(cx).kept_drafts(cx);
+        cx.spawn(async move |this, cx| {
+            let kept = kept.await;
+            let _ = this.update(cx, |this, cx| {
+                for (chat, text) in kept {
+                    // Something written since it opened wins.
+                    this.drafts.0.entry(chat.into()).or_insert(text);
+                }
+                cx.emit(DraftsChanged(this.drafts.by_chat()));
+            });
+        })
+        .detach();
+    }
+
     /// Moves the composer from chat `left` to chat `opened`: what was
     /// written in `left` stays as its draft, and `opened`'s draft comes
     /// back. An edit under way is not a draft: it ends with the chat.
@@ -57,7 +77,8 @@ impl ConversationView {
             && !was_editing
         {
             let text = self.composer.read(cx).text().to_owned();
-            self.drafts.keep(left, &text);
+            let kept = self.drafts.keep(left.clone(), &text);
+            self.log.read(cx).keep_draft(&left, kept);
         }
         let draft = opened.and_then(|opened| self.drafts.take(opened));
         cx.emit(DraftsChanged(self.drafts.by_chat()));

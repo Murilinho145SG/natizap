@@ -86,6 +86,9 @@ enum Input {
     Members(ChatId, Members),
     /// What people are called.
     Names(Arc<HashMap<ChatId, PersonName>>),
+    /// What was written in a chat and not sent, by the chat's address;
+    /// `None` forgets it.
+    Draft(String, Option<String>),
 }
 
 impl From<MessageChange> for Input {

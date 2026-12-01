@@ -90,6 +90,7 @@ pub(super) async fn sync(
                     arrived.extend(arrivals(open.as_ref(), &changes));
                     log_error(store.apply(&changes), "could not store messages");
                 }
+                Input::Draft(chat, text) => keep_draft(&store, &chat, text.as_deref()),
                 Input::Apply(change) => {
                     refresh |= touches(open.as_ref(), std::slice::from_ref(&change));
                     log_error(store.apply(&[*change]), "could not store a message");
@@ -268,4 +269,8 @@ fn log_error(result: rusqlite::Result<()>, context: &str) {
     if let Err(error) = result {
         tracing::error!(%error, "{context}");
     }
+}
+
+fn keep_draft(store: &MessageStore, chat: &str, text: Option<&str>) {
+    log_error(store.keep_draft(chat, text), "could not keep a draft");
 }

@@ -634,11 +634,15 @@ fn a_new_store_opened_twice_at_once_migrates_once() {
 #[test]
 fn call_lengths_filed_in_milliseconds_become_seconds() -> rusqlite::Result<()> {
     let connection = Connection::open_in_memory()?;
-    let last = MIGRATIONS.len() - 1;
-    for migration in &MIGRATIONS[..last] {
+    // The store as it was just before the repair.
+    let repair = MIGRATIONS
+        .iter()
+        .position(|migration| migration.contains("'call' || char(9)"))
+        .unwrap_or(MIGRATIONS.len());
+    for migration in &MIGRATIONS[..repair] {
         connection.execute_batch(migration)?;
     }
-    connection.execute_batch(&format!("PRAGMA user_version = {last};"))?;
+    connection.execute_batch(&format!("PRAGMA user_version = {repair};"))?;
     connection.execute_batch(
         "INSERT INTO messages (chat, id, from_me, sent_at, kind, edited, deleted, delivery, extra)
          VALUES ('1@lid', 'rang', 0, 20, 'voice_call', 0, 0, 'sent',
