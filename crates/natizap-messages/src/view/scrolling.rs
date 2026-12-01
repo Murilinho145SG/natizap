@@ -78,7 +78,10 @@ impl ConversationView {
         } else {
             self.places.pending.take()
         };
-        let kept = kept.or(returning);
+        // A chat with unread messages opens where they start, as on the
+        // phone, rather than where it was left.
+        let first_unread = self.unread.place(&items).map(|first| (first, Pixels::ZERO));
+        let kept = kept.or(first_unread).or(returning);
         self.messages.reset(items.len());
         if let Some((id, offset_in_item)) = kept
             && let Some(item_ix) = position(&items, &id)

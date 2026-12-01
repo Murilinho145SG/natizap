@@ -51,6 +51,7 @@ mod stickers;
 mod text;
 mod tray;
 mod typing;
+mod unread;
 mod viewer;
 mod voice_notes;
 mod votes;
@@ -70,6 +71,7 @@ use scrolling::Places;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
 use tray::Tray;
+use unread::UnreadBand;
 
 /// Width of the column a community's announcements read in.
 const CENTERED_WIDTH: f32 = 720.0;
@@ -97,6 +99,8 @@ pub struct ConversationView {
     marking: Option<Marking>,
     /// Where the chats left were scrolled to.
     places: Places,
+    /// Where the open chat's unread messages start.
+    unread: UnreadBand,
     /// The bubble whose quick reactions are open.
     reacting: Option<SharedString>,
     /// The emoji and stickers tray, when open, and the tab it shows.
@@ -291,6 +295,7 @@ impl ConversationView {
             drafts: Drafts::default(),
             marking: None,
             places: Places::default(),
+            unread: UnreadBand::default(),
             reacting: None,
             tray: Tray::default(),
             emoji_picker,
@@ -325,12 +330,13 @@ impl ConversationView {
     }
 
     fn follow(&mut self, log: &Entity<MessageLog>, window: &mut Window, cx: &mut Context<Self>) {
-        let (open, items) = {
+        let (open, unread, items) = {
             let log = log.read(cx);
             let open = log
                 .open_chat()
                 .map(|chat| SharedString::from(chat.id.as_str().to_owned()));
-            (open, log.items().clone())
+            let unread = log.open_chat().map_or(0, |chat| chat.unread);
+            (open, unread, log.items().clone())
         };
         let ids = items.iter().filter_map(|item| match item {
             Item::Bubble(bubble) => Some(&bubble.id),
@@ -347,6 +353,7 @@ impl ConversationView {
             let opened = self.shown_chat.clone();
             self.swap_drafts(left.clone(), opened.as_ref(), window, cx);
             self.swap_places(left, opened.as_ref());
+            self.unread.opened(unread);
             self.marking = None;
             self.replying = None;
             self.reacting = None;

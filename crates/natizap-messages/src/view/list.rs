@@ -1,19 +1,21 @@
 //! The open chat's messages: a list drawn lazily, row by row, with the
 //! messages that just arrived rising into place.
 
-use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    AnimationElement, Context, Div, MouseButton, MouseDownEvent, SharedString, Window, div, list,
-    px,
+    AnimationElement, AnyElement, Context, Div, MouseButton, MouseDownEvent, SharedString,
+    WeakEntity, Window, div, list, px,
 };
 use natizap_protocol::ChatId;
 use natizap_ui::motion::rise_in;
 use natizap_ui::scrollbar;
 
+use super::marking::Marking;
+use super::unread::{UnreadBand, unread_band};
 use super::{ARRIVAL_RISE, CENTERED_WIDTH, ConversationView};
 use crate::bubble::{Attachments, LIT_FOR, render_item};
 use crate::items::Item;
@@ -81,6 +83,7 @@ impl ConversationView {
         let view = cx.weak_entity();
         let reacting = self.reacting.clone();
         let marking = self.marking.clone();
+        let unread = self.unread.clone();
         let shown = Attachments {
             voice: self.voices.ui(),
             downloads: log.downloads(),
@@ -149,12 +152,9 @@ impl ConversationView {
                     };
                     let lit = matches!(item, Item::Bubble(bubble)
                         if flash.as_ref().is_some_and(|(id, _)| *id == bubble.id));
-                    let mut shown =
+                    let shown =
                         render_item(item, &view, reacting.as_ref(), &shown, &focus, picture, lit);
-                    if let (Some(marking), Item::Bubble(bubble)) = (&marking, item) {
-                        let marked = marking.holds(&bubble.id);
-                        shown = ConversationView::markable(shown, &bubble.id, marked, &view, theme);
-                    }
+                    let shown = decorate(shown, item, &unread, marking.as_ref(), &view, theme);
                     match item {
                         Item::Bubble(bubble) if arrivals.contains(&bubble.id) => rise_in(
                             SharedString::from(format!("arrive-{}", bubble.id)),
@@ -184,3 +184,34 @@ impl ConversationView {
 
 /// How far a newly opened chat's messages rise into place, in pixels.
 const CHAT_RISE: f32 = 10.0;
+
+/// `shown`, the list's row for `item`, with the unread band above it when
+/// the unread messages start there, and a check before it while choosing.
+fn decorate(
+    shown: AnyElement,
+    item: &Item,
+    unread: &UnreadBand,
+    marking: Option<&Marking>,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+) -> AnyElement {
+    let Item::Bubble(bubble) = item else {
+        return shown;
+    };
+    let shown = match unread.before(&bubble.id) {
+        Some(count) => div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .child(unread_band(count, theme))
+            .child(shown)
+            .into_any_element(),
+        None => shown,
+    };
+    match marking {
+        Some(marking) => {
+            ConversationView::markable(shown, &bubble.id, marking.holds(&bubble.id), view, theme)
+        }
+        None => shown,
+    }
+}
