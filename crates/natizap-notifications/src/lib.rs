@@ -11,6 +11,7 @@
 //! [`Preferences`].
 
 mod heard;
+mod i18n;
 mod popup;
 mod preferences;
 mod settings;
@@ -26,10 +27,12 @@ use gpui::{Context, Entity, EventEmitter, SharedString, Task};
 use natizap_playback::Clip;
 use natizap_protocol::whatsapp_rust::prelude::EventKind;
 use natizap_protocol::{ChatId, PersonName, Protocol};
+use natizap_ui::Tr as _;
 
 use crate::heard::{Arrival, Quiet, arrivals};
 use crate::popup::{AWAY_TAG, Directory, MARK_READ};
 
+pub use i18n::PT_BR;
 pub use preferences::{Alert, Preferences};
 pub use settings::NotificationSettings;
 pub use tone::Tone;
@@ -231,7 +234,10 @@ impl Notifier {
             .iter()
             .filter(|arrival| self.quiet.shows(arrival, self.preferences))
             .partition(|arrival| arrival.offline);
-        for popup in self.directory.popups(&live, self.preferences.previews) {
+        for popup in self
+            .directory
+            .popups(&live, self.preferences.previews, &|text| cx.tr(text))
+        {
             cx.show_system_notification(popup);
         }
         let now = Instant::now();
@@ -240,7 +246,7 @@ impl Notifier {
             .is_some_and(|told| now.duration_since(told) < QUIET_AFTER_AWAY);
         if !offline.is_empty() && !told {
             self.told_away = Some(now);
-            cx.show_system_notification(popup::away());
+            cx.show_system_notification(popup::away(&|text| cx.tr(text)));
         }
     }
 

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use gpui::{SharedString, SystemNotification, SystemNotificationAction};
 use natizap_protocol::{ChatId, PersonName};
+use natizap_ui::fill;
 
 use crate::heard::Arrival;
 
@@ -27,8 +28,14 @@ pub(crate) struct Directory {
 impl Directory {
     /// The notifications for `arrivals`, one per chat, in the order the
     /// chats first appear; each shows the chat's newest message, or only
-    /// that there is one when `previews` is off.
-    pub(crate) fn popups(&self, arrivals: &[&Arrival], previews: bool) -> Vec<SystemNotification> {
+    /// that there is one when `previews` is off. `tr` reads their text in
+    /// the interface's language.
+    pub(crate) fn popups(
+        &self,
+        arrivals: &[&Arrival],
+        previews: bool,
+        tr: &dyn Fn(&'static str) -> &'static str,
+    ) -> Vec<SystemNotification> {
         let mut chats: Vec<(&Arrival, usize)> = Vec::new();
         for arrival in arrivals {
             match chats
@@ -44,21 +51,30 @@ impl Directory {
         }
         chats
             .into_iter()
-            .map(|(arrival, count)| self.popup(arrival, count, previews))
+            .map(|(arrival, count)| self.popup(arrival, count, previews, tr))
             .collect()
     }
 
-    fn popup(&self, arrival: &Arrival, count: usize, previews: bool) -> SystemNotification {
-        let chat = self.chat_title(arrival);
+    fn popup(
+        &self,
+        arrival: &Arrival,
+        count: usize,
+        previews: bool,
+        tr: &dyn Fn(&'static str) -> &'static str,
+    ) -> SystemNotification {
+        let chat = self.chat_title(arrival, tr);
         let title = if count > 1 {
-            format!("{chat} · {count} messages")
+            fill(
+                tr("{chat} · {count} messages"),
+                &[("chat", &chat), ("count", &count.to_string())],
+            )
         } else {
             chat
         };
         let body = if !previews {
-            "New message".to_owned()
+            tr("New message").to_owned()
         } else if arrival.group {
-            format!("{}: {}", self.author_name(arrival), arrival.summary)
+            format!("{}: {}", self.author_name(arrival, tr), arrival.summary)
         } else {
             arrival.summary.clone()
         };
@@ -71,38 +87,39 @@ impl Directory {
             body: escaped(&body).into(),
             actions: vec![SystemNotificationAction {
                 id: MARK_READ.into(),
-                label: "Mark as read".into(),
+                label: tr("Mark as read").into(),
             }],
         }
     }
 
-    fn chat_title(&self, arrival: &Arrival) -> String {
+    fn chat_title(&self, arrival: &Arrival, tr: &dyn Fn(&'static str) -> &'static str) -> String {
         arrival
             .chat
             .iter()
             .find_map(|id| self.titles.get(id))
-            .map_or_else(|| self.author_name(arrival), ToString::to_string)
+            .map_or_else(|| self.author_name(arrival, tr), ToString::to_string)
     }
 
     /// The author's name as the phone shows it: as saved in the user's
     /// contacts, else as they chose it, else their number.
-    fn author_name(&self, arrival: &Arrival) -> String {
+    fn author_name(&self, arrival: &Arrival, tr: &dyn Fn(&'static str) -> &'static str) -> String {
         let known = arrival.author.iter().find_map(|id| self.names.get(id));
         known
             .and_then(|name| name.saved.clone().or_else(|| name.chosen.clone()))
             .or_else(|| (!arrival.push_name.is_empty()).then(|| arrival.push_name.clone()))
             .or_else(|| arrival.author.iter().find_map(ChatId::phone_number))
-            .unwrap_or_else(|| "Someone".to_owned())
+            .unwrap_or_else(|| tr("Someone").to_owned())
     }
 }
 
 /// The notification about messages that queued up while natizap was
-/// offline: one for all of them, instead of a flood.
-pub(crate) fn away() -> SystemNotification {
+/// offline: one for all of them, instead of a flood. `tr` reads its text
+/// in the interface's language.
+pub(crate) fn away(tr: &dyn Fn(&'static str) -> &'static str) -> SystemNotification {
     SystemNotification {
         tag: AWAY_TAG.into(),
         title: "natizap".into(),
-        body: "New messages arrived while you were offline".into(),
+        body: tr("New messages arrived while you were offline").into(),
         actions: Vec::new(),
     }
 }
@@ -123,6 +140,11 @@ mod tests {
     use natizap_protocol::{ChatId, PersonName};
 
     use super::Directory;
+
+    /// Reads text in English, as the code writes it.
+    fn english(text: &'static str) -> &'static str {
+        text
+    }
     use crate::heard::tests::{GROUP, PERSON, arrival};
 
     fn directory() -> Directory {
@@ -143,7 +165,7 @@ mod tests {
 
     #[test]
     fn names_the_chat_and_shows_the_message() {
-        let popups = directory().popups(&[&arrival(&[PERSON])], true);
+        let popups = directory().popups(&[&arrival(&[PERSON])], true, &english);
         assert_eq!(popups.len(), 1);
         assert_eq!(popups[0].title.as_ref(), "Ana Souza");
         assert_eq!(popups[0].body.as_ref(), "Hi");
@@ -152,14 +174,14 @@ mod tests {
 
     #[test]
     fn says_who_wrote_in_a_group() {
-        let popups = directory().popups(&[&arrival(&[GROUP])], true);
+        let popups = directory().popups(&[&arrival(&[GROUP])], true, &english);
         assert_eq!(popups[0].title.as_ref(), "Clube do Livro");
         assert_eq!(popups[0].body.as_ref(), "Ana: Hi");
     }
 
     #[test]
     fn hides_the_message_without_previews() {
-        let popups = directory().popups(&[&arrival(&[GROUP])], false);
+        let popups = directory().popups(&[&arrival(&[GROUP])], false, &english);
         assert_eq!(popups[0].body.as_ref(), "New message");
     }
 
@@ -168,7 +190,7 @@ mod tests {
         let mut newest = arrival(&[PERSON]);
         newest.summary = "Are you there?".into();
         let (first, group) = (arrival(&[PERSON]), arrival(&[GROUP]));
-        let popups = directory().popups(&[&first, &group, &newest], true);
+        let popups = directory().popups(&[&first, &group, &newest], true, &english);
         assert_eq!(popups.len(), 2);
         assert_eq!(popups[0].title.as_ref(), "Ana Souza · 2 messages");
         assert_eq!(popups[0].body.as_ref(), "Are you there?");
@@ -178,19 +200,19 @@ mod tests {
     fn keeps_text_that_looks_like_markup() {
         let mut code = arrival(&[PERSON]);
         code.summary = "if a < b && b > c".into();
-        let popups = directory().popups(&[&code], true);
+        let popups = directory().popups(&[&code], true, &english);
         assert_eq!(popups[0].body.as_ref(), "if a &lt; b &amp;&amp; b &gt; c");
     }
 
     #[test]
     fn a_chat_notification_offers_to_mark_it_read() {
-        let popups = directory().popups(&[&arrival(&[PERSON])], true);
+        let popups = directory().popups(&[&arrival(&[PERSON])], true, &english);
         let labels: Vec<&str> = popups[0]
             .actions
             .iter()
             .map(|action| action.label.as_ref())
             .collect();
         assert_eq!(labels, ["Mark as read"]);
-        assert_eq!(super::away().actions, Vec::new());
+        assert_eq!(super::away(&english).actions, Vec::new());
     }
 }

@@ -6,7 +6,7 @@ use gpui::{
     App, Context, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
 };
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Icon, Switch, separator};
+use natizap_ui::{Icon, Switch, Tr as _, separator};
 
 use crate::{Alert, Notifier, Preferences, Tone};
 
@@ -48,14 +48,14 @@ impl NotificationSettings {
                     .text_size(px(13.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme.muted))
-                    .child(kind.heading()),
+                    .child(cx.tr(kind.heading())),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(div().flex_1().child("Play a sound"))
+                    .child(div().flex_1().child(cx.tr("Play a sound")))
                     .child(Switch::new(kind.id("sound"), alert.sound).on_toggle(
                         move |sound, _, cx| {
                             let _ = this.update(cx, |this, cx| {
@@ -109,7 +109,7 @@ impl NotificationSettings {
                     .size(px(11.0))
                     .text_color(rgb(tint)),
             )
-            .child(tone.name())
+            .child(cx.tr(tone.name()))
     }
 }
 
@@ -132,12 +132,12 @@ impl NotificationSettings {
                     .flex()
                     .flex_col()
                     .gap_0p5()
-                    .child(label)
+                    .child(cx.tr(label))
                     .child(
                         div()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(description),
+                            .child(cx.tr(description)),
                     ),
             )
             .child(
