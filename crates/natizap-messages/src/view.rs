@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyView, ClipboardItem, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle,
+    AnyView, App, ClipboardItem, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle,
     Focusable as _, FontWeight, KeyDownEvent, ListAlignment, ListState, Pixels, Point,
     SharedString, Window, anchored, deferred, div, px, rgb, svg,
 };
@@ -493,9 +493,9 @@ impl ConversationView {
             self.step_back(cx);
         } else if keystroke.key == "c"
             && keystroke.modifiers.secondary(cx)
-            && let Some(selected) = self.selection.as_ref().and_then(Selection::selected)
+            && let Some(selected) = self.selected_text(cx)
         {
-            cx.write_to_clipboard(ClipboardItem::new_string(selected.to_owned()));
+            cx.write_to_clipboard(ClipboardItem::new_string(selected));
             cx.stop_propagation();
         }
     }
@@ -526,7 +526,23 @@ impl ConversationView {
         }
     }
 
-    /// Selects text in a message, or nothing.
+    /// The selected text, ready to paste, if any is selected.
+    pub(crate) fn selected_text(&self, cx: &App) -> Option<String> {
+        let log = self.log.read(cx);
+        let chat = log.open_chat()?.title.clone();
+        self.selection.as_ref()?.copied(log.items(), |bubble| {
+            if bubble.from_me {
+                "You".into()
+            } else {
+                bubble
+                    .sender
+                    .as_ref()
+                    .map_or_else(|| chat.clone(), |sender| sender.name.clone())
+            }
+        })
+    }
+
+    /// Selects text in messages, or nothing.
     pub(crate) fn select_text(&mut self, selection: Option<Selection>, cx: &mut Context<Self>) {
         if selection.is_some() {
             self.composer.update(cx, TextInput::deselect);

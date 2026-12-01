@@ -1,6 +1,7 @@
 //! Message text on screen: its markup styled, its code blocks set apart and
 //! its links, email addresses and phone numbers clickable.
 
+use std::collections::HashMap;
 use std::ops::Range;
 
 use gpui::prelude::*;
@@ -14,7 +15,7 @@ use natizap_ui::code_block;
 use natizap_ui::theme::{MONO_FONT, Theme, base_font};
 
 use crate::items::Text;
-use crate::selection::{Selection, TextHit};
+use crate::selection::TextHit;
 use crate::text_search::{Case, occurrences};
 use crate::view::{ChatRequested, ConversationView, ProfileRequested};
 
@@ -36,9 +37,10 @@ impl HoveredLink {
 
 /// What the texts on screen show lit: the selected text, the link the
 /// pointer rests on, and what a search found.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct TextFocus {
-    pub(crate) selection: Option<Selection>,
+    /// The selected byte range of each message's text, by message.
+    pub(crate) selected: HashMap<SharedString, Range<usize>>,
     pub(crate) hovered_link: Option<HoveredLink>,
     pub(crate) found: Option<Found>,
 }
@@ -132,12 +134,9 @@ impl Shown<'_> {
             })
             .collect();
         let key: SharedString = format!("{}-text-{index}", self.id).into();
-        let selected = self
-            .focus
-            .selection
-            .as_ref()
-            .filter(|selection| selection.key == key)
-            .map(|selection| selection.range.clone());
+        let selected = self.focus.selected.get(self.id).map(|selected| {
+            selected.start.clamp(start, end) - start..selected.end.clamp(start, end) - start
+        });
         let hovered = self
             .focus
             .hovered_link
@@ -164,8 +163,8 @@ impl Shown<'_> {
         let view = self.view.clone();
         let styled = StyledText::new(shown.clone()).with_runs(runs);
         let hit = TextHit::new(
-            key.clone(),
             self.id.to_owned().into(),
+            start,
             styled.layout().clone(),
             shown,
         );

@@ -2,7 +2,7 @@
 //! messages that just arrived rising into place.
 
 use natizap_ui::theme::ActiveTheme as _;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use gpui::prelude::*;
@@ -49,6 +49,18 @@ impl ConversationView {
 
     /// The messages of the open chat `chat`, which rise in as a whole when
     /// the chat opens.
+    /// What the messages' texts show lit.
+    fn text_focus(&self, items: &[Item], cx: &Context<Self>) -> TextFocus {
+        TextFocus {
+            selected: self
+                .selection
+                .as_ref()
+                .map_or_else(HashMap::new, |selection| selection.spans(items)),
+            hovered_link: self.hovered_link.clone(),
+            found: self.found(cx),
+        }
+    }
+
     pub(super) fn message_list(
         &mut self,
         chat: &ChatId,
@@ -92,11 +104,7 @@ impl ConversationView {
                 _ => None,
             })
             .collect();
-        let focus = TextFocus {
-            selection: self.selection.clone(),
-            hovered_link: self.hovered_link.clone(),
-            found: self.found(cx),
-        };
+        let focus = self.text_focus(&items, cx);
 
         let scrollbar = scrollbar("messages-scrollbar", &self.messages, window, cx);
         let messages: Div = div()

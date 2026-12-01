@@ -1,68 +1,184 @@
 //! Selecting the text of messages with the mouse.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{CursorStyle, Div, MouseButton, SharedString, TextLayout, WeakEntity};
+use gpui::{CursorStyle, Div, MouseButton, Pixels, Point, SharedString, TextLayout, WeakEntity};
 
+use crate::items::{Body, Bubble, Item};
 use crate::view::ConversationView;
 
-/// Text selected in one stretch of a message, by dragging over it.
+/// A place in a message's text: before the byte `offset` of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TextPoint {
+    message: SharedString,
+    offset: usize,
+}
+
+/// Text selected by dragging over messages, from where the drag started
+/// to where the pointer is; it may run over many messages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Selection {
-    /// Which stretch: unique among the texts on screen.
-    pub(crate) key: SharedString,
-    /// The message the stretch is in.
-    message: SharedString,
-    /// Where the drag started.
-    anchor: usize,
-    /// What is selected, as a byte range of `text`.
-    pub(crate) range: Range<usize>,
-    /// The stretch's text.
-    pub(crate) text: SharedString,
+    anchor: TextPoint,
+    head: TextPoint,
 }
 
 impl Selection {
-    /// The selected text, when any is.
-    pub(crate) fn selected(&self) -> Option<&str> {
-        Some(&self.text[self.range.clone()]).filter(|selected| !selected.is_empty())
+    /// The selected byte range of each message's text, for the messages
+    /// in `items` the selection covers.
+    pub(crate) fn spans(&self, items: &[Item]) -> HashMap<SharedString, Range<usize>> {
+        self.covered(items)
+            .map(|(bubble, text, range)| {
+                (
+                    bubble.id.clone(),
+                    range.start.min(text.len())..range.end.min(text.len()),
+                )
+            })
+            .filter(|(_, range)| !range.is_empty())
+            .collect()
     }
 
-    /// The selected text, when any is and it lies in the message `id`.
-    pub(crate) fn selected_in(&self, id: &str) -> Option<&str> {
-        self.selected().filter(|_| self.message == id)
+    /// Whether the selection covers some of message `id`'s text.
+    pub(crate) fn touches(&self, id: &str, items: &[Item]) -> bool {
+        self.spans(items).contains_key(id)
+    }
+
+    /// The selected text, ready to paste: as it is within one message,
+    /// or, over several, each message on its own line with its time and
+    /// who wrote it, as the phone copies them. `name` names a message's
+    /// author.
+    pub(crate) fn copied(
+        &self,
+        items: &[Item],
+        name: impl Fn(&Bubble) -> SharedString,
+    ) -> Option<String> {
+        let parts: Vec<(&Bubble, &str)> = self
+            .covered(items)
+            .filter_map(|(bubble, text, range)| {
+                let part = text.get(range)?;
+                Some((bubble, part)).filter(|(_, part)| !part.is_empty())
+            })
+            .collect();
+        match parts.as_slice() {
+            [] => None,
+            [(_, part)] => Some((*part).to_owned()),
+            parts => Some(
+                parts
+                    .iter()
+                    .map(|(bubble, part)| format!("[{}] {}: {part}", bubble.time, name(bubble)))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ),
+        }
+    }
+
+    /// The messages with text between the selection's ends, top to
+    /// bottom, each with the byte range of its text selected.
+    fn covered<'a>(
+        &self,
+        items: &'a [Item],
+    ) -> impl Iterator<Item = (&'a Bubble, &'a str, Range<usize>)> {
+        let position = |point: &TextPoint| {
+            items
+                .iter()
+                .position(|item| matches!(item, Item::Bubble(bubble) if bubble.id == point.message))
+        };
+        let ends = position(&self.anchor)
+            .zip(position(&self.head))
+            .map(|(anchor, head)| {
+                if (anchor, self.anchor.offset) <= (head, self.head.offset) {
+                    ((anchor, &self.anchor), (head, &self.head))
+                } else {
+                    ((head, &self.head), (anchor, &self.anchor))
+                }
+            });
+        ends.into_iter()
+            .flat_map(move |((first, from), (last, to))| {
+                items[first..=last].iter().filter_map(move |item| {
+                    let Item::Bubble(bubble) = item else {
+                        return None;
+                    };
+                    let text = text_of(bubble)?;
+                    let start = if bubble.id == from.message {
+                        from.offset
+                    } else {
+                        0
+                    };
+                    let end = if bubble.id == to.message {
+                        to.offset
+                    } else {
+                        text.len()
+                    };
+                    Some((bubble.as_ref(), text, start..end))
+                })
+            })
     }
 }
 
-/// A stretch of text on screen that mouse drags select in.
+/// The text a bubble shows, the one selections run over.
+fn text_of(bubble: &Bubble) -> Option<&str> {
+    match &bubble.body {
+        Body::Content {
+            text: Some(text), ..
+        } => Some(&text.text),
+        _ => None,
+    }
+}
+
+/// A stretch of text on screen that mouse drags select in: the text
+/// between code blocks of one message.
 #[derive(Clone)]
 pub(crate) struct TextHit {
-    key: SharedString,
     message: SharedString,
+    /// Where the stretch starts in the message's text.
+    start: usize,
     layout: TextLayout,
     text: SharedString,
 }
 
 impl TextHit {
-    /// The stretch `key` of the message `message`, laid out as `layout`.
+    /// The stretch of message `message`'s text starting at its byte
+    /// `start`, laid out as `layout`.
     pub(crate) fn new(
-        key: SharedString,
         message: SharedString,
+        start: usize,
         layout: TextLayout,
         text: SharedString,
     ) -> Self {
         Self {
-            key,
             message,
+            start,
             layout,
             text,
         }
     }
+
+    fn point(&self, index: usize) -> TextPoint {
+        TextPoint {
+            message: self.message.clone(),
+            offset: self.start + index.min(self.text.len()),
+        }
+    }
+
+    /// Where the pointer at `position` falls in the stretch, when it is
+    /// level with it.
+    fn point_level_with(&self, position: Point<Pixels>) -> Option<TextPoint> {
+        let bounds = self.layout.bounds();
+        (bounds.top() <= position.y && position.y < bounds.bottom()).then(|| {
+            let index = self
+                .layout
+                .index_for_position(position)
+                .unwrap_or_else(|nearest| nearest);
+            self.point(index)
+        })
+    }
 }
 
 /// Makes the texts in `hits`, drawn inside `container`, selectable by
-/// dragging; the conversation keeps the selection.
+/// dragging, within one message or on into others; the conversation keeps
+/// the selection.
 pub(crate) fn selectable(
     container: Div,
     hits: Vec<TextHit>,
@@ -92,31 +208,36 @@ pub(crate) fn selectable(
                 _ => line_at(&hit.text, index),
             };
             let selection = Selection {
-                key: hit.key.clone(),
-                message: hit.message.clone(),
-                anchor: range.start,
-                range,
-                text: hit.text.clone(),
+                anchor: hit.point(range.start),
+                head: hit.point(range.end),
             };
             let _ = down_view.update(cx, |view, cx| view.select_text(Some(selection), cx));
         })
+        // The message under the pointer moves the selection's end: to the
+        // character level with the pointer, or, over the rest of the
+        // bubble (its quote, its time), to the start or end of its text.
         .on_mouse_move(move |event, _, cx| {
             if event.pressed_button != Some(MouseButton::Left) {
                 return;
             }
+            let (Some(first), Some(last)) = (hits.first(), hits.last()) else {
+                return;
+            };
+            let head = hits
+                .iter()
+                .find_map(|hit| hit.point_level_with(event.position))
+                .unwrap_or_else(|| {
+                    if event.position.y < first.layout.bounds().top() {
+                        first.point(0)
+                    } else {
+                        last.point(last.text.len())
+                    }
+                });
             let _ = view.update(cx, |view, cx| {
                 let Some(mut selection) = view.text_selection().cloned() else {
                     return;
                 };
-                let Some(hit) = hits.iter().find(|hit| hit.key == selection.key) else {
-                    return;
-                };
-                let index = hit
-                    .layout
-                    .index_for_position(event.position)
-                    .unwrap_or_else(|nearest| nearest)
-                    .min(selection.text.len());
-                selection.range = selection.anchor.min(index)..selection.anchor.max(index);
+                selection.head = head;
                 view.select_text(Some(selection), cx);
             });
         })
@@ -184,7 +305,113 @@ fn line_at(text: &str, index: usize) -> Range<usize> {
 
 #[cfg(test)]
 mod tests {
+    use chrono::{Local, TimeZone as _};
+    use natizap_protocol::{ChatId, ContentKind};
+
     use super::*;
+    use crate::authors::Members;
+    use crate::items::items;
+    use crate::message::{Delivery, Message};
+    use crate::poll::Addons;
+
+    fn message(minute: u32, from_me: bool, text: &str) -> Message {
+        let sent_at = Local
+            .with_ymd_and_hms(2026, 11, 20, 10, minute, 0)
+            .single()
+            .map_or(0, |time| time.timestamp());
+        Message {
+            chat: ChatId::new("1@s.whatsapp.net"),
+            id: minute.to_string(),
+            from_me,
+            sender: None,
+            author: None,
+            sent_at,
+            kind: ContentKind::Text,
+            text: Some(text.into()),
+            edited: false,
+            deleted: false,
+            delivery: Delivery::Sent,
+            quote: None,
+            media: None,
+            media_file: None,
+            media_poster: None,
+            starred: false,
+            sender_phone: None,
+            extra: None,
+            forwarding: None,
+            link: None,
+            secret: None,
+        }
+    }
+
+    /// "good morning" from Ana at 10:01, "how are you?" from me at 10:02
+    /// and "fine" from Ana at 10:03.
+    fn chat() -> Vec<Item> {
+        let messages = [
+            message(1, false, "good morning"),
+            message(2, true, "how are you?"),
+            message(3, false, "fine"),
+        ];
+        let now = Local::now();
+        items(
+            &messages,
+            &Addons {
+                reactions: &HashMap::new(),
+                votes: &HashMap::new(),
+            },
+            "Ana",
+            &Members::default(),
+            now,
+        )
+    }
+
+    fn select(from: (&str, usize), to: (&str, usize)) -> Selection {
+        let point = |(message, offset): (&str, usize)| TextPoint {
+            message: message.to_owned().into(),
+            offset,
+        };
+        Selection {
+            anchor: point(from),
+            head: point(to),
+        }
+    }
+
+    fn name(bubble: &Bubble) -> SharedString {
+        if bubble.from_me { "You" } else { "Ana" }.into()
+    }
+
+    #[test]
+    fn within_one_message_copies_just_the_text() {
+        let selection = select(("1", 5), ("1", 12));
+        assert_eq!(selection.copied(&chat(), name).as_deref(), Some("morning"));
+    }
+
+    #[test]
+    fn over_messages_copies_each_with_its_time_and_author() {
+        let selection = select(("1", 5), ("3", 2));
+        assert_eq!(
+            selection.copied(&chat(), name).as_deref(),
+            Some("[10:01] Ana: morning\n[10:02] You: how are you?\n[10:03] Ana: fi"),
+        );
+    }
+
+    #[test]
+    fn dragging_upwards_selects_the_same_text() {
+        let items = chat();
+        let down = select(("1", 5), ("2", 3));
+        let up = select(("2", 3), ("1", 5));
+        assert_eq!(down.copied(&items, name), up.copied(&items, name));
+        assert_eq!(up.spans(&items).get("1"), Some(&(5..12)));
+        assert_eq!(up.spans(&items).get("2"), Some(&(0..3)));
+        assert!(!up.touches("3", &items));
+    }
+
+    #[test]
+    fn a_bare_press_selects_nothing() {
+        let selection = select(("2", 4), ("2", 4));
+        assert_eq!(selection.copied(&chat(), name), None);
+        assert!(selection.spans(&chat()).is_empty());
+    }
 
     fn word(text: &str, index: usize) -> &str {
         &text[word_at(text, index)]
