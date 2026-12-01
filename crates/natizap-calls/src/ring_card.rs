@@ -16,7 +16,7 @@ use natizap_profiles::ProfilePictures;
 use natizap_protocol::Ring;
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, avatar};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar};
 
 use crate::desk::CallDesk;
 use crate::look::ringed;
@@ -216,7 +216,7 @@ impl RingCard {
                     .text_size(px(20.0))
                     .child(title),
             )
-            .child(kind_line(ring.video, in_call, theme))
+            .child(kind_line(ring.video, in_call, cx))
             .child(
                 div()
                     .pt_6()
@@ -228,7 +228,7 @@ impl RingCard {
                             "ring-decline",
                             Icon::CallEnd,
                             ButtonVariant::Danger,
-                            "Decline",
+                            cx.tr("Decline"),
                         ),
                         (false, theme),
                         cx.listener(|card, _, _, cx| {
@@ -240,7 +240,7 @@ impl RingCard {
                             "ring-answer",
                             if ring.video { Icon::Video } else { Icon::Call },
                             ButtonVariant::Primary,
-                            "Answer",
+                            cx.tr("Answer"),
                         ),
                         (true, theme),
                         cx.listener(|card, _, _, cx| {
@@ -252,7 +252,8 @@ impl RingCard {
 }
 
 /// What rings, under the caller's name.
-fn kind_line(video: bool, in_call: bool, theme: Theme) -> Div {
+fn kind_line(video: bool, in_call: bool, cx: &App) -> Div {
+    let theme = *cx.theme();
     div()
         .pt_1()
         .flex()
@@ -266,12 +267,12 @@ fn kind_line(video: bool, in_call: bool, theme: Theme) -> Div {
                 .size(px(13.0))
                 .text_color(rgb(theme.accent)),
         )
-        .child(match (video, in_call) {
+        .child(cx.tr(match (video, in_call) {
             (true, false) => "Incoming video call",
             (false, false) => "Incoming voice call",
             // Answering ends the call under way.
             (_, true) => "Calling you · answering ends your call",
-        })
+        }))
 }
 
 /// A round answer to the ringing call, named under it; the one taking

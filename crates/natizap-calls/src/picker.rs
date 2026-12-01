@@ -6,7 +6,7 @@ use gpui::prelude::*;
 use gpui::{Context, Entity, FontWeight, Window, div, px, rgb};
 use natizap_playback::SourceKind;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, dialog};
+use natizap_ui::{Button, ButtonVariant, Tr as _, dialog};
 
 use crate::desk::{CallDesk, ShareChoice, ShareChoices};
 use crate::screen::Painted;
@@ -73,7 +73,7 @@ impl SharePicker {
                 SourceKind::Screen => "No screens to share",
                 SourceKind::Window => "No windows to share",
             };
-            return note(none, theme).into_any_element();
+            return note(cx.tr(none), theme).into_any_element();
         }
         div()
             .flex()
@@ -90,7 +90,7 @@ impl SharePicker {
             SourceKind::Window => "share-tab-windows",
         };
         Button::new(id)
-            .label(label)
+            .label(cx.tr(label))
             .variant(ButtonVariant::Ghost)
             .selected(self.tab == kind)
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -109,7 +109,7 @@ impl Render for SharePicker {
         };
         let body = match choices {
             ShareChoices::Finding => {
-                note("Looking for screens and windows…", theme).into_any_element()
+                note(cx.tr("Looking for screens and windows…"), theme).into_any_element()
             }
             ShareChoices::Found(all) => self.sources(&all, theme, window, cx),
         };
@@ -140,7 +140,7 @@ impl Render for SharePicker {
                             .flex_1()
                             .text_size(px(16.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Share your screen"),
+                            .child(cx.tr("Share your screen")),
                     )
                     .child(self.tab(SourceKind::Screen, "Screens", cx))
                     .child(self.tab(SourceKind::Window, "Windows", cx)),
@@ -156,7 +156,7 @@ impl Render for SharePicker {
             .child(
                 div().flex().justify_end().child(
                     Button::new("share-cancel")
-                        .label("Cancel")
+                        .label(cx.tr("Cancel"))
                         .variant(ButtonVariant::Secondary)
                         .on_click(move |_, window, cx| cancelling(window, cx)),
                 ),

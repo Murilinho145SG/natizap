@@ -7,8 +7,8 @@ use gpui::{
     App, Context, Entity, FontWeight, MouseButton, Pixels, Point, Window, anchored, deferred, div,
     px, rgb, svg,
 };
-use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, Slider, Switch, Tooltip};
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{Icon, Slider, Switch, Tooltip, Tr as _};
 
 use crate::desk::{CallDesk, CallShown};
 use crate::volume::{Listening, Loudness, PeerMicrophone};
@@ -70,7 +70,9 @@ pub(crate) fn person_menu<V: 'static>(
                                     .flex()
                                     .justify_between()
                                     .text_size(px(13.0))
-                                    .child(div().text_color(rgb(theme.muted)).child("Volume"))
+                                    .child(
+                                        div().text_color(rgb(theme.muted)).child(cx.tr("Volume")),
+                                    )
                                     .child(format!("{}%", loudness.percent())),
                             )
                             .child(
@@ -94,7 +96,12 @@ pub(crate) fn person_menu<V: 'static>(
                                     .size(px(15.0))
                                     .text_color(rgb(theme.muted)),
                             )
-                            .child(div().flex_1().text_size(px(13.5)).child("Mute for me"))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_size(px(13.5))
+                                    .child(cx.tr("Mute for me")),
+                            )
                             .child(Switch::new("call-person-mute", muted).on_toggle(
                                 move |_, _, cx| {
                                     muting.update(cx, CallDesk::toggle_peer_muted);
@@ -105,7 +112,7 @@ pub(crate) fn person_menu<V: 'static>(
                         div()
                             .text_size(px(12.0))
                             .text_color(rgb(theme.muted))
-                            .child("Only you hear the change: they are not told."),
+                            .child(cx.tr("Only you hear the change: they are not told.")),
                     ),
             ),
     )
@@ -116,7 +123,8 @@ pub(crate) fn person_menu<V: 'static>(
 /// The marks on the other end's picture or name: their microphone off,
 /// which they chose, and muted for the user, which the user chose, each
 /// its own mark. None while neither is so.
-pub(crate) fn peer_marks(call: &CallShown, theme: Theme) -> Option<impl IntoElement + use<>> {
+pub(crate) fn peer_marks(call: &CallShown, cx: &App) -> Option<impl IntoElement + use<>> {
+    let theme = *cx.theme();
     let off = call.peer_microphone == PeerMicrophone::Off;
     let muted = call.listening == Listening::Muted;
     (off || muted).then(|| {
@@ -129,7 +137,7 @@ pub(crate) fn peer_marks(call: &CallShown, theme: Theme) -> Option<impl IntoElem
                     "call-peer-microphone-off",
                     Icon::MicOff,
                     theme.text,
-                    "Their microphone is off",
+                    cx.tr("Their microphone is off"),
                 ))
             })
             .when(muted, |marks| {
@@ -137,15 +145,16 @@ pub(crate) fn peer_marks(call: &CallShown, theme: Theme) -> Option<impl IntoElem
                     "call-peer-muted",
                     Icon::Muted,
                     theme.alert,
-                    "Muted for you",
+                    cx.tr("Muted for you"),
                 ))
             })
     })
 }
 
 /// The marks on a dark pill, to lay over the other end's picture.
-pub(crate) fn peer_badge(call: &CallShown, theme: Theme) -> Option<gpui::Div> {
-    peer_marks(call, theme).map(|marks| {
+pub(crate) fn peer_badge(call: &CallShown, cx: &App) -> Option<gpui::Div> {
+    let theme = *cx.theme();
+    peer_marks(call, cx).map(|marks| {
         div()
             .px_2()
             .py_1()
@@ -156,7 +165,8 @@ pub(crate) fn peer_badge(call: &CallShown, theme: Theme) -> Option<gpui::Div> {
 }
 
 /// The other end's state in words, under their picture in a voice call.
-pub(crate) fn peer_notes(call: &CallShown, theme: Theme) -> impl IntoElement + use<> {
+pub(crate) fn peer_notes(call: &CallShown, cx: &App) -> impl IntoElement + use<> {
+    let theme = *cx.theme();
     let note = |icon: Icon, color: u32, text: &'static str| {
         div()
             .flex()
@@ -179,10 +189,14 @@ pub(crate) fn peer_notes(call: &CallShown, theme: Theme) -> impl IntoElement + u
         .items_center()
         .gap_1()
         .when(call.peer_microphone == PeerMicrophone::Off, |notes| {
-            notes.child(note(Icon::MicOff, theme.muted, "Their microphone is off"))
+            notes.child(note(
+                Icon::MicOff,
+                theme.muted,
+                cx.tr("Their microphone is off"),
+            ))
         })
         .when(call.listening == Listening::Muted, |notes| {
-            notes.child(note(Icon::Muted, theme.alert, "Muted for you"))
+            notes.child(note(Icon::Muted, theme.alert, cx.tr("Muted for you")))
         })
 }
 

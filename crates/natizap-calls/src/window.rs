@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{Context, Entity, FontWeight, Window, div, px, rgb};
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, base_font};
-use natizap_ui::window_frame;
+use natizap_ui::{Tr as _, window_frame};
 
 use crate::desk::CallDesk;
 use crate::picker::SharePicker;
@@ -50,7 +50,7 @@ impl Render for CallWindow {
             .font_family(DISPLAY_FONT)
             .font_weight(FontWeight::BOLD)
             .text_size(px(15.0))
-            .child("Call");
+            .child(cx.tr("Call"));
         div()
             .size_full()
             .font(base_font())

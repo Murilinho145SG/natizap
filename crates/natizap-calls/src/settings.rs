@@ -6,7 +6,7 @@ use gpui::prelude::*;
 use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, rgb, svg};
 use natizap_playback::{Device, cameras, microphones, speakers};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, separator};
+use natizap_ui::{Icon, Tr as _, separator};
 
 use crate::desk::{CallDesk, DeviceKind};
 use crate::ringtone::Ringtone;
@@ -81,7 +81,7 @@ impl CallSettings {
                     .size(px(11.0))
                     .text_color(rgb(tint)),
             )
-            .child(ringtone.name())
+            .child(cx.tr(ringtone.name()))
     }
 
     /// The `kind` of device to choose from `devices`, the system's own
@@ -101,7 +101,8 @@ impl CallSettings {
         let present = chosen
             .as_ref()
             .filter(|key| devices.iter().any(|device| &device.key == *key));
-        let rows = std::iter::once((None, "System default".to_owned()))
+        let heading = cx.tr(kind.heading());
+        let rows = std::iter::once((None, cx.tr("System default").to_owned()))
             .chain(
                 devices
                     .iter()
@@ -112,7 +113,7 @@ impl CallSettings {
                 let selected = key.as_ref() == present;
                 Self::device_row(kind, index, key, name, selected, theme, cx)
             });
-        section(kind.heading(), theme).child(div().flex().flex_col().children(rows))
+        section(heading, theme).child(div().flex().flex_col().children(rows))
     }
 
     fn device_row(
@@ -181,12 +182,12 @@ impl Render for CallSettings {
             .into_iter()
             .map(|ringtone| self.chip(ringtone, cx).into_any_element())
             .collect();
-        let ringtone = section("Ringtone", theme)
+        let ringtone = section(cx.tr("Ringtone"), theme)
             .child(
                 div()
                     .text_size(px(12.5))
                     .text_color(rgb(theme.muted))
-                    .child("What a call coming in rings with. Choosing one plays it."),
+                    .child(cx.tr("What a call coming in rings with. Choosing one plays it.")),
             )
             .child(div().flex().flex_wrap().gap_2().children(chips));
         let devices = match self.listed.take() {
@@ -204,7 +205,7 @@ impl Render for CallSettings {
                 .py_3()
                 .text_size(px(12.5))
                 .text_color(rgb(theme.muted))
-                .child("Looking for devices…"),
+                .child(cx.tr("Looking for devices…")),
         };
         div()
             .flex()

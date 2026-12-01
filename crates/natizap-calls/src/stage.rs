@@ -17,7 +17,7 @@ use gpui::{
 };
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu, avatar};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu, Tr as _, avatar};
 
 use crate::bar::{CallPoppedOut, camera_button, mute_button, phase_line, screen_button};
 use crate::desk::{CallDesk, CallLayout, CallShown, Phase};
@@ -155,7 +155,7 @@ impl CallStage {
                         theme,
                     )),
             )
-            .child(peer_notes(call, theme))
+            .child(peer_notes(call, cx))
             // The main window's bar already says who and how long.
             .when(self.home == Home::Window, |person| {
                 person
@@ -169,7 +169,7 @@ impl CallStage {
                             .text_size(px(22.0))
                             .child(call.title.clone()),
                     )
-                    .child(phase_line(call, theme))
+                    .child(phase_line(call, cx))
             })
     }
 
@@ -186,16 +186,19 @@ impl CallStage {
             .bg(cx.theme().scrim)
             .child(mute_button(
                 call,
+                cx,
                 ButtonSize::Large,
                 cx.listener(|this, _, _, cx| this.desk.update(cx, CallDesk::toggle_muted)),
             ))
             .child(camera_button(
                 call,
+                cx,
                 ButtonSize::Large,
                 cx.listener(|this, _, _, cx| this.desk.update(cx, CallDesk::toggle_camera)),
             ))
             .child(screen_button(
                 call,
+                cx,
                 ButtonSize::Large,
                 cx.listener(|this, _, _, cx| this.desk.update(cx, CallDesk::toggle_screen)),
             ))
@@ -205,7 +208,7 @@ impl CallStage {
                     .variant(ButtonVariant::Danger)
                     .size(ButtonSize::Large)
                     .round()
-                    .tooltip(HANG_UP.tip("Hang up"))
+                    .tooltip(HANG_UP.tip(cx.tr("Hang up")))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.desk.update(cx, CallDesk::hang_up);
                     })),
@@ -220,11 +223,11 @@ impl CallStage {
         let full_screen = if full {
             Button::new("call-stage-full-screen")
                 .icon(Icon::FullScreenExit)
-                .tooltip("Leave full screen (Esc)")
+                .tooltip(cx.tr("Leave full screen (Esc)"))
         } else {
             Button::new("call-stage-full-screen")
                 .icon(Icon::FullScreen)
-                .tooltip("Full screen")
+                .tooltip(cx.tr("Full screen"))
         };
         let full_screen = full_screen
             .variant(ButtonVariant::Ghost)
@@ -254,7 +257,7 @@ impl CallStage {
                         .variant(ButtonVariant::Ghost)
                         .round()
                         .selected(self.layout_menu.is_some())
-                        .tooltip("Where the call shows")
+                        .tooltip(cx.tr("Where the call shows"))
                         .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                             this.layout_menu = Some(event.position());
                             cx.notify();
@@ -265,7 +268,7 @@ impl CallStage {
                         .icon(Icon::PopOut)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Open in its own window")
+                        .tooltip(cx.tr("Open in its own window"))
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(CallPoppedOut))),
                 )
                 .child(div().w(px(1.0)).h(px(16.0)).mx_1().bg(theme.edge))
@@ -303,7 +306,7 @@ impl CallStage {
         let mut menu = Menu::new();
         for (to, icon, label) in choices {
             if to != layout {
-                menu = menu.action(icon, label, arrange(Some(to)));
+                menu = menu.action(icon, cx.tr(label), arrange(Some(to)));
             }
         }
         Some(menu.on_dismiss(arrange(None)).at(position))

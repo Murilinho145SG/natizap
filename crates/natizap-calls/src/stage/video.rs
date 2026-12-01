@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, Context, Div, MouseButton, MouseDownEvent, Stateful, Window, div, point, px, rgb,
 };
 use natizap_ui::theme::Theme;
-use natizap_ui::{Button, ButtonVariant, Icon, avatar};
+use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, avatar};
 
 use super::{CallStage, Hold};
 use crate::desk::{CallShown, VideoShown};
@@ -173,7 +173,7 @@ impl CallStage {
         let button = if focused {
             Button::new("call-stage-grid")
                 .icon(Icon::Grid)
-                .tooltip("Show everyone side by side")
+                .tooltip(cx.tr("Show everyone side by side"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.arrangement.grid();
                     cx.notify();
@@ -181,7 +181,7 @@ impl CallStage {
         } else {
             Button::new("call-stage-focus")
                 .icon(Icon::Maximize)
-                .tooltip("Focus on them")
+                .tooltip(cx.tr("Focus on them"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.arrangement.focus(Tile::Peer);
                     cx.notify();
@@ -264,7 +264,7 @@ impl CallStage {
         let base = base.child(painted);
         let base = if tile == Tile::Peer {
             base.on_mouse_down(MouseButton::Right, cx.listener(Self::open_person_menu))
-                .children(peer_badge(call, theme).map(|badge| badge.absolute().top_2().right_2()))
+                .children(peer_badge(call, cx).map(|badge| badge.absolute().top_2().right_2()))
         } else {
             base
         };
@@ -291,8 +291,8 @@ impl CallStage {
         let label = match tile {
             Tile::Peer if size == Size::Focused => None,
             Tile::Peer => Some(call.title.clone()),
-            Tile::Camera => Some("You".into()),
-            Tile::Screen => Some("Your screen".into()),
+            Tile::Camera => Some(cx.tr("You").into()),
+            Tile::Screen => Some(cx.tr("Your screen").into()),
         };
         base.when_some(label, |base, label| base.child(name_tag(label, theme)))
     }

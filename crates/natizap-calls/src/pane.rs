@@ -5,11 +5,13 @@ use std::collections::HashSet;
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg};
+use gpui::{
+    App, Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg,
+};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{CallOutcome, CallRecord, ChatId};
-use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, avatar, call_length};
+use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT};
+use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, avatar, call_length};
 
 use crate::group::CallGroup;
 use crate::log::CallLog;
@@ -114,7 +116,7 @@ impl CallsPane {
                                     })
                                     .child(name),
                             )
-                            .child(summary(&call, theme)),
+                            .child(summary(&call, cx)),
                     )
                     .children(back)
                     .when(count > 1, |row| {
@@ -127,11 +129,11 @@ impl CallsPane {
                                 })
                                 .variant(ButtonVariant::Ghost)
                                 .round()
-                                .tooltip(if opened {
+                                .tooltip(cx.tr(if opened {
                                     "Show less"
                                 } else {
                                     "Show each call"
-                                })
+                                }))
                                 .on_click(cx.listener(move |pane, _, _, cx| {
                                     cx.stop_propagation();
                                     if !pane.open.remove(&key) {
@@ -148,7 +150,7 @@ impl CallsPane {
                         .pl(px(AVATAR + 40.0))
                         .pr_5()
                         .pb_1()
-                        .child(summary(call, theme))
+                        .child(summary(call, cx))
                 }))
             })
     }
@@ -166,7 +168,7 @@ fn call_back(call: &CallRecord, cx: &mut Context<CallsPane>) -> Option<Button> {
             .icon(if video { Icon::Video } else { Icon::Call })
             .variant(ButtonVariant::Ghost)
             .round()
-            .tooltip(if video { "Video call" } else { "Voice call" })
+            .tooltip(cx.tr(if video { "Video call" } else { "Voice call" }))
             .on_click(cx.listener(move |_, _, _, cx| {
                 // The row behind opens the chat.
                 cx.stop_propagation();
@@ -201,7 +203,7 @@ impl Render for CallsPane {
                     .font_family(DISPLAY_FONT)
                     .text_size(px(24.0))
                     .font_weight(FontWeight::BOLD)
-                    .child("Calls"),
+                    .child(cx.tr("Calls")),
             )
             .child(
                 div()
@@ -218,7 +220,7 @@ impl Render for CallsPane {
                                 .pt_6()
                                 .text_size(px(13.5))
                                 .text_color(rgb(theme.muted))
-                                .child("No calls yet."),
+                                .child(cx.tr("No calls yet.")),
                         )
                     }),
             )
@@ -226,7 +228,8 @@ impl Render for CallsPane {
 }
 
 /// One call's line: which way it went, voice or video, when, and how long.
-fn summary(call: &CallRecord, theme: Theme) -> impl IntoElement + use<> {
+fn summary(call: &CallRecord, cx: &App) -> impl IntoElement + use<> {
+    let theme = *cx.theme();
     let missed = call.outcome == CallOutcome::Missed;
     let (icon, word) = match (call.incoming, call.outcome) {
         (true, CallOutcome::Missed) => (Icon::CallMissed, "Missed"),
@@ -237,7 +240,8 @@ fn summary(call: &CallRecord, theme: Theme) -> impl IntoElement + use<> {
         (false, CallOutcome::Declined) => (Icon::Call, "Declined"),
         (false, CallOutcome::Answered | CallOutcome::AnsweredElsewhere) => (Icon::Call, "Outgoing"),
     };
-    let kind = if call.video { "Video" } else { "Voice" };
+    let kind = cx.tr(if call.video { "Video" } else { "Voice" });
+    let word = cx.tr(word);
     let length = call
         .seconds
         .map(|seconds| format!(" · {}", call_length(seconds)));

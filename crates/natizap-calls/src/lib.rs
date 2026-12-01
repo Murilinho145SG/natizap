@@ -7,6 +7,7 @@ mod bar;
 mod choices;
 mod desk;
 mod group;
+mod i18n;
 mod keys;
 mod log;
 mod look;
@@ -32,6 +33,7 @@ pub use desk::{
     ShareChoices, Sharing, VideoShown,
 };
 pub use group::CallGroup;
+pub use i18n::PT_BR;
 pub use keys::{HangUp, ToggleCamera, ToggleMute, hotkeys};
 pub use log::{CallLog, CallsFiled};
 pub use pane::{CallBackRequested, CallChatRequested, CallsPane};

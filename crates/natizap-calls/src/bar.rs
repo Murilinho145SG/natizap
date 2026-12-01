@@ -3,12 +3,12 @@
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent, Pixels, Point, Window,
-    div, px, rgb,
+    App, Context, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent, Pixels, Point,
+    Window, div, px, rgb,
 };
 use natizap_profiles::ProfilePictures;
-use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, avatar};
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar, fill};
 
 use crate::desk::{CallDesk, CallLayout, CallShown, CameraState, Phase, Sharing};
 use crate::keys::{CAMERA, HANG_UP, MUTE};
@@ -122,8 +122,8 @@ impl Render for CallBar {
                             .font_weight(FontWeight::MEDIUM)
                             .child(call.title.clone()),
                     )
-                    .children(peer_marks(&call, theme))
-                    .child(phase_line(&call, theme)),
+                    .children(peer_marks(&call, cx))
+                    .child(phase_line(&call, cx)),
             )
             // A call docked or filling the chat's area has its controls on
             // its stage.
@@ -157,6 +157,7 @@ impl CallBar {
             })
             .child(mute_button(
                 &call,
+                cx,
                 ButtonSize::Small,
                 cx.listener(|bar, _, _, cx| {
                     bar.desk.update(cx, CallDesk::toggle_muted);
@@ -164,6 +165,7 @@ impl CallBar {
             ))
             .child(camera_button(
                 &call,
+                cx,
                 ButtonSize::Small,
                 cx.listener(|bar, _, _, cx| {
                     bar.desk.update(cx, CallDesk::toggle_camera);
@@ -171,6 +173,7 @@ impl CallBar {
             ))
             .child(screen_button(
                 &call,
+                cx,
                 ButtonSize::Small,
                 cx.listener(|bar, _, _, cx| {
                     bar.desk.update(cx, CallDesk::toggle_screen);
@@ -183,7 +186,7 @@ impl CallBar {
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Small)
                     .round()
-                    .tooltip("Open in its own window")
+                    .tooltip(cx.tr("Open in its own window"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(CallPoppedOut))),
             )
             .child(
@@ -192,7 +195,7 @@ impl CallBar {
                     .variant(ButtonVariant::Danger)
                     .size(ButtonSize::Small)
                     .round()
-                    .tooltip(HANG_UP.tip("Hang up"))
+                    .tooltip(HANG_UP.tip(cx.tr("Hang up")))
                     .on_click(cx.listener(|bar, _, _, cx| {
                         bar.desk.update(cx, CallDesk::hang_up);
                     })),
@@ -201,13 +204,14 @@ impl CallBar {
 }
 
 /// What the call is doing, in a line: its clock once it is live.
-pub(crate) fn phase_line(call: &CallShown, theme: Theme) -> impl IntoElement + use<> {
+pub(crate) fn phase_line(call: &CallShown, cx: &App) -> impl IntoElement + use<> {
+    let theme = *cx.theme();
     let (text, color) = match &call.phase {
-        Phase::Starting | Phase::Calling => ("Calling…".to_owned(), theme.muted),
-        Phase::Ringing => ("Ringing…".to_owned(), theme.muted),
-        Phase::Connecting => ("Connecting…".to_owned(), theme.muted),
+        Phase::Starting | Phase::Calling => (cx.tr("Calling…").to_owned(), theme.muted),
+        Phase::Ringing => (cx.tr("Ringing…").to_owned(), theme.muted),
+        Phase::Connecting => (cx.tr("Connecting…").to_owned(), theme.muted),
         Phase::Live { since } => (clock(since.elapsed().as_secs()), theme.mint),
-        Phase::Ended(end) => (ended(end), theme.alert),
+        Phase::Ended(end) => (ended(end, cx), theme.alert),
     };
     div()
         .flex()
@@ -234,7 +238,7 @@ pub(crate) fn phase_line(call: &CallShown, theme: Theme) -> impl IntoElement + u
                         line.child(
                             div()
                                 .text_color(rgb(theme.muted))
-                                .child(quality_word(quality)),
+                                .child(cx.tr(quality_word(quality))),
                         )
                     })
             },
@@ -244,8 +248,9 @@ pub(crate) fn phase_line(call: &CallShown, theme: Theme) -> impl IntoElement + u
 /// The microphone's switch.
 pub(crate) fn mute_button(
     call: &CallShown,
+    cx: &App,
     size: ButtonSize,
-    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Button {
     Button::new("call-mute")
         .icon(if call.muted { Icon::MicOff } else { Icon::Mic })
@@ -257,7 +262,7 @@ pub(crate) fn mute_button(
         .size(size)
         .selected(call.muted)
         .round()
-        .tooltip(MUTE.tip(if call.muted { "Unmute" } else { "Mute" }))
+        .tooltip(MUTE.tip(cx.tr(if call.muted { "Unmute" } else { "Mute" })))
         .on_click(on_click)
 }
 
@@ -277,7 +282,7 @@ fn show_button(layout: CallLayout, cx: &mut Context<CallBar>) -> Button {
         .variant(ButtonVariant::Ghost)
         .size(ButtonSize::Small)
         .round()
-        .tooltip(tip)
+        .tooltip(cx.tr(tip))
         .on_click(cx.listener(move |bar, _, _, cx| {
             bar.desk.update(cx, |desk, cx| desk.set_layout(to, cx));
         }))
@@ -287,8 +292,9 @@ fn show_button(layout: CallLayout, cx: &mut Context<CallBar>) -> Button {
 /// call into a video call.
 pub(crate) fn screen_button(
     call: &CallShown,
+    cx: &App,
     size: ButtonSize,
-    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Button {
     let sharing = call
         .video
@@ -305,19 +311,20 @@ pub(crate) fn screen_button(
         .size(size)
         .selected(on)
         .round()
-        .tooltip(match sharing {
+        .tooltip(cx.tr(match sharing {
             Sharing::Off => "Share your screen",
             Sharing::Choosing => "Choosing what to share…",
             Sharing::On => "Stop sharing your screen",
-        })
+        }))
         .on_click(on_click)
 }
 
 /// The camera's switch: turning it on makes a voice call a video call.
 pub(crate) fn camera_button(
     call: &CallShown,
+    cx: &App,
     size: ButtonSize,
-    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Button {
     let camera = call.video.as_ref().map(|video| video.camera);
     let on = matches!(camera, Some(CameraState::On | CameraState::Opening));
@@ -332,9 +339,9 @@ pub(crate) fn camera_button(
         .selected(on)
         .round()
         .tooltip(match camera {
-            Some(CameraState::Missing) => "No camera found".to_owned(),
-            _ if on => CAMERA.tip("Turn camera off"),
-            _ => CAMERA.tip("Turn camera on"),
+            Some(CameraState::Missing) => cx.tr("No camera found").to_owned(),
+            _ if on => CAMERA.tip(cx.tr("Turn camera off")),
+            _ => CAMERA.tip(cx.tr("Turn camera on")),
         })
         .on_click(on_click)
 }
@@ -352,12 +359,12 @@ fn video_request(cx: &mut Context<CallBar>) -> impl IntoElement + use<> {
             div()
                 .text_size(px(12.5))
                 .text_color(rgb(theme.muted))
-                .child("Wants to turn on video"),
+                .child(cx.tr("Wants to turn on video")),
         )
         .child(
             Button::new("call-video-accept")
                 .icon(Icon::Video)
-                .label("Turn on")
+                .label(cx.tr("Turn on"))
                 .size(ButtonSize::Small)
                 .on_click(cx.listener(|bar, _, _, cx| {
                     bar.desk.update(cx, CallDesk::accept_video);
@@ -365,7 +372,7 @@ fn video_request(cx: &mut Context<CallBar>) -> impl IntoElement + use<> {
         )
         .child(
             Button::new("call-video-ignore")
-                .label("Not now")
+                .label(cx.tr("Not now"))
                 .variant(ButtonVariant::Ghost)
                 .size(ButtonSize::Small)
                 .on_click(cx.listener(|bar, _, _, cx| {
@@ -384,13 +391,13 @@ fn clock(seconds: u64) -> String {
     }
 }
 
-fn ended(end: &natizap_protocol::CallEnd) -> String {
+fn ended(end: &natizap_protocol::CallEnd, cx: &App) -> String {
     use natizap_protocol::CallEnd;
     match end {
-        CallEnd::Finished => "Call ended".to_owned(),
-        CallEnd::Declined => "Declined".to_owned(),
-        CallEnd::Unanswered => "No answer".to_owned(),
-        CallEnd::Failed(why) => format!("Call failed: {why}"),
+        CallEnd::Finished => cx.tr("Call ended").to_owned(),
+        CallEnd::Declined => cx.tr("Declined").to_owned(),
+        CallEnd::Unanswered => cx.tr("No answer").to_owned(),
+        CallEnd::Failed(why) => fill(cx.tr("Call failed: {why}"), &[("why", why)]),
     }
 }
 

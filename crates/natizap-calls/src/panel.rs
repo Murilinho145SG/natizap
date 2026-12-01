@@ -14,7 +14,7 @@ use gpui::{
 };
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, avatar};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar};
 
 use crate::bar::{CallPoppedOut, camera_button, mute_button, screen_button};
 use crate::desk::{CallDesk, CallLayout, CallShown, CameraState, Phase, Sharing, VideoShown};
@@ -236,9 +236,7 @@ impl Render for VideoPanel {
                             px(72.0),
                         ))
                     }))
-                    .children(
-                        peer_badge(&call, theme).map(|badge| badge.absolute().top_2().left_2()),
-                    )
+                    .children(peer_badge(&call, cx).map(|badge| badge.absolute().top_2().left_2()))
                     .child(Self::controls(&call, cx))
                     .child(Self::corner(cx)),
             );
@@ -304,16 +302,19 @@ impl VideoPanel {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(mute_button(
                 call,
+                cx,
                 ButtonSize::Small,
                 cx.listener(|panel, _, _, cx| panel.desk.update(cx, CallDesk::toggle_muted)),
             ))
             .child(camera_button(
                 call,
+                cx,
                 ButtonSize::Small,
                 cx.listener(|panel, _, _, cx| panel.desk.update(cx, CallDesk::toggle_camera)),
             ))
             .child(screen_button(
                 call,
+                cx,
                 ButtonSize::Small,
                 cx.listener(|panel, _, _, cx| panel.desk.update(cx, CallDesk::toggle_screen)),
             ))
@@ -323,7 +324,7 @@ impl VideoPanel {
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Small)
                     .round()
-                    .tooltip("Show over the chat")
+                    .tooltip(cx.tr("Show over the chat"))
                     .on_click(cx.listener(|panel, _, _, cx| {
                         panel
                             .desk
@@ -336,7 +337,7 @@ impl VideoPanel {
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Small)
                     .round()
-                    .tooltip("Open in its own window")
+                    .tooltip(cx.tr("Open in its own window"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(CallPoppedOut))),
             )
             .child(
@@ -345,7 +346,7 @@ impl VideoPanel {
                     .variant(ButtonVariant::Danger)
                     .size(ButtonSize::Small)
                     .round()
-                    .tooltip(HANG_UP.tip("Hang up"))
+                    .tooltip(HANG_UP.tip(cx.tr("Hang up")))
                     .on_click(cx.listener(|panel, _, _, cx| {
                         panel.desk.update(cx, CallDesk::hang_up);
                     })),
@@ -384,7 +385,7 @@ impl VideoPanel {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme.muted))
                     .child(if video {
-                        "Camera off".into()
+                        cx.tr("Camera off").into()
                     } else {
                         call.title.clone()
                     }),

@@ -3,6 +3,7 @@
 
 use gpui::{Context, SystemNotification};
 use natizap_protocol::{Ring, RingChange};
+use natizap_ui::Tr as _;
 
 use super::{CallDesk, CallRang, Phase};
 use crate::ringtone::Ringing;
@@ -18,11 +19,13 @@ impl CallDesk {
                 cx.show_system_notification(SystemNotification {
                     tag: ring.caller.as_str().to_owned().into(),
                     title,
-                    body: if ring.video {
-                        "Incoming video call".into()
-                    } else {
-                        "Incoming voice call".into()
-                    },
+                    body: cx
+                        .tr(if ring.video {
+                            "Incoming video call"
+                        } else {
+                            "Incoming voice call"
+                        })
+                        .into(),
                     actions: Vec::new(),
                 });
                 cx.emit(CallRang {
