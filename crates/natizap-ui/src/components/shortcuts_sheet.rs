@@ -4,6 +4,7 @@
 use gpui::prelude::*;
 use gpui::{Div, FontWeight, div, px, rgb};
 
+use crate::components::keycaps::keycaps;
 use crate::hotkeys::HotkeyGroup;
 use crate::theme::{DISPLAY_FONT, Theme};
 
@@ -80,7 +81,7 @@ fn group_list(group: &HotkeyGroup, theme: Theme) -> Div {
                         .text_color(rgb(theme.text))
                         .child(hotkey.what()),
                 )
-                .child(keycaps(&hotkey.shortcut().parts(), theme))
+                .child(keycaps(hotkey.shortcut(), theme))
         }))
 }
 
@@ -98,26 +99,6 @@ fn balanced_split(sizes: &[usize]) -> usize {
             left.abs_diff(total - left)
         })
         .unwrap_or(0)
-}
-
-fn keycaps(parts: &[String], theme: Theme) -> Div {
-    div().flex().gap_1().children(parts.iter().map(|part| {
-        div()
-            .min_w(px(24.0))
-            .h(px(24.0))
-            .px_1p5()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_md()
-            .bg(rgb(theme.raised))
-            .border_1()
-            .border_color(rgb(theme.line))
-            .text_size(px(12.0))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(rgb(theme.text))
-            .child(part.clone())
-    }))
 }
 
 #[cfg(test)]

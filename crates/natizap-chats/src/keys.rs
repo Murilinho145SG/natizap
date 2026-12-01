@@ -5,14 +5,20 @@ use natizap_ui::{Hotkey, Shortcut};
 use crate::switcher::{NewChat, SwitchChat};
 use crate::view::{ChatAt, NextChat, NextUnreadChat, PreviousChat};
 
+/// Opens the quick switcher.
+pub const GO_TO_CHAT: Shortcut = Shortcut::new("secondary-k");
+
+/// Opens the quick switcher to start a chat.
+pub const NEW_CHAT: Shortcut = Shortcut::new("secondary-n");
+
 /// The chat list's shortcuts, for the app to bind and list.
 #[must_use]
 pub fn hotkeys() -> Vec<Hotkey> {
     // Alt and the arrows, as in Slack and Telegram; Ctrl and a digit, as
     // in WhatsApp's own desktop app.
     let mut hotkeys = vec![
-        Hotkey::new(Shortcut::new("secondary-k"), "Go to a chat", SwitchChat),
-        Hotkey::new(Shortcut::new("secondary-n"), "New chat", NewChat),
+        Hotkey::new(GO_TO_CHAT, "Go to a chat", SwitchChat),
+        Hotkey::new(NEW_CHAT, "New chat", NewChat),
         Hotkey::new(Shortcut::new("alt-up"), "Previous chat", PreviousChat),
         Hotkey::new(Shortcut::new("alt-down"), "Next chat", NextChat),
         Hotkey::new(

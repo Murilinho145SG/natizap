@@ -4,14 +4,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyView, App, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
-    FontWeight, ListAlignment, ListState, Pixels, Point, SharedString, Window, div, px, rgb, svg,
+    AnyView, App, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
+    ListAlignment, ListState, Pixels, Point, SharedString, Window, div, px, rgb,
 };
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply};
-use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{FilesPasted, Icon, Submitted, TextInput};
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{FilesPasted, Submitted, TextInput};
 
 use crate::authors::Tint;
 
@@ -481,7 +481,8 @@ impl Render for ConversationView {
         let members = log.members_line(cx);
         let presence = log.presence_line();
         let Some(chat) = log.open_chat().cloned() else {
-            return placeholder(theme).into_any_element();
+            // The app shows its own empty state with no chat open.
+            return div().size_full().bg(rgb(theme.pane)).into_any_element();
         };
         let pinned = log.pinned().cloned();
         let agent = chat
@@ -531,43 +532,6 @@ impl Render for ConversationView {
             .children(self.chat_menu(cx))
             .into_any_element()
     }
-}
-
-fn placeholder(theme: Theme) -> Div {
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap_3()
-        .bg(rgb(theme.pane))
-        .child(
-            svg()
-                .path(Icon::Chats.path())
-                .size(px(56.0))
-                .text_color(rgb(theme.line)),
-        )
-        .child(
-            div()
-                .font_weight(FontWeight::MEDIUM)
-                .child("Pick a chat to read it here"),
-        )
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_1p5()
-                .text_size(px(12.5))
-                .text_color(rgb(theme.muted))
-                .child(
-                    svg()
-                        .path(Icon::Lock.path())
-                        .size(px(13.0))
-                        .text_color(rgb(theme.muted)),
-                )
-                .child("End-to-end encrypted"),
-        )
 }
 
 impl ConversationView {

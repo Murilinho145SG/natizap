@@ -13,6 +13,8 @@ use crate::components::badge::{BadgeTone, badge, count_label, verified_seal};
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::code_block::code_block;
 use crate::components::color_picker::ColorPicker;
+use crate::components::empty_state::empty_state;
+use crate::components::keycaps::keycaps;
 use crate::components::menu::Menu;
 use crate::components::progress::progress;
 use crate::components::rail::{RAIL_AVATAR, Rail, rail_avatar};
@@ -112,6 +114,8 @@ impl Render for Gallery {
             .child(section("Dialogs", Self::dialog_buttons(cx), theme))
             .child(section("Color picker", row().child(picker), theme))
             .child(section("Shortcuts sheet", shortcuts_sample(theme), theme))
+            .child(section("Keycaps", keycaps_sample(theme), theme))
+            .child(section("Empty state", empty_sample(theme), theme))
             .children(self.settings.clone())
             .when(self.dialog_open, |sections| {
                 let gallery = cx.weak_entity();
@@ -440,4 +444,25 @@ fn shortcuts_sample(theme: Theme) -> Div {
         ),
     ];
     shortcuts_sheet(&groups, theme)
+}
+
+/// Keycaps for a short and a long shortcut.
+fn keycaps_sample(theme: Theme) -> Div {
+    row()
+        .child(keycaps(Shortcut::new("secondary-k"), theme))
+        .child(keycaps(Shortcut::new("alt-shift-down"), theme))
+}
+
+/// An empty pane with a hint.
+fn empty_sample(theme: Theme) -> Div {
+    div()
+        .h(px(260.0))
+        .rounded_xl()
+        .overflow_hidden()
+        .child(empty_state(
+            Icon::Chats,
+            "Pick a chat to read it here",
+            &[(Shortcut::new("secondary-k"), "Go to a chat")],
+            theme,
+        ))
 }

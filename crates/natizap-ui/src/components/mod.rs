@@ -7,6 +7,8 @@ pub(crate) mod button;
 pub(crate) mod code_block;
 pub(crate) mod color_picker;
 pub(crate) mod dialog;
+pub(crate) mod empty_state;
+pub(crate) mod keycaps;
 pub(crate) mod menu;
 pub(crate) mod progress;
 pub(crate) mod rail;

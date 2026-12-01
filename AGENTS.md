@@ -145,7 +145,10 @@ once (`bind_hotkeys`) and lists them in the shortcuts sheet (Ctrl+/), so
 a shortcut is declared in one place. The chats' `SwitchChat` (Ctrl+K)
 and `NewChat` (Ctrl+N) make the binary show their `ChatSwitcher`, whose
 `ChatSelected` opens that chat as the list's does and whose
-`PersonChosen`, a contact or a number with no chat yet, starts one. The `ThemeBook` emits `ThemeChosen`, which the binary
+`PersonChosen`, a contact or a number with no chat yet, starts one.
+With no chat open, the binary shows its own empty state for the place
+the rail shows (`natizap-ui`'s `empty_state`) instead of the
+conversation. The `ThemeBook` emits `ThemeChosen`, which the binary
 passes to the `Tray` (`Tray::set_theme`) and, on Linux, to the
 `Launcher`, so natizap's icon (`natizap-ui`'s `app_icon`) follows the
 theme in the tray and in the dock.

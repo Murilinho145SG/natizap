@@ -16,7 +16,7 @@ mod sync;
 mod typing;
 mod view;
 
-pub use keys::hotkeys;
+pub use keys::{GO_TO_CHAT, NEW_CHAT, hotkeys};
 pub use list::{ChatList, ChatRow};
 pub use picker::{ChatPicker, ChatsPicked, PickerDismissed};
 pub use switcher::{ChatSwitcher, NewChat, PersonChosen, SwitchChat};

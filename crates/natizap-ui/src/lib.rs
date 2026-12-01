@@ -38,6 +38,8 @@ pub use components::button::{Button, ButtonSize, ButtonVariant};
 pub use components::code_block::code_block;
 pub use components::color_picker::{ColorPicked, ColorPicker, ColorPickerDismissed};
 pub use components::dialog::dialog;
+pub use components::empty_state::empty_state;
+pub use components::keycaps::keycaps;
 pub use components::menu::Menu;
 pub use components::progress::progress;
 pub use components::rail::{RAIL_AVATAR, RAIL_WIDTH, Rail, rail_avatar};

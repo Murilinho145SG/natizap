@@ -36,6 +36,7 @@ use opening::Opening;
 
 mod agents;
 mod calls;
+mod home;
 mod keys;
 mod layout;
 mod list_menu;

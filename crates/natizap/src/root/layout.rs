@@ -9,6 +9,7 @@ use natizap_ui::motion::slide_in;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Alert, AlertTone, RAIL_WIDTH};
 
+use super::home::home;
 use super::{Place, Root};
 
 /// Width of the chat list, and of a profile beside the conversation.
@@ -29,6 +30,9 @@ impl Root {
                 .child(div().h(desk.docked_height()).flex_none().child(stage))
                 .child(div().flex_1().min_h_0().child(self.conversation.clone())),
             Some(CallLayout::Filled) => area.child(div().size_full().child(stage)),
+            _ if self.messages.read(cx).open_chat().is_none() => {
+                area.child(home(self.place, *cx.theme()))
+            }
             _ => area.child(div().size_full().child(self.conversation.clone())),
         }
     }
