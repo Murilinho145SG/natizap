@@ -158,8 +158,12 @@ fn pairing(qr: &QrMatrix, theme: Theme, cx: &App) -> Div {
         .items_center()
         .gap(px(56.0))
         .child(
+            // Free to shrink and wrap: the text runs longer in some
+            // languages than in English, and must not slide under the code.
             div()
-                .max_w(px(360.0))
+                .flex_1()
+                .min_w_0()
+                .max_w(px(380.0))
                 .flex()
                 .flex_col()
                 .gap_6()
@@ -193,13 +197,13 @@ fn pairing(qr: &QrMatrix, theme: Theme, cx: &App) -> Div {
                                         .text_color(rgb(theme.accent))
                                         .child((index + 1).to_string()),
                                 )
-                                .child(*step)
+                                .child(div().flex_1().min_w_0().child(*step))
                         })),
                 )
                 .child(
                     div()
                         .flex()
-                        .items_center()
+                        .items_start()
                         .gap_2()
                         .pt_2()
                         .text_size(px(13.0))
@@ -208,11 +212,13 @@ fn pairing(qr: &QrMatrix, theme: Theme, cx: &App) -> Div {
                             svg()
                                 .path(Icon::Lock.path())
                                 .size(px(14.0))
+                                .flex_none()
+                                .mt(px(2.0))
                                 .text_color(rgb(theme.muted)),
                         )
-                        .child(cx.tr(
+                        .child(div().flex_1().min_w_0().child(cx.tr(
                             "Messages stay end-to-end encrypted and are kept on this computer.",
-                        )),
+                        ))),
                 ),
         )
         .child(qr_code(qr, theme))
