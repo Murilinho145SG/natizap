@@ -55,6 +55,8 @@ pub struct Ring {
     pub id: String,
     /// Who is calling.
     pub caller: ChatId,
+    /// The group the call rings in, for a group call.
+    pub group: Option<ChatId>,
     /// The caller turned their camera on.
     pub video: bool,
     /// When it started ringing, in Unix seconds.
@@ -100,17 +102,20 @@ impl Rings {
     pub fn hear(self, event: &Event) -> Option<RingChange> {
         match event {
             Event::IncomingCall(call) => match &call.action {
-                // Group calls and calls replayed from while natizap was
-                // offline are not answered here; one without media for
-                // this device cannot be.
+                // Calls replayed from while natizap was offline are not
+                // answered here; one without media for this device
+                // cannot be.
                 CallAction::Offer {
                     call_id,
                     is_video,
-                    group_jid: None,
+                    group_jid,
                     ..
                 } if !call.offline && call.media().is_some() => Some(RingChange::Rang(Ring {
                     id: call_id.clone(),
                     caller: ChatId::new(&call.from.to_non_ad().to_string()),
+                    group: group_jid
+                        .as_ref()
+                        .map(|group| ChatId::new(&group.to_string())),
                     video: *is_video,
                     at: crate::calls::sent_at(call),
                     offer: Arc::new((**call).clone()),
@@ -253,7 +258,7 @@ impl Protocol {
         CallFollower::new(self.answered.clone())
     }
 
-    /// Calls `peer`, with `voice` as the call's sound and, for a video
+    /// Calls `peer`, a person or a group, with `voice` as the call's sound and, for a video
     /// call, `video` as its pictures.
     pub fn place_call(
         &self,
@@ -269,17 +274,28 @@ impl Protocol {
         let signals = self.subscribe(&[EventKind::IncomingCall, EventKind::RawNode]);
         let opus = voice.opus.clone();
         let video = video.map(|video| video.endpoints(cx));
+        let group = peer.is_group();
         let started = self.connection.run(cx, move |client| async move {
             let voip = client.voip();
-            let call = voip.call(&to).audio(voice.microphone, voice.speaker);
-            let call = match video {
-                Some((camera, screen)) => call.video(camera, screen),
-                None => call,
-            };
-            let handle = call
-                .start()
-                .await
-                .map_err(|error| ActionError::refused(&error))?;
+            // A group's call rings its members as they are now.
+            let handle = if group {
+                let call = voip
+                    .group_call_by_id(&to)
+                    .audio(voice.microphone, voice.speaker);
+                let call = match video {
+                    Some((camera, screen)) => call.video(camera, screen),
+                    None => call,
+                };
+                Box::pin(call.start()).await
+            } else {
+                let call = voip.call(&to).audio(voice.microphone, voice.speaker);
+                let call = match video {
+                    Some((camera, screen)) => call.video(camera, screen),
+                    None => call,
+                };
+                call.start().await
+            }
+            .map_err(|error| ActionError::refused(&error))?;
             Ok((handle, client.acquire_raw_node_forwarding()))
         });
         follow(started, signals, opus, false, cx)
