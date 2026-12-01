@@ -1,0 +1,28 @@
+//! This crate's text in Brazilian Portuguese; see `natizap_ui::i18n`.
+
+use natizap_ui::Catalog;
+
+/// The translations of this crate's text.
+pub const PT_BR: Catalog = &[
+    ("Communities", "Comunidades"),
+    ("Announcements", "Avisos"),
+    ("{count} members", "{count} membros"),
+    ("Join", "Entrar"),
+    ("Joining…", "Entrando…"),
+    (
+        "You are not in any community yet.",
+        "Você ainda não está em nenhuma comunidade.",
+    ),
+    (
+        "Pick a group to open its chat",
+        "Escolha um grupo para abrir a conversa",
+    ),
+];
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_catalog_is_sound() {
+        natizap_ui::i18n::check(super::PT_BR);
+    }
+}
