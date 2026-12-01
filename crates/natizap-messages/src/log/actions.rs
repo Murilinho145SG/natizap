@@ -31,6 +31,29 @@ impl MessageLog {
         .detach();
     }
 
+    /// Puts `text` in place of the text of this account's message
+    /// `message_id` in the open chat.
+    pub(crate) fn edit_text(&mut self, message_id: String, text: String, cx: &mut Context<Self>) {
+        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+            return;
+        };
+        let editing = self
+            .protocol
+            .read(cx)
+            .edit_text(&chat, message_id.clone(), text.clone(), cx);
+        self.send_input(Input::from(MessageChange::Edited {
+            chat,
+            id: message_id,
+            text: Some(text),
+        }));
+        cx.background_spawn(async move {
+            if let Err(error) = editing.await {
+                tracing::warn!(%error, "message not edited");
+            }
+        })
+        .detach();
+    }
+
     /// Deletes a message in the open chat from this account's devices.
     /// `sender` wrote it, in groups, unless `from_me`.
     pub(crate) fn delete_for_me(

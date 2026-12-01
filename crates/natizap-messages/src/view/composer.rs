@@ -25,6 +25,11 @@ impl ConversationView {
         if text.is_empty() {
             return;
         }
+        if self.finish_edit(&text, cx) {
+            self.composer
+                .update(cx, |composer, cx| composer.clear(window, cx));
+            return;
+        }
         let reply = self.replying.take().map(|replying| replying.reply);
         let (text, mentions) = self.take_mentions(&text);
         self.log
@@ -240,9 +245,11 @@ impl ConversationView {
             .bg(rgb(theme.panel))
             .border_t_1()
             .border_color(rgb(theme.line))
+            .map(|composer| Self::with_edit_key(composer, cx))
             .map(|composer| Self::with_mention_keys(composer, cx))
             .children(self.mention_list(window, cx))
             .children(self.tray_popover(cx))
+            .children(self.edit_bar(cx).map(|bar| rise_in("editing-in", bar, 8.0)))
             .children(self.reply_bar(cx).map(|bar| {
                 let id = self
                     .replying

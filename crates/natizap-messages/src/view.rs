@@ -34,6 +34,7 @@ mod attach;
 mod carousel;
 mod composer;
 mod drop;
+mod editing;
 mod find;
 mod going;
 mod header;
@@ -54,6 +55,7 @@ use arrivals::Arrivals;
 pub use attach::ContactsRequested;
 pub use carousel::PlayRequested;
 use drop::drop_zone;
+use editing::EditState;
 use going::GoingTo;
 use header::header;
 pub use header::{ChatClosed, MuteRequested};
@@ -79,6 +81,8 @@ pub struct ConversationView {
     messages: ListState,
     shown_chat: Option<SharedString>,
     replying: Option<Replying>,
+    /// The message being edited in the composer, if one is.
+    editing: EditState,
     /// The bubble whose quick reactions are open.
     reacting: Option<SharedString>,
     /// The emoji and stickers tray, when open, and the tab it shows.
@@ -269,6 +273,7 @@ impl ConversationView {
             messages,
             shown_chat: None,
             replying: None,
+            editing: EditState::Idle,
             reacting: None,
             tray: Tray::default(),
             emoji_picker,
@@ -323,6 +328,7 @@ impl ConversationView {
         if !same_chat {
             self.shown_chat = open;
             self.replying = None;
+            self.cancel_edit(cx);
             self.reacting = None;
             self.tray.close();
             // The files and the media window were for the chat left behind.
@@ -343,6 +349,7 @@ impl ConversationView {
 impl ConversationView {
     /// Makes the next message a reply to `bubble`'s.
     pub(crate) fn reply_to(&mut self, bubble: &Bubble, cx: &mut Context<Self>) {
+        self.cancel_edit(cx);
         let reply = bubble.reply.clone();
         let (author, color) = match (&reply.sender, &bubble.sender) {
             (None, _) => ("You".into(), Tint::Accent),
@@ -450,7 +457,10 @@ impl ConversationView {
             cx.notify();
         } else if self.reacting.is_some() || self.tray.is_open() || self.reaction_picker.is_some() {
             self.close_popups(cx);
-        } else if self.selection.take().is_some() || self.replying.take().is_some() {
+        } else if self.selection.take().is_some()
+            || self.replying.take().is_some()
+            || self.cancel_edit(cx)
+        {
             cx.notify();
         } else {
             return false;
@@ -563,6 +573,10 @@ impl ConversationView {
 impl Render for ConversationView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        if self.editing.take_given_up() {
+            self.composer
+                .update(cx, |composer, cx| composer.clear(window, cx));
+        }
         if std::mem::take(&mut self.refocus) {
             window.focus(&self.composer.focus_handle(cx), cx);
         }

@@ -114,6 +114,15 @@ impl ConversationView {
                     view.reply_to(&replied, cx);
                 });
             });
+            if Self::can_edit(bubble) {
+                let (editing, edited) = (view.clone(), bubble.clone());
+                menu = menu.action(Icon::Edit, "Edit", move |window, cx| {
+                    let _ = editing.update(cx, |view, cx| {
+                        view.close_message_popup(cx);
+                        view.edit(&edited, window, cx);
+                    });
+                });
+            }
             if let Some(selected) = selected {
                 let copying = view.clone();
                 menu = menu.action(Icon::Copy, "Copy selection", move |_, cx| {

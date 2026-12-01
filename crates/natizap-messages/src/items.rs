@@ -56,6 +56,8 @@ pub(crate) struct Bubble {
     /// Who wrote it and their color, in groups; shown when replying.
     pub(crate) sender: Option<Author>,
     pub(crate) time: SharedString,
+    /// When it was sent, in seconds since the Unix epoch.
+    pub(crate) sent_at: i64,
     pub(crate) delivery: Delivery,
     /// Starred by this account.
     pub(crate) starred: bool,
@@ -293,6 +295,7 @@ fn bubble(
             text: summary(message),
         },
         time: sent.format("%H:%M").to_string().into(),
+        sent_at: message.sent_at,
         delivery: message.delivery,
         starred: message.starred,
         participant: message.sender.clone().filter(|_| !message.from_me),
