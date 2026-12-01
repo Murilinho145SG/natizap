@@ -66,10 +66,11 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list, `messages.db` for messages, `notifications.conf` for notification
-settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
+settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and language and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
-waiting to be added, `mcp.conf` for what AI agents may do, `models/` for the speech model voice notes are transcribed with (downloaded
+waiting to be added, `channels.db` for the channels followed and their
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `models/` for the speech model voice notes are transcribed with (downloaded
 once, when the user agrees), `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
@@ -157,7 +158,21 @@ offers each chat's waiting plans to the conversation
 (`ConversationView::set_plans`), answering its `PlanTaken` and
 `PlanDismissed` through the `Calendar`, and hands the profile what is
 coming up with that person (`ProfilePanel::set_upcoming`). A plan is only
-ever suggested: nothing enters the calendar until the user adds it. Each feature with keyboard shortcuts hands them over as
+ever suggested: nothing enters the calendar until the user adds it. The
+rail's Channels button shows the channels' `ChannelsPane` beside and
+their `ChannelFeed` in the chat's area, both reading the `ChannelBook`;
+its Communities button shows the groups' `CommunitiesPane`, whose
+`CommunityGroupOpened` opens that group's chat, and the binary tells the
+`CommunityBook` which group chats the account is in
+(`CommunityBook::set_member_of`) so the others offer to be joined.
+
+Text is written in English and looked up when drawn (`natizap-ui`'s
+`i18n`, `cx.tr`): each crate keeps its Portuguese catalog (`PT_BR`) beside
+its code, the binary installs them all (`natizap::i18n`) in the language
+the `ThemeBook` keeps and again on its `LanguageChosen`, and a test checks
+every catalog and that every shortcut has a translation.
+
+Each feature with keyboard shortcuts hands them over as
 `natizap-ui`'s `Hotkey`s (its `hotkeys()`); the binary binds them all at
 once (`bind_hotkeys`) and lists them in the shortcuts sheet (Ctrl+/), so
 a shortcut is declared in one place. The same table feeds `natizap-ui`'s
@@ -259,6 +274,8 @@ organizing rule of the codebase.
 | `natizap-update`   | feature | Finds, downloads and installs new releases from GitHub.   |
 | `natizap-mcp`      | feature | MCP server: agents list chats and contacts, read, search and send messages. |
 | `natizap-calendar` | feature | Calendar: plans agreed in chats, detected locally by rules, and events. |
+| `natizap-channels` | feature | Channels followed: their posts, reactions, following by link, muting. |
+| `natizap-groups`   | feature | Communities and their groups, opened or joined.           |
 
 Keep this table current when a crate is added, renamed or removed.
 

@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Context, Div, Pixels, SharedString, div, px, rgb};
 use natizap_calls::CallLayout;
 use natizap_session::SessionState;
+use natizap_ui::Tr as _;
 use natizap_ui::motion::slide_in;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Alert, AlertTone, RAIL_WIDTH};
@@ -32,8 +33,14 @@ impl Root {
                 .child(div().h(desk.docked_height()).flex_none().child(stage))
                 .child(div().flex_1().min_h_0().child(self.conversations(cx))),
             Some(CallLayout::Filled) => area.child(div().size_full().child(stage)),
+            _ if self.place == Place::Channels => match &self.places.channels {
+                Some((_, feed)) if self.channels.read(cx).open_channel().is_some() => {
+                    area.child(div().size_full().child(feed.clone()))
+                }
+                _ => area.child(home(self.place, *cx.theme(), cx)),
+            },
             _ if self.messages.read(cx).open_chat(Pane::Main).is_none() => {
-                area.child(home(self.place, *cx.theme()))
+                area.child(home(self.place, *cx.theme(), cx))
             }
             _ => area.child(div().size_full().child(self.conversations(cx))),
         }
@@ -93,8 +100,9 @@ impl Root {
                         .flex()
                         .justify_center()
                         .child(
-                            Alert::new(AlertTone::Warning, "Reconnecting…")
-                                .description("The connection dropped. natizap keeps trying."),
+                            Alert::new(AlertTone::Warning, cx.tr("Reconnecting…")).description(
+                                cx.tr("The connection dropped. natizap keeps trying."),
+                            ),
                         ),
                 )
             })
@@ -135,14 +143,26 @@ impl Root {
                                     -24.0,
                                 )),
                                 None => match self.place {
-                                    Place::Status if let Some(status) = &self.status_pane => {
+                                    Place::Status if let Some(status) = &self.places.status => {
                                         pane.child(status.clone())
                                     }
-                                    Place::Calls if let Some(calls) = &self.calls_pane => {
+                                    Place::Calls if let Some(calls) = &self.places.calls => {
                                         pane.child(calls.clone())
                                     }
-                                    Place::Calendar if let Some(calendar) = &self.calendar_pane => {
+                                    Place::Calendar
+                                        if let Some(calendar) = &self.places.calendar =>
+                                    {
                                         pane.child(calendar.clone())
+                                    }
+                                    Place::Channels
+                                        if let Some((list, _)) = &self.places.channels =>
+                                    {
+                                        pane.child(list.clone())
+                                    }
+                                    Place::Communities
+                                        if let Some(communities) = &self.places.communities =>
+                                    {
+                                        pane.child(communities.clone())
                                     }
                                     _ => pane.child(self.chat_list.clone()),
                                 },

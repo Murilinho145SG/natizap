@@ -2,39 +2,59 @@
 //! to do in the place the rail shows, and the shortcuts that do it.
 
 use gpui::prelude::*;
-use gpui::{Div, div, px, rgb, svg};
+use gpui::{App, Div, div, px, rgb, svg};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, empty_state};
+use natizap_ui::{Icon, Tr as _, empty_state};
 
 use super::Place;
 
 /// The empty pane for `place`.
-pub(super) fn home(place: Place, theme: Theme) -> Div {
+pub(super) fn home(place: Place, theme: Theme, cx: &App) -> Div {
     match place {
         Place::Chats => empty_state(
             Icon::Chats,
-            "Pick a chat to read it here",
+            cx.tr("Pick a chat to read it here"),
             &[
-                (natizap_chats::GO_TO_CHAT, "Go to a chat"),
-                (natizap_chats::NEW_CHAT, "Start a new chat"),
+                (natizap_chats::GO_TO_CHAT, cx.tr("Go to a chat")),
+                (natizap_chats::NEW_CHAT, cx.tr("Start a new chat")),
             ],
             theme,
         )
-        .child(encrypted(theme)),
+        .child(encrypted(theme, cx)),
         Place::Status => empty_state(
             Icon::Status,
-            "Pick someone's status to watch it",
+            cx.tr("Pick someone's status to watch it"),
             &[],
             theme,
         ),
-        Place::Calls => empty_state(Icon::Call, "Pick a call to open its chat", &[], theme),
-        Place::Calendar => {
-            empty_state(Icon::Calendar, "Pick an event to open its chat", &[], theme)
-        }
+        Place::Calls => empty_state(
+            Icon::Call,
+            cx.tr("Pick a call to open its chat"),
+            &[],
+            theme,
+        ),
+        Place::Communities => empty_state(
+            Icon::Community,
+            cx.tr("Pick a group to open its chat"),
+            &[],
+            theme,
+        ),
+        Place::Channels => empty_state(
+            Icon::Channel,
+            cx.tr("Pick a channel to read it here"),
+            &[],
+            theme,
+        ),
+        Place::Calendar => empty_state(
+            Icon::Calendar,
+            cx.tr("Pick an event to open its chat"),
+            &[],
+            theme,
+        ),
     }
 }
 
-fn encrypted(theme: Theme) -> Div {
+fn encrypted(theme: Theme, cx: &App) -> Div {
     div()
         .pt_4()
         .flex()
@@ -48,5 +68,5 @@ fn encrypted(theme: Theme) -> Div {
                 .size(px(13.0))
                 .text_color(rgb(theme.muted)),
         )
-        .child("End-to-end encrypted")
+        .child(cx.tr("End-to-end encrypted"))
 }

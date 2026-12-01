@@ -100,7 +100,7 @@ impl Root {
 
     /// Shows the Calendar place in place of the chat list.
     pub(super) fn show_calendar_place(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.calendar_pane.is_none() {
+        if self.places.calendar.is_none() {
             let calendar = self.calendar.clone();
             let pane = cx.new(|cx| CalendarPane::new(calendar, window, cx));
             cx.subscribe(&pane, |root, _, CalendarChatRequested(chat), cx| {
@@ -109,7 +109,7 @@ impl Root {
                 root.chat_with(chat, title, cx);
             })
             .detach();
-            self.calendar_pane = Some(pane);
+            self.places.calendar = Some(pane);
         }
         self.own_shown = false;
         self.place = Place::Calendar;

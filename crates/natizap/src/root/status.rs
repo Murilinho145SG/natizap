@@ -72,7 +72,7 @@ impl Root {
 
     /// Shows the Status place in place of the chat list.
     pub(super) fn show_status_place(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.status_pane.is_none() {
+        if self.places.status.is_none() {
             let me = self.protocol.read(cx).me().map(|me| {
                 let name = me.name.clone().unwrap_or_default();
                 (me.phone, SharedString::from(name))
@@ -87,7 +87,7 @@ impl Root {
                 root.compose_status(window, cx);
             })
             .detach();
-            self.status_pane = Some(pane);
+            self.places.status = Some(pane);
         }
         self.own_shown = false;
         self.place = Place::Status;

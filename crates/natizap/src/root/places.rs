@@ -1,0 +1,32 @@
+//! The places the rail leads to, and their views, each built when its
+//! place first opens.
+
+use gpui::Entity;
+use natizap_calendar::CalendarPane;
+use natizap_calls::CallsPane;
+use natizap_channels::{ChannelFeed, ChannelsPane};
+use natizap_groups::CommunitiesPane;
+use natizap_status::StatusPane;
+
+/// The views of the places other than the chats, each built the first
+/// time its place opens and kept after.
+#[derive(Default)]
+pub(super) struct PlaceViews {
+    pub(super) status: Option<Entity<StatusPane>>,
+    pub(super) calls: Option<Entity<CallsPane>>,
+    pub(super) calendar: Option<Entity<CalendarPane>>,
+    /// The channels followed, and the open channel's posts.
+    pub(super) channels: Option<(Entity<ChannelsPane>, Entity<ChannelFeed>)>,
+    pub(super) communities: Option<Entity<CommunitiesPane>>,
+}
+
+/// What the side column shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    Chats,
+    Status,
+    Calls,
+    Calendar,
+    Channels,
+    Communities,
+}

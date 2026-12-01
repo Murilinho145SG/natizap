@@ -25,6 +25,8 @@ use gpui::{
     WindowDecorations, WindowOptions, px, size,
 };
 use natizap_calls::CallDesk;
+use natizap_channels::ChannelBook;
+use natizap_groups::CommunityBook;
 use natizap_notifications::Notifier;
 use natizap_profiles::ProfilePictures;
 use natizap_themes::ThemeBook;
@@ -211,6 +213,10 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         cx.new(|cx| ProfilePictures::new(protocol.clone(), data_dir.join("avatars"), cx));
     let notifier = cx.new(|cx| Notifier::new(&protocol, data_dir.join("notifications.conf"), cx));
     let updater = cx.new(|cx| Updater::new(executable, data_dir.join("updates"), cx));
+    let channels =
+        cx.new(|cx| ChannelBook::new(protocol.clone(), &data_dir.join("channels.db"), cx));
+    let communities =
+        cx.new(|cx| CommunityBook::new(protocol.clone(), &data_dir.join("communities.db"), cx));
     let desk = cx.new(|cx| {
         CallDesk::new(
             protocol.clone(),
@@ -232,6 +238,8 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         status,
         calls,
         calendar,
+        channels,
+        communities,
         desk,
         themes,
         mcp,

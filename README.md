@@ -84,6 +84,12 @@ end-to-end encrypted; keys and history live only on your machine.
   dock.
 - **Tray**: closing the window keeps natizap running, connected and
   notifying.
+- **Channels**: the channels you follow, read as a feed, reacted to,
+  muted, left, and new ones followed by pasting their link.
+- **Communities**: each community with its groups, announcements first;
+  open a group you are in or join one you are not.
+- **Languages**: English and Brazilian Portuguese, chosen on the
+  Appearance page; until you choose, the system's.
 - **Headless**: `natizap headless` runs it on a server with no window,
   linked, synced, serving agents and updating itself.
 - **Notifications**: system notifications while natizap is in the
@@ -93,7 +99,7 @@ end-to-end encrypted; keys and history live only on your machine.
 
 ## Not yet
 
-Group calls, channels and communities are on the roadmap.
+Group calls are on the roadmap.
 natizap targets full parity with the phone apps, calls included.
 
 ## Caveat

@@ -2,7 +2,7 @@
 //! own avatar, which opens your profile in place of the chat list.
 
 use gpui::prelude::*;
-use gpui::{Context, px};
+use gpui::{Context, Window, px};
 use natizap_calls::CallSettings;
 use natizap_contacts::{OwnProfile, OwnProfileClosed};
 use natizap_mcp::AgentSettings;
@@ -17,77 +17,81 @@ use natizap_ui::{
 
 use super::{Place, Root};
 
+/// The places the rail leads to, in its order, with their buttons' ids
+/// and icons.
+const PLACES: [(Place, &str, Icon); 6] = [
+    (Place::Chats, "rail-chats", Icon::Chats),
+    (Place::Status, "rail-status", Icon::Status),
+    (Place::Calls, "rail-calls", Icon::Call),
+    (Place::Communities, "rail-communities", Icon::Community),
+    (Place::Channels, "rail-channels", Icon::Channel),
+    (Place::Calendar, "rail-calendar", Icon::Calendar),
+];
+
 impl Root {
+    /// What a place's button says, and whether something waits there.
+    fn place_tooltip(&self, place: Place, cx: &Context<Self>) -> &'static str {
+        match place {
+            Place::Chats => "Chats",
+            Place::Status if self.status.read(cx).rings().values().any(|unseen| *unseen) => {
+                "Status · new updates"
+            }
+            Place::Status => "Status",
+            Place::Calls => "Calls",
+            Place::Communities => "Communities",
+            Place::Channels => "Channels",
+            Place::Calendar if !self.calendar.read(cx).suggestions().is_empty() => {
+                "Calendar · plans to add"
+            }
+            Place::Calendar => "Calendar",
+        }
+    }
+
+    /// Shows `place` in the side column.
+    fn show_place(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        match place {
+            Place::Chats => {
+                self.close_own_profile(cx);
+                self.place = Place::Chats;
+                cx.notify();
+            }
+            Place::Status => self.show_status_place(window, cx),
+            Place::Calls => self.show_calls_place(window, cx),
+            Place::Communities => self.show_communities_place(cx),
+            Place::Channels => self.show_channels_place(window, cx),
+            Place::Calendar => self.show_calendar_place(window, cx),
+        }
+    }
+
     /// The rail, Chats lit unless your profile shows.
     pub(super) fn rail(&mut self, cx: &mut Context<Self>) -> Rail {
         let theme = *cx.theme();
         let me = self.protocol.read(cx).me();
         let on_profile = self.own_shown;
-        let unseen_status = self.status.read(cx).rings().values().any(|unseen| *unseen);
-        let mut rail = Rail::new()
-            .top(
-                Button::new("rail-chats")
-                    .icon(Icon::Chats)
+        let mut rail = Rail::new();
+        for (place, id, icon) in PLACES {
+            let tooltip = self.place_tooltip(place, cx);
+            rail = rail.top(
+                Button::new(id)
+                    .icon(icon)
                     .variant(ButtonVariant::Ghost)
                     .round()
-                    .selected(!on_profile && self.place == Place::Chats)
-                    .tooltip("Chats")
-                    .on_click(cx.listener(|root, _, _, cx| {
-                        root.close_own_profile(cx);
-                        root.place = Place::Chats;
-                        cx.notify();
+                    .selected(self.place == place && !on_profile)
+                    .tooltip(tooltip)
+                    .on_click(cx.listener(move |root, _, window, cx| {
+                        root.show_place(place, window, cx);
                     })),
-            )
-            .top(
-                Button::new("rail-status")
-                    .icon(Icon::Status)
-                    .variant(ButtonVariant::Ghost)
-                    .round()
-                    .selected(self.place == Place::Status && !on_profile)
-                    .tooltip(if unseen_status {
-                        "Status · new updates"
-                    } else {
-                        "Status"
-                    })
-                    .on_click(cx.listener(|root, _, window, cx| {
-                        root.show_status_place(window, cx);
-                    })),
-            )
-            .top(
-                Button::new("rail-calls")
-                    .icon(Icon::Call)
-                    .variant(ButtonVariant::Ghost)
-                    .round()
-                    .selected(self.place == Place::Calls && !on_profile)
-                    .tooltip("Calls")
-                    .on_click(cx.listener(|root, _, window, cx| {
-                        root.show_calls_place(window, cx);
-                    })),
-            )
-            .top(
-                Button::new("rail-calendar")
-                    .icon(Icon::Calendar)
-                    .variant(ButtonVariant::Ghost)
-                    .round()
-                    .selected(self.place == Place::Calendar && !on_profile)
-                    .tooltip(if self.calendar.read(cx).suggestions().is_empty() {
-                        "Calendar"
-                    } else {
-                        "Calendar · plans to add"
-                    })
-                    .on_click(cx.listener(|root, _, window, cx| {
-                        root.show_calendar_place(window, cx);
-                    })),
-            )
-            .bottom(
-                Button::new("rail-settings")
-                    .icon(Icon::Settings)
-                    .variant(ButtonVariant::Ghost)
-                    .round()
-                    .selected(self.settings.is_some())
-                    .tooltip("Settings")
-                    .on_click(cx.listener(|root, _, _, cx| root.open_settings(cx))),
             );
+        }
+        rail = rail.bottom(
+            Button::new("rail-settings")
+                .icon(Icon::Settings)
+                .variant(ButtonVariant::Ghost)
+                .round()
+                .selected(self.settings.is_some())
+                .tooltip("Settings")
+                .on_click(cx.listener(|root, _, _, cx| root.open_settings(cx))),
+        );
         if let Some(me) = me {
             let picture = self
                 .pictures

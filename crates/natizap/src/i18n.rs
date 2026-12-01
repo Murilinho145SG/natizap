@@ -6,7 +6,95 @@ use natizap_themes::{LanguageChosen, ThemeBook};
 use natizap_ui::{Catalog, set_language};
 
 /// Every crate's translations.
-const CATALOGS: &[Catalog] = &[natizap_ui::i18n::PT_BR, natizap_themes::PT_BR];
+const CATALOGS: &[Catalog] = &[
+    PT_BR,
+    natizap_ui::i18n::PT_BR,
+    natizap_protocol::PT_BR,
+    natizap_themes::PT_BR,
+    natizap_calendar::PT_BR,
+    natizap_channels::PT_BR,
+    natizap_groups::PT_BR,
+    natizap_session::PT_BR,
+    natizap_messages::PT_BR,
+    natizap_chats::PT_BR,
+    natizap_contacts::PT_BR,
+    natizap_status::PT_BR,
+    natizap_stickers::PT_BR,
+    natizap_notifications::PT_BR,
+    natizap_calls::PT_BR,
+    natizap_mcp::PT_BR,
+    natizap_update::PT_BR,
+    natizap_tray::PT_BR,
+    natizap_player::PT_BR,
+];
+
+/// The binary's own text: the rail, the settings' categories, what shows
+/// with no chat open and the shortcuts it declares.
+const PT_BR: Catalog = &[
+    ("Chats", "Conversas"),
+    ("Status", "Status"),
+    ("Status · new updates", "Status · novas atualizações"),
+    ("Calls", "Chamadas"),
+    ("Calendar", "Agenda"),
+    ("Channels", "Canais"),
+    ("Communities", "Comunidades"),
+    (
+        "Pick a group to open its chat",
+        "Escolha um grupo para abrir a conversa",
+    ),
+    (
+        "Pick a channel to read it here",
+        "Escolha um canal para ler aqui",
+    ),
+    ("Calendar · plans to add", "Agenda · planos para adicionar"),
+    ("Settings", "Configurações"),
+    ("Profile", "Perfil"),
+    ("Appearance", "Aparência"),
+    ("Notifications", "Notificações"),
+    ("Agents", "Agentes"),
+    (
+        "Pick a chat to read it here",
+        "Escolha uma conversa para ler aqui",
+    ),
+    ("Go to a chat", "Ir para uma conversa"),
+    ("Start a new chat", "Começar uma conversa"),
+    (
+        "Pick someone's status to watch it",
+        "Escolha o status de alguém para ver",
+    ),
+    (
+        "Pick a call to open its chat",
+        "Escolha uma chamada para abrir a conversa",
+    ),
+    (
+        "Pick an event to open its chat",
+        "Escolha um evento para abrir a conversa",
+    ),
+    (
+        "End-to-end encrypted",
+        "Protegido com a criptografia de ponta a ponta",
+    ),
+    ("Forward to", "Encaminhar para"),
+    ("Share contacts", "Compartilhar contatos"),
+    ("Connecting…", "Conectando…"),
+    ("Syncing chats…", "Sincronizando conversas…"),
+    ("Not linked", "Não conectado"),
+    ("Unlinked", "Desconectado"),
+    ("Offline", "Offline"),
+    ("Reconnecting…", "Reconectando…"),
+    (
+        "The connection dropped. natizap keeps trying.",
+        "A conexão caiu. O natizap continua tentando.",
+    ),
+    ("General", "Geral"),
+    ("Conversation", "Conversa"),
+    ("Keyboard shortcuts", "Atalhos de teclado"),
+    ("Command palette", "Paleta de comandos"),
+    ("Go back", "Voltar"),
+    ("Go forward", "Avançar"),
+    ("Components", "Componentes"),
+    ("Restart", "Reiniciar"),
+];
 
 /// Speaks the language `themes` keeps, and follows the user's choice.
 pub(crate) fn follow(themes: &Entity<ThemeBook>, cx: &mut App) {
@@ -23,6 +111,35 @@ mod tests {
     use std::collections::HashMap;
 
     use super::*;
+
+    #[test]
+    fn every_catalog_is_sound() {
+        for catalog in CATALOGS {
+            natizap_ui::i18n::check(catalog);
+        }
+    }
+
+    #[test]
+    fn every_shortcut_reads_in_portuguese() {
+        let translated: std::collections::HashSet<&str> = CATALOGS
+            .iter()
+            .flat_map(|catalog| catalog.iter().map(|(english, _)| *english))
+            .collect();
+        for group in crate::keys::hotkeys().iter() {
+            assert!(
+                translated.contains(group.title()),
+                "{:?} has no translation",
+                group.title()
+            );
+            for hotkey in group.listed() {
+                assert!(
+                    translated.contains(hotkey.what()),
+                    "{:?} has no translation",
+                    hotkey.what()
+                );
+            }
+        }
+    }
 
     #[test]
     fn a_text_reads_the_same_in_every_crate() {

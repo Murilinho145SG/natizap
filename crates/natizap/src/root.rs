@@ -4,16 +4,17 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Div, Entity, FocusHandle, FontWeight, MouseButton, NavigationDirection, Window,
-    WindowHandle, div, px, rgb,
+    Context, Entity, FocusHandle, MouseButton, NavigationDirection, Window, WindowHandle, div, rgb,
 };
-use natizap_calendar::{Calendar, CalendarPane};
-use natizap_calls::{CallDesk, CallLog, CallWindow, CallsPane};
+use natizap_calendar::Calendar;
+use natizap_calls::{CallDesk, CallLog, CallWindow};
+use natizap_channels::ChannelBook;
 use natizap_chats::{
     ChatList, ChatListView, ChatPicker, ChatRow, ChatSelected, ChatSwitcher, ChatsPicked,
     PickerDismissed,
 };
 use natizap_contacts::{OwnProfile, ProfilePanel};
+use natizap_groups::CommunityBook;
 use natizap_mcp::{AgentActivity, McpServer};
 use natizap_messages::{
     ChatClosed, ChatRequested, ContactsRequested, ConversationView, ForwardRequested, MessageLog,
@@ -23,33 +24,41 @@ use natizap_notifications::Notifier;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{Card, ChatId, Extra, PersonName, Protocol};
 use natizap_session::{PairingView, Session, SessionState};
-use natizap_status::{StatusBook, StatusComposer, StatusPane, StatusViewer};
+use natizap_status::{StatusBook, StatusComposer, StatusViewer};
 use natizap_stickers::StickerShelf;
 use natizap_themes::ThemeBook;
-use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme, base_font};
+use natizap_ui::Tr as _;
+use natizap_ui::theme::{ActiveTheme as _, base_font};
 use natizap_ui::{CommandPalette, HotkeyGroup, SettingsWindow, window_frame};
 use natizap_update::Updater;
 
 use crate::history::History;
 use calls::CallViews;
 use opening::Opening;
+pub(crate) use places::Place;
+use places::PlaceViews;
 use side::open_chat;
+use wordmark::wordmark;
 
 mod agents;
 mod calendar;
 mod calls;
+mod channels;
+mod communities;
 mod home;
 mod keys;
 mod layout;
 mod list_menu;
 mod notify;
 mod opening;
+mod places;
 mod profiles;
 mod rail;
 mod search;
 mod side;
 mod status;
 mod stickers;
+mod wordmark;
 
 /// The features the main window shows, built by `main` once for the whole
 /// run: they outlive the window, which comes and goes.
@@ -69,18 +78,11 @@ pub(crate) struct Features {
     pub(crate) status: Entity<StatusBook>,
     pub(crate) calls: Entity<CallLog>,
     pub(crate) calendar: Entity<Calendar>,
+    pub(crate) channels: Entity<ChannelBook>,
+    pub(crate) communities: Entity<CommunityBook>,
     pub(crate) desk: Entity<CallDesk>,
     pub(crate) themes: Entity<ThemeBook>,
     pub(crate) mcp: Entity<McpServer>,
-}
-
-/// What the side column shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Place {
-    Chats,
-    Status,
-    Calls,
-    Calendar,
 }
 
 /// The main window's content: the pairing screen until this device is linked,
@@ -121,17 +123,15 @@ pub(crate) struct Root {
     /// Whether your profile shows in place of the chat list.
     own_shown: bool,
     status: Entity<StatusBook>,
-    /// The Status place, once opened.
-    status_pane: Option<Entity<StatusPane>>,
+    /// The places other than the chats, each built when first opened.
+    places: PlaceViews,
     /// What the side column shows, under your profile when it is open.
     place: Place,
     calls: Entity<CallLog>,
     themes: Entity<ThemeBook>,
-    /// The Calls place, once opened.
-    calls_pane: Option<Entity<CallsPane>>,
     calendar: Entity<Calendar>,
-    /// The Calendar place, once opened.
-    calendar_pane: Option<Entity<CalendarPane>>,
+    channels: Entity<ChannelBook>,
+    communities: Entity<CommunityBook>,
     desk: Entity<CallDesk>,
     /// The call under way and ringing.
     call_views: CallViews,
@@ -155,6 +155,16 @@ pub(crate) struct Root {
 }
 
 impl Root {
+    /// Opens the chat picked in the list, as a visit the mouse's back
+    /// button returns from.
+    fn open_from_list(chat_list: &Entity<ChatListView>, cx: &mut Context<Self>) {
+        cx.subscribe(chat_list, |root, _, ChatSelected(row), cx| {
+            root.history.visit(row.id.clone());
+            root.open_chat(row, cx);
+        })
+        .detach();
+    }
+
     pub(crate) fn new(features: Features, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let Features {
             hotkeys,
@@ -169,6 +179,8 @@ impl Root {
             status,
             calls,
             calendar,
+            channels,
+            communities,
             desk,
             themes,
             mcp,
@@ -182,12 +194,7 @@ impl Root {
         let conversation = cx.new(|cx| {
             ConversationView::new(messages.clone(), Pane::Main, pictures.clone(), window, cx)
         });
-
-        cx.subscribe(&chat_list, |root, _, ChatSelected(row), cx| {
-            root.history.visit(row.id.clone());
-            root.open_chat(row, cx);
-        })
-        .detach();
+        Self::open_from_list(&chat_list, cx);
         Self::play_videos(&conversation, window, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
         Self::open_profiles(&conversation, cx);
@@ -211,6 +218,7 @@ impl Root {
             &stickers, &chat_list, &chats, messages, pictures, window, cx,
         );
         Self::follow_calendar(&calendar, &chats, [&conversation, &side], cx);
+        Self::follow_communities(&communities, &chats, cx);
         Self::search_messages(&chat_list, &chats, messages, &conversation, cx);
         Self::follow_status(&status, &chats, &chat_list, window, cx);
         Self::follow_calls(&calls, &chats, cx);
@@ -239,13 +247,13 @@ impl Root {
             own_profile: None,
             own_shown: false,
             status,
-            status_pane: None,
             place: Place::Chats,
             calls,
             themes,
-            calls_pane: None,
             calendar,
-            calendar_pane: None,
+            channels,
+            communities,
+            places: PlaceViews::default(),
             desk,
             call_views,
             call_window: None,
@@ -287,7 +295,7 @@ impl Root {
             move |root, _, request: &ForwardRequested, window, cx| {
                 let picker = cx.new(|cx| {
                     ChatPicker::new(
-                        "Forward to",
+                        cx.tr("Forward to"),
                         forward_chats.clone(),
                         forward_pictures.clone(),
                         window,
@@ -392,7 +400,7 @@ impl Root {
             move |root, _, _: &ContactsRequested, window, cx| {
                 let picker = cx.new(|cx| {
                     ChatPicker::new(
-                        "Share contacts",
+                        cx.tr("Share contacts"),
                         chats.clone(),
                         pictures.clone(),
                         window,
@@ -520,7 +528,7 @@ impl Render for Root {
             .flex()
             .items_center()
             .child(
-                wordmark(self.session.read(cx).state(), theme)
+                wordmark(self.session.read(cx).state(), theme, cx)
                     .flex_none()
                     .child(div().ml_4().child(self.updater.clone()))
                     .child(div().ml_3().child(self.agents.clone())),
@@ -567,37 +575,4 @@ impl Render for Root {
             .children(self.switcher.clone())
             .into_any_element()
     }
-}
-
-/// The app name with a dot that tells, at a glance, whether natizap is
-/// connected; anything but connected is spelled out next to it.
-fn wordmark(state: &SessionState, theme: Theme) -> Div {
-    let (dot, label) = match state {
-        SessionState::Connected => (theme.mint, None),
-        SessionState::Starting | SessionState::Reconnecting => (theme.accent, Some("Connecting…")),
-        SessionState::Paired => (theme.accent, Some("Syncing chats…")),
-        SessionState::AwaitingPairing(_) | SessionState::PairingExpired => {
-            (theme.line, Some("Not linked"))
-        }
-        SessionState::LoggedOut => (theme.alert, Some("Unlinked")),
-        SessionState::Failed(_) => (theme.alert, Some("Offline")),
-    };
-    div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(
-            div()
-                .font_family(DISPLAY_FONT)
-                .font_weight(FontWeight::BOLD)
-                .text_size(px(17.0))
-                .child("natizap"),
-        )
-        .child(div().size(px(7.0)).rounded_full().bg(rgb(dot)))
-        .children(label.map(|label| {
-            div()
-                .text_size(px(12.5))
-                .text_color(rgb(theme.muted))
-                .child(label)
-        }))
 }

@@ -41,8 +41,8 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
             "Command palette",
             ShowPalette,
         ),
-        Hotkey::new(Shortcut::new("alt-left"), "Back", GoBack),
-        Hotkey::new(Shortcut::new("alt-right"), "Forward", GoForward),
+        Hotkey::new(Shortcut::new("alt-left"), "Go back", GoBack),
+        Hotkey::new(Shortcut::new("alt-right"), "Go forward", GoForward),
         // For working on natizap, not for using it.
         Hotkey::new(
             Shortcut::new("secondary-alt-g"),

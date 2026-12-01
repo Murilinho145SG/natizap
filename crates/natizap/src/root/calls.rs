@@ -155,7 +155,7 @@ impl Root {
 
     /// Shows the Calls place in place of the chat list.
     pub(super) fn show_calls_place(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.calls_pane.is_none() {
+        if self.places.calls.is_none() {
             let (log, pictures) = (self.calls.clone(), self.pictures.clone());
             let pane = cx.new(|cx| CallsPane::new(log, pictures, cx));
             cx.subscribe_in(&pane, window, |root, _, CallChatRequested(chat), _, cx| {
@@ -169,7 +169,7 @@ impl Root {
                     .update(cx, |desk, cx| desk.place(peer.clone(), *video, cx));
             })
             .detach();
-            self.calls_pane = Some(pane);
+            self.places.calls = Some(pane);
         }
         self.own_shown = false;
         self.place = Place::Calls;
