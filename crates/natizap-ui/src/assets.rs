@@ -72,6 +72,10 @@ icons! {
     ChevronRight => "chevron-right.svg",
     /// The calendar, and a day on it.
     Calendar => "calendar.svg",
+    /// A channel, which broadcasts to its followers.
+    Channel => "channel.svg",
+    /// A community, which gathers groups.
+    Community => "community.svg",
     /// Waiting, e.g. a message still sending.
     Clock => "clock.svg",
     /// A photo.
