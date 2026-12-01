@@ -7,7 +7,7 @@ use gpui::{
     img, px, rgb, svg,
 };
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Icon, Tooltip};
+use natizap_ui::{Icon, Tooltip, Tr as _};
 
 use crate::shelf::{Favorite, StickerShelf};
 
@@ -55,7 +55,7 @@ impl Render for StickerPicker {
                     .text_size(px(13.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme.muted))
-                    .child("Favorites"),
+                    .child(cx.tr("Favorites")),
             )
             .child(if favorites.is_empty() {
                 div()
@@ -64,8 +64,8 @@ impl Render for StickerPicker {
                     .text_size(px(13.0))
                     .text_color(rgb(theme.muted))
                     .child(
-                        "No favorites yet. Click a sticker in a chat and add it \
-                         to your favorites.",
+                        cx.tr("No favorites yet. Click a sticker in a chat and add it \
+                         to your favorites."),
                     )
                     .into_any_element()
             } else {
@@ -126,9 +126,9 @@ fn cell(index: usize, favorite: Favorite, cx: &mut Context<StickerPicker>) -> St
                 }))
         })
         .when(!sendable, |cell| {
-            cell.opacity(0.4).tooltip(Tooltip::text(
+            cell.opacity(0.4).tooltip(Tooltip::text(cx.tr(
                 "Only your phone still has this one. Send it once from your phone, in any chat, to have it here.",
-            ))
+            )))
         })
         .text_color(rgb(theme.text))
 }

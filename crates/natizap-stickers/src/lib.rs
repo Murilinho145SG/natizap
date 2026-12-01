@@ -5,9 +5,11 @@
 //! files downloaded; [`StickerPicker`] shows them to pick one, emitting
 //! [`StickerPicked`].
 
+mod i18n;
 mod picker;
 mod shelf;
 mod store;
 
+pub use i18n::PT_BR;
 pub use picker::{StickerPicked, StickerPicker};
 pub use shelf::{Favorite, StickerShelf};
