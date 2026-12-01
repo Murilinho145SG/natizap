@@ -155,6 +155,38 @@ impl ChatSwitcher {
     }
 }
 
+/// How to move through the switcher, under its matches.
+fn hints(theme: natizap_ui::theme::Theme) -> gpui::Div {
+    let hint = |keys: &'static str, what: &'static str| {
+        div()
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .child(
+                div()
+                    .px_1p5()
+                    .rounded_md()
+                    .bg(rgb(theme.raised))
+                    .text_color(rgb(theme.text))
+                    .child(keys),
+            )
+            .child(what)
+    };
+    div()
+        .flex_none()
+        .flex()
+        .gap_4()
+        .px_4()
+        .py_2p5()
+        .border_t_1()
+        .border_color(rgb(theme.line))
+        .text_size(px(12.0))
+        .text_color(rgb(theme.muted))
+        .child(hint("↑↓", "to move"))
+        .child(hint("Enter", "to open"))
+        .child(hint("Esc", "to close"))
+}
+
 impl ChatSwitcher {
     /// The row offering `choice`, the `index`th match, lit when Enter
     /// would open it.
@@ -175,6 +207,7 @@ impl ChatSwitcher {
             .update(cx, |pictures, cx| pictures.picture(&id, cx));
         div()
             .id(SharedString::from(format!("switch-{}", id.as_str())))
+            .w_full()
             .h(px(ROW_HEIGHT))
             .px_3()
             .flex()
@@ -333,7 +366,8 @@ impl Render for ChatSwitcher {
                     .px_2()
                     .pb_2()
                     .child(list),
-            );
+            )
+            .child(hints(theme));
         let switcher = cx.weak_entity();
         dialog(
             window,

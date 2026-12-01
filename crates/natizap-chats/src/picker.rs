@@ -103,6 +103,7 @@ impl Render for ChatPicker {
                         let id = row.id.clone();
                         div()
                             .id(SharedString::from(row.id.as_str().to_owned()))
+                            .w_full()
                             .h(px(ROW_HEIGHT))
                             .px_3()
                             .flex()
