@@ -19,6 +19,7 @@ use crate::authors::Tint;
 use crate::carousel::Carousel;
 use crate::emoji::{EmojiPicked, EmojiPicker};
 use crate::items::{Bubble, Item, MediaView};
+use crate::keys::FindInChat;
 use crate::log::{MessageLog, SoundReady};
 use crate::media_browser::MediaBrowser;
 use crate::poll::Ballot;
@@ -492,12 +493,9 @@ impl ConversationView {
 
     /// Escape steps back out of what is open; the copy shortcut copies the
     /// text selected in a message.
-    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
-        if keystroke.key == "f" && keystroke.modifiers.secondary(cx) {
-            self.open_find(window, cx);
-            cx.stop_propagation();
-        } else if keystroke.key == "escape" {
+        if keystroke.key == "escape" {
             self.step_back(cx);
         } else if keystroke.key == "c"
             && keystroke.modifiers.secondary(cx)
@@ -597,6 +595,7 @@ impl Render for ConversationView {
                 this.stage(dropped.paths().to_vec(), false, window, cx);
             }))
             .on_key_down(cx.listener(Self::key_down))
+            .on_action(cx.listener(|this, _: &FindInChat, window, cx| this.open_find(window, cx)))
             .child(header(&chat, picture, members, presence, agent, cx))
             .children(self.find_bar(cx))
             .when_some(self.sending.clone(), |pane, preview| {

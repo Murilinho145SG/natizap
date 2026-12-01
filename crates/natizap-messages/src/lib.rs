@@ -12,6 +12,7 @@ mod carousel;
 mod emoji;
 mod extra_view;
 mod items;
+mod keys;
 mod library;
 mod log;
 mod media;
@@ -40,6 +41,7 @@ mod voice;
 mod voice_view;
 mod zoom;
 
+pub use keys::{FindInChat, hotkeys};
 pub use log::{
     ForwardRequested, MessageLog, MessageRecord, MessageSent, OpenChat, StoredStatus, TypingLook,
 };
