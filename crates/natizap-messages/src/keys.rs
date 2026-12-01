@@ -12,7 +12,17 @@ actions!(
         /// latest.
         ReplyEarlier,
         /// Replies to the message after the one replied to.
-        ReplyLater
+        ReplyLater,
+        /// Copies the text of the message replied to.
+        CopyChosen,
+        /// Opens the quick reactions of the message replied to.
+        ReactChosen,
+        /// Stars the message replied to, or unstars it.
+        StarChosen,
+        /// Forwards the message replied to.
+        ForwardChosen,
+        /// Asks how to delete the message replied to.
+        DeleteChosen
     ]
 );
 
@@ -30,6 +40,31 @@ pub fn hotkeys() -> Vec<Hotkey> {
             Shortcut::new("secondary-down"),
             "Reply to a later message",
             ReplyLater,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-c"),
+            "Copy the chosen message",
+            CopyChosen,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-e"),
+            "React to the chosen message",
+            ReactChosen,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-s"),
+            "Star the chosen message",
+            StarChosen,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-f"),
+            "Forward the chosen message",
+            ForwardChosen,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-backspace"),
+            "Delete the chosen message",
+            DeleteChosen,
         ),
     ]
 }

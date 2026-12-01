@@ -521,6 +521,11 @@ impl Render for ConversationView {
             .on_action(cx.listener(|this, _: &FindInChat, window, cx| this.open_find(window, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.reply_earlier(action, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.reply_later(action, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.copy_chosen(action, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.react_chosen(action, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.star_chosen(action, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.forward_chosen(action, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.delete_chosen(action, cx)))
             .child(header(&chat, picture, members, presence, agent, cx))
             .children(self.find_bar(cx))
             .when_some(self.sending.clone(), |pane, preview| {

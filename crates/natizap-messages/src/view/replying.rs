@@ -1,12 +1,17 @@
-//! Choosing the message to reply to from the keyboard, as in Telegram:
-//! Ctrl+Up steps back from the latest message, Ctrl+Down forward again,
-//! the list following and lighting each one up.
+//! Choosing a message from the keyboard, as in Telegram: Ctrl+Up steps
+//! back from the latest message, Ctrl+Down forward again, the list
+//! following and lighting each one up. The message chosen is replied to,
+//! and the other shortcuts here act on it: copy, react, star, forward and
+//! delete.
 
-use gpui::{Context, SharedString};
+use gpui::{ClipboardItem, Context, SharedString};
 
 use super::ConversationView;
 use crate::items::{Body, Bubble, Item};
-use crate::keys::{ReplyEarlier, ReplyLater};
+use crate::keys::{
+    CopyChosen, DeleteChosen, ForwardChosen, ReactChosen, ReplyEarlier, ReplyLater, StarChosen,
+};
+use crate::log::MessageLog;
 
 impl ConversationView {
     pub(super) fn reply_earlier(&mut self, _: &ReplyEarlier, cx: &mut Context<Self>) {
@@ -47,6 +52,61 @@ impl ConversationView {
                 cx.notify();
             }
             None => {}
+        }
+    }
+}
+
+impl ConversationView {
+    /// The message chosen from the keyboard, the one replied to.
+    fn chosen(&self, cx: &Context<Self>) -> Option<Bubble> {
+        let id = &self.replying.as_ref()?.reply.id;
+        self.log
+            .read(cx)
+            .items()
+            .iter()
+            .find_map(|item| match item {
+                Item::Bubble(bubble) if bubble.reply.id == *id => Some(bubble.as_ref().clone()),
+                _ => None,
+            })
+    }
+
+    pub(super) fn copy_chosen(&mut self, _: &CopyChosen, cx: &mut Context<Self>) {
+        if let Some(text) = self.chosen(cx).and_then(|bubble| bubble.source_text) {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
+    pub(super) fn react_chosen(&mut self, _: &ReactChosen, cx: &mut Context<Self>) {
+        if let Some(bubble) = self.chosen(cx) {
+            self.toggle_reactions(&bubble.id, cx);
+        }
+    }
+
+    pub(super) fn star_chosen(&mut self, _: &StarChosen, cx: &mut Context<Self>) {
+        let Some(bubble) = self.chosen(cx) else {
+            return;
+        };
+        let sender = bubble.participant.clone();
+        self.log.update(cx, |log, cx| {
+            log.set_starred(
+                bubble.id.to_string(),
+                bubble.from_me,
+                sender.as_ref(),
+                !bubble.starred,
+                cx,
+            );
+        });
+    }
+
+    pub(super) fn forward_chosen(&mut self, _: &ForwardChosen, cx: &mut Context<Self>) {
+        if let Some(bubble) = self.chosen(cx) {
+            MessageLog::request_forward(&self.log, vec![bubble.forwarded()], cx);
+        }
+    }
+
+    pub(super) fn delete_chosen(&mut self, _: &DeleteChosen, cx: &mut Context<Self>) {
+        if let Some(bubble) = self.chosen(cx) {
+            self.ask_to_delete(bubble.id, cx);
         }
     }
 }

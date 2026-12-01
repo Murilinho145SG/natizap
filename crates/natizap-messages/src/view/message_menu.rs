@@ -23,6 +23,12 @@ pub(super) enum MessagePopup {
 }
 
 impl ConversationView {
+    /// Asks how to delete message `id`.
+    pub(super) fn ask_to_delete(&mut self, id: SharedString, cx: &mut Context<Self>) {
+        self.message_popup = Some(MessagePopup::Deleting(id));
+        cx.notify();
+    }
+
     /// Opens the actions of message `id` at `position`.
     pub(crate) fn open_message_menu(
         &mut self,
@@ -172,10 +178,7 @@ impl ConversationView {
         }
         let id = bubble.id.clone();
         menu.danger(Icon::Trash, "Delete", move |_, cx| {
-            let _ = view.update(cx, |view, cx| {
-                view.message_popup = Some(MessagePopup::Deleting(id.clone()));
-                cx.notify();
-            });
+            let _ = view.update(cx, |view, cx| view.ask_to_delete(id.clone(), cx));
         })
     }
 
