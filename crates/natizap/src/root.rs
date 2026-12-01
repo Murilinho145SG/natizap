@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Div, Entity, FontWeight, MouseButton, NavigationDirection, Window, WindowHandle, div,
-    px, rgb,
+    Context, Div, Entity, FocusHandle, FontWeight, MouseButton, NavigationDirection, Window,
+    WindowHandle, div, px, rgb,
 };
 use natizap_calls::{CallDesk, CallLog, CallWindow, CallsPane};
 use natizap_chats::{
@@ -86,6 +86,9 @@ pub(crate) struct Root {
     shortcuts_shown: bool,
     /// Going to a chat by name, while open.
     switcher: Option<Entity<ChatSwitcher>>,
+    /// Takes the keyboard when nothing inside does, so the shortcuts work
+    /// before a chat is open.
+    focus: FocusHandle,
     session: Entity<Session>,
     chats: Entity<ChatList>,
     pairing: Entity<PairingView>,
@@ -208,6 +211,7 @@ impl Root {
             hotkeys,
             shortcuts_shown: false,
             switcher: None,
+            focus: cx.focus_handle(),
             session,
             chats,
             pairing,
@@ -527,7 +531,13 @@ impl Render for Root {
             .child(self.content(window.viewport_size().width, cx))
             .children(opening)
             .into_any_element();
+        // Shortcuts are heard along the focused element's ancestors: with
+        // nothing focused, as at startup or once a chat closes, none would.
+        if window.focused(cx).is_none() {
+            window.focus(&self.focus, cx);
+        }
         Self::answer_keys(div(), cx)
+            .track_focus(&self.focus)
             .size_full()
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
