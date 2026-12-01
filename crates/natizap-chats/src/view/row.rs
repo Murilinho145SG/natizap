@@ -1,0 +1,227 @@
+//! One chat's row in the list: picture, name, time, its last message or
+//! what shows in place of it, and its marks.
+
+use chrono::{DateTime, Datelike as _, Local, TimeZone as _};
+use gpui::prelude::*;
+use gpui::{AnyElement, Div, FontWeight, SharedString, Stateful, div, px, relative, rgb, svg};
+use natizap_protocol::ContentKind;
+use natizap_ui::theme::Theme;
+use natizap_ui::{BadgeTone, Icon, badge, count_label, verified_seal};
+
+use super::ROW_HEIGHT;
+use crate::list::ChatRow;
+
+/// What a chat's row says in place of its last message.
+pub(super) enum Line {
+    /// Who types in it.
+    Typing(SharedString),
+    /// What an AI agent does in it.
+    Agent(SharedString),
+    /// What was written in it and not sent yet.
+    Draft(SharedString),
+}
+
+/// One chat's row; `line`, when given, shows in place of the last message.
+pub(super) fn chat_row(
+    row: &ChatRow,
+    face: AnyElement,
+    typing: Option<Line>,
+    now: DateTime<Local>,
+    theme: Theme,
+) -> Stateful<Div> {
+    let has_unread = row.unread > 0 || row.marked_unread;
+    let typed = typing.is_some();
+    let time = row
+        .sent_at
+        .map_or_default(|sent_at| time_label(sent_at, now));
+
+    let badge = has_unread.then(|| unread_badge(row, theme));
+
+    div()
+        .id(SharedString::from(row.id.as_str().to_owned()))
+        .h(px(ROW_HEIGHT))
+        .w_full()
+        .px_3()
+        .flex()
+        .items_center()
+        .gap_3()
+        .rounded_xl()
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(theme.raised)))
+        .active(|style| style.bg(rgb(theme.line)))
+        .child(face)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(3.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_baseline()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .text_size(px(15.0))
+                                .font_weight(if has_unread {
+                                    FontWeight::SEMIBOLD
+                                } else {
+                                    FontWeight::MEDIUM
+                                })
+                                .child(div().min_w_0().truncate().child(row.title.clone()))
+                                .when(row.verified, |title| {
+                                    title.child(verified_seal(15.0, theme))
+                                }),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.0))
+                                .text_color(rgb(if has_unread && !row.muted {
+                                    theme.accent
+                                } else {
+                                    theme.muted
+                                }))
+                                .child(time),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1p5()
+                        .text_size(px(13.5))
+                        .line_height(relative(1.3))
+                        .text_color(rgb(theme.muted))
+                        .when(!typed, |line| {
+                            line.children(
+                                row.preview_kind
+                                    .and_then(kind_icon)
+                                    .map(|icon| status_icon(icon, theme)),
+                            )
+                        })
+                        .child(preview_text(row, typing, theme))
+                        .when(row.muted, |line| {
+                            line.child(status_icon(Icon::Muted, theme))
+                        })
+                        .when(row.pinned, |line| line.child(status_icon(Icon::Pin, theme)))
+                        .children(badge),
+                ),
+        )
+}
+
+/// The chat's last message, or `line` in its place.
+fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme) -> Div {
+    let text = div().flex_1().min_w_0().truncate();
+    let shown = div().flex_1().min_w_0().flex().items_center().gap_1();
+    match line {
+        Some(Line::Typing(said)) => shown.child(text.text_color(rgb(theme.accent)).child(said)),
+        Some(Line::Agent(said)) => shown
+            .child(
+                svg()
+                    .path(Icon::Agent.path())
+                    .size(px(13.0))
+                    .flex_none()
+                    .text_color(rgb(theme.accent)),
+            )
+            .child(text.text_color(rgb(theme.accent)).child(said)),
+        Some(Line::Draft(written)) => shown
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(rgb(theme.accent))
+                    .child("Draft:"),
+            )
+            .child(text.child(written)),
+        None => shown.child(text.children(row.preview.clone())),
+    }
+}
+
+/// How many messages are unread, or a dot for a chat marked unread; grey
+/// when the chat is muted.
+fn unread_badge(row: &ChatRow, theme: Theme) -> impl IntoElement + use<> {
+    let label = if row.unread > 0 {
+        count_label(row.unread)
+    } else {
+        String::new()
+    };
+    let tone = if row.muted {
+        BadgeTone::Muted
+    } else {
+        BadgeTone::Accent
+    };
+    badge(label, tone, theme)
+}
+
+fn status_icon(icon: Icon, theme: Theme) -> impl IntoElement {
+    svg()
+        .path(icon.path())
+        .size(px(15.0))
+        .flex_none()
+        .text_color(rgb(theme.muted))
+}
+
+/// When a message was sent, as the chat list shows it: the time today,
+/// "Yesterday", the weekday within the last week, and the date before that.
+fn time_label(sent_at: i64, now: DateTime<Local>) -> String {
+    let Some(sent) = Local.timestamp_opt(sent_at, 0).single() else {
+        return String::new();
+    };
+    let days_ago = (now.date_naive() - sent.date_naive()).num_days();
+    match days_ago {
+        ..=0 => sent.format("%H:%M").to_string(),
+        1 => "Yesterday".to_owned(),
+        2..=6 => sent.format("%A").to_string(),
+        _ if sent.year() == now.year() => sent.format("%d/%m").to_string(),
+        _ => sent.format("%d/%m/%Y").to_string(),
+    }
+}
+
+/// The icon a preview of `kind` shows before its text, as the phone does.
+fn kind_icon(kind: ContentKind) -> Option<Icon> {
+    Some(match kind {
+        ContentKind::Text => return None,
+        ContentKind::Photo => Icon::Camera,
+        ContentKind::Video | ContentKind::VideoCall => Icon::Video,
+        ContentKind::VoiceMessage => Icon::Mic,
+        ContentKind::Audio => Icon::Waveform,
+        ContentKind::Document => Icon::File,
+        ContentKind::Sticker => Icon::Sticker,
+        ContentKind::Location => Icon::Location,
+        ContentKind::Contact => Icon::Contact,
+        ContentKind::Poll => Icon::Poll,
+        ContentKind::MissedVoiceCall | ContentKind::MissedVideoCall => Icon::CallMissed,
+        ContentKind::VoiceCall => Icon::Call,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Duration;
+
+    use super::*;
+
+    fn at(now: DateTime<Local>, ago: Duration) -> i64 {
+        (now - ago).timestamp()
+    }
+
+    #[test]
+    fn labels_recent_messages_like_the_mobile_app() {
+        let now = Local.with_ymd_and_hms(2026, 11, 16, 15, 30, 0).single();
+        let Some(now) = now else {
+            panic!("test date must exist in the local zone")
+        };
+
+        assert_eq!(time_label(at(now, Duration::minutes(5)), now), "15:25");
+        assert_eq!(time_label(at(now, Duration::days(1)), now), "Yesterday");
+        assert_eq!(time_label(at(now, Duration::days(3)), now), "Friday");
+        assert_eq!(time_label(at(now, Duration::days(30)), now), "17/10");
+        assert_eq!(time_label(at(now, Duration::days(400)), now), "12/10/2025");
+    }
+}
