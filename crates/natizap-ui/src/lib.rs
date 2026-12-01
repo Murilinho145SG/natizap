@@ -21,6 +21,7 @@ mod input_handler;
 mod input_keys;
 mod input_layout;
 pub mod motion;
+mod shortcut;
 mod text_boundary;
 pub mod theme;
 
@@ -49,6 +50,7 @@ pub use frame::{titlebar_options, window_frame};
 pub use gallery::Gallery;
 pub use input::{FilesPasted, Submitted, TextInput};
 pub use input_keys::bind_text_input_keys;
+pub use shortcut::Shortcut;
 
 /// The actions a [`TextInput`] answers to, for a view that must catch one
 /// before the field does, e.g. arrows moving through a list it opened.
