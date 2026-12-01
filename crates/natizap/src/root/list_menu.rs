@@ -1,13 +1,28 @@
-//! What the chat list's right-click menu changes beyond the list: the
-//! messages of a chat cleared or deleted, and the open chat's header.
+//! What the chat list shows from the conversation, and what its
+//! right-click menu changes beyond the list: the messages of a chat
+//! cleared or deleted, and the open chat's header.
 
 use gpui::{Context, Entity};
 use natizap_chats::{ChatForgotten, ChatList, ChatListView};
-use natizap_messages::MessageLog;
+use natizap_messages::{ConversationView, DraftsChanged, MessageLog};
 
 use super::Root;
 
 impl Root {
+    /// Shows in the list what was written in each chat and not sent, as
+    /// on the phone.
+    pub(super) fn share_drafts(
+        conversation: &Entity<ConversationView>,
+        chat_list: &Entity<ChatListView>,
+        cx: &mut Context<Self>,
+    ) {
+        let chat_list = chat_list.clone();
+        cx.subscribe(conversation, move |_, _, DraftsChanged(drafts), cx| {
+            chat_list.update(cx, |list, cx| list.set_drafts(drafts.clone(), cx));
+        })
+        .detach();
+    }
+
     /// Forgets the messages of chats cleared or deleted from the list,
     /// closing a deleted one that is open, and keeps the open chat's
     /// header told whether it is muted, wherever that changed.

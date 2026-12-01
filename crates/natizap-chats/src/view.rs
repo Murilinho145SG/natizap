@@ -56,6 +56,8 @@ pub struct ChatListView {
     agents: HashMap<ChatId, SharedString>,
     /// A chat's right-click menu or one of its questions, when open.
     popup: Option<ChatPopup>,
+    /// What was written in which chats and not sent yet.
+    drafts: HashMap<ChatId, SharedString>,
 }
 
 /// The user picked a chat in the list.
@@ -104,6 +106,7 @@ impl ChatListView {
             rings: HashMap::new(),
             agents: HashMap::new(),
             popup: None,
+            drafts: HashMap::new(),
         }
     }
 
@@ -116,6 +119,15 @@ impl ChatListView {
     ) {
         if self.agents != agents {
             self.agents = agents;
+            cx.notify();
+        }
+    }
+
+    /// Shows, in place of their last message, what was written in these
+    /// chats and not sent yet.
+    pub fn set_drafts(&mut self, drafts: HashMap<ChatId, SharedString>, cx: &mut Context<Self>) {
+        if self.drafts != drafts {
+            self.drafts = drafts;
             cx.notify();
         }
     }
@@ -292,9 +304,22 @@ impl ChatListView {
                             .iter()
                             .chain([&row.id])
                             .find_map(|address| this.agents.get(address).cloned());
+                        // A draft shows only away from the chat: in it, the
+                        // composer holds the text.
+                        let draft = this
+                            .drafts
+                            .get(&row.id)
+                            .filter(|_| !selected)
+                            .cloned()
+                            .map(Line::Draft);
                         let line = match agent {
                             Some(agent) => Some(Line::Agent(agent)),
-                            None => this.list.read(cx).typing_line(row).map(Line::Typing),
+                            None => this
+                                .list
+                                .read(cx)
+                                .typing_line(row)
+                                .map(Line::Typing)
+                                .or(draft),
                         };
                         div().w_full().px_2().child(
                             chat_row(row, face, line, now, theme)
@@ -465,6 +490,8 @@ enum Line {
     Typing(SharedString),
     /// What an AI agent does in it.
     Agent(SharedString),
+    /// What was written in it and not sent yet.
+    Draft(SharedString),
 }
 
 /// One chat's row; `line`, when given, shows in place of the last message.
@@ -577,6 +604,14 @@ fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme) -> Div {
                     .text_color(rgb(theme.accent)),
             )
             .child(text.text_color(rgb(theme.accent)).child(said)),
+        Some(Line::Draft(written)) => shown
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(rgb(theme.accent))
+                    .child("Draft:"),
+            )
+            .child(text.child(written)),
         None => shown.child(text.children(row.preview.clone())),
     }
 }

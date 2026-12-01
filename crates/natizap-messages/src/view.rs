@@ -60,6 +60,7 @@ use arrivals::Arrivals;
 pub use attach::ContactsRequested;
 pub use carousel::PlayRequested;
 use drafts::Drafts;
+pub use drafts::DraftsChanged;
 use drop::drop_zone;
 use editing::EditState;
 use going::GoingTo;
@@ -173,6 +174,7 @@ pub struct ProfileRequested {
 }
 
 impl EventEmitter<ProfileRequested> for ConversationView {}
+impl EventEmitter<DraftsChanged> for ConversationView {}
 
 /// The conversation takes the keyboard in its composer, where the user
 /// is about to type.

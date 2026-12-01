@@ -4,8 +4,14 @@
 use std::collections::HashMap;
 
 use gpui::{Context, SharedString, Window};
+use natizap_protocol::ChatId;
 
 use super::ConversationView;
+
+/// What was written and not sent changed, by chat: the chat list shows
+/// it in place of their last message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftsChanged(pub HashMap<ChatId, SharedString>);
 
 /// The unsent text of each chat left with some in its composer.
 #[derive(Debug, Default)]
@@ -19,6 +25,14 @@ impl Drafts {
         } else {
             self.0.insert(chat, text.to_owned());
         }
+    }
+
+    /// Every draft, by chat.
+    fn by_chat(&self) -> HashMap<ChatId, SharedString> {
+        self.0
+            .iter()
+            .map(|(chat, text)| (ChatId::new(chat), text.clone().into()))
+            .collect()
     }
 
     /// `chat`'s draft, no longer kept: it is back in the composer.
@@ -46,6 +60,7 @@ impl ConversationView {
             self.drafts.keep(left, &text);
         }
         let draft = opened.and_then(|opened| self.drafts.take(opened));
+        cx.emit(DraftsChanged(self.drafts.by_chat()));
         self.composer.update(cx, |composer, cx| {
             composer.clear(window, cx);
             if let Some(draft) = draft {

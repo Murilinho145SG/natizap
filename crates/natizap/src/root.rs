@@ -199,6 +199,7 @@ impl Root {
         Self::share_names(&chats, messages, cx);
         Self::follow_chat_menu(&conversation, cx);
         Self::follow_list_menu(&chat_list, &chats, messages, cx);
+        Self::share_drafts(&conversation, &chat_list, cx);
         Self::share_contacts(&conversation, messages, &chats, pictures, window, cx);
         Self::feed_notifier(&notifier, &chats, messages, window, cx);
         Self::share_stickers(&stickers, &conversation, messages, cx);
