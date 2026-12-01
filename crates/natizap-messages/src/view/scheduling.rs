@@ -19,7 +19,8 @@ impl ConversationView {
         if text.is_empty() {
             return;
         }
-        self.log.update(cx, |log, cx| log.schedule(text, at, cx));
+        self.log
+            .update(cx, |log, cx| log.schedule(self.pane, text, at, cx));
         self.composer
             .update(cx, |composer, cx| composer.clear(window, cx));
         cx.notify();
@@ -53,7 +54,7 @@ impl ConversationView {
         let rows: Vec<(String, String, i64)> = self
             .log
             .read(cx)
-            .scheduled_here()
+            .scheduled_here(self.pane)
             .into_iter()
             .map(|scheduled| (scheduled.id.clone(), scheduled.text.clone(), scheduled.at))
             .collect();

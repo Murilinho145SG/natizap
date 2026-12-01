@@ -124,7 +124,7 @@ impl ConversationView {
         if text != editing.original.trim() {
             let text = text.to_owned();
             self.log
-                .update(cx, |log, cx| log.edit_text(editing.id, text, cx));
+                .update(cx, |log, cx| log.edit_text(self.pane, editing.id, text, cx));
         }
         true
     }
@@ -169,7 +169,7 @@ impl ConversationView {
         let now = now();
         self.log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .rev()
             .find_map(|item| match item {

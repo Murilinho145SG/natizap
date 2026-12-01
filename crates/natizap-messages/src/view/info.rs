@@ -30,7 +30,7 @@ impl ConversationView {
             text: bubble.source_text.clone(),
             seen: None,
         });
-        let reading = self.log.read(cx).message_info(&id, cx);
+        let reading = self.log.read(cx).message_info(self.pane, &id, cx);
         cx.spawn(async move |this, cx| {
             let seen = reading.await;
             let _ = this.update(cx, |this, cx| {

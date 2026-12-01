@@ -20,7 +20,7 @@ use crate::carousel::Carousel;
 use crate::emoji::EmojiPicker;
 use crate::items::{Bubble, Item, MediaView};
 use crate::keys::FindInChat;
-use crate::log::{MessageLog, SoundReady};
+use crate::log::{MessageLog, Pane, SoundReady};
 use crate::media_browser::MediaBrowser;
 use crate::poll::Ballot;
 use crate::poll_composer::PollComposer;
@@ -94,6 +94,8 @@ const ARRIVAL_RISE: f32 = 14.0;
 #[derive(Debug)]
 pub struct ConversationView {
     log: Entity<MessageLog>,
+    /// Where it shows: the log keeps one chat open for each.
+    pane: Pane,
     /// What AI agents do in which chats.
     agents: HashMap<ChatId, SharedString>,
     pictures: Entity<ProfilePictures>,
@@ -245,6 +247,7 @@ impl ConversationView {
     /// Creates a view that follows `log`'s open chat.
     pub fn new(
         log: Entity<MessageLog>,
+        pane: Pane,
         pictures: Entity<ProfilePictures>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -286,6 +289,7 @@ impl ConversationView {
         .detach();
         Self {
             log,
+            pane,
             agents: HashMap::new(),
             pictures,
             composer,
@@ -338,10 +342,10 @@ impl ConversationView {
         let (open, unread, items) = {
             let log = log.read(cx);
             let open = log
-                .open_chat()
+                .open_chat(self.pane)
                 .map(|chat| SharedString::from(chat.id.as_str().to_owned()));
-            let unread = log.open_chat().map_or(0, |chat| chat.unread);
-            (open, unread, log.items().clone())
+            let unread = log.open_chat(self.pane).map_or(0, |chat| chat.unread);
+            (open, unread, log.shared_items(self.pane))
         };
         let ids = items.iter().filter_map(|item| match item {
             Item::Bubble(bubble) => Some(&bubble.id),
@@ -388,7 +392,11 @@ impl ConversationView {
             (None, _) => ("You".into(), Tint::Accent),
             (Some(_), Some(group_sender)) => (group_sender.name.clone(), group_sender.color),
             (Some(sender), None) => {
-                let title = self.log.read(cx).open_chat().map(|chat| chat.title.clone());
+                let title = self
+                    .log
+                    .read(cx)
+                    .open_chat(self.pane)
+                    .map(|chat| chat.title.clone());
                 (title.unwrap_or_default(), Tint::person(sender.as_str()))
             }
         };
@@ -495,19 +503,23 @@ impl Render for ConversationView {
         if std::mem::take(&mut self.refocus) {
             window.focus(&self.composer.focus_handle(cx), cx);
         }
-        let open = self.log.read(cx).open_chat().map(|chat| chat.id.clone());
+        let open = self
+            .log
+            .read(cx)
+            .open_chat(self.pane)
+            .map(|chat| chat.id.clone());
         let picture = open.and_then(|chat| {
             self.pictures
                 .update(cx, |pictures, cx| pictures.picture(&chat, cx))
         });
         let log = self.log.read(cx);
-        let members = log.members_line(cx);
-        let presence = log.presence_line();
-        let Some(chat) = log.open_chat().cloned() else {
+        let members = log.members_line(self.pane, cx);
+        let presence = log.presence_line(self.pane);
+        let Some(chat) = log.open_chat(self.pane).cloned() else {
             // The app shows its own empty state with no chat open.
             return div().size_full().bg(rgb(theme.pane)).into_any_element();
         };
-        let pinned = log.pinned().cloned();
+        let pinned = log.pinned(self.pane).cloned();
         let agent = chat
             .addresses
             .iter()
@@ -533,7 +545,15 @@ impl Render for ConversationView {
             .on_action(cx.listener(|this, action, _, cx| this.star_chosen(action, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.forward_chosen(action, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.delete_chosen(action, cx)))
-            .child(header(&chat, picture, members, presence, agent, cx))
+            .child(header(
+                &chat,
+                picture,
+                members,
+                presence,
+                agent,
+                self.pane == Pane::Side,
+                cx,
+            ))
             .children(self.find_bar(cx))
             .when_some(self.sending.clone(), |pane, preview| {
                 pane.child(div().flex_1().min_h_0().child(preview))
@@ -571,7 +591,12 @@ impl ConversationView {
     /// Calls the open chat back, with the camera on (`video`) or not, as a
     /// call's bubble does when clicked; groups cannot be called yet.
     pub(crate) fn call_back(&mut self, video: bool, cx: &mut Context<Self>) {
-        let Some(chat) = self.log.read(cx).open_chat().map(|chat| chat.id.clone()) else {
+        let Some(chat) = self
+            .log
+            .read(cx)
+            .open_chat(self.pane)
+            .map(|chat| chat.id.clone())
+        else {
             return;
         };
         if !chat.is_group() {

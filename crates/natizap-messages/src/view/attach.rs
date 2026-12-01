@@ -64,8 +64,9 @@ impl ConversationView {
         let composer = cx.new(|cx| PollComposer::new(window, cx));
         cx.subscribe(&composer, |this, _, PollWritten(poll), cx| {
             let poll = poll.clone();
+            let pane = this.pane;
             this.log
-                .update(cx, |log, cx| log.send_extra(Extra::Poll(poll), cx));
+                .update(cx, |log, cx| log.send_extra(pane, Extra::Poll(poll), cx));
             this.poll_draft = None;
             cx.notify();
         })

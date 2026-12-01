@@ -4,7 +4,7 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Entity};
-use natizap_messages::{ConversationView, MessageLog, StickerFavoriteToggled};
+use natizap_messages::{ConversationView, MessageLog, Pane, StickerFavoriteToggled};
 use natizap_stickers::{StickerPicked, StickerPicker, StickerShelf};
 
 use super::Root;
@@ -15,6 +15,7 @@ impl Root {
     pub(super) fn share_stickers(
         shelf: &Entity<StickerShelf>,
         conversation: &Entity<ConversationView>,
+        pane: Pane,
         messages: &Entity<MessageLog>,
         cx: &mut Context<Self>,
     ) {
@@ -33,7 +34,7 @@ impl Root {
                 .file
                 .unwrap_or_else(|| files.read(cx).file_for(&favorite.sticker));
             sending.update(cx, |log, cx| {
-                log.send_sticker(favorite.sticker, Some(file), cx);
+                log.send_sticker(pane, favorite.sticker, Some(file), cx);
             });
         })
         .detach();

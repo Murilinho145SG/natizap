@@ -6,6 +6,7 @@ use gpui::{AppContext as _, Context};
 use natizap_playback::{Heard, save_recording};
 use natizap_protocol::{ChatId, ContentKind, Media, MediaOrigin, Outgoing, Reply};
 
+use super::Pane;
 use super::sending::outgoing_message;
 use super::{Input, MessageLog, MessageSent};
 use crate::media::Fetch;
@@ -18,13 +19,14 @@ impl MessageLog {
     /// shows in the chat as soon as it is read, before WhatsApp has it.
     pub(crate) fn send_files(
         &mut self,
+        pane: Pane,
         files: Vec<(PathBuf, Option<String>)>,
         mut reply: Option<Reply>,
         as_document: bool,
         cx: &mut Context<Self>,
     ) {
         for (path, caption) in files {
-            let Some((chat, local_id, sent_at)) = self.next_outgoing() else {
+            let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
                 return;
             };
             let reply = reply.take();
@@ -70,8 +72,14 @@ impl MessageLog {
 
     /// Sends what the microphone heard as a voice note to the open chat,
     /// replying to `reply`. It is encoded off the UI thread.
-    pub fn send_voice(&mut self, heard: Heard, reply: Option<Reply>, cx: &mut Context<Self>) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing() else {
+    pub fn send_voice(
+        &mut self,
+        pane: Pane,
+        heard: Heard,
+        reply: Option<Reply>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
             return;
         };
         let media_dir = self.media_dir.clone();

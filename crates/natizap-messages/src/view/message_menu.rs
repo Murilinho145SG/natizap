@@ -44,7 +44,7 @@ impl ConversationView {
     pub(super) fn bubble(&self, id: &SharedString, cx: &Context<Self>) -> Option<Bubble> {
         self.log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .find_map(|item| match item {
                 Item::Bubble(bubble) if bubble.id == *id => Some(bubble.as_ref().clone()),
@@ -60,7 +60,7 @@ impl ConversationView {
                 let pinned = self
                     .log
                     .read(cx)
-                    .pinned()
+                    .pinned(self.pane)
                     .is_some_and(|pinned| pinned.id == bubble.id);
                 // A sticker's own action comes first.
                 let start = self.with_favorite_sticker(Menu::new(), &bubble, cx);
@@ -68,7 +68,9 @@ impl ConversationView {
                 let selected = self
                     .selection
                     .as_ref()
-                    .filter(|selection| selection.touches(&bubble.id, self.log.read(cx).items()))
+                    .filter(|selection| {
+                        selection.touches(&bubble.id, self.log.read(cx).items(self.pane))
+                    })
                     .and_then(|_| self.selected_text(cx));
                 Some(
                     Self::menu(&bubble, pinned, selected, start, cx)
@@ -121,8 +123,10 @@ impl ConversationView {
             menu = menu.action(Icon::Send, "Send again", move |_, cx| {
                 let _ = sending.update(cx, |view, cx| {
                     view.close_message_popup(cx);
-                    view.log
-                        .update(cx, |log, cx| log.send_again(id.clone(), text.clone(), cx));
+                    let pane = view.pane;
+                    view.log.update(cx, |log, cx| {
+                        log.send_again(pane, id.clone(), text.clone(), cx);
+                    });
                 });
             });
         }
@@ -239,8 +243,9 @@ impl ConversationView {
             dialog = dialog.action("Delete for me", ButtonVariant::Secondary, move |_, cx| {
                 let _ = view.update(cx, |view, cx| {
                     view.close_message_popup(cx);
+                    let pane = view.pane;
                     view.log.update(cx, |log, cx| {
-                        log.delete_for_me(id.clone(), from_me, sender.as_ref(), cx);
+                        log.delete_for_me(pane, id.clone(), from_me, sender.as_ref(), cx);
                     });
                 });
             });
@@ -252,8 +257,9 @@ impl ConversationView {
                 move |_, cx| {
                     let _ = view.update(cx, |view, cx| {
                         view.close_message_popup(cx);
+                        let pane = view.pane;
                         view.log
-                            .update(cx, |log, cx| log.delete_for_everyone(id.clone(), cx));
+                            .update(cx, |log, cx| log.delete_for_everyone(pane, id.clone(), cx));
                     });
                 },
             );
@@ -283,8 +289,9 @@ impl ConversationView {
             dialog = dialog.action(pin.label(), ButtonVariant::Secondary, move |_, cx| {
                 let _ = view.update(cx, |view, cx| {
                     view.close_message_popup(cx);
+                    let pane = view.pane;
                     view.log.update(cx, |log, cx| {
-                        log.set_pinned(id.clone(), from_me, sender.as_ref(), Some(pin), cx);
+                        log.set_pinned(pane, id.clone(), from_me, sender.as_ref(), Some(pin), cx);
                     });
                 });
             });
@@ -299,7 +306,7 @@ impl ConversationView {
         let index = self
             .log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .position(|item| matches!(item, Item::Bubble(bubble) if bubble.id == pinned.id));
         div()
@@ -400,8 +407,9 @@ fn with_pin(
             let _ = view.update(cx, |view, cx| {
                 if pinned {
                     view.close_message_popup(cx);
+                    let pane = view.pane;
                     view.log.update(cx, |log, cx| {
-                        log.set_pinned(id.to_string(), from_me, sender.as_ref(), None, cx);
+                        log.set_pinned(pane, id.to_string(), from_me, sender.as_ref(), None, cx);
                     });
                 } else {
                     view.message_popup = Some(MessagePopup::Pinning(id.clone()));
@@ -426,8 +434,9 @@ fn with_star(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>) -
         move |_, cx| {
             let _ = view.update(cx, |view, cx| {
                 view.close_message_popup(cx);
+                let pane = view.pane;
                 view.log.update(cx, |log, cx| {
-                    log.set_starred(id.clone(), from_me, sender.as_ref(), !starred, cx);
+                    log.set_starred(pane, id.clone(), from_me, sender.as_ref(), !starred, cx);
                 });
             });
         },

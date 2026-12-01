@@ -22,7 +22,7 @@ impl ConversationView {
     pub(super) fn typing_note(&mut self, cx: &mut Context<Self>) -> Option<Div> {
         let theme = *cx.theme();
         let log = self.log.read(cx);
-        let typers = log.typers(cx);
+        let typers = log.typers(self.pane, cx);
         if typers.is_empty() {
             return None;
         }

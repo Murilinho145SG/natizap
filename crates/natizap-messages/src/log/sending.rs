@@ -10,6 +10,7 @@ use natizap_protocol::{
     ActionError, Answer, ChatId, ContentKind, Extra, Forward, Quote, Reply, Sent, Sticker,
 };
 
+use super::Pane;
 use super::{ForwardRequested, Forwarded, Input, MessageLog, MessageSent};
 use crate::message::{Delivery, Message, MessageChange};
 
@@ -20,12 +21,13 @@ impl MessageLog {
     /// accept it.
     pub fn send(
         &mut self,
+        pane: Pane,
         text: String,
         reply: Option<Reply>,
         mentions: &[ChatId],
         cx: &mut Context<Self>,
     ) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         self.send_text(chat, text, reply, mentions, cx).detach();
@@ -77,12 +79,13 @@ impl MessageLog {
     /// its quick-reply button `answer`; the label shows as a reply to it.
     pub fn send_answer(
         &mut self,
+        pane: Pane,
         label: String,
         answer: Answer,
         offered: Reply,
         cx: &mut Context<Self>,
     ) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing() else {
+        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
             return;
         };
         let mut message = outgoing_message(&chat, &local_id, sent_at, Some(&offered));
@@ -102,8 +105,8 @@ impl MessageLog {
     }
 
     /// Sends shared contacts or a poll to the open chat.
-    pub fn send_extra(&mut self, extra: Extra, cx: &mut Context<Self>) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing() else {
+    pub fn send_extra(&mut self, pane: Pane, extra: Extra, cx: &mut Context<Self>) {
+        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
             return;
         };
         let mut message = outgoing_message(&chat, &local_id, sent_at, None);
@@ -159,8 +162,8 @@ impl MessageLog {
 
     /// The open chat, a fresh local id and the time, for a message about to
     /// be sent; `None` when no chat is open.
-    pub(super) fn next_outgoing(&mut self) -> Option<(ChatId, String, i64)> {
-        let chat = self.open.as_ref()?.id.clone();
+    pub(super) fn next_outgoing(&mut self, pane: Pane) -> Option<(ChatId, String, i64)> {
+        let chat = self.open_chat(pane)?.id.clone();
         Some((chat, self.next_local_id(), Local::now().timestamp()))
     }
 
@@ -247,11 +250,12 @@ impl MessageLog {
     /// where it already is on disk.
     pub fn send_sticker(
         &mut self,
+        pane: Pane,
         sticker: Sticker,
         file: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing() else {
+        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
             return;
         };
         let mut message = outgoing_message(&chat, &local_id, sent_at, None);

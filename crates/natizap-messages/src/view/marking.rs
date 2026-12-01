@@ -74,7 +74,7 @@ impl ConversationView {
         };
         self.log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .filter_map(|item| match item {
                 Item::Bubble(bubble) if marking.holds(&bubble.id) => Some(bubble.as_ref().clone()),
@@ -89,7 +89,7 @@ impl ConversationView {
         let chat = self
             .log
             .read(cx)
-            .open_chat()
+            .open_chat(self.pane)
             .map_or_default(|chat| chat.title.clone());
         let parts: Vec<(&Bubble, &str)> = marked
             .iter()
@@ -109,6 +109,7 @@ impl ConversationView {
             for bubble in marked.iter().filter(|bubble| bubble.starred != star) {
                 let sender = bubble.participant.clone();
                 log.set_starred(
+                    self.pane,
                     bubble.id.to_string(),
                     bubble.from_me,
                     sender.as_ref(),
@@ -137,9 +138,15 @@ impl ConversationView {
             for bubble in marked {
                 let id = bubble.id.to_string();
                 if for_everyone {
-                    log.delete_for_everyone(id, cx);
+                    log.delete_for_everyone(self.pane, id, cx);
                 } else {
-                    log.delete_for_me(id, bubble.from_me, bubble.participant.as_ref(), cx);
+                    log.delete_for_me(
+                        self.pane,
+                        id,
+                        bubble.from_me,
+                        bubble.participant.as_ref(),
+                        cx,
+                    );
                 }
             }
         });

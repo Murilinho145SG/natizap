@@ -9,6 +9,8 @@ use natizap_ui::motion::slide_in;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Alert, AlertTone, RAIL_WIDTH};
 
+use natizap_messages::Pane;
+
 use super::home::home;
 use super::{Place, Root};
 
@@ -28,13 +30,40 @@ impl Root {
         match layout {
             Some(CallLayout::Docked) => area
                 .child(div().h(desk.docked_height()).flex_none().child(stage))
-                .child(div().flex_1().min_h_0().child(self.conversation.clone())),
+                .child(div().flex_1().min_h_0().child(self.conversations(cx))),
             Some(CallLayout::Filled) => area.child(div().size_full().child(stage)),
-            _ if self.messages.read(cx).open_chat().is_none() => {
+            _ if self.messages.read(cx).open_chat(Pane::Main).is_none() => {
                 area.child(home(self.place, *cx.theme()))
             }
-            _ => area.child(div().size_full().child(self.conversation.clone())),
+            _ => area.child(div().size_full().child(self.conversations(cx))),
         }
+    }
+
+    /// The conversation, and the chat read beside it, if one is, split
+    /// evenly by a line.
+    fn conversations(&self, cx: &mut Context<Self>) -> Div {
+        let beside = self.messages.read(cx).open_chat(Pane::Side).is_some();
+        div()
+            .size_full()
+            .flex()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(self.conversation.clone()),
+            )
+            .when(beside, |row| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .border_l_1()
+                        .border_color(rgb(cx.theme().line))
+                        .child(self.side.clone()),
+                )
+            })
     }
 
     /// The window's content, laid out for a window `width` wide.
@@ -76,6 +105,10 @@ impl Root {
     /// them, under the call's bar.
     fn places(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
+        // Two chats side by side take the side column's room when the
+        // window is too narrow for the three.
+        let split = self.messages.read(cx).open_chat(Pane::Side).is_some();
+        let roomy = f32::from(width) - RAIL_WIDTH - SIDE_PANEL >= 2.0 * LEAST_CONVERSATION;
         div()
             .flex_1()
             .min_h_0()
@@ -83,28 +116,33 @@ impl Root {
             .relative()
             .flex()
             .child(self.rail(cx))
-            .child(
-                div()
-                    .w(px(SIDE_PANEL))
-                    .h_full()
-                    .flex_none()
-                    .border_r_1()
-                    .border_color(rgb(theme.line))
-                    .map(
-                        |pane| match self.own_profile.clone().filter(|_| self.own_shown) {
-                            Some(profile) => pane.child(slide_in(
-                                SharedString::from(format!("own-profile-{}", profile.entity_id())),
-                                div().size_full().child(profile),
-                                -24.0,
-                            )),
-                            None => match (self.place, &self.status_pane, &self.calls_pane) {
-                                (Place::Status, Some(status), _) => pane.child(status.clone()),
-                                (Place::Calls, _, Some(calls)) => pane.child(calls.clone()),
-                                _ => pane.child(self.chat_list.clone()),
+            .when(!split || roomy, |places| {
+                places.child(
+                    div()
+                        .w(px(SIDE_PANEL))
+                        .h_full()
+                        .flex_none()
+                        .border_r_1()
+                        .border_color(rgb(theme.line))
+                        .map(
+                            |pane| match self.own_profile.clone().filter(|_| self.own_shown) {
+                                Some(profile) => pane.child(slide_in(
+                                    SharedString::from(format!(
+                                        "own-profile-{}",
+                                        profile.entity_id()
+                                    )),
+                                    div().size_full().child(profile),
+                                    -24.0,
+                                )),
+                                None => match (self.place, &self.status_pane, &self.calls_pane) {
+                                    (Place::Status, Some(status), _) => pane.child(status.clone()),
+                                    (Place::Calls, _, Some(calls)) => pane.child(calls.clone()),
+                                    _ => pane.child(self.chat_list.clone()),
+                                },
                             },
-                        },
-                    ),
-            )
+                        ),
+                )
+            })
             .child(
                 // Free to shrink below what it holds, so a long line in it
                 // is cut or wrapped instead of pushing it past the window.

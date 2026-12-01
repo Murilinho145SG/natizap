@@ -79,7 +79,7 @@ impl ConversationView {
         let digits: String = query.chars().filter(char::is_ascii_digit).collect();
         self.log
             .read(cx)
-            .mentionable(cx)
+            .mentionable(self.pane, cx)
             .into_iter()
             .filter(|member| {
                 member.name.to_lowercase().contains(&query)

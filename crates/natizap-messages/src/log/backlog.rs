@@ -8,6 +8,7 @@ use std::sync::Arc;
 use gpui::{App, AppContext as _, SharedString, Task};
 use natizap_protocol::{CallOutcome, CallRecord, ChatId, ContentKind, Media};
 
+use super::Pane;
 use super::{Aside, Input, MessageLog};
 use crate::store::MessageStore;
 
@@ -50,7 +51,7 @@ impl MessageLog {
     /// Who got and who read this account's message `id`, and when, each
     /// named as the address book or they call themselves. Read off the UI
     /// thread.
-    pub(crate) fn message_info(&self, id: &str, cx: &App) -> Task<Vec<Seen>> {
+    pub(crate) fn message_info(&self, pane: Pane, id: &str, cx: &App) -> Task<Vec<Seen>> {
         let (path, id, names) = (
             self.store_path.clone(),
             id.to_owned(),
@@ -58,8 +59,7 @@ impl MessageLog {
         );
         // The other side of a one-to-one chat goes by the chat's own name.
         let chat = self
-            .open
-            .as_ref()
+            .open_chat(pane)
             .map(|open| (open.addresses.clone(), open.title.to_string()));
         cx.background_spawn(async move {
             read(&path, |store| store.receipts(&id))

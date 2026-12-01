@@ -45,7 +45,8 @@ mod zoom;
 
 pub use keys::{FindInChat, hotkeys};
 pub use log::{
-    ForwardRequested, MessageLog, MessageRecord, MessageSent, OpenChat, StoredStatus, TypingLook,
+    ForwardRequested, MessageLog, MessageRecord, MessageSent, OpenChat, Pane, StoredStatus,
+    TypingLook,
 };
 pub use overview::{ChatOverview, MediaTile, TileImage};
 pub use search_view::{MessageSearch, SearchHitOpened};

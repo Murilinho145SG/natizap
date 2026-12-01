@@ -112,7 +112,7 @@ impl ConversationView {
         let chats = self
             .log
             .read(cx)
-            .open_chat()
+            .open_chat(self.pane)
             .map(|chat| chat.addresses.clone());
         let Some(find) = self.find.as_mut() else {
             return;
@@ -157,7 +157,7 @@ impl ConversationView {
         let chats = self
             .log
             .read(cx)
-            .open_chat()
+            .open_chat(self.pane)
             .map_or_else(Vec::new, |chat| chat.addresses.clone());
         let Some(find) = self.find.as_mut() else {
             return;

@@ -5,14 +5,20 @@ use chrono::Local;
 use gpui::{AppContext as _, Context};
 use natizap_protocol::{ChatId, PinFor};
 
+use super::Pane;
 use super::{Input, MessageLog};
 use crate::message::MessageChange;
 use crate::poll::Ballot;
 
 impl MessageLog {
     /// Deletes this account's own message in the open chat for everyone.
-    pub(crate) fn delete_for_everyone(&mut self, message_id: String, cx: &mut Context<Self>) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+    pub(crate) fn delete_for_everyone(
+        &mut self,
+        pane: Pane,
+        message_id: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         let deleting = self
@@ -33,21 +39,33 @@ impl MessageLog {
 
     /// Sends the text of `message_id`, a message WhatsApp did not take,
     /// again in the open chat, in place of the failed one.
-    pub(crate) fn send_again(&mut self, message_id: String, text: String, cx: &mut Context<Self>) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+    pub(crate) fn send_again(
+        &mut self,
+        pane: Pane,
+        message_id: String,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         self.send_input(Input::from(MessageChange::Removed {
             chat,
             id: message_id,
         }));
-        self.send(text, None, &[], cx);
+        self.send(pane, text, None, &[], cx);
     }
 
     /// Puts `text` in place of the text of this account's message
     /// `message_id` in the open chat.
-    pub(crate) fn edit_text(&mut self, message_id: String, text: String, cx: &mut Context<Self>) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+    pub(crate) fn edit_text(
+        &mut self,
+        pane: Pane,
+        message_id: String,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         let editing = self
@@ -71,12 +89,13 @@ impl MessageLog {
     /// `sender` wrote it, in groups, unless `from_me`.
     pub(crate) fn delete_for_me(
         &mut self,
+        pane: Pane,
         message_id: String,
         from_me: bool,
         sender: Option<&ChatId>,
         cx: &mut Context<Self>,
     ) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         let deleting =
@@ -99,13 +118,14 @@ impl MessageLog {
     /// when `pin` is `None`. `sender` wrote it, in groups, unless `from_me`.
     pub(crate) fn set_pinned(
         &mut self,
+        pane: Pane,
         message_id: String,
         from_me: bool,
         sender: Option<&ChatId>,
         pin: Option<PinFor>,
         cx: &mut Context<Self>,
     ) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         let pinning =
@@ -126,13 +146,14 @@ impl MessageLog {
     /// devices. `sender` wrote it, in groups, unless `from_me`.
     pub(crate) fn set_starred(
         &mut self,
+        pane: Pane,
         message_id: String,
         from_me: bool,
         sender: Option<&ChatId>,
         starred: bool,
         cx: &mut Context<Self>,
     ) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         let starring =
@@ -155,12 +176,13 @@ impl MessageLog {
     /// account's reaction back when `emoji` is `None`.
     pub(crate) fn react(
         &mut self,
+        pane: Pane,
         message_id: String,
         sender: Option<ChatId>,
         emoji: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         self.send_input(Input::from(MessageChange::Reacted {

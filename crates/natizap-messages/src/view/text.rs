@@ -64,10 +64,10 @@ impl ConversationView {
     /// The selected text, ready to paste, if any is selected.
     pub(crate) fn selected_text(&self, cx: &App) -> Option<String> {
         let log = self.log.read(cx);
-        let chat = log.open_chat()?.title.clone();
+        let chat = log.open_chat(self.pane)?.title.clone();
         self.selection
             .as_ref()?
-            .copied(log.items(), |bubble| author_name(bubble, &chat))
+            .copied(log.items(self.pane), |bubble| author_name(bubble, &chat))
     }
 
     /// Selects text in messages, or nothing.

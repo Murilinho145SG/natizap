@@ -5,6 +5,7 @@ use gpui::{App, AppContext as _, Context, SharedString};
 use natizap_protocol::ChatId;
 
 use super::MessageLog;
+use super::Pane;
 use super::prefs::{Backdrop, SpeechLanguage};
 use natizap_protocol::Activity;
 
@@ -41,9 +42,9 @@ pub(crate) struct Typer {
 
 impl MessageLog {
     /// Who is typing or recording in the open chat, this account left out.
-    pub(crate) fn typers(&self, cx: &App) -> Vec<Typer> {
+    pub(crate) fn typers(&self, pane: Pane, cx: &App) -> Vec<Typer> {
         let protocol = self.protocol.read(cx);
-        let Some(open) = &self.open else {
+        let Some(open) = self.open_chat(pane) else {
             return Vec::new();
         };
         self.typing
@@ -51,7 +52,7 @@ impl MessageLog {
             .into_iter()
             .filter(|(who, _)| !protocol.is_own(who))
             .map(|(who, activity)| Typer {
-                name: self.first_name(&who),
+                name: self.first_name(pane, &who),
                 id: who,
                 activity,
             })
@@ -60,10 +61,9 @@ impl MessageLog {
 
     /// What `person` is called, briefly: the first word of their saved or
     /// chosen name, else their number.
-    fn first_name(&self, person: &ChatId) -> SharedString {
+    fn first_name(&self, pane: Pane, person: &ChatId) -> SharedString {
         let phone = self
-            .group
-            .as_ref()
+            .group(pane)
             .and_then(|group| group.phones.iter().find(|(other, _)| other == person))
             .map(|(_, phone)| phone);
         let known = self

@@ -1,9 +1,9 @@
 use chrono::Local;
 use gpui::prelude::*;
 use gpui::{
-    AnyView, Context, Div, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent,
-    SharedString, Stateful, UniformListScrollHandle, Window, div, px, relative, rgb, svg,
-    uniform_list,
+    AnyView, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight, MouseButton,
+    MouseDownEvent, SharedString, Stateful, UniformListScrollHandle, Window, div, px, relative,
+    rgb, svg, uniform_list,
 };
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{
@@ -66,6 +66,13 @@ pub struct ChatListView {
 pub struct ChatSelected(pub ChatRow);
 
 impl EventEmitter<ChatSelected> for ChatListView {}
+
+/// The user asked to read a chat beside the one on screen: Ctrl+click on
+/// it, or Open beside from its menu.
+#[derive(Debug, Clone)]
+pub struct ChatOpenedBeside(pub ChatRow);
+
+impl EventEmitter<ChatOpenedBeside> for ChatListView {}
 impl EventEmitter<QueryChanged> for ChatListView {}
 impl EventEmitter<ChatForgotten> for ChatListView {}
 
@@ -346,8 +353,12 @@ impl ChatListView {
                         div().w_full().px_2().child(
                             chat_row(row, face, line, now, theme)
                                 .when(selected, |row| row.bg(rgb(theme.raised)))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.select(clicked.clone(), cx);
+                                .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
+                                    if click.modifiers().secondary(cx) {
+                                        cx.emit(ChatOpenedBeside(clicked.clone()));
+                                    } else {
+                                        this.select(clicked.clone(), cx);
+                                    }
                                 }))
                                 .on_mouse_down(
                                     MouseButton::Right,

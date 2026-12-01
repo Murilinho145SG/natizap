@@ -32,7 +32,7 @@ impl ConversationView {
         let next = {
             let log = self.log.read(cx);
             let repliable: Vec<&Bubble> = log
-                .items()
+                .items(self.pane)
                 .iter()
                 .filter_map(|item| match item {
                     Item::Bubble(bubble) if repliable(bubble) => Some(bubble.as_ref()),
@@ -62,7 +62,7 @@ impl ConversationView {
         let id = &self.replying.as_ref()?.reply.id;
         self.log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .find_map(|item| match item {
                 Item::Bubble(bubble) if bubble.reply.id == *id => Some(bubble.as_ref().clone()),
@@ -89,6 +89,7 @@ impl ConversationView {
         let sender = bubble.participant.clone();
         self.log.update(cx, |log, cx| {
             log.set_starred(
+                self.pane,
                 bubble.id.to_string(),
                 bubble.from_me,
                 sender.as_ref(),

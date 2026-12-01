@@ -32,7 +32,7 @@ impl ConversationView {
         let voters: HashSet<ChatId> = self
             .log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .filter_map(|item| match item {
                 Item::Bubble(bubble) => bubble.poll.as_ref(),
@@ -89,12 +89,12 @@ impl ConversationView {
         let theme = *cx.theme();
         let shown = self.attachments(theme, cx);
         let log = self.log.read(cx);
-        let items = log.items().clone();
+        let items = log.shared_items(self.pane);
         let pictures = self.pictures.clone();
         // A community's announcements read as a column down the middle, as
         // on the phone.
         let centered = log
-            .group()
+            .group(self.pane)
             .is_some_and(|group| group.community_announcements);
         let view = cx.weak_entity();
         let reacting = self.reacting.clone();

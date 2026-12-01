@@ -16,10 +16,9 @@ use natizap_contacts::{OwnProfile, ProfilePanel};
 use natizap_mcp::{AgentActivity, McpServer};
 use natizap_messages::{
     ChatClosed, ChatRequested, ContactsRequested, ConversationView, ForwardRequested, MessageLog,
-    MuteRequested, OpenChat, PlayRequested,
+    MuteRequested, Pane,
 };
 use natizap_notifications::Notifier;
-use natizap_player::PlayerView;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{Card, ChatId, Extra, PersonName, Protocol};
 use natizap_session::{PairingView, Session, SessionState};
@@ -33,6 +32,7 @@ use natizap_update::Updater;
 use crate::history::History;
 use calls::CallViews;
 use opening::Opening;
+use side::open_chat;
 
 mod agents;
 mod calls;
@@ -45,6 +45,7 @@ mod opening;
 mod profiles;
 mod rail;
 mod search;
+mod side;
 mod status;
 mod stickers;
 
@@ -97,6 +98,8 @@ pub(crate) struct Root {
     pairing: Entity<PairingView>,
     chat_list: Entity<ChatListView>,
     conversation: Entity<ConversationView>,
+    /// A second chat, read beside the first.
+    side: Entity<ConversationView>,
     /// Choosing chats to forward a message to.
     picker: Option<Entity<ChatPicker>>,
     /// The open chat's profile, beside the conversation.
@@ -167,34 +170,17 @@ impl Root {
         let pairing = cx.new(|cx| PairingView::new(session.clone(), cx));
         cx.observe(pictures, |_, _, cx| cx.notify()).detach();
         let chat_list = cx.new(|cx| ChatListView::new(chats.clone(), pictures.clone(), cx));
-        let syncing_list = chat_list.clone();
-        cx.observe(&session, move |_, session, cx| {
-            // Right after linking the list fills from the first sync.
-            let syncing = matches!(session.read(cx).state(), SessionState::Paired);
-            syncing_list.update(cx, |list, cx| list.set_syncing(syncing, cx));
-            cx.notify();
-        })
-        .detach();
-        let conversation =
-            cx.new(|cx| ConversationView::new(messages.clone(), pictures.clone(), window, cx));
+        Self::follow_syncing(&session, &chat_list, cx);
+        let conversation = cx.new(|cx| {
+            ConversationView::new(messages.clone(), Pane::Main, pictures.clone(), window, cx)
+        });
 
         cx.subscribe(&chat_list, |root, _, ChatSelected(row), cx| {
             root.history.visit(row.id.clone());
             root.open_chat(row, cx);
         })
         .detach();
-        cx.subscribe_in(
-            &conversation,
-            window,
-            |_, conversation, play: &PlayRequested, window, cx| {
-                let player = cx.new(|cx| PlayerView::new(&play.file, window, cx));
-                conversation.update(cx, |conversation, cx| {
-                    conversation.show_player(&play.message_id, player.into(), cx);
-                });
-            },
-        )
-        .detach();
-
+        Self::play_videos(&conversation, window, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
         Self::open_profiles(&conversation, cx);
         Self::open_numbers(&conversation, cx);
@@ -202,9 +188,20 @@ impl Root {
         Self::follow_chat_menu(&conversation, cx);
         Self::follow_list_menu(&chat_list, &chats, messages, cx);
         Self::share_drafts(&conversation, &chat_list, cx);
-        Self::share_contacts(&conversation, messages, &chats, pictures, window, cx);
+        Self::share_contacts(
+            &conversation,
+            Pane::Main,
+            messages,
+            &chats,
+            pictures,
+            window,
+            cx,
+        );
         Self::feed_notifier(&notifier, &chats, messages, window, cx);
-        Self::share_stickers(&stickers, &conversation, messages, cx);
+        Self::share_stickers(&stickers, &conversation, Pane::Main, messages, cx);
+        let side = Self::side_conversation(
+            &stickers, &chat_list, &chats, messages, pictures, window, cx,
+        );
         Self::search_messages(&chat_list, &chats, messages, &conversation, cx);
         Self::follow_status(&status, &chats, &chat_list, window, cx);
         Self::follow_calls(&calls, &chats, cx);
@@ -222,6 +219,7 @@ impl Root {
             pairing,
             chat_list,
             conversation,
+            side,
             picker: None,
             profile: None,
             messages: messages.clone(),
@@ -304,6 +302,21 @@ impl Root {
         .detach();
     }
 
+    /// Tells the chat list while the first sync after linking fills it.
+    fn follow_syncing(
+        session: &Entity<Session>,
+        chat_list: &Entity<ChatListView>,
+        cx: &mut Context<Self>,
+    ) {
+        let chat_list = chat_list.clone();
+        cx.observe(session, move |_, session, cx| {
+            let syncing = matches!(session.read(cx).state(), SessionState::Paired);
+            chat_list.update(cx, |list, cx| list.set_syncing(syncing, cx));
+            cx.notify();
+        })
+        .detach();
+    }
+
     /// Closes the open chat, or mutes it, when its header menu says so.
     fn follow_chat_menu(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
         cx.subscribe(conversation, |root, _, _: &ChatClosed, cx| {
@@ -314,25 +327,16 @@ impl Root {
             let Some(chat) = root
                 .messages
                 .read(cx)
-                .open_chat()
+                .open_chat(Pane::Main)
                 .map(|chat| chat.id.clone())
             else {
                 return;
             };
             root.chats.read(cx).set_muted(&chat, *muted, cx);
             root.messages
-                .update(cx, |log, cx| log.set_muted(*muted, cx));
+                .update(cx, |log, cx| log.set_muted(Pane::Main, *muted, cx));
         })
         .detach();
-    }
-
-    /// Closes the open chat, leaving none on screen.
-    fn close_chat(&mut self, cx: &mut Context<Self>) {
-        self.profile = None;
-        self.chats.read(cx).open(None);
-        self.messages.update(cx, MessageLog::close);
-        self.chat_list.update(cx, |list, cx| list.show(None, cx));
-        cx.notify();
     }
 
     /// Hands the names the chat list knows to the conversation, to name
@@ -363,6 +367,7 @@ impl Root {
     /// picker, sending the people chosen as contact cards.
     fn share_contacts(
         conversation: &Entity<ConversationView>,
+        pane: Pane,
         messages: &Entity<MessageLog>,
         chats: &Entity<ChatList>,
         pictures: &Entity<ProfilePictures>,
@@ -403,7 +408,8 @@ impl Root {
                         })
                         .collect();
                     if !cards.is_empty() {
-                        messages.update(cx, |log, cx| log.send_extra(Extra::Cards(cards), cx));
+                        messages
+                            .update(cx, |log, cx| log.send_extra(pane, Extra::Cards(cards), cx));
                     }
                     root.picker = None;
                     cx.notify();
@@ -436,19 +442,7 @@ impl Root {
     fn open_chat(&mut self, row: &ChatRow, cx: &mut Context<Self>) {
         // The profile beside the conversation was of the chat left behind.
         self.profile = None;
-        self.chats.read(cx).open(Some(row.id.clone()));
-        let chat = OpenChat {
-            id: row.id.clone(),
-            verified: row.verified,
-            addresses: row.addresses.to_vec(),
-            title: row.title.clone(),
-            unread: row.unread,
-            muted: row.muted,
-        };
-        self.messages
-            .update(cx, |messages, cx| messages.open(chat, cx));
-        self.chat_list
-            .update(cx, |list, cx| list.show(Some(&row.id), cx));
+        self.show_chat(open_chat(row), cx);
     }
 
     /// Like the phone's back button: closes what is on top first (the

@@ -1,5 +1,5 @@
 //! The message store's worker: off the UI thread, it files every change and
-//! rebuilds the open chat's rows when they are affected.
+//! rebuilds the rows of the chats on screen when they are affected.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use chrono::Local;
 use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::{Account, Anchor, ChatId, ContentKind, Ringing, Unread};
 
-use super::{Aside, Input, OpenChat, Output, Pinned, SHOWN_MESSAGES};
+use super::{Aside, Input, OpenChat, Output, Pane, Pinned, SHOWN_MESSAGES};
 use crate::items::{Members, items, summary};
 use crate::media::{fetch_on_sight, posters_on_sight};
 use crate::message::{Message, MessageChange};
@@ -17,8 +17,22 @@ use crate::poll::Addons;
 use crate::store::MessageStore;
 use crate::sync::Sync;
 
-/// Stores incoming changes and rebuilds the open chat's rows when it is
-/// affected, off the UI thread.
+/// One chat on screen, as the worker keeps it.
+struct Seat {
+    chat: OpenChat,
+    /// How far back the chat shows, past its newest messages: to a message
+    /// the user asked to go to.
+    reach: Option<i64>,
+    members: Members,
+    /// Just opened: its rows are read, and its unread messages
+    /// acknowledged.
+    opened: bool,
+    /// Something in it changed: its rows are read again.
+    refresh: bool,
+}
+
+/// Stores incoming changes and rebuilds the rows of the chats on screen,
+/// one per pane, when they are affected, off the UI thread.
 pub(super) async fn sync(
     store_path: PathBuf,
     inputs: async_channel::Receiver<Input>,
@@ -29,104 +43,141 @@ pub(super) async fn sync(
     let Some(mut store) = open_store(&store_path) else {
         return;
     };
-    let mut open: Option<OpenChat> = None;
-    // How far back the open chat shows, past its newest messages: to a
-    // message the user asked to go to.
-    let mut reach: Option<i64> = None;
-    let mut members = Members::default();
+    let mut seats: [Option<Seat>; Pane::COUNT] = Default::default();
     let mut names = Arc::default();
     // Chats whose missing media was asked for, once per launch.
     let mut asked: HashSet<ChatId> = HashSet::new();
     let mut translating = Sync::new(ringing);
 
     while let Ok(input) = inputs.recv().await {
-        let mut refresh = false;
-        let mut opened = false;
-        let mut arrived: Vec<Unread> = Vec::new();
+        let mut arrived: Vec<(ChatId, Unread)> = Vec::new();
         let mut next = Some(input);
         while let Some(input) = next.take() {
             match input {
-                Input::Close => {
-                    open = None;
-                    reach = None;
+                Input::Close(pane) => seats[pane.index()] = None,
+                Input::Refresh => seats
+                    .iter_mut()
+                    .flatten()
+                    .for_each(|seat| seat.refresh = true),
+                Input::Reach(pane, sent_at) => {
+                    if let Some(seat) = &mut seats[pane.index()] {
+                        seat.reach = Some(seat.reach.map_or(sent_at, |reach| reach.min(sent_at)));
+                        seat.refresh = true;
+                    }
                 }
-                Input::Refresh => refresh = true,
-                Input::Reach(sent_at) => {
-                    reach = Some(reach.map_or(sent_at, |reach: i64| reach.min(sent_at)));
-                    refresh = true;
-                }
-                Input::Open(chat) => {
-                    open = Some(chat);
-                    reach = None;
-                    members = Members {
-                        names: Arc::clone(&names),
-                        ..Members::default()
-                    };
-                    opened = true;
+                Input::Open(pane, chat) => {
+                    seats[pane.index()] = Some(Seat {
+                        chat,
+                        reach: None,
+                        members: Members {
+                            names: Arc::clone(&names),
+                            ..Members::default()
+                        },
+                        opened: true,
+                        refresh: false,
+                    });
                 }
                 Input::Members(chat, known) => {
-                    if open.as_ref().is_some_and(|open| open.id == chat) {
-                        members = Members {
+                    for seat in seats
+                        .iter_mut()
+                        .flatten()
+                        .filter(|seat| seat.chat.id == chat)
+                    {
+                        seat.members = Members {
                             names: Arc::clone(&names),
-                            ..known
+                            ..known.clone()
                         };
-                        refresh = true;
+                        seat.refresh = true;
                     }
                 }
                 Input::Names(known) => {
                     names = known;
-                    members.names = Arc::clone(&names);
-                    refresh = true;
+                    for seat in seats.iter_mut().flatten() {
+                        seat.members.names = Arc::clone(&names);
+                        seat.refresh = true;
+                    }
                 }
                 Input::Event(event) if matches!(*event, Event::LoggedOut(_)) => {
                     // Whoever links next may be a different account.
                     log_error(store.clear(), "could not clear the message store");
-                    refresh = true;
+                    seats
+                        .iter_mut()
+                        .flatten()
+                        .for_each(|seat| seat.refresh = true);
                 }
                 Input::Event(event) => {
                     let changes = translating.changes(&event);
                     let changes = store.open_votes(changes, || account.addresses());
-                    refresh |= touches(open.as_ref(), &changes);
-                    arrived.extend(arrivals(open.as_ref(), &changes));
+                    for seat in seats.iter_mut().flatten() {
+                        seat.refresh |= touches(&seat.chat, &changes);
+                        let chat = seat.chat.id.clone();
+                        arrived.extend(
+                            arrivals(&seat.chat, &changes).map(|unread| (chat.clone(), unread)),
+                        );
+                    }
                     log_error(store.apply(&changes), "could not store messages");
                 }
                 Input::Aside(aside) => keep_aside(&store, &aside),
                 Input::Apply(change) => {
-                    refresh |= touches(open.as_ref(), std::slice::from_ref(&change));
+                    for seat in seats.iter_mut().flatten() {
+                        seat.refresh |= touches(&seat.chat, std::slice::from_ref(&change));
+                    }
                     log_error(store.apply(&[*change]), "could not store a message");
                 }
             }
             next = inputs.try_recv().ok();
         }
 
-        let Some(chat) = open.as_ref() else { continue };
-        if opened && chat.unread > 0 {
-            match store.latest_incoming(&chat.addresses, chat.unread) {
-                Ok(messages) => arrived.extend(messages),
-                Err(error) => tracing::error!(%error, "could not read unread messages"),
-            }
+        let mut shown = Vec::new();
+        for seat in seats.iter_mut().flatten() {
+            shown.extend(show(&store, seat, &mut arrived, &mut asked));
         }
-        if !arrived.is_empty() {
-            let output = Output::Unread {
-                chat: chat.id.clone(),
-                messages: arrived,
-            };
+        for output in shown {
             if outputs.send(output).await.is_err() {
                 return;
             }
         }
-        if opened || refresh {
-            let (thread, resend) = thread(&store, chat, &members, reach);
-            if outputs.send(thread).await.is_err() {
-                return;
-            }
-            if let Some(resend) = resend.filter(|_| asked.insert(chat.id.clone()))
-                && outputs.send(resend).await.is_err()
-            {
-                return;
-            }
+    }
+}
+
+/// What changed in `seat`'s chat: its unread messages to acknowledge,
+/// among `arrived`, and its rows when they are to be read.
+fn show(
+    store: &MessageStore,
+    seat: &mut Seat,
+    arrived: &mut Vec<(ChatId, Unread)>,
+    asked: &mut HashSet<ChatId>,
+) -> Vec<Output> {
+    let chat = &seat.chat;
+    let mut shown = Vec::new();
+    let mut unread: Vec<Unread> = Vec::new();
+    arrived.retain(|(at, message)| {
+        let mine = *at == chat.id;
+        if mine {
+            unread.push(message.clone());
+        }
+        !mine
+    });
+    if seat.opened && chat.unread > 0 {
+        match store.latest_incoming(&chat.addresses, chat.unread) {
+            Ok(messages) => unread.extend(messages),
+            Err(error) => tracing::error!(%error, "could not read unread messages"),
         }
     }
+    if !unread.is_empty() {
+        shown.push(Output::Unread {
+            chat: chat.id.clone(),
+            messages: unread,
+        });
+    }
+    if seat.opened || seat.refresh {
+        let (rows, resend) = thread(store, chat, &seat.members, seat.reach);
+        shown.push(rows);
+        shown.extend(resend.filter(|_| asked.insert(chat.id.clone())));
+    }
+    seat.opened = false;
+    seat.refresh = false;
+    shown
 }
 
 /// Messages shown before one the user went to, so it does not open at the
@@ -228,12 +279,12 @@ fn resend(messages: &[Message]) -> Option<Output> {
 
 /// Messages others sent to the chat on screen: read as they arrive.
 fn arrivals<'a>(
-    open: Option<&'a OpenChat>,
+    open: &'a OpenChat,
     changes: &'a [MessageChange],
 ) -> impl Iterator<Item = Unread> + 'a {
     changes.iter().filter_map(move |change| match change {
         MessageChange::Received(message)
-            if !message.from_me && open?.addresses.contains(&message.chat) =>
+            if !message.from_me && open.addresses.contains(&message.chat) =>
         {
             Some(Unread {
                 id: message.id.clone(),
@@ -244,13 +295,11 @@ fn arrivals<'a>(
     })
 }
 
-fn touches(open: Option<&OpenChat>, changes: &[MessageChange]) -> bool {
-    open.is_some_and(|open| {
-        changes.iter().any(|change| {
-            change
-                .chat()
-                .is_none_or(|chat| open.addresses.contains(chat))
-        })
+fn touches(open: &OpenChat, changes: &[MessageChange]) -> bool {
+    changes.iter().any(|change| {
+        change
+            .chat()
+            .is_none_or(|chat| open.addresses.contains(chat))
     })
 }
 

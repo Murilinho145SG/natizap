@@ -14,13 +14,15 @@ use super::{CallRequested, ConversationView, ProfileRequested};
 use crate::log::OpenChat;
 
 /// The chat's picture, name and, for a person, their number, which ask
-/// for the chat's profile when clicked, and the chat's buttons.
+/// for the chat's profile when clicked, and the chat's buttons; a close
+/// button too when it is the `side` one.
 pub(super) fn header(
     chat: &OpenChat,
     picture: Option<PathBuf>,
     members: Option<String>,
     presence: Option<String>,
     agent: Option<SharedString>,
+    side: bool,
     cx: &mut Context<ConversationView>,
 ) -> Stateful<Div> {
     let theme = *cx.theme();
@@ -115,7 +117,19 @@ pub(super) fn header(
                             this.chat_menu = Some(event.position());
                             cx.notify();
                         })),
-                ),
+                )
+                // A chat read beside another closes from its own header,
+                // the main one staying.
+                .when(side, |buttons| {
+                    buttons.child(
+                        Button::new("chat-close-side")
+                            .icon(Icon::Close)
+                            .variant(ButtonVariant::Ghost)
+                            .round()
+                            .tooltip("Close")
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ChatClosed))),
+                    )
+                }),
         )
 }
 
@@ -185,7 +199,7 @@ impl ConversationView {
     /// and closing it.
     pub(super) fn chat_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let position = self.chat_menu?;
-        let chat = self.log.read(cx).open_chat()?;
+        let chat = self.log.read(cx).open_chat(self.pane)?;
         let (muted, group) = (chat.muted, chat.id.is_group());
         let view = cx.weak_entity();
         let act = move |action: fn(&mut ConversationView, &mut Context<ConversationView>)| {
@@ -229,7 +243,7 @@ impl ConversationView {
     /// has one: WhatsApp answers profile questions about a LID with less,
     /// and a LID shows no number.
     pub(super) fn request_profile(&mut self, cx: &mut Context<Self>) {
-        let Some(chat) = self.log.read(cx).open_chat() else {
+        let Some(chat) = self.log.read(cx).open_chat(self.pane) else {
             return;
         };
         let request = ProfileRequested {

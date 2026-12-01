@@ -32,7 +32,7 @@ impl ConversationView {
     /// not a voice note.
     fn play_next_voice(&mut self, ended: &str, cx: &mut Context<Self>) {
         let next = {
-            let items = self.log.read(cx).items();
+            let items = self.log.read(cx).items(self.pane);
             items
                 .iter()
                 .filter_map(|item| match item {

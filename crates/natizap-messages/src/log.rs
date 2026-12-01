@@ -2,12 +2,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use chrono::Local;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, SharedString, Task};
 use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::whatsapp_rust::types::events::EventKind;
 use natizap_protocol::{
-    Anchor, ChatId, ContentKind, Forward, GroupInfo, PersonName, Protocol, Received, Typing, Unread,
+    Anchor, ChatId, ContentKind, Forward, PersonName, Protocol, Received, Typing, Unread,
 };
 use natizap_speech::SpeechModel;
 
@@ -16,7 +15,6 @@ use crate::library::Library;
 use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
 use crate::overview::{self, ChatOverview};
-use crate::presence::Presence;
 use crate::store::{MessageStore, QuickReply, Scheduled};
 use crate::sync::Sync;
 use crate::text_search::{Case, Kind};
@@ -29,8 +27,11 @@ mod downloads;
 mod held;
 mod members;
 use held::Held;
+mod pane;
 mod prefs;
 mod quick;
+pub use pane::Pane;
+use pane::Thread;
 mod records;
 mod transcribe;
 pub(crate) use transcribe::Transcript;
@@ -87,12 +88,12 @@ pub struct MessageSent {
 
 enum Input {
     Event(Arc<Event>),
-    Open(OpenChat),
-    Close,
+    Open(Pane, OpenChat),
+    Close(Pane),
     /// Read the open chat again, to fetch what it shows anew.
     Refresh,
-    /// Show the open chat back to messages sent at this Unix second.
-    Reach(i64),
+    /// Show a pane's chat back to messages sent at this Unix second.
+    Reach(Pane, i64),
     Apply(Box<MessageChange>),
     /// What the open group says about its members.
     Members(ChatId, Members),
@@ -153,8 +154,8 @@ enum Output {
 pub struct MessageLog {
     protocol: Entity<Protocol>,
     inputs: async_channel::Sender<Input>,
-    open: Option<OpenChat>,
-    items: Arc<[Item]>,
+    /// The chat each pane shows, and what is known of it.
+    threads: [Option<Thread>; Pane::COUNT],
     sent_count: u64,
     media_dir: PathBuf,
     store_path: PathBuf,
@@ -171,16 +172,12 @@ pub struct MessageLog {
     /// How much of each attachment downloading arrived, and its size, by
     /// message id.
     receiving: HashMap<String, (Received, u64)>,
-    pinned: Option<Pinned>,
-    group: Option<GroupInfo>,
     /// What people are called, by address.
     names: Arc<HashMap<ChatId, PersonName>>,
     /// How the conversation shows who is typing.
     prefs: ChatPrefs,
     /// The chat settings file.
     settings_path: PathBuf,
-    /// Whether the person in the open one-to-one chat is around.
-    seen: Presence,
     /// Who is typing or recording, in every chat.
     typing: Typing,
     /// Messages waiting to go out later.
@@ -275,8 +272,10 @@ impl MessageLog {
                     // Every chat's typing is kept, for a chat opened while
                     // someone types in it.
                     let typed = log.typing.hear(&event);
-                    let open = log.open.as_ref();
-                    let seen = open.is_some_and(|open| log.seen.follow(&event, &open.addresses));
+                    let mut seen = false;
+                    for thread in log.threads.iter_mut().flatten() {
+                        seen |= thread.seen.follow(&event, &thread.open.addresses);
+                    }
                     if typed || seen {
                         cx.notify();
                     }
@@ -314,8 +313,7 @@ impl MessageLog {
         Self {
             protocol,
             inputs: inputs_tx,
-            open: None,
-            items: Arc::from([]),
+            threads: Default::default(),
             sent_count: 0,
             media_dir,
             store_path,
@@ -324,12 +322,9 @@ impl MessageLog {
             failed: Failed::default(),
             background: Background::default(),
             receiving: HashMap::new(),
-            pinned: None,
-            group: None,
             names: Arc::default(),
             prefs: ChatPrefs::read(&settings_path),
             settings_path,
-            seen: Presence::default(),
             typing: Typing::default(),
             schedule: Schedule::default(),
             quick_replies: Vec::new(),
@@ -349,65 +344,6 @@ impl MessageLog {
         }
     }
 
-    /// The chat on screen, if any.
-    #[must_use]
-    pub fn open_chat(&self) -> Option<&OpenChat> {
-        self.open.as_ref()
-    }
-
-    pub(crate) fn items(&self) -> &Arc<[Item]> {
-        &self.items
-    }
-
-    /// The open chat's pinned message, if any.
-    pub(crate) fn pinned(&self) -> Option<&Pinned> {
-        self.pinned.as_ref()
-    }
-
-    /// Shows `chat` and acknowledges its unread messages.
-    pub fn open(&mut self, chat: OpenChat, cx: &mut Context<Self>) {
-        if self.open.as_ref().is_some_and(|open| open.id == chat.id) {
-            return;
-        }
-        self.items = Arc::from([]);
-        self.pinned = None;
-        self.group = None;
-        if chat.id.is_group() {
-            self.load_group(chat.id.clone(), cx);
-        }
-        self.seen = Presence::default();
-        if !chat.id.is_group() {
-            // The phone-number address: presence is not sent for LIDs.
-            let person = chat
-                .addresses
-                .iter()
-                .find(|address| address.phone_number().is_some())
-                .unwrap_or(&chat.id);
-            let watching = self.protocol.read(cx).watch_presence(person, cx);
-            cx.background_spawn(async move {
-                if let Err(error) = watching.await {
-                    tracing::debug!(%error, "presence not watched");
-                }
-            })
-            .detach();
-        }
-        self.open = Some(chat.clone());
-        self.send_input(Input::Open(chat));
-        cx.notify();
-    }
-
-    /// Closes the open chat, leaving none.
-    pub fn close(&mut self, cx: &mut Context<Self>) {
-        if self.open.take().is_none() {
-            return;
-        }
-        self.items = Arc::from([]);
-        self.pinned = None;
-        self.group = None;
-        self.send_input(Input::Close);
-        cx.notify();
-    }
-
     /// Forgets the messages filed under `addresses`, as the user cleared
     /// their chat (starred ones stay) or deleted it.
     pub fn forget(&self, addresses: &[ChatId], deleted: bool) {
@@ -419,41 +355,11 @@ impl MessageLog {
         }
     }
 
-    /// Records that the open chat's notifications were silenced or not.
-    pub fn set_muted(&mut self, muted: bool, cx: &mut Context<Self>) {
-        if let Some(open) = &mut self.open {
-            open.muted = muted;
-            cx.notify();
-        }
-    }
-
-    /// Whether the person in the open one-to-one chat is online, typing or
-    /// recording, or when they were last seen.
-    pub(crate) fn presence_line(&self) -> Option<String> {
-        let doing = self
-            .open
-            .as_ref()
-            .filter(|open| !open.id.is_group())
-            .and_then(|open| {
-                self.typing
-                    .in_chat(&open.addresses)
-                    .first()
-                    .map(|(_, doing)| *doing)
-            });
-        self.seen.label(doing, Local::now())
-    }
-
     /// The media and starred messages of a chat filed under `addresses`,
     /// read off the UI thread.
     pub fn overview(&self, addresses: Vec<ChatId>, cx: &App) -> Task<ChatOverview> {
         let path = self.store_path.clone();
         cx.background_spawn(async move { overview::read(&path, &addresses) })
-    }
-
-    /// Shows the open chat back to the messages sent at `sent_at`, so one
-    /// sent then can be gone to.
-    pub(crate) fn reach(&self, sent_at: i64) {
-        self.send_input(Input::Reach(sent_at));
     }
 
     /// Everything `addresses`' chat shared: media, docs and links. Read off
@@ -485,38 +391,6 @@ impl MessageLog {
         })
     }
 
-    /// Who runs the open group and who may write in it, once known.
-    pub(crate) fn group(&self) -> Option<&GroupInfo> {
-        self.group.as_ref()
-    }
-
-    fn load_group(&mut self, chat: ChatId, cx: &mut Context<Self>) {
-        let loading = self.protocol.read(cx).group_info(&chat, cx);
-        cx.spawn(async move |this, cx| match loading.await {
-            Ok(group) => {
-                let _ = this.update(cx, |log, cx| {
-                    // Another chat may have opened meanwhile.
-                    if log.open.as_ref().is_some_and(|open| open.id == chat) {
-                        let members = Members {
-                            community_admins: if group.community_announcements {
-                                group.admins.clone()
-                            } else {
-                                Vec::new()
-                            },
-                            phones: group.phones.iter().cloned().collect(),
-                            ..Members::default()
-                        };
-                        log.send_input(Input::Members(chat, members));
-                        log.group = Some(group);
-                        cx.notify();
-                    }
-                });
-            }
-            Err(error) => tracing::debug!(%error, "group details unavailable"),
-        })
-        .detach();
-    }
-
     /// Names people by `names`, by address, where their messages do not:
     /// the address book's names, and those people chose that older
     /// messages lack.
@@ -542,9 +416,13 @@ impl MessageLog {
                 posters,
                 pinned,
             } => {
-                if self.open.as_ref().is_some_and(|open| open.id == chat) {
-                    self.items = items;
-                    self.pinned = pinned;
+                let mut shown = false;
+                for thread in self.threads_of(&chat) {
+                    thread.items = Arc::clone(&items);
+                    thread.pinned.clone_from(&pinned);
+                    shown = true;
+                }
+                if shown {
                     for fetch in fetch {
                         self.fetch(fetch, Then::Keep, cx);
                     }

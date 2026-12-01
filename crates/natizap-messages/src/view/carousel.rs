@@ -52,7 +52,7 @@ impl ConversationView {
         let chats = self
             .log
             .read(cx)
-            .open_chat()
+            .open_chat(self.pane)
             .map_or_default(|chat| chat.addresses.clone());
         self.open_carousel(media, chats, cx);
     }

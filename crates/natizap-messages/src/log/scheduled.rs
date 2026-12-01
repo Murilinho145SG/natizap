@@ -7,6 +7,7 @@ use std::time::Duration;
 use chrono::Local;
 use gpui::{AppContext as _, Context, Task};
 
+use super::Pane;
 use super::backlog::read;
 use super::{Aside, Input, MessageLog};
 use crate::store::{MessageStore, Scheduled};
@@ -78,8 +79,8 @@ impl MessageLog {
     }
 
     /// Sends `text` to the open chat at `at`, in Unix seconds.
-    pub(crate) fn schedule(&mut self, text: String, at: i64, cx: &mut Context<Self>) {
-        let Some(chat) = self.open.as_ref().map(|open| open.id.clone()) else {
+    pub(crate) fn schedule(&mut self, pane: Pane, text: String, at: i64, cx: &mut Context<Self>) {
+        let Some(chat) = self.open_chat(pane).map(|open| open.id.clone()) else {
             return;
         };
         let scheduled = Scheduled {
@@ -105,8 +106,8 @@ impl MessageLog {
     }
 
     /// The messages waiting to go to the open chat, soonest first.
-    pub(crate) fn scheduled_here(&self) -> Vec<&Scheduled> {
-        let Some(open) = &self.open else {
+    pub(crate) fn scheduled_here(&self, pane: Pane) -> Vec<&Scheduled> {
+        let Some(open) = self.open_chat(pane) else {
             return Vec::new();
         };
         self.schedule

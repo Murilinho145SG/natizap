@@ -97,7 +97,7 @@ impl ConversationView {
         let emoji = (bubble.my_reaction.as_deref() != Some(emoji)).then(|| emoji.to_owned());
         let (id, sender) = (bubble.reply.id.clone(), bubble.reply.sender.clone());
         self.log
-            .update(cx, |log, cx| log.react(id, sender, emoji, cx));
+            .update(cx, |log, cx| log.react(self.pane, id, sender, emoji, cx));
         self.reacting = None;
         cx.notify();
     }

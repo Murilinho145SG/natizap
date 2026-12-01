@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Context, Pixels, Point, WeakEntity, Window};
 use natizap_protocol::{ChatAction, ChatId};
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 
-use super::ChatListView;
+use super::{ChatListView, ChatOpenedBeside};
 use crate::actions::MAX_PINNED;
 use crate::list::ChatRow;
 
@@ -95,6 +95,15 @@ impl ChatListView {
                 let view = view.clone();
                 move |_, cx| {
                     let _ = view.update(cx, ChatListView::close_popup);
+                }
+            })
+            .action(Icon::Layout, "Open beside", {
+                let (view, row) = (view.clone(), row.clone());
+                move |_, cx| {
+                    let _ = view.update(cx, |this, cx| {
+                        this.close_popup(cx);
+                        cx.emit(ChatOpenedBeside(row.clone()));
+                    });
                 }
             })
             .action(

@@ -33,14 +33,18 @@ impl ConversationView {
         let reply = self.replying.take().map(|replying| replying.reply);
         let (text, mentions) = self.take_mentions(&text);
         self.unread.caught_up();
-        let open = self.log.read(cx).open_chat().map(|chat| chat.id.clone());
+        let open = self
+            .log
+            .read(cx)
+            .open_chat(self.pane)
+            .map(|chat| chat.id.clone());
         match open.filter(|_| self.log.read(cx).undo_send()) {
             Some(chat) => self
                 .log
                 .update(cx, |log, cx| log.hold(chat, text, reply, mentions, cx)),
-            None => self
-                .log
-                .update(cx, |log, cx| log.send(text, reply, &mentions, cx)),
+            None => self.log.update(cx, |log, cx| {
+                log.send(self.pane, text, reply, &mentions, cx);
+            }),
         }
         // What was just sent shows, as on the phone.
         self.messages.scroll_to_end();
@@ -58,8 +62,9 @@ impl ConversationView {
         offered: Reply,
         cx: &mut Context<Self>,
     ) {
-        self.log
-            .update(cx, |log, cx| log.send_answer(label, answer, offered, cx));
+        self.log.update(cx, |log, cx| {
+            log.send_answer(self.pane, label, answer, offered, cx);
+        });
         self.messages.scroll_to_end();
         self.away_from_end = false;
     }
@@ -91,7 +96,7 @@ impl ConversationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if paths.is_empty() || self.log.read(cx).open_chat().is_none() {
+        if paths.is_empty() || self.log.read(cx).open_chat(self.pane).is_none() {
             return;
         }
         if let Some(preview) = &self.sending {
@@ -108,8 +113,9 @@ impl ConversationView {
             |this, _, sent: &PreviewSent, window, cx| {
                 let reply = this.replying.take().map(|replying| replying.reply);
                 let PreviewSent { files, as_document } = sent.clone();
+                let pane = this.pane;
                 this.log.update(cx, |log, cx| {
-                    log.send_files(files, reply, as_document, cx);
+                    log.send_files(pane, files, reply, as_document, cx);
                 });
                 this.close_preview(window, cx);
             },
@@ -216,7 +222,7 @@ impl ConversationView {
     /// Why this account cannot write here, when only admins may and it is
     /// not one: shown where the composer would be, as on the phone.
     fn who_may_write(&self, cx: &Context<Self>) -> Option<&'static str> {
-        let group = self.log.read(cx).group()?;
+        let group = self.log.read(cx).group(self.pane)?;
         (group.admins_only && !group.own_admin).then_some(if group.community_announcements {
             "Only community admins can send messages"
         } else {

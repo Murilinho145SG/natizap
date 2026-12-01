@@ -9,6 +9,7 @@ use natizap_chats::{
     ChatAt, ChatSelected, ChatStep, ChatSwitcher, NewChat, NextChat, NextUnreadChat, PersonChosen,
     PickerDismissed, PreviousChat, SwitchChat,
 };
+use natizap_messages::Pane;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{CommandChosen, CommandPalette, PaletteDismissed, dialog, shortcuts_sheet};
 
@@ -124,7 +125,7 @@ impl Root {
     /// when a chat is open, else to the window itself, so that shortcuts
     /// and actions still have somewhere to land.
     fn restore_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.messages.read(cx).open_chat().is_some() {
+        if self.messages.read(cx).open_chat(Pane::Main).is_some() {
             window.focus(&self.conversation.focus_handle(cx), cx);
         } else {
             window.focus(&self.focus, cx);

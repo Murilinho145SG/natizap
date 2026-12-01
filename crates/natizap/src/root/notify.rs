@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui::{Context, Entity, SharedString, Window};
 use natizap_chats::{ChatList, ChatRow};
-use natizap_messages::MessageLog;
+use natizap_messages::{MessageLog, Pane};
 use natizap_notifications::Notifier;
 use natizap_protocol::ChatId;
 
@@ -36,8 +36,9 @@ impl Root {
         cx.observe(messages, move |_, messages, cx| {
             let addresses: HashSet<ChatId> = messages
                 .read(cx)
-                .open_chat()
+                .open_chat(Pane::Main)
                 .into_iter()
+                .chain(messages.read(cx).open_chat(Pane::Side))
                 .flat_map(|chat| chat.addresses.iter().chain([&chat.id]))
                 .cloned()
                 .collect();

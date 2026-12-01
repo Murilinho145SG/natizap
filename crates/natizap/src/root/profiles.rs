@@ -8,7 +8,7 @@ use natizap_contacts::{
     ChatSettings, ChatSummary, ChatWanted, DisappearingChosen, MediaRequested, MuteToggled,
     PersonOpened, ProfileClosed, ProfilePanel, StarredRequested, Tile, TileOpened,
 };
-use natizap_messages::{ConversationView, OpenChat, ProfileRequested};
+use natizap_messages::{ConversationView, OpenChat, Pane, ProfileRequested};
 use natizap_protocol::ChatId;
 
 use super::Root;
@@ -103,7 +103,7 @@ impl Root {
                 muted: false,
             };
             self.messages
-                .update(cx, |messages, cx| messages.open(chat, cx));
+                .update(cx, |messages, cx| messages.open(Pane::Main, chat, cx));
             self.chat_list.update(cx, |list, cx| list.show(None, cx));
         }
         cx.notify();

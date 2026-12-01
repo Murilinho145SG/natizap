@@ -41,7 +41,11 @@ impl ConversationView {
         self.browsing = None;
         self.viewing = None;
         self.carousel = None;
-        let open = self.log.read(cx).open_chat().map(|chat| chat.id.clone());
+        let open = self
+            .log
+            .read(cx)
+            .open_chat(self.pane)
+            .map(|chat| chat.id.clone());
         if !open.is_some_and(|open| chats.contains(&open))
             && let Some(chat) = chats.first()
         {
@@ -64,7 +68,11 @@ impl ConversationView {
         let Some(going) = self.going_to.as_ref() else {
             return;
         };
-        let open = self.log.read(cx).open_chat().map(|chat| chat.id.clone());
+        let open = self
+            .log
+            .read(cx)
+            .open_chat(self.pane)
+            .map(|chat| chat.id.clone());
         if !open.is_some_and(|open| going.chats.contains(&open)) {
             return;
         }
@@ -76,14 +84,14 @@ impl ConversationView {
             if let Some(going) = self.going_to.as_mut() {
                 going.reached = true;
             }
-            self.log.read(cx).reach(sent_at);
+            self.log.read(cx).reach(self.pane, sent_at);
         }
     }
 
     fn position_of(&self, id: &str, cx: &App) -> Option<usize> {
         self.log
             .read(cx)
-            .items()
+            .items(self.pane)
             .iter()
             .position(|item| matches!(item, Item::Bubble(bubble) if bubble.holds(id)))
     }
@@ -92,7 +100,7 @@ impl ConversationView {
     fn reveal(&mut self, index: usize, id: &str, cx: &mut Context<Self>) {
         self.messages.scroll_to_reveal_item(index);
         // A picture folded into an album lights its album up.
-        let lit = match self.log.read(cx).items().get(index) {
+        let lit = match self.log.read(cx).items(self.pane).get(index) {
             Some(Item::Bubble(bubble)) => bubble.id.clone(),
             _ => SharedString::from(id.to_owned()),
         };

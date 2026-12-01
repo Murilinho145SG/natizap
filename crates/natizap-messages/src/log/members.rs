@@ -5,6 +5,7 @@ use gpui::App;
 use natizap_protocol::ChatId;
 
 use super::MessageLog;
+use super::Pane;
 
 /// A member of the open group who can be mentioned.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,8 +23,8 @@ impl MessageLog {
     /// The open group's members as its header lists them: names saved in
     /// the address book, then names people chose after a `~`, then
     /// numbers, each in order, and this account last.
-    pub(crate) fn members_line(&self, cx: &App) -> Option<String> {
-        let (members, own) = self.members(cx)?;
+    pub(crate) fn members_line(&self, pane: Pane, cx: &App) -> Option<String> {
+        let (members, own) = self.members(pane, cx)?;
         let mut line: Vec<String> = members.into_iter().map(|member| member.name).collect();
         if own {
             line.push("You".to_owned());
@@ -33,15 +34,15 @@ impl MessageLog {
 
     /// Whom the open group lets this account mention: everyone else in
     /// it, in the header's order. Empty outside groups.
-    pub(crate) fn mentionable(&self, cx: &App) -> Vec<Mentionable> {
-        self.members(cx)
+    pub(crate) fn mentionable(&self, pane: Pane, cx: &App) -> Vec<Mentionable> {
+        self.members(pane, cx)
             .map_or_else(Vec::new, |(members, _)| members)
     }
 
     /// The open group's other members, in order, and whether this account
     /// is among them.
-    fn members(&self, cx: &App) -> Option<(Vec<Mentionable>, bool)> {
-        let group = self.group.as_ref()?;
+    fn members(&self, pane: Pane, cx: &App) -> Option<(Vec<Mentionable>, bool)> {
+        let group = self.group(pane)?;
         let protocol = self.protocol.read(cx);
         let mut own = false;
         let mut listed: Vec<(u8, Mentionable)> = Vec::new();
