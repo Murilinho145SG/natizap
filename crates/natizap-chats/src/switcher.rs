@@ -1,6 +1,8 @@
 //! Going to any chat by typing part of its name, from anywhere: the quick
 //! switcher Ctrl+K opens.
 
+use std::collections::{HashMap, HashSet};
+
 use gpui::prelude::*;
 use gpui::{
     Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent,
@@ -8,6 +10,7 @@ use gpui::{
     uniform_list,
 };
 use natizap_profiles::ProfilePictures;
+use natizap_protocol::{ChatId, PersonName};
 use natizap_ui::text_input::{Down, Submit, Up};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{BadgeTone, TextInput, avatar, badge, count_label, dialog};
@@ -20,9 +23,32 @@ actions!(
     chats,
     [
         /// Opens the quick switcher, to go to a chat by name.
-        SwitchChat
+        SwitchChat,
+        /// Opens the quick switcher to start a chat with someone.
+        NewChat
     ]
 );
+
+/// The user chose someone without a chat yet: a contact, or a number
+/// typed in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersonChosen {
+    /// Their address.
+    pub address: ChatId,
+    /// What to call them until the chat has a name of its own.
+    pub title: SharedString,
+}
+
+/// How many contacts without a chat show at most: enough to find one by
+/// name, few enough to stay quick.
+const MOST_PEOPLE: usize = 50;
+
+/// What the switcher offers: a chat, or someone to start one with.
+#[derive(Debug, Clone)]
+enum Choice {
+    Chat(ChatRow),
+    Person(PersonChosen),
+}
 
 const ROW_HEIGHT: f32 = 52.0;
 
@@ -40,6 +66,7 @@ pub struct ChatSwitcher {
 }
 
 impl EventEmitter<ChatSelected> for ChatSwitcher {}
+impl EventEmitter<PersonChosen> for ChatSwitcher {}
 impl EventEmitter<PickerDismissed> for ChatSwitcher {}
 
 impl Focusable for ChatSwitcher {
@@ -56,7 +83,7 @@ impl ChatSwitcher {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new("Go to chat", cx));
+        let search = cx.new(|cx| TextInput::new("Search chats, contacts or a number", cx));
         // Typing narrows the matches and lights the best one again.
         cx.observe(&search, |this, _, cx| {
             this.lit = 0;
@@ -75,12 +102,33 @@ impl ChatSwitcher {
         }
     }
 
-    fn matches(&self, cx: &gpui::App) -> Vec<ChatRow> {
+    /// The chats matching what is typed, then the contacts without a
+    /// chat, then the number typed, when it is one no chat has.
+    fn matches(&self, cx: &gpui::App) -> Vec<Choice> {
         let list = self.list.read(cx);
-        ranked(
-            list.rows().iter().chain(list.archived().iter()),
-            self.search.read(cx).text(),
-        )
+        let query = self.search.read(cx).text();
+        let chats = || list.rows().iter().chain(list.archived().iter());
+        let known: HashSet<&ChatId> = chats().flat_map(|row| row.addresses.iter()).collect();
+        let mut choices: Vec<Choice> = ranked(chats(), query)
+            .into_iter()
+            .map(Choice::Chat)
+            .collect();
+        choices.extend(
+            people(list.names(), &known, query)
+                .into_iter()
+                .map(Choice::Person),
+        );
+        if let Some(address) = typed_number(query).filter(|address| !known.contains(address)) {
+            choices.push(Choice::Person(PersonChosen {
+                title: format!(
+                    "+{}",
+                    address.as_str().split('@').next().unwrap_or_default()
+                )
+                .into(),
+                address,
+            }));
+        }
+        choices
     }
 
     fn step(&mut self, down: bool, cx: &mut Context<Self>) {
@@ -99,10 +147,121 @@ impl ChatSwitcher {
     }
 
     fn open(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(row) = self.matches(cx).into_iter().nth(index) {
-            cx.emit(ChatSelected(row));
+        match self.matches(cx).into_iter().nth(index) {
+            Some(Choice::Chat(row)) => cx.emit(ChatSelected(row)),
+            Some(Choice::Person(person)) => cx.emit(person),
+            None => {}
         }
     }
+}
+
+impl ChatSwitcher {
+    /// The row offering `choice`, the `index`th match, lit when Enter
+    /// would open it.
+    fn choice_row(
+        &mut self,
+        choice: &Choice,
+        index: usize,
+        lit: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let theme = *cx.theme();
+        let (id, title, unread, new) = match choice {
+            Choice::Chat(row) => (row.id.clone(), row.title.clone(), row.unread, false),
+            Choice::Person(person) => (person.address.clone(), person.title.clone(), 0, true),
+        };
+        let picture = self
+            .pictures
+            .update(cx, |pictures, cx| pictures.picture(&id, cx));
+        div()
+            .id(SharedString::from(format!("switch-{}", id.as_str())))
+            .h(px(ROW_HEIGHT))
+            .px_3()
+            .flex()
+            .items_center()
+            .gap_3()
+            .rounded_lg()
+            .cursor_pointer()
+            .when(lit, |row| row.bg(rgb(theme.raised)))
+            .hover(|row| row.bg(rgb(theme.hover)))
+            .on_click(cx.listener(move |this, _, _, cx| this.open(index, cx)))
+            .child(avatar(id.as_str(), &title, picture, px(36.0)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(theme.text))
+                    .when(unread > 0, |title| title.font_weight(FontWeight::SEMIBOLD))
+                    .child(title),
+            )
+            .when(unread > 0, |line| {
+                line.child(badge(count_label(unread), BadgeTone::Accent, theme))
+            })
+            .when(new, |line| {
+                line.child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(rgb(theme.muted))
+                        .child("New chat"),
+                )
+            })
+    }
+}
+
+/// The people in the address book whose saved name holds `query`, and who
+/// have no chat yet (none of `known`'s addresses): names starting with it
+/// first, then by name.
+fn people(
+    names: &HashMap<ChatId, PersonName>,
+    known: &HashSet<&ChatId>,
+    query: &str,
+) -> Vec<PersonChosen> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let mut people: Vec<(bool, PersonChosen)> = names
+        .iter()
+        // A phone-number address opens a chat; a LID alone may not.
+        .filter(|(address, _)| address.phone_number().is_some() && !known.contains(address))
+        .filter_map(|(address, name)| {
+            let saved = name.saved.as_deref()?;
+            let lower = saved.to_lowercase();
+            lower.contains(&query).then(|| {
+                (
+                    !lower.starts_with(&query),
+                    PersonChosen {
+                        address: address.clone(),
+                        title: saved.to_owned().into(),
+                    },
+                )
+            })
+        })
+        .collect();
+    people.sort_by(|(later, a), (later_too, b)| (later, &a.title).cmp(&(later_too, &b.title)));
+    people
+        .into_iter()
+        .take(MOST_PEOPLE)
+        .map(|(_, person)| person)
+        .collect()
+}
+
+/// The address of the number `query` spells, with its country code, as
+/// `+55 11 98765-4321`: digits and the signs numbers are written with
+/// only, 8 to 15 digits as phone numbers have.
+fn typed_number(query: &str) -> Option<ChatId> {
+    let query = query.trim();
+    if !query
+        .chars()
+        .all(|c| c.is_ascii_digit() || " +-().".contains(c))
+    {
+        return None;
+    }
+    let digits: String = query.chars().filter(char::is_ascii_digit).collect();
+    (8..=15)
+        .contains(&digits.len())
+        .then(|| ChatId::new(&format!("{digits}@s.whatsapp.net")))
 }
 
 /// The chats in `rows` matching `query`, those whose name starts with it
@@ -128,38 +287,7 @@ impl Render for ChatSwitcher {
             count,
             cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
                 range
-                    .map(|index| {
-                        let row = &rows[index];
-                        let picture = this
-                            .pictures
-                            .update(cx, |pictures, cx| pictures.picture(&row.id, cx));
-                        let unread = row.unread > 0 || row.marked_unread;
-                        div()
-                            .id(SharedString::from(format!("switch-{}", row.id.as_str())))
-                            .h(px(ROW_HEIGHT))
-                            .px_3()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .rounded_lg()
-                            .cursor_pointer()
-                            .when(index == current, |row| row.bg(rgb(theme.raised)))
-                            .hover(|row| row.bg(rgb(theme.hover)))
-                            .on_click(cx.listener(move |this, _, _, cx| this.open(index, cx)))
-                            .child(avatar(row.id.as_str(), &row.title, picture, px(36.0)))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_color(rgb(theme.text))
-                                    .when(unread, |title| title.font_weight(FontWeight::SEMIBOLD))
-                                    .child(row.title.clone()),
-                            )
-                            .when(row.unread > 0, |line| {
-                                line.child(badge(count_label(row.unread), BadgeTone::Accent, theme))
-                            })
-                    })
+                    .map(|index| this.choice_row(&rows[index], index, index == current, cx))
                     .collect()
             }),
         )
@@ -222,8 +350,6 @@ impl Render for ChatSwitcher {
 mod tests {
     use std::sync::Arc;
 
-    use natizap_protocol::ChatId;
-
     use super::*;
 
     fn row(title: &str) -> ChatRow {
@@ -256,6 +382,40 @@ mod tests {
     fn names_starting_with_the_query_come_first() {
         let rows = [row("Família Silva"), row("Ana"), row("Silvana")];
         assert_eq!(titles(&rows, "silva"), ["Silvana", "Família Silva"]);
+    }
+
+    #[test]
+    fn offers_contacts_without_a_chat_by_saved_name() {
+        let person = |saved: Option<&str>| PersonName {
+            saved: saved.map(str::to_owned),
+            chosen: None,
+        };
+        let ana = ChatId::new("5511900000001@s.whatsapp.net");
+        let anabel = ChatId::new("5511900000002@s.whatsapp.net");
+        let names = HashMap::from([
+            (ana.clone(), person(Some("Ana Souza"))),
+            (anabel.clone(), person(Some("Mariana"))),
+            (ChatId::new("5511900000003@s.whatsapp.net"), person(None)),
+            (ChatId::new("123@lid"), person(Some("Ana Lid"))),
+        ]);
+        let titles = |known: &HashSet<&ChatId>| -> Vec<String> {
+            people(&names, known, "ana")
+                .iter()
+                .map(|person| person.title.to_string())
+                .collect()
+        };
+        assert_eq!(titles(&HashSet::new()), ["Ana Souza", "Mariana"]);
+        assert_eq!(titles(&HashSet::from([&ana])), ["Mariana"]);
+    }
+
+    #[test]
+    fn a_typed_number_becomes_an_address() {
+        assert_eq!(
+            typed_number("+55 11 98765-4321"),
+            Some(ChatId::new("5511987654321@s.whatsapp.net"))
+        );
+        assert_eq!(typed_number("1234"), None);
+        assert_eq!(typed_number("Ana 1234567890"), None);
     }
 
     #[test]

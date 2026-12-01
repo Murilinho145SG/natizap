@@ -4,8 +4,8 @@
 use gpui::prelude::*;
 use gpui::{Action, AnyElement, App, Context, Div, Focusable as _, KeyDownEvent, Window};
 use natizap_chats::{
-    ChatAt, ChatSelected, ChatStep, ChatSwitcher, NextChat, NextUnreadChat, PickerDismissed,
-    PreviousChat, SwitchChat,
+    ChatAt, ChatSelected, ChatStep, ChatSwitcher, NewChat, NextChat, NextUnreadChat, PersonChosen,
+    PickerDismissed, PreviousChat, SwitchChat,
 };
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{dialog, shortcuts_sheet};
@@ -27,6 +27,7 @@ impl Root {
             .on_action(
                 cx.listener(|root, _: &SwitchChat, window, cx| root.open_switcher(window, cx)),
             )
+            .on_action(cx.listener(|root, _: &NewChat, window, cx| root.open_switcher(window, cx)))
             .on_action(Self::step_chats::<PreviousChat>(cx))
             .on_action(Self::step_chats::<NextChat>(cx))
             .on_action(Self::step_chats::<NextUnreadChat>(cx))
@@ -77,6 +78,19 @@ impl Root {
                 root.place = Place::Chats;
                 root.history.visit(row.id.clone());
                 root.open_chat(row, cx);
+                window.focus(&root.conversation.focus_handle(cx), cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        cx.subscribe_in(
+            &switcher,
+            window,
+            |root, _, person: &PersonChosen, window, cx| {
+                root.switcher = None;
+                root.close_own_profile(cx);
+                root.place = Place::Chats;
+                root.chat_with(&person.address, person.title.clone(), cx);
                 window.focus(&root.conversation.focus_handle(cx), cx);
                 cx.notify();
             },
