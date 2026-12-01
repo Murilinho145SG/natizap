@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind};
 
-use crate::filters::{Filter, chips, search_field};
+use crate::filters::{Filter, chips, none_shown, search_field};
 use crate::list::{ChatList, ChatRow};
 
 mod menu;
@@ -176,6 +176,8 @@ impl Render for ChatListView {
             placeholder_rows(theme).into_any_element()
         } else if rows.is_empty() && !narrowing && !self.in_archive {
             empty_state(theme).into_any_element()
+        } else if rows.is_empty() {
+            none_shown(self.filter, theme).into_any_element()
         } else {
             div()
                 .relative()

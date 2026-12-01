@@ -45,6 +45,23 @@ pub(crate) fn narrowed(rows: &[ChatRow], filter: Filter, query: &str) -> Vec<Cha
         .collect()
 }
 
+/// What the list says when the chip in use leaves no chat in it, rather
+/// than showing nothing at all.
+pub(crate) fn none_shown(filter: Filter, theme: Theme) -> Div {
+    div()
+        .pt_10()
+        .px_6()
+        .flex()
+        .justify_center()
+        .text_size(px(13.5))
+        .text_color(rgb(theme.muted))
+        .child(match filter {
+            Filter::All => "No chats here",
+            Filter::Unread => "You're all caught up",
+            Filter::Groups => "No groups",
+        })
+}
+
 /// The rounded search field.
 pub(crate) fn search_field(input: &Entity<TextInput>, theme: Theme) -> Div {
     div()
