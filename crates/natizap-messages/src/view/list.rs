@@ -79,6 +79,7 @@ impl ConversationView {
             .is_some_and(|group| group.community_announcements);
         let view = cx.weak_entity();
         let reacting = self.reacting.clone();
+        let marking = self.marking.clone();
         let shown = Attachments {
             voice: self.voices.ui(),
             downloads: log.downloads(),
@@ -147,8 +148,12 @@ impl ConversationView {
                     };
                     let lit = matches!(item, Item::Bubble(bubble)
                         if flash.as_ref().is_some_and(|(id, _)| *id == bubble.id));
-                    let shown =
+                    let mut shown =
                         render_item(item, &view, reacting.as_ref(), &shown, &focus, picture, lit);
+                    if let (Some(marking), Item::Bubble(bubble)) = (&marking, item) {
+                        let marked = marking.holds(&bubble.id);
+                        shown = ConversationView::markable(shown, &bubble.id, marked, &view, theme);
+                    }
                     match item {
                         Item::Bubble(bubble) if arrivals.contains(&bubble.id) => rise_in(
                             SharedString::from(format!("arrive-{}", bubble.id)),

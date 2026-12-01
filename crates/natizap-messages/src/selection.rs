@@ -61,17 +61,7 @@ impl Selection {
                 Some((bubble, part)).filter(|(_, part)| !part.is_empty())
             })
             .collect();
-        match parts.as_slice() {
-            [] => None,
-            [(_, part)] => Some((*part).to_owned()),
-            parts => Some(
-                parts
-                    .iter()
-                    .map(|(bubble, part)| format!("[{}] {}: {part}", bubble.time, name(bubble)))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ),
-        }
+        transcript(&parts, name)
     }
 
     /// The messages with text between the selection's ends, top to
@@ -117,8 +107,28 @@ impl Selection {
     }
 }
 
+/// `parts`, texts of messages, ready to paste: one bare, or several each
+/// on its own line with its time and who wrote it, as the phone copies
+/// them. `name` names a message's author.
+pub(crate) fn transcript(
+    parts: &[(&Bubble, &str)],
+    name: impl Fn(&Bubble) -> SharedString,
+) -> Option<String> {
+    match parts {
+        [] => None,
+        [(_, part)] => Some((*part).to_owned()),
+        parts => Some(
+            parts
+                .iter()
+                .map(|(bubble, part)| format!("[{}] {}: {part}", bubble.time, name(bubble)))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+    }
+}
+
 /// The text a bubble shows, the one selections run over.
-fn text_of(bubble: &Bubble) -> Option<&str> {
+pub(crate) fn text_of(bubble: &Bubble) -> Option<&str> {
     match &bubble.body {
         Body::Content {
             text: Some(text), ..

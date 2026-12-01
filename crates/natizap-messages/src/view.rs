@@ -40,6 +40,7 @@ mod find;
 mod going;
 mod header;
 mod list;
+mod marking;
 mod mentions;
 mod message_menu;
 mod recorder;
@@ -61,6 +62,7 @@ use editing::EditState;
 use going::GoingTo;
 use header::header;
 pub use header::{ChatClosed, MuteRequested};
+use marking::Marking;
 use message_menu::MessagePopup;
 pub use stickers::StickerFavoriteToggled;
 use tray::Tray;
@@ -87,6 +89,8 @@ pub struct ConversationView {
     editing: EditState,
     /// What was being written in the chats not on screen.
     drafts: Drafts,
+    /// The messages chosen to act on together, while choosing.
+    marking: Option<Marking>,
     /// The day of the messages at the top of the list, once its heading
     /// has scrolled away.
     top_day: Option<SharedString>,
@@ -282,6 +286,7 @@ impl ConversationView {
             replying: None,
             editing: EditState::Idle,
             drafts: Drafts::default(),
+            marking: None,
             top_day: None,
             reacting: None,
             tray: Tray::default(),
@@ -338,6 +343,7 @@ impl ConversationView {
             let left = std::mem::replace(&mut self.shown_chat, open);
             let opened = self.shown_chat.clone();
             self.swap_drafts(left, opened.as_ref(), window, cx);
+            self.marking = None;
             self.replying = None;
             self.reacting = None;
             self.tray.close();
@@ -467,7 +473,8 @@ impl ConversationView {
             cx.notify();
         } else if self.reacting.is_some() || self.tray.is_open() || self.reaction_picker.is_some() {
             self.close_popups(cx);
-        } else if self.selection.take().is_some()
+        } else if self.end_marking(cx)
+            || self.selection.take().is_some()
             || self.replying.take().is_some()
             || self.cancel_edit(cx)
         {
@@ -556,16 +563,9 @@ impl ConversationView {
     pub(crate) fn selected_text(&self, cx: &App) -> Option<String> {
         let log = self.log.read(cx);
         let chat = log.open_chat()?.title.clone();
-        self.selection.as_ref()?.copied(log.items(), |bubble| {
-            if bubble.from_me {
-                "You".into()
-            } else {
-                bubble
-                    .sender
-                    .as_ref()
-                    .map_or_else(|| chat.clone(), |sender| sender.name.clone())
-            }
-        })
+        self.selection
+            .as_ref()?
+            .copied(log.items(), |bubble| author_name(bubble, &chat))
     }
 
     /// Selects text in messages, or nothing.
@@ -629,12 +629,16 @@ impl Render for ConversationView {
                 pane.children(pinned.map(|pinned| self.pinned_bar(pinned, cx)))
                     .child(messages)
                     .children(self.typing_note(cx))
-                    .child(self.composer(window, cx))
+                    .child(match self.marking_bar(cx) {
+                        Some(bar) => bar.into_any_element(),
+                        None => self.composer(window, cx).into_any_element(),
+                    })
             })
             // Only while a drag is on: the zone animates, and an animation
             // redraws every frame.
             .when(cx.has_active_drag(), |pane| pane.child(drop_zone(theme)))
             .children(self.message_popup(cx))
+            .children(self.marking_dialog(cx))
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
             .children(self.poll_dialog(window, cx))
@@ -694,5 +698,18 @@ impl ConversationView {
         if !chat.is_group() {
             cx.emit(CallRequested { peer: chat, video });
         }
+    }
+}
+
+/// Who wrote `bubble`, as copied text names them: "You", the group
+/// member, or `chat`, the other side of a one-to-one chat.
+pub(crate) fn author_name(bubble: &Bubble, chat: &SharedString) -> SharedString {
+    if bubble.from_me {
+        "You".into()
+    } else {
+        bubble
+            .sender
+            .as_ref()
+            .map_or_else(|| chat.clone(), |sender| sender.name.clone())
     }
 }

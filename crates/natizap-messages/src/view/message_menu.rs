@@ -148,6 +148,13 @@ impl ConversationView {
             menu = with_forward(menu, bubble, &view);
             menu = with_pin(menu, bubble, pinned, &view);
             menu = with_star(menu, bubble, &view);
+            let (marking, id) = (view.clone(), bubble.id.clone());
+            menu = menu.action(Icon::Check, "Select", move |_, cx| {
+                let _ = marking.update(cx, |view, cx| {
+                    view.close_message_popup(cx);
+                    view.start_marking(id.clone(), cx);
+                });
+            });
             menu = menu.separator();
         }
         let id = bubble.id.clone();
