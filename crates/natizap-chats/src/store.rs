@@ -49,6 +49,7 @@ const MIGRATIONS: &[&str] = &[
     // it in their text instead ("Photo: caption"), read by `legacy_preview`.
     "ALTER TABLE chats ADD COLUMN preview_kind TEXT;",
     "ALTER TABLE people ADD COLUMN looked_up INTEGER NOT NULL DEFAULT 0;",
+    "ALTER TABLE chats ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// `muted_until` value for [`Mute::Forever`].
@@ -128,8 +129,8 @@ impl ChatStore {
             let mut upsert = tx.prepare_cached(
                 "INSERT OR REPLACE INTO chats (id, subject, preview_text, preview_sent_at,
                  preview_from_me, preview_author, active_at, unread, marked_unread, pinned_at,
-                 muted_until, archived, disappearing, preview_kind)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                 muted_until, archived, disappearing, preview_kind, favorite)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             )?;
             let mut delete = tx.prepare_cached("DELETE FROM chats WHERE id = ?1")?;
             for id in &dirty.chats {
@@ -154,6 +155,7 @@ impl ChatStore {
                             chat.archived,
                             chat.disappearing,
                             preview.map(|p| p.kind.label()),
+                            chat.favorite,
                         ])?;
                     }
                     None => {
@@ -261,6 +263,7 @@ fn chat_from_row(row: &Row<'_>) -> rusqlite::Result<Chat> {
         }),
         archived: row.get("archived")?,
         disappearing: row.get("disappearing")?,
+        favorite: row.get("favorite")?,
     })
 }
 

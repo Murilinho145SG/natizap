@@ -14,16 +14,19 @@ pub(crate) enum Filter {
     #[default]
     All,
     Unread,
+    /// The favorites the phone keeps.
+    Favorites,
     Groups,
 }
 
 impl Filter {
-    const ALL: [Self; 3] = [Self::All, Self::Unread, Self::Groups];
+    const ALL: [Self; 4] = [Self::All, Self::Unread, Self::Favorites, Self::Groups];
 
     fn label(self) -> &'static str {
         match self {
             Self::All => "All",
             Self::Unread => "Unread",
+            Self::Favorites => "Favorites",
             Self::Groups => "Groups",
         }
     }
@@ -32,6 +35,7 @@ impl Filter {
         match self {
             Self::All => true,
             Self::Unread => row.unread > 0 || row.marked_unread,
+            Self::Favorites => row.favorite,
             Self::Groups => row.id.is_group(),
         }
     }
@@ -58,6 +62,7 @@ pub(crate) fn none_shown(filter: Filter, theme: Theme) -> Div {
         .child(match filter {
             Filter::All => "No chats here",
             Filter::Unread => "You're all caught up",
+            Filter::Favorites => "No favorites: add them on your phone",
             Filter::Groups => "No groups",
         })
 }
@@ -149,6 +154,7 @@ mod tests {
             unread,
             marked_unread: false,
             pinned: false,
+            favorite: false,
             muted: false,
             verified: false,
             business: false,

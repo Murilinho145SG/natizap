@@ -127,6 +127,7 @@ mod tests {
             unread,
             marked_unread: false,
             pinned: false,
+            favorite: false,
             muted: false,
             verified: false,
             business: false,

@@ -49,6 +49,8 @@ pub(crate) struct Chat {
     pub(crate) archived: bool,
     /// Seconds new messages last before disappearing, when they do.
     pub(crate) disappearing: Option<u32>,
+    /// Among the favorites the phone keeps.
+    pub(crate) favorite: bool,
 }
 
 impl Chat {
@@ -63,6 +65,7 @@ impl Chat {
             pinned_at: None,
             mute: None,
             archived: false,
+            favorite: false,
             disappearing: None,
         }
     }
@@ -99,6 +102,7 @@ impl Chat {
         self.pinned_at = self.pinned_at.max(other.pinned_at);
         self.mute = self.mute.or(other.mute);
         self.archived &= other.archived;
+        self.favorite |= other.favorite;
     }
 }
 
@@ -176,6 +180,8 @@ pub(crate) enum ChatChange {
     Cleared(ChatId),
     /// The chat was deleted.
     Deleted(ChatId),
+    /// The favorites, the whole list: every other chat is none.
+    Favorites(Vec<ChatId>),
 }
 
 /// What changed since the last [`ChatBook::take_dirty`], for persistence.
@@ -281,6 +287,7 @@ impl ChatBook {
                 self.update(&id, |chat| chat.disappearing = seconds);
             }
             ChatChange::Archived(id, archived) => self.update(&id, |chat| chat.archived = archived),
+            ChatChange::Favorites(ids) => self.set_favorites(&ids),
             ChatChange::Read(id, read) => self.update(&id, |chat| {
                 if read {
                     chat.unread = 0;
@@ -443,6 +450,18 @@ impl ChatBook {
 
     /// Applies `f` to the chat, creating it on first sight. Changes for chats
     /// that do not belong in the list are dropped.
+    /// Makes `ids` the favorites, and only them.
+    fn set_favorites(&mut self, ids: &[ChatId]) {
+        let wanted: HashSet<ChatId> = ids.iter().map(|id| self.resolve(id).clone()).collect();
+        for chat in self.chats.values_mut() {
+            let favorite = wanted.contains(&chat.id);
+            if chat.favorite != favorite {
+                chat.favorite = favorite;
+                self.dirty.chats.insert(chat.id.clone());
+            }
+        }
+    }
+
     fn update(&mut self, id: &ChatId, f: impl FnOnce(&mut Chat)) {
         let id = self.resolve(id).clone();
         if !id.is_conversation() {
@@ -549,6 +568,26 @@ mod tests {
             order(&book),
             before.iter().map(String::as_str).collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn the_favorites_list_replaces_the_one_before() {
+        let mut book = ChatBook::default();
+        for chat in ["a@s.whatsapp.net", "b@s.whatsapp.net", "c@s.whatsapp.net"] {
+            book.apply(ChatChange::Archived(id(chat), false));
+        }
+        book.apply(ChatChange::Favorites(vec![
+            id("a@s.whatsapp.net"),
+            id("b@s.whatsapp.net"),
+        ]));
+        book.apply(ChatChange::Favorites(vec![id("b@s.whatsapp.net")]));
+        let favorites: Vec<&str> = book
+            .ordered(false)
+            .into_iter()
+            .filter(|chat| chat.favorite)
+            .map(|chat| chat.id.as_str())
+            .collect();
+        assert_eq!(favorites, ["b@s.whatsapp.net"]);
     }
 
     #[test]

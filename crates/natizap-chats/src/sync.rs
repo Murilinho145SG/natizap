@@ -17,6 +17,7 @@ pub(crate) const CHAT_EVENTS: &[EventKind] = &[
     EventKind::ClearChatUpdate,
     EventKind::DeleteChatUpdate,
     EventKind::ContactUpdate,
+    EventKind::FavoritesUpdate,
     EventKind::LoggedOut,
 ];
 
@@ -37,6 +38,15 @@ pub(crate) fn changes(event: &Event) -> Vec<ChatChange> {
                 .then(|| pin.timestamp.as_secs());
             vec![ChatChange::Pinned(id(&pin.jid), at)]
         }
+        Event::FavoritesUpdate(update) => vec![ChatChange::Favorites(
+            update
+                .action
+                .favorites
+                .iter()
+                .filter_map(|favorite| favorite.id.as_deref())
+                .map(ChatId::new)
+                .collect(),
+        )],
         Event::MuteUpdate(mute) => {
             let state = mute
                 .action

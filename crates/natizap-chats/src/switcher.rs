@@ -398,6 +398,7 @@ mod tests {
             unread: 0,
             marked_unread: false,
             pinned: false,
+            favorite: false,
             muted: false,
             verified: false,
             business: false,

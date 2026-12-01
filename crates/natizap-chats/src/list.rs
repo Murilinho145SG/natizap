@@ -43,6 +43,8 @@ pub struct ChatRow {
     pub marked_unread: bool,
     /// Pinned to the top.
     pub pinned: bool,
+    /// Among the favorites the phone keeps.
+    pub favorite: bool,
     /// Notifications silenced.
     pub muted: bool,
     /// A business WhatsApp vouches for, shown with a seal.
@@ -111,6 +113,7 @@ impl ChatRow {
             unread: chat.unread,
             marked_unread: chat.marked_unread,
             pinned: chat.pinned_at.is_some(),
+            favorite: chat.favorite,
             muted: chat.is_muted(now),
             verified: book.verified(chat, aliases),
             looked_up: book.looked_up(chat, aliases),
