@@ -35,9 +35,7 @@ impl ConversationView {
         opened: Option<&SharedString>,
     ) {
         if let Some(left) = left {
-            let place = (self.messages.is_scrolled_to_end() == Some(false))
-                .then(|| self.top_message())
-                .flatten();
+            let place = self.away_from_end.then(|| self.top_message()).flatten();
             match place {
                 Some(place) => self.places.left.insert(left, place),
                 None => self.places.left.remove(&left),
@@ -67,8 +65,13 @@ impl ConversationView {
     /// Shows `items`, the open chat's messages read again. In the same chat
     /// scrolled up, the message at the top stays where it was; at the end,
     /// or in another chat, the list starts at the latest message.
+    ///
+    /// Whether it is scrolled up is what the scroll handler last saw, not
+    /// `ListState::is_scrolled_to_end`: that knows nothing while any
+    /// message above has not been drawn yet, as in any long chat, and a
+    /// voice note downloaded far up then threw the view to the end.
     pub(super) fn refill(&mut self, items: Arc<[Item]>, same_chat: bool) {
-        let kept = (same_chat && self.messages.is_scrolled_to_end() == Some(false))
+        let kept = (same_chat && self.away_from_end)
             .then(|| self.top_message())
             .flatten();
         // The chat's messages are read after it opens; a place left in
