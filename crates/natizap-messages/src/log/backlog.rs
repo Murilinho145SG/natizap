@@ -1,13 +1,25 @@
-//! Handing other features what the message store kept for them: status
-//! updates and missed calls received before those features kept their own.
+//! Reading what the message store kept, off the UI thread: status updates
+//! and missed calls received before other features kept their own, drafts,
+//! and who got and read a message.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use gpui::{App, AppContext as _, Task};
+use gpui::{App, AppContext as _, SharedString, Task};
 use natizap_protocol::{CallOutcome, CallRecord, ChatId, ContentKind, Media};
 
 use super::{Input, MessageLog};
 use crate::store::MessageStore;
+
+/// What one person's phone said about a message this account sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Seen {
+    pub(crate) name: SharedString,
+    /// When it reached their phone, in Unix seconds.
+    pub(crate) delivered_at: Option<i64>,
+    /// When they read or played it.
+    pub(crate) read_at: Option<i64>,
+}
 
 /// A status update the message store kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +45,45 @@ impl MessageLog {
     pub(crate) fn kept_drafts(&self, cx: &App) -> Task<Vec<(String, String)>> {
         let path = self.store_path.clone();
         cx.background_spawn(async move { read(&path, MessageStore::drafts) })
+    }
+
+    /// Who got and who read this account's message `id`, and when, each
+    /// named as the address book or they call themselves. Read off the UI
+    /// thread.
+    pub(crate) fn message_info(&self, id: &str, cx: &App) -> Task<Vec<Seen>> {
+        let (path, id, names) = (
+            self.store_path.clone(),
+            id.to_owned(),
+            Arc::clone(&self.names),
+        );
+        // The other side of a one-to-one chat goes by the chat's own name.
+        let chat = self
+            .open
+            .as_ref()
+            .map(|open| (open.addresses.clone(), open.title.to_string()));
+        cx.background_spawn(async move {
+            read(&path, |store| store.receipts(&id))
+                .into_iter()
+                .map(|receipt| {
+                    let name = chat
+                        .as_ref()
+                        .filter(|(addresses, _)| addresses.contains(&receipt.reader))
+                        .map(|(_, title)| title.clone())
+                        .or_else(|| {
+                            names
+                                .get(&receipt.reader)
+                                .and_then(|name| name.saved.clone().or_else(|| name.chosen.clone()))
+                        })
+                        .or_else(|| receipt.reader.phone_number())
+                        .unwrap_or_else(|| "Someone".to_owned());
+                    Seen {
+                        name: name.into(),
+                        delivered_at: receipt.delivered_at,
+                        read_at: receipt.read_at,
+                    }
+                })
+                .collect()
+        })
     }
 
     /// Keeps `text` as `chat`'s draft for the next launch, or forgets it.

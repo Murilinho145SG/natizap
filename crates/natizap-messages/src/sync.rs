@@ -78,7 +78,12 @@ fn changes(event: &Event) -> Vec<MessageChange> {
                 .map(ToString::to_string)
                 .collect();
             tracing::debug!(?ids, ?delivery, "receipt");
-            vec![MessageChange::Progressed { ids, delivery }]
+            vec![MessageChange::Progressed {
+                ids,
+                delivery,
+                by: ChatId::new(&receipt.source.sender.to_string()),
+                at: receipt.timestamp.as_secs(),
+            }]
         }
         Event::StarUpdate(update) => vec![MessageChange::Starred {
             message_id: update.message_id.clone(),
@@ -380,21 +385,21 @@ mod tests {
 
     #[test]
     fn delivery_and_read_receipts_move_sent_messages_forward() {
+        let progress = |r#type| -> Vec<(Vec<String>, Delivery)> {
+            changes(&receipt(r#type))
+                .into_iter()
+                .filter_map(|change| match change {
+                    MessageChange::Progressed { ids, delivery, .. } => Some((ids, delivery)),
+                    _ => None,
+                })
+                .collect()
+        };
         let ids = vec!["3EB0A".to_owned(), "3EB0B".to_owned()];
         assert_eq!(
-            changes(&receipt(ReceiptType::Delivered)),
-            [MessageChange::Progressed {
-                ids: ids.clone(),
-                delivery: Delivery::Delivered
-            }]
+            progress(ReceiptType::Delivered),
+            [(ids.clone(), Delivery::Delivered)]
         );
-        assert_eq!(
-            changes(&receipt(ReceiptType::Read)),
-            [MessageChange::Progressed {
-                ids,
-                delivery: Delivery::Read
-            }]
-        );
+        assert_eq!(progress(ReceiptType::Read), [(ids, Delivery::Read)]);
         assert_eq!(changes(&receipt(ReceiptType::ReadSelf)), []);
     }
 

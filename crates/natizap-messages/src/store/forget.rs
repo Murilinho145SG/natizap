@@ -12,6 +12,8 @@ pub(super) fn remove(tx: &Transaction<'_>, chat: &ChatId, id: &str) -> rusqlite:
         .execute(params![id])?;
     tx.prepare_cached("DELETE FROM votes WHERE poll_id = ?1")?
         .execute(params![id])?;
+    tx.prepare_cached("DELETE FROM receipts WHERE message_id = ?1")?
+        .execute(params![id])?;
     Ok(())
 }
 

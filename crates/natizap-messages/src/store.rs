@@ -124,6 +124,14 @@ const MIGRATIONS: &[&str] = &[
         text TEXT NOT NULL,
         at INTEGER NOT NULL
     );",
+    // Who got and who read each message this account sent, and when.
+    "CREATE TABLE receipts (
+        message_id TEXT NOT NULL,
+        reader TEXT NOT NULL,
+        delivered_at INTEGER,
+        read_at INTEGER,
+        PRIMARY KEY (message_id, reader)
+    );",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -200,7 +208,13 @@ impl MessageStore {
                         record_upload(&tx, chat, id, media)?;
                     }
                 }
-                MessageChange::Progressed { ids, delivery } => {
+                MessageChange::Progressed {
+                    ids,
+                    delivery,
+                    by,
+                    at,
+                } => {
+                    receipts::keep(&tx, ids, by, *delivery, *at)?;
                     // Receipts arrive out of order; a message only moves
                     // forward.
                     let behind: Vec<&str> = Delivery::ALL
@@ -416,7 +430,7 @@ impl MessageStore {
     pub(crate) fn clear(&mut self) -> rusqlite::Result<()> {
         self.connection.execute_batch(
             "DELETE FROM messages; DELETE FROM reactions; DELETE FROM votes;
-                 DELETE FROM drafts; DELETE FROM scheduled;",
+                 DELETE FROM drafts; DELETE FROM scheduled; DELETE FROM receipts;",
         )
     }
 }
@@ -585,6 +599,7 @@ mod votes;
 pub(crate) use votes::Vote;
 mod backlog;
 mod drafts;
+mod receipts;
 mod scheduled;
 pub(crate) use scheduled::Scheduled;
 mod forget;

@@ -16,7 +16,7 @@ use natizap_ui::{FilesPasted, Submitted, TextInput};
 use crate::authors::Tint;
 
 use crate::carousel::Carousel;
-use crate::emoji::{EmojiPicked, EmojiPicker};
+use crate::emoji::EmojiPicker;
 use crate::items::{Bubble, Item, MediaView};
 use crate::keys::FindInChat;
 use crate::log::{MessageLog, SoundReady};
@@ -38,6 +38,7 @@ mod editing;
 mod find;
 mod going;
 mod header;
+mod info;
 mod list;
 mod marking;
 mod mentions;
@@ -67,6 +68,7 @@ use editing::EditState;
 use going::GoingTo;
 use header::header;
 pub use header::{ChatClosed, MuteRequested};
+use info::MessageInfo;
 use marking::Marking;
 use message_menu::MessagePopup;
 use scrolling::Places;
@@ -120,6 +122,8 @@ pub struct ConversationView {
     attach_at: Option<Point<Pixels>>,
     /// Where the send button's menu of times to send later is open.
     later_at: Option<Point<Pixels>>,
+    /// The message whose info shows.
+    info: Option<MessageInfo>,
     /// A poll being written.
     poll_draft: Option<Entity<PollComposer>>,
     /// The poll bubble whose votes show, by id.
@@ -239,30 +243,7 @@ impl ConversationView {
         Self::watch_scroll(&messages, cx);
         Self::restore_drafts(&log, cx);
         let composer = cx.new(|cx| TextInput::new("Message", cx).wrapping());
-        let emoji_picker = cx.new(|_| EmojiPicker::new());
-        let reaction_emojis = cx.new(|_| EmojiPicker::new());
-        cx.subscribe(&reaction_emojis, |this, _, EmojiPicked(emoji), cx| {
-            let Some((id, _)) = this.reaction_picker.take() else {
-                return;
-            };
-            if let Some(bubble) = this.bubble(&id, cx) {
-                this.react(&bubble, emoji, cx);
-            }
-            cx.notify();
-        })
-        .detach();
-        cx.subscribe_in(
-            &emoji_picker,
-            window,
-            |this, _, EmojiPicked(emoji), window, cx| {
-                // Keep typing where the emoji went.
-                this.composer.update(cx, |input, cx| {
-                    input.insert(emoji, window, cx);
-                    window.focus(&input.focus_handle(cx), cx);
-                });
-            },
-        )
-        .detach();
+        let (emoji_picker, reaction_emojis) = Self::emoji_pickers(window, cx);
         // The send button turns into a microphone when the field empties,
         // and an `@` offers the group's members.
         cx.observe(&composer, |this, _, cx| {
@@ -314,6 +295,7 @@ impl ConversationView {
             reaction_picker: None,
             attach_at: None,
             later_at: None,
+            info: None,
             poll_draft: None,
             votes_shown: None,
             selection: None,
@@ -365,6 +347,7 @@ impl ConversationView {
             self.swap_places(left, opened.as_ref());
             self.unread.opened(unread);
             self.marking = None;
+            self.info = None;
             self.replying = None;
             self.reacting = None;
             self.tray.close();
@@ -457,6 +440,7 @@ impl ConversationView {
         } else if self.viewing.take().is_some()
             || self.browsing.take().is_some()
             || self.sending.take().is_some()
+            || self.info.take().is_some()
         {
             cx.notify();
         } else if self.message_popup.is_some() {
@@ -550,6 +534,7 @@ impl Render for ConversationView {
             .when(cx.has_active_drag(), |pane| pane.child(drop_zone(theme)))
             .children(self.message_popup(cx))
             .children(self.marking_dialog(cx))
+            .children(self.info_dialog(window, cx))
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
             .children(self.later_menu(cx))

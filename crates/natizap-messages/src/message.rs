@@ -137,6 +137,10 @@ pub(crate) enum MessageChange {
     Progressed {
         ids: Vec<String>,
         delivery: Delivery,
+        /// Whose phone said so.
+        by: ChatId,
+        /// When, in Unix seconds.
+        at: i64,
     },
     /// A message's attachment was downloaded to `file`, from `direct_path`
     /// when its sender's phone had to upload it again. Matched by id.

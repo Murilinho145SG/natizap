@@ -159,6 +159,15 @@ impl ConversationView {
             if taken {
                 menu = Self::with_live_actions(menu, bubble, pinned, &view);
             }
+            if taken && bubble.from_me {
+                let (showing, shown) = (view.clone(), bubble.clone());
+                menu = menu.action(Icon::Checks, "Info", move |_, cx| {
+                    let _ = showing.update(cx, |view, cx| {
+                        view.close_message_popup(cx);
+                        view.show_info(&shown, cx);
+                    });
+                });
+            }
             menu = menu.separator();
         }
         let id = bubble.id.clone();

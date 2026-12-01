@@ -1,13 +1,50 @@
 //! Reacting to a message: its quick reactions and the full emoji picker.
 
 use gpui::prelude::*;
-use gpui::{Context, Pixels, Point, SharedString, anchored, deferred, div, px};
+use gpui::{
+    Context, Entity, Focusable as _, Pixels, Point, SharedString, Window, anchored, deferred, div,
+    px,
+};
 use natizap_ui::theme::ActiveTheme as _;
 
 use super::{ConversationView, tray};
+use crate::emoji::{EmojiPicked, EmojiPicker};
 use crate::items::Bubble;
 
 impl ConversationView {
+    /// The composer's emoji picker, which types into it, and the full
+    /// picker reactions open, which reacts with what is picked.
+    pub(super) fn emoji_pickers(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<EmojiPicker>, Entity<EmojiPicker>) {
+        let emoji_picker = cx.new(|_| EmojiPicker::new());
+        let reaction_emojis = cx.new(|_| EmojiPicker::new());
+        cx.subscribe(&reaction_emojis, |this, _, EmojiPicked(emoji), cx| {
+            let Some((id, _)) = this.reaction_picker.take() else {
+                return;
+            };
+            if let Some(bubble) = this.bubble(&id, cx) {
+                this.react(&bubble, emoji, cx);
+            }
+            cx.notify();
+        })
+        .detach();
+        cx.subscribe_in(
+            &emoji_picker,
+            window,
+            |this, _, EmojiPicked(emoji), window, cx| {
+                // Keep typing where the emoji went.
+                this.composer.update(cx, |input, cx| {
+                    input.insert(emoji, window, cx);
+                    window.focus(&input.focus_handle(cx), cx);
+                });
+            },
+        )
+        .detach();
+        (emoji_picker, reaction_emojis)
+    }
+
     /// Opens the full emoji picker at `position` to react to message `id`.
     pub(crate) fn open_reaction_picker(
         &mut self,

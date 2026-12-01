@@ -109,6 +109,8 @@ fn receipts_only_move_a_sent_message_forward() -> rusqlite::Result<()> {
     let progressed = |delivery| MessageChange::Progressed {
         ids: vec!["a".into()],
         delivery,
+        by: ChatId::new("1@lid"),
+        at: 100,
     };
     store.apply(&[progressed(Delivery::Read), progressed(Delivery::Delivered)])?;
 
