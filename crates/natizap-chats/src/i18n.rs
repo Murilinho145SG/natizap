@@ -1,0 +1,118 @@
+//! This crate's text in Brazilian Portuguese; see `natizap_ui::i18n`.
+
+use natizap_ui::Catalog;
+
+/// The translations of this crate's text.
+pub const PT_BR: Catalog = &[
+    // The list.
+    ("Chats", "Conversas"),
+    ("Search", "Pesquisar"),
+    ("Mark all as read", "Marcar todas como lidas"),
+    ("Back", "Voltar"),
+    ("Archived", "Arquivadas"),
+    (
+        "These chats stay archived when new messages arrive. To change this, open WhatsApp on your phone: Settings > Chats.",
+        "Estas conversas continuam arquivadas quando chegam novas mensagens. Para mudar isso, abra o WhatsApp no seu celular: Configurações > Conversas.",
+    ),
+    ("No chats yet", "Nenhuma conversa ainda"),
+    (
+        "Messages you send or receive on your phone will show up here.",
+        "As mensagens que você enviar ou receber no celular vão aparecer aqui.",
+    ),
+    ("{name} (You)", "{name} (você)"),
+    ("You: {message}", "Você: {message}"),
+    ("Draft:", "Rascunho:"),
+    ("Yesterday", "Ontem"),
+    // Filters.
+    ("All", "Tudo"),
+    ("Unread", "Não lidas"),
+    ("Favorites", "Favoritas"),
+    ("Groups", "Grupos"),
+    ("No chats here", "Nenhuma conversa aqui"),
+    ("You're all caught up", "Você está em dia"),
+    (
+        "No favorites: add them on your phone",
+        "Nenhuma favorita: adicione pelo celular",
+    ),
+    ("No groups", "Nenhum grupo"),
+    // Typing.
+    ("typing…", "digitando…"),
+    ("recording audio…", "gravando áudio…"),
+    ("{name} is typing…", "{name} está digitando…"),
+    ("{name} is recording audio…", "{name} está gravando áudio…"),
+    (
+        "{count} people are typing…",
+        "{count} pessoas estão digitando…",
+    ),
+    ("Someone", "Alguém"),
+    // The right-click menu and its questions.
+    ("Open beside", "Abrir ao lado"),
+    ("Archive chat", "Arquivar conversa"),
+    ("Unarchive chat", "Desarquivar conversa"),
+    ("Mute notifications", "Silenciar notificações"),
+    ("Unmute notifications", "Reativar notificações"),
+    ("Pin chat", "Fixar conversa"),
+    ("Unpin chat", "Desafixar conversa"),
+    ("Mark as read", "Marcar como lida"),
+    ("Mark as unread", "Marcar como não lida"),
+    ("Block", "Bloquear"),
+    ("Unblock", "Desbloquear"),
+    ("Clear chat", "Limpar conversa"),
+    ("Delete chat", "Apagar conversa"),
+    ("Block {name}?", "Bloquear {name}?"),
+    (
+        "Blocked contacts cannot call you or send you messages. They are not told.",
+        "Contatos bloqueados não podem ligar para você nem enviar mensagens. Eles não são avisados.",
+    ),
+    ("Clear this chat?", "Limpar esta conversa?"),
+    (
+        "Its messages are removed from this computer and your phone. Starred messages stay.",
+        "As mensagens dela são apagadas deste computador e do seu celular. As mensagens favoritas ficam.",
+    ),
+    (
+        "Delete the chat with {name}?",
+        "Apagar a conversa com {name}?",
+    ),
+    (
+        "The chat and its messages are removed from this computer and your phone.",
+        "A conversa e as mensagens dela são apagadas deste computador e do seu celular.",
+    ),
+    ("Cancel", "Cancelar"),
+    (
+        "You can only pin up to {count} chats",
+        "Você só pode fixar até {count} conversas",
+    ),
+    (
+        "Unpin another chat to pin this one.",
+        "Desafixe outra conversa para fixar esta.",
+    ),
+    ("OK", "OK"),
+    // The picker.
+    ("Choose up to {most} chats", "Escolha até {most} conversas"),
+    ("{count} of {most} chosen", "{count} de {most} escolhidas"),
+    ("Send", "Enviar"),
+    // The switcher.
+    (
+        "Search chats, contacts or a number",
+        "Pesquisar conversas, contatos ou um número",
+    ),
+    ("to move", "para mover"),
+    ("to open", "para abrir"),
+    ("to close", "para fechar"),
+    ("New chat", "Nova conversa"),
+    // Shortcuts.
+    ("Go to a chat", "Ir para uma conversa"),
+    ("Previous chat", "Conversa anterior"),
+    ("Next chat", "Próxima conversa"),
+    ("Next unread chat", "Próxima conversa não lida"),
+    ("Chat 1 to 9 in the list", "Conversa 1 a 9 da lista"),
+    ("Chat in the list", "Conversa da lista"),
+];
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_catalog_is_sound() {
+        natizap_ui::i18n::check(super::PT_BR);
+    }
+}

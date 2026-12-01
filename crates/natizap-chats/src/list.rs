@@ -8,6 +8,7 @@ use natizap_protocol::Protocol;
 use natizap_protocol::whatsapp_rust::prelude::Event;
 
 use natizap_protocol::{ChatId, ContentKind, Disappearing, Marked, PersonName, Typing};
+use natizap_ui::{Tr as _, fill};
 
 use crate::book::{Chat, ChatBook, ChatChange, Mute, Preview};
 use crate::store::ChatStore;
@@ -31,8 +32,11 @@ pub struct ChatRow {
     pub addresses: Arc<[ChatId]>,
     /// Name to show.
     pub title: SharedString,
-    /// The latest message, prefixed with its author in groups.
+    /// The latest message, prefixed with its author in groups, in English
+    /// whatever the interface's language, as agents read it.
     pub preview: Option<SharedString>,
+    /// The latest message as the row draws it, in the interface's language.
+    pub(crate) said: Option<Said>,
     /// What the latest message was, when not text: a photo, a sticker…
     pub preview_kind: Option<ContentKind>,
     /// When the latest message was sent, in Unix seconds.
@@ -81,21 +85,20 @@ impl ChatRow {
     }
 
     fn new(book: &ChatBook, chat: &Chat, aliases: &[&ChatId], now: i64) -> Self {
-        let preview = chat.preview.as_ref().map(|preview| {
+        let said = chat.preview.as_ref().map(|preview| Said {
+            by: match (&preview.author, preview.from_me) {
+                (_, true) => Some(By::Me),
+                (Some(author), false) => Some(By::Author(author.clone().into())),
+                (None, false) => None,
+            },
             // Media without a caption reads as what it is.
-            let said = if preview.text.is_empty() {
-                preview.kind.label()
-            } else {
-                &preview.text
-            };
-            let text = match (&preview.author, preview.from_me) {
-                (_, true) => format!("You: {said}"),
-                (Some(author), false) => format!("{author}: {said}"),
-                (None, false) => said.to_owned(),
-            };
-            let text = Marked::parse(&text).text;
-            SharedString::from(first_line(&text).to_owned())
+            text: (!preview.text.is_empty()).then(|| {
+                let text = Marked::parse(&preview.text).text;
+                first_line(&text).to_owned().into()
+            }),
+            kind: preview.kind,
         });
+        let preview = said.as_ref().map(|said| said.read_with(&|text| text));
         Self {
             id: chat.id.clone(),
             addresses: std::iter::once(&chat.id)
@@ -104,6 +107,7 @@ impl ChatRow {
                 .collect(),
             title: book.title(chat, aliases).into(),
             preview,
+            said,
             preview_kind: chat
                 .preview
                 .as_ref()
@@ -119,6 +123,43 @@ impl ChatRow {
             looked_up: book.looked_up(chat, aliases),
             business: book.business(chat, aliases),
             disappearing: chat.disappearing.and_then(Disappearing::from_seconds),
+        }
+    }
+}
+
+/// A chat's latest message as its row says it: "You: Hi", "Ana: Photo".
+#[derive(Debug, Clone)]
+pub(crate) struct Said {
+    /// Who wrote it, when the row names them.
+    by: Option<By>,
+    /// Its first line; `None` for media without a caption.
+    text: Option<SharedString>,
+    kind: ContentKind,
+}
+
+/// Who wrote a chat's latest message.
+#[derive(Debug, Clone)]
+enum By {
+    Me,
+    Author(SharedString),
+}
+
+impl Said {
+    /// The line in the interface's language.
+    pub(crate) fn read(&self, cx: &App) -> SharedString {
+        self.read_with(&|text| cx.tr(text))
+    }
+
+    /// The line, its words in the language `tr` reads.
+    fn read_with(&self, tr: &dyn Fn(&'static str) -> &'static str) -> SharedString {
+        let text = self
+            .text
+            .clone()
+            .unwrap_or_else(|| tr(self.kind.label()).into());
+        match &self.by {
+            Some(By::Me) => fill(tr("You: {message}"), &[("message", &text)]).into(),
+            Some(By::Author(author)) => format!("{author}: {text}").into(),
+            None => text,
         }
     }
 }
@@ -331,7 +372,7 @@ impl ChatList {
                 .map(|row| {
                     let mut row = row.clone();
                     if own(&row) {
-                        row.title = format!("{} (You)", row.title).into();
+                        row.title = fill(cx.tr("{name} (You)"), &[("name", &row.title)]).into();
                     }
                     row
                 })

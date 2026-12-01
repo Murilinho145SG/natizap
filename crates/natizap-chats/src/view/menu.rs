@@ -6,7 +6,7 @@ use std::sync::Arc;
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Pixels, Point, WeakEntity, Window};
 use natizap_protocol::{ChatAction, ChatId};
-use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
+use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, Tr as _, fill};
 
 use super::{ChatListView, ChatOpenedBeside};
 use crate::actions::MAX_PINNED;
@@ -97,7 +97,7 @@ impl ChatListView {
                     let _ = view.update(cx, ChatListView::close_popup);
                 }
             })
-            .action(Icon::Layout, "Open beside", {
+            .action(Icon::Layout, cx.tr("Open beside"), {
                 let (view, row) = (view.clone(), row.clone());
                 move |_, cx| {
                     let _ = view.update(cx, |this, cx| {
@@ -108,22 +108,22 @@ impl ChatListView {
             })
             .action(
                 Icon::Archive,
-                if archived {
+                cx.tr(if archived {
                     "Unarchive chat"
                 } else {
                     "Archive chat"
-                },
+                }),
                 act(ChatAction::Archive(!archived)),
             );
         let (muting, muted) = (view.clone(), row.muted);
         let chat = row.id.clone();
         menu = menu.action(
             Icon::Muted,
-            if muted {
+            cx.tr(if muted {
                 "Unmute notifications"
             } else {
                 "Mute notifications"
-            },
+            }),
             move |_, cx| {
                 let _ = muting.update(cx, |this, cx| {
                     this.close_popup(cx);
@@ -134,23 +134,27 @@ impl ChatListView {
         // Archived chats cannot be pinned, as on the phone.
         if !archived {
             menu = if row.pinned {
-                menu.action(Icon::Pin, "Unpin chat", act(ChatAction::Pin(false)))
+                menu.action(Icon::Pin, cx.tr("Unpin chat"), act(ChatAction::Pin(false)))
             } else if can_pin {
-                menu.action(Icon::Pin, "Pin chat", act(ChatAction::Pin(true)))
+                menu.action(Icon::Pin, cx.tr("Pin chat"), act(ChatAction::Pin(true)))
             } else {
-                menu.action(Icon::Pin, "Pin chat", show(&view, ChatPopup::PinLimit))
+                menu.action(
+                    Icon::Pin,
+                    cx.tr("Pin chat"),
+                    show(&view, ChatPopup::PinLimit),
+                )
             };
         }
         menu = if unread {
             menu.action(
                 Icon::Checks,
-                "Mark as read",
+                cx.tr("Mark as read"),
                 act(ChatAction::MarkRead(true)),
             )
         } else {
             menu.action(
                 Icon::Unread,
-                "Mark as unread",
+                cx.tr("Mark as unread"),
                 act(ChatAction::MarkRead(false)),
             )
         };
@@ -167,7 +171,7 @@ impl ChatListView {
         if can_block {
             menu = if blocked {
                 let (unblocking, row) = (view.clone(), row.clone());
-                menu.action(Icon::Block, "Unblock", move |_, cx| {
+                menu.action(Icon::Block, cx.tr("Unblock"), move |_, cx| {
                     let _ = unblocking.update(cx, |this, cx| {
                         this.close_popup(cx);
                         this.list
@@ -175,13 +179,13 @@ impl ChatListView {
                     });
                 })
             } else {
-                menu.danger(Icon::Block, "Block", ask(Question::Block))
+                menu.danger(Icon::Block, cx.tr("Block"), ask(Question::Block))
             };
         }
-        menu = menu.action(Icon::Clear, "Clear chat", ask(Question::Clear));
+        menu = menu.action(Icon::Clear, cx.tr("Clear chat"), ask(Question::Clear));
         // A group's chat goes only once the user left the group.
         if !row.id.is_group() {
-            menu = menu.danger(Icon::Trash, "Delete chat", ask(Question::Delete));
+            menu = menu.danger(Icon::Trash, cx.tr("Delete chat"), ask(Question::Delete));
         }
         menu
     }
@@ -212,26 +216,29 @@ fn ask(question: Question, row: ChatRow, cx: &mut Context<ChatListView>) -> Aler
     };
     let (title, description, answer) = match question {
         Question::Block => (
-            format!("Block {}?", row.title),
+            fill(cx.tr("Block {name}?"), &[("name", &row.title)]),
             "Blocked contacts cannot call you or send you messages. They are not told.",
             "Block",
         ),
         Question::Clear => (
-            "Clear this chat?".to_owned(),
+            cx.tr("Clear this chat?").to_owned(),
             "Its messages are removed from this computer and your phone. Starred messages \
              stay.",
             "Clear chat",
         ),
         Question::Delete => (
-            format!("Delete the chat with {}?", row.title),
+            fill(
+                cx.tr("Delete the chat with {name}?"),
+                &[("name", &row.title)],
+            ),
             "The chat and its messages are removed from this computer and your phone.",
             "Delete chat",
         ),
     };
     AlertDialog::new(title, close.clone())
-        .description(description)
-        .action("Cancel", ButtonVariant::Ghost, close)
-        .action(answer, ButtonVariant::Danger, move |_, cx| {
+        .description(cx.tr(description))
+        .action(cx.tr("Cancel"), ButtonVariant::Ghost, close)
+        .action(cx.tr(answer), ButtonVariant::Danger, move |_, cx| {
             let _ = view.update(cx, |this, cx| {
                 this.close_popup(cx);
                 this.answer(question, &row, cx);
@@ -273,9 +280,12 @@ fn pin_limit(cx: &mut Context<ChatListView>) -> AlertDialog {
         let _ = view.update(cx, ChatListView::close_popup);
     };
     AlertDialog::new(
-        format!("You can only pin up to {MAX_PINNED} chats"),
+        fill(
+            cx.tr("You can only pin up to {count} chats"),
+            &[("count", &MAX_PINNED.to_string())],
+        ),
         close.clone(),
     )
-    .description("Unpin another chat to pin this one.")
-    .action("OK", ButtonVariant::Primary, close)
+    .description(cx.tr("Unpin another chat to pin this one."))
+    .action(cx.tr("OK"), ButtonVariant::Primary, close)
 }

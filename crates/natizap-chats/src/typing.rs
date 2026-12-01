@@ -1,8 +1,9 @@
 //! Who is typing or recording in each chat, as its row says it in place of
 //! the last message.
 
-use gpui::{Context, Entity, SharedString, Task};
+use gpui::{App, Context, Entity, SharedString, Task};
 use natizap_protocol::{Activity, ChatId, Protocol, STILL_TYPING};
+use natizap_ui::{Tr as _, fill};
 
 use crate::list::{ChatList, ChatRow};
 
@@ -36,30 +37,44 @@ impl ChatList {
     /// What `row` says in place of its last message while someone types or
     /// records in it: "typing…" alone, "Ana is typing…" in a group.
     #[must_use]
-    pub fn typing_line(&self, row: &ChatRow) -> Option<SharedString> {
+    pub fn typing_line(&self, row: &ChatRow, cx: &App) -> Option<SharedString> {
         let typers = self.typing.in_chat(&row.addresses);
-        let doing = |activity: Activity| match activity {
-            Activity::Typing => "typing…",
-            Activity::Recording => "recording audio…",
-        };
         let (who, activity) = typers.first()?;
         if !row.id.is_group() {
-            return Some(doing(*activity).into());
+            return Some(
+                cx.tr(match activity {
+                    Activity::Typing => "typing…",
+                    Activity::Recording => "recording audio…",
+                })
+                .into(),
+            );
         }
+        let who = self.first_name(who, cx);
         Some(match typers.len() {
-            1 => format!("{} is {}", self.first_name(who), doing(*activity)).into(),
-            many => format!("{many} people are typing…").into(),
+            1 => fill(
+                cx.tr(match activity {
+                    Activity::Typing => "{name} is typing…",
+                    Activity::Recording => "{name} is recording audio…",
+                }),
+                &[("name", &who)],
+            )
+            .into(),
+            many => fill(
+                cx.tr("{count} people are typing…"),
+                &[("count", &many.to_string())],
+            )
+            .into(),
         })
     }
 
     /// The first word of `person`'s saved or chosen name, else their number.
-    fn first_name(&self, person: &ChatId) -> String {
+    fn first_name(&self, person: &ChatId, cx: &App) -> String {
         self.names()
             .get(person)
             .and_then(|name| name.saved.as_deref().or(name.chosen.as_deref()))
             .and_then(|name| name.split_whitespace().next())
             .map(str::to_owned)
             .or_else(|| person.phone_number())
-            .unwrap_or_else(|| "Someone".to_owned())
+            .unwrap_or_else(|| cx.tr("Someone").to_owned())
     }
 }

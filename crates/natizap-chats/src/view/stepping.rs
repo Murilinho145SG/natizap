@@ -121,6 +121,7 @@ mod tests {
             addresses: Arc::from([ChatId::new(id)]),
             title: id.to_owned().into(),
             preview: None,
+            said: None,
             preview_kind: None,
             looked_up: false,
             sent_at: None,

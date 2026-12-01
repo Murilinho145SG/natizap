@@ -9,7 +9,7 @@ use gpui::{
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::ChatId;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, Icon, TextInput, avatar, dialog};
+use natizap_ui::{Button, ButtonSize, Icon, TextInput, Tr as _, avatar, dialog, fill};
 
 use crate::list::{ChatList, ChatRow};
 
@@ -48,7 +48,7 @@ impl ChatPicker {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search", cx));
+        let search = cx.new(|cx| TextInput::new(cx.tr("Search"), cx));
         // Typing narrows the list.
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         cx.observe(&pictures, |_, _, cx| cx.notify()).detach();
@@ -208,9 +208,18 @@ impl ChatPicker {
                     .text_size(px(13.0))
                     .text_color(rgb(theme.muted))
                     .child(if chosen == 0 {
-                        format!("Choose up to {MOST_CHOSEN} chats")
+                        fill(
+                            cx.tr("Choose up to {most} chats"),
+                            &[("most", &MOST_CHOSEN.to_string())],
+                        )
                     } else {
-                        format!("{chosen} of {MOST_CHOSEN} chosen")
+                        fill(
+                            cx.tr("{count} of {most} chosen"),
+                            &[
+                                ("count", &chosen.to_string()),
+                                ("most", &MOST_CHOSEN.to_string()),
+                            ],
+                        )
                     }),
             )
             .when(chosen > 0, |footer| {
@@ -219,7 +228,7 @@ impl ChatPicker {
                         .icon(Icon::Send)
                         .size(ButtonSize::Large)
                         .round()
-                        .tooltip("Send")
+                        .tooltip(cx.tr("Send"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.emit(ChatsPicked(std::mem::take(&mut this.chosen)));
                         })),

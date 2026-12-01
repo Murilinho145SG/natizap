@@ -3,10 +3,11 @@
 
 use chrono::{DateTime, Datelike as _, Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{AnyElement, Div, FontWeight, SharedString, Stateful, div, px, relative, rgb, svg};
+use gpui::{AnyElement, App, Div, FontWeight, SharedString, Stateful, div, px, relative, rgb, svg};
 use natizap_protocol::ContentKind;
+use natizap_ui::i18n::weekday_name;
 use natizap_ui::theme::Theme;
-use natizap_ui::{BadgeTone, Icon, badge, count_label, verified_seal};
+use natizap_ui::{BadgeTone, Icon, Tr as _, badge, count_label, verified_seal};
 
 use super::ROW_HEIGHT;
 use crate::list::ChatRow;
@@ -28,12 +29,13 @@ pub(super) fn chat_row(
     typing: Option<Line>,
     now: DateTime<Local>,
     theme: Theme,
+    cx: &App,
 ) -> Stateful<Div> {
     let has_unread = row.unread > 0 || row.marked_unread;
     let typed = typing.is_some();
     let time = row
         .sent_at
-        .map_or_default(|sent_at| time_label(sent_at, now));
+        .map_or_default(|sent_at| time_label(sent_at, now, &|text| cx.tr(text)));
 
     let badge = has_unread.then(|| unread_badge(row, theme));
 
@@ -106,7 +108,7 @@ pub(super) fn chat_row(
                                     .map(|icon| status_icon(icon, theme)),
                             )
                         })
-                        .child(preview_text(row, typing, theme))
+                        .child(preview_text(row, typing, theme, cx))
                         .when(row.muted, |line| {
                             line.child(status_icon(Icon::Muted, theme))
                         })
@@ -117,7 +119,7 @@ pub(super) fn chat_row(
 }
 
 /// The chat's last message, or `line` in its place.
-fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme) -> Div {
+fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme, cx: &App) -> Div {
     let text = div().flex_1().min_w_0().truncate();
     let shown = div().flex_1().min_w_0().flex().items_center().gap_1();
     match line {
@@ -136,10 +138,10 @@ fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme) -> Div {
                 div()
                     .flex_none()
                     .text_color(rgb(theme.accent))
-                    .child("Draft:"),
+                    .child(cx.tr("Draft:")),
             )
             .child(text.child(written)),
-        None => shown.child(text.children(row.preview.clone())),
+        None => shown.child(text.children(row.said.as_ref().map(|said| said.read(cx)))),
     }
 }
 
@@ -168,16 +170,21 @@ fn status_icon(icon: Icon, theme: Theme) -> impl IntoElement {
 }
 
 /// When a message was sent, as the chat list shows it: the time today,
-/// "Yesterday", the weekday within the last week, and the date before that.
-fn time_label(sent_at: i64, now: DateTime<Local>) -> String {
+/// "Yesterday", the weekday within the last week, and the date before that,
+/// its words in the language `tr` reads.
+fn time_label(
+    sent_at: i64,
+    now: DateTime<Local>,
+    tr: &dyn Fn(&'static str) -> &'static str,
+) -> String {
     let Some(sent) = Local.timestamp_opt(sent_at, 0).single() else {
         return String::new();
     };
     let days_ago = (now.date_naive() - sent.date_naive()).num_days();
     match days_ago {
         ..=0 => sent.format("%H:%M").to_string(),
-        1 => "Yesterday".to_owned(),
-        2..=6 => sent.format("%A").to_string(),
+        1 => tr("Yesterday").to_owned(),
+        2..=6 => tr(weekday_name(sent.weekday())).to_owned(),
         _ if sent.year() == now.year() => sent.format("%d/%m").to_string(),
         _ => sent.format("%d/%m/%Y").to_string(),
     }
@@ -207,6 +214,11 @@ mod tests {
 
     use super::*;
 
+    /// Reads text in English, as the code writes it.
+    fn english(text: &'static str) -> &'static str {
+        text
+    }
+
     fn at(now: DateTime<Local>, ago: Duration) -> i64 {
         (now - ago).timestamp()
     }
@@ -218,10 +230,25 @@ mod tests {
             panic!("test date must exist in the local zone")
         };
 
-        assert_eq!(time_label(at(now, Duration::minutes(5)), now), "15:25");
-        assert_eq!(time_label(at(now, Duration::days(1)), now), "Yesterday");
-        assert_eq!(time_label(at(now, Duration::days(3)), now), "Friday");
-        assert_eq!(time_label(at(now, Duration::days(30)), now), "17/10");
-        assert_eq!(time_label(at(now, Duration::days(400)), now), "12/10/2025");
+        assert_eq!(
+            time_label(at(now, Duration::minutes(5)), now, &english),
+            "15:25"
+        );
+        assert_eq!(
+            time_label(at(now, Duration::days(1)), now, &english),
+            "Yesterday"
+        );
+        assert_eq!(
+            time_label(at(now, Duration::days(3)), now, &english),
+            "Friday"
+        );
+        assert_eq!(
+            time_label(at(now, Duration::days(30)), now, &english),
+            "17/10"
+        );
+        assert_eq!(
+            time_label(at(now, Duration::days(400)), now, &english),
+            "12/10/2025"
+        );
     }
 }

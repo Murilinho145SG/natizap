@@ -7,6 +7,7 @@
 mod actions;
 mod book;
 mod filters;
+mod i18n;
 mod keys;
 mod list;
 mod picker;
@@ -16,6 +17,7 @@ mod sync;
 mod typing;
 mod view;
 
+pub use i18n::PT_BR;
 pub use keys::{GO_TO_CHAT, NEW_CHAT, hotkeys};
 pub use list::{ChatList, ChatRow};
 pub use picker::{ChatPicker, ChatsPicked, PickerDismissed};

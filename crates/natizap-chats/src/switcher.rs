@@ -13,7 +13,7 @@ use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, PersonName};
 use natizap_ui::text_input::{Down, Submit, Up};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{BadgeTone, TextInput, avatar, badge, count_label, dialog};
+use natizap_ui::{BadgeTone, TextInput, Tr as _, avatar, badge, count_label, dialog};
 
 use crate::list::{ChatList, ChatRow};
 use crate::picker::PickerDismissed;
@@ -83,7 +83,7 @@ impl ChatSwitcher {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new("Search chats, contacts or a number", cx));
+        let search = cx.new(|cx| TextInput::new(cx.tr("Search chats, contacts or a number"), cx));
         // Typing narrows the matches and lights the best one again.
         cx.observe(&search, |this, _, cx| {
             this.lit = 0;
@@ -156,7 +156,7 @@ impl ChatSwitcher {
 }
 
 /// How to move through the switcher, under its matches.
-fn hints(theme: natizap_ui::theme::Theme) -> gpui::Div {
+fn hints(theme: natizap_ui::theme::Theme, cx: &gpui::App) -> gpui::Div {
     let hint = |keys: &'static str, what: &'static str| {
         div()
             .flex()
@@ -170,7 +170,7 @@ fn hints(theme: natizap_ui::theme::Theme) -> gpui::Div {
                     .text_color(rgb(theme.text))
                     .child(keys),
             )
-            .child(what)
+            .child(cx.tr(what))
     };
     div()
         .flex_none()
@@ -236,7 +236,7 @@ impl ChatSwitcher {
                     div()
                         .text_size(px(12.0))
                         .text_color(rgb(theme.muted))
-                        .child("New chat"),
+                        .child(cx.tr("New chat")),
                 )
             })
     }
@@ -367,7 +367,7 @@ impl Render for ChatSwitcher {
                     .pb_2()
                     .child(list),
             )
-            .child(hints(theme));
+            .child(hints(theme, cx));
         let switcher = cx.weak_entity();
         dialog(
             window,
@@ -392,6 +392,7 @@ mod tests {
             addresses: Arc::from([ChatId::new(&format!("{title}@g.us"))]),
             title: title.to_owned().into(),
             preview: None,
+            said: None,
             preview_kind: None,
             looked_up: false,
             sent_at: None,

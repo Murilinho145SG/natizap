@@ -3,6 +3,7 @@
 
 use gpui::prelude::*;
 use gpui::{AnyElement, AnyView, Context, Div, FontWeight, div, px, rgb};
+use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 
 use super::{ChatListView, ROW_HEIGHT};
@@ -53,7 +54,7 @@ impl ChatListView {
                 .flex_none()
                 .flex()
                 .flex_col()
-                .child(heading("Chats", theme))
+                .child(heading(cx.tr("Chats"), theme))
                 .child(
                     div()
                         .flex()

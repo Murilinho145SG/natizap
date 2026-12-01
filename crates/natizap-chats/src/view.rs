@@ -1,13 +1,14 @@
 use chrono::Local;
 use gpui::prelude::*;
 use gpui::{
-    AnyView, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight, MouseButton,
+    AnyView, App, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight, MouseButton,
     MouseDownEvent, SharedString, Stateful, UniformListScrollHandle, Window, div, px, relative,
     rgb, svg, uniform_list,
 };
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{
-    Button, ButtonVariant, Icon, TextInput, avatar, scrollbar, separator, skeleton, status_ring,
+    Button, ButtonVariant, Icon, TextInput, Tr as _, avatar, scrollbar, separator, skeleton,
+    status_ring,
 };
 
 use std::collections::HashMap;
@@ -92,7 +93,7 @@ impl ChatListView {
     ) -> Self {
         cx.observe(&list, |_, _, cx| cx.notify()).detach();
         cx.observe(&pictures, |_, _, cx| cx.notify()).detach();
-        let search = cx.new(|cx| TextInput::new("Search", cx));
+        let search = cx.new(|cx| TextInput::new(cx.tr("Search"), cx));
         // Typing narrows the list, and searches the messages.
         cx.observe(&search, |view, _, cx| {
             view.query_changed(cx);
@@ -195,9 +196,9 @@ impl Render for ChatListView {
         } else if rows.is_empty() && nothing_yet && self.syncing {
             placeholder_rows(theme).into_any_element()
         } else if rows.is_empty() && !narrowing && !self.in_archive {
-            empty_state(theme).into_any_element()
+            empty_state(theme, cx).into_any_element()
         } else if rows.is_empty() {
-            none_shown(self.filter, theme).into_any_element()
+            none_shown(self.filter, theme, cx).into_any_element()
         } else {
             let catching_up = self.filter == Filter::Unread && !self.in_archive;
             div()
@@ -230,7 +231,7 @@ impl Render for ChatListView {
                         .font_family(DISPLAY_FONT)
                         .text_size(px(24.0))
                         .font_weight(FontWeight::BOLD)
-                        .child("Chats"),
+                        .child(cx.tr("Chats")),
                 )
             })
             .child(search_field(&self.search, theme))
@@ -245,17 +246,18 @@ impl Render for ChatListView {
                         });
                     },
                     theme,
+                    cx,
                 )))
             })
             .child(div().h_2())
             .when(!self.in_archive && !narrowing && archived > 0, |panel| {
                 panel
-                    .child(
-                        archive_row(archived, theme).on_click(cx.listener(|view, _, _, cx| {
+                    .child(archive_row(archived, theme, cx).on_click(cx.listener(
+                        |view, _, _, cx| {
                             view.in_archive = true;
                             cx.notify();
-                        })),
-                    )
+                        },
+                    )))
                     .child(div().mx_5().my_1().child(separator(theme)))
             })
             .child(body)
@@ -270,7 +272,7 @@ impl ChatListView {
         let rows = rows.to_vec();
         div().flex().justify_end().px_4().pb_1().child(
             Button::new("mark-all-read")
-                .label("Mark all as read")
+                .label(cx.tr("Mark all as read"))
                 .variant(ButtonVariant::Ghost)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let list = this.list.read(cx);
@@ -346,12 +348,12 @@ impl ChatListView {
                             None => this
                                 .list
                                 .read(cx)
-                                .typing_line(row)
+                                .typing_line(row, cx)
                                 .map(Line::Typing)
                                 .or(draft),
                         };
                         div().w_full().px_2().child(
-                            chat_row(row, face, line, now, theme)
+                            chat_row(row, face, line, now, theme, cx)
                                 .when(selected, |row| row.bg(rgb(theme.raised)))
                                 .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                                     if click.modifiers().secondary(cx) {
@@ -397,7 +399,7 @@ fn archive_header(cx: &mut Context<ChatListView>) -> Div {
                         .icon(Icon::Back)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip("Back")
+                        .tooltip(cx.tr("Back"))
                         .on_click(cx.listener(|view, _, _, cx| {
                             view.in_archive = false;
                             cx.notify();
@@ -407,7 +409,7 @@ fn archive_header(cx: &mut Context<ChatListView>) -> Div {
                     div()
                         .text_size(px(17.0))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Archived"),
+                        .child(cx.tr("Archived")),
                 ),
         )
         .child(
@@ -415,10 +417,10 @@ fn archive_header(cx: &mut Context<ChatListView>) -> Div {
                 .px_2()
                 .text_size(px(13.0))
                 .text_color(rgb(theme.muted))
-                .child(
+                .child(cx.tr(
                     "These chats stay archived when new messages arrive. To change this, \
                      open WhatsApp on your phone: Settings > Chats.",
-                ),
+                )),
         )
 }
 
@@ -461,7 +463,7 @@ fn placeholder_rows(theme: Theme) -> Div {
         }))
 }
 
-fn empty_state(theme: Theme) -> Div {
+fn empty_state(theme: Theme, cx: &App) -> Div {
     div()
         .flex_1()
         .flex()
@@ -481,18 +483,18 @@ fn empty_state(theme: Theme) -> Div {
             div()
                 .pt_2()
                 .font_weight(FontWeight::MEDIUM)
-                .child("No chats yet"),
+                .child(cx.tr("No chats yet")),
         )
         .child(
             div()
                 .text_size(px(13.5))
                 .text_center()
                 .text_color(rgb(theme.muted))
-                .child("Messages you send or receive on your phone will show up here."),
+                .child(cx.tr("Messages you send or receive on your phone will show up here.")),
         )
 }
 
-fn archive_row(count: usize, theme: Theme) -> Stateful<Div> {
+fn archive_row(count: usize, theme: Theme, cx: &App) -> Stateful<Div> {
     div()
         .id("archived")
         .mx_2()
@@ -513,6 +515,11 @@ fn archive_row(count: usize, theme: Theme) -> Stateful<Div> {
                     .text_color(rgb(theme.muted)),
             ),
         )
-        .child(div().flex_1().text_color(rgb(theme.text)).child("Archived"))
+        .child(
+            div()
+                .flex_1()
+                .text_color(rgb(theme.text))
+                .child(cx.tr("Archived")),
+        )
         .child(div().text_size(px(12.5)).child(count.to_string()))
 }

@@ -4,7 +4,7 @@
 use gpui::prelude::*;
 use gpui::{App, Div, Entity, FontWeight, SharedString, div, px, rgb, svg};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, TextInput};
+use natizap_ui::{Icon, TextInput, Tr as _};
 
 use crate::list::ChatRow;
 
@@ -51,7 +51,7 @@ pub(crate) fn narrowed(rows: &[ChatRow], filter: Filter, query: &str) -> Vec<Cha
 
 /// What the list says when the chip in use leaves no chat in it, rather
 /// than showing nothing at all.
-pub(crate) fn none_shown(filter: Filter, theme: Theme) -> Div {
+pub(crate) fn none_shown(filter: Filter, theme: Theme, cx: &App) -> Div {
     div()
         .pt_10()
         .px_6()
@@ -59,12 +59,12 @@ pub(crate) fn none_shown(filter: Filter, theme: Theme) -> Div {
         .justify_center()
         .text_size(px(13.5))
         .text_color(rgb(theme.muted))
-        .child(match filter {
+        .child(cx.tr(match filter {
             Filter::All => "No chats here",
             Filter::Unread => "You're all caught up",
             Filter::Favorites => "No favorites: add them on your phone",
             Filter::Groups => "No groups",
-        })
+        }))
 }
 
 /// The rounded search field.
@@ -95,6 +95,7 @@ pub(crate) fn chips(
     unread: usize,
     on_choose: impl Fn(Filter, &mut App) + Clone + 'static,
     theme: Theme,
+    cx: &App,
 ) -> Div {
     div()
         .px_3()
@@ -103,8 +104,10 @@ pub(crate) fn chips(
         .children(Filter::ALL.into_iter().map(|filter| {
             let on = filter == chosen;
             let label: SharedString = match filter {
-                Filter::Unread if unread > 0 => format!("{} {unread}", filter.label()).into(),
-                _ => filter.label().into(),
+                Filter::Unread if unread > 0 => {
+                    format!("{} {unread}", cx.tr(filter.label())).into()
+                }
+                _ => cx.tr(filter.label()).into(),
             };
             let on_choose = on_choose.clone();
             div()
@@ -148,6 +151,7 @@ mod tests {
             addresses: Arc::from([ChatId::new(id)]),
             title: title.to_owned().into(),
             preview: None,
+            said: None,
             preview_kind: None,
             looked_up: false,
             sent_at: None,
