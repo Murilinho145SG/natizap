@@ -95,7 +95,8 @@ pub(super) fn header(
                 .flex()
                 .items_center()
                 .gap_1()
-                .when(!chat.id.is_group(), |buttons| {
+                // Channels and broadcast lists cannot be called.
+                .when(chat.id.is_conversation(), |buttons| {
                     buttons.children(call_buttons(&chat.id, cx))
                 })
                 .child(

@@ -597,7 +597,7 @@ impl Render for ConversationView {
 
 impl ConversationView {
     /// Calls the open chat back, with the camera on (`video`) or not, as a
-    /// call's bubble does when clicked; groups cannot be called yet.
+    /// call's bubble does when clicked; a group's call rings its members.
     pub(crate) fn call_back(&mut self, video: bool, cx: &mut Context<Self>) {
         let Some(chat) = self
             .log
@@ -607,8 +607,6 @@ impl ConversationView {
         else {
             return;
         };
-        if !chat.is_group() {
-            cx.emit(CallRequested { peer: chat, video });
-        }
+        cx.emit(CallRequested { peer: chat, video });
     }
 }
