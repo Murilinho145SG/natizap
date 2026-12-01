@@ -7,6 +7,7 @@
 mod agents;
 mod history;
 mod instance;
+mod keys;
 #[cfg(target_os = "macos")]
 mod macos;
 mod root;
@@ -16,10 +17,10 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use gpui::{
-    Action, App, AppContext as _, Bounds, KeyBinding, Pixels, Size, WindowBackgroundAppearance,
-    WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
+    App, AppContext as _, Bounds, Pixels, Size, WindowBackgroundAppearance, WindowBounds,
+    WindowDecorations, WindowOptions, px, size,
 };
-use natizap_calls::{CallDesk, CallLog, call_keys};
+use natizap_calls::{CallDesk, CallLog};
 use natizap_chats::ChatList;
 use natizap_mcp::McpServer;
 use natizap_messages::MessageLog;
@@ -30,23 +31,16 @@ use natizap_session::Session;
 use natizap_status::StatusBook;
 use natizap_stickers::StickerShelf;
 use natizap_themes::ThemeBook;
-use natizap_ui::{Assets, Gallery, bind_text_input_keys, load_fonts, titlebar_options};
+use natizap_ui::{
+    Assets, Gallery, bind_hotkeys, bind_text_input_keys, load_fonts, titlebar_options,
+};
 use natizap_update::Updater;
 use tracing_subscriber::EnvFilter;
 
 use crate::instance::{Asked, Claim, Instance, ask_to_show, reach_mcp};
+use crate::keys::{OpenComponents, Restart};
 use crate::root::Features;
 use crate::shell::Shell;
-
-actions!(
-    natizap,
-    [
-        /// Opens the window showing every component in every state.
-        OpenComponents,
-        /// Closes natizap and opens it again.
-        Restart
-    ]
-);
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -91,7 +85,6 @@ fn main() -> anyhow::Result<()> {
         // Names natizap in the system's notifications.
         cx.set_app_identity("natizap", "natizap");
         bind_text_input_keys(cx);
-        bind_app_keys(cx);
         cx.set_restart_path(executable.clone());
         cx.on_action(|_: &Restart, cx| cx.restart());
         cx.on_action(|_: &OpenComponents, cx| {
@@ -106,6 +99,7 @@ fn main() -> anyhow::Result<()> {
             tracing::error!(?error, "could not load the bundled fonts");
         }
         let features = features(&data_dir, &executable, cx);
+        bind_hotkeys(&features.hotkeys, cx);
         CallDesk::answer_keys(&features.desk, cx);
         let shell = cx.new(|cx| Shell::new(features, cx));
         shell.update(cx, |shell, cx| {
@@ -146,26 +140,6 @@ fn main() -> anyhow::Result<()> {
 fn serve_mcp(data_dir: &Path) -> anyhow::Result<()> {
     let natizap = reach_mcp(data_dir).context("natizap is not running; open it, then try again")?;
     natizap_mcp::relay(&natizap).context("lost natizap")
-}
-
-/// natizap's own shortcuts. `secondary` is Cmd on macOS and Ctrl
-/// elsewhere, which only [`KeyBinding::load`] resolves: `KeyBinding::new`
-/// panics on it.
-fn bind_app_keys(cx: &mut App) {
-    let keys: [(&str, Box<dyn Action>); 2] = [
-        ("secondary-alt-g", Box::new(OpenComponents)),
-        ("secondary-r", Box::new(Restart)),
-    ];
-    let bindings: Vec<KeyBinding> = keys
-        .into_iter()
-        .chain(call_keys())
-        .filter_map(|(keys, action)| {
-            KeyBinding::load(keys, action, None, false, None, cx)
-                .inspect_err(|error| tracing::error!(%error, keys, "invalid key binding"))
-                .ok()
-        })
-        .collect();
-    cx.bind_keys(bindings);
 }
 
 /// A natizap window: drawn frame, transparent corners, centered.
@@ -259,6 +233,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
     let mcp = cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable));
     Features {
+        hotkeys: keys::hotkeys(),
         session,
         chats,
         messages,

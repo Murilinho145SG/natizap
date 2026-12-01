@@ -94,7 +94,7 @@ impl Root {
 
     /// Shows the settings over the chats: every feature's page, one
     /// category at a time.
-    fn open_settings(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
         let (notifier, messages, themes, desk, mcp) = (
             self.notifier.clone(),
             self.messages.clone(),

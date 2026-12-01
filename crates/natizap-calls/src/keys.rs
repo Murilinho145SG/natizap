@@ -1,8 +1,8 @@
 //! The call's controls on the keyboard, wherever natizap has focus: the
 //! keys meeting apps use, so hands that know them need not learn new ones.
 
-use gpui::{Action, App, Entity, actions};
-use natizap_ui::Shortcut;
+use gpui::{App, Entity, actions};
+use natizap_ui::{Hotkey, Shortcut};
 
 use crate::desk::CallDesk;
 
@@ -22,13 +22,13 @@ pub(crate) const MUTE: Shortcut = Shortcut::new("secondary-shift-m");
 pub(crate) const CAMERA: Shortcut = Shortcut::new("secondary-shift-o");
 pub(crate) const HANG_UP: Shortcut = Shortcut::new("secondary-shift-h");
 
-/// The call controls' key bindings, for the app to bind.
+/// The call controls' shortcuts, for the app to bind and list.
 #[must_use]
-pub fn call_keys() -> Vec<(&'static str, Box<dyn Action>)> {
+pub fn hotkeys() -> Vec<Hotkey> {
     vec![
-        (MUTE.keys(), Box::new(ToggleMute)),
-        (CAMERA.keys(), Box::new(ToggleCamera)),
-        (HANG_UP.keys(), Box::new(HangUp)),
+        Hotkey::new(MUTE, "Mute or unmute", ToggleMute),
+        Hotkey::new(CAMERA, "Turn the camera on or off", ToggleCamera),
+        Hotkey::new(HANG_UP, "Hang up", HangUp),
     ]
 }
 

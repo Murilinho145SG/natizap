@@ -139,7 +139,10 @@ conversation the stickers' `StickerPicker` to show from its composer, sends what
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to
 the `StickerShelf`. The `Updater` stands alone: the binary only shows it in
-the title bar. The `ThemeBook` emits `ThemeChosen`, which the binary
+the title bar. Each feature with keyboard shortcuts hands them over as
+`natizap-ui`'s `Hotkey`s (its `hotkeys()`); the binary binds them all at
+once (`bind_hotkeys`) and lists them in the shortcuts sheet (Ctrl+/), so
+a shortcut is declared in one place. The `ThemeBook` emits `ThemeChosen`, which the binary
 passes to the `Tray` (`Tray::set_theme`) and, on Linux, to the
 `Launcher`, so natizap's icon (`natizap-ui`'s `app_icon`) follows the
 theme in the tray and in the dock.

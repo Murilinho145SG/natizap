@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::prelude::*;
@@ -25,7 +26,7 @@ use natizap_status::{StatusBook, StatusComposer, StatusPane, StatusViewer};
 use natizap_stickers::StickerShelf;
 use natizap_themes::ThemeBook;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme, base_font};
-use natizap_ui::{SettingsWindow, window_frame};
+use natizap_ui::{HotkeyGroup, SettingsWindow, window_frame};
 use natizap_update::Updater;
 
 use crate::history::History;
@@ -34,6 +35,7 @@ use opening::Opening;
 
 mod agents;
 mod calls;
+mod keys;
 mod layout;
 mod list_menu;
 mod notify;
@@ -48,6 +50,9 @@ mod stickers;
 /// run: they outlive the window, which comes and goes.
 #[derive(Clone)]
 pub(crate) struct Features {
+    /// Every keyboard shortcut, as bound and as the shortcuts sheet lists
+    /// them.
+    pub(crate) hotkeys: Rc<[HotkeyGroup]>,
     pub(crate) session: Entity<Session>,
     pub(crate) chats: Entity<ChatList>,
     pub(crate) messages: Entity<MessageLog>,
@@ -74,6 +79,10 @@ pub(crate) enum Place {
 /// The main window's content: the pairing screen until this device is linked,
 /// then the chat list beside the conversation pane.
 pub(crate) struct Root {
+    /// Every keyboard shortcut, for the shortcuts sheet.
+    hotkeys: Rc<[HotkeyGroup]>,
+    /// Whether the shortcuts sheet shows.
+    shortcuts_shown: bool,
     session: Entity<Session>,
     chats: Entity<ChatList>,
     pairing: Entity<PairingView>,
@@ -129,6 +138,7 @@ pub(crate) struct Root {
 impl Root {
     pub(crate) fn new(features: Features, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let Features {
+            hotkeys,
             session,
             chats,
             messages,
@@ -192,6 +202,8 @@ impl Root {
         let agents = Self::follow_agents(&mcp, &chat_list, &conversation, cx);
 
         Self {
+            hotkeys,
+            shortcuts_shown: false,
             session,
             chats,
             pairing,
@@ -430,7 +442,8 @@ impl Root {
     /// chat picker, the open photo or video, a menu or the reply being
     /// composed), then goes back to the chat before.
     fn go_back(&mut self, cx: &mut Context<Self>) {
-        if self.picker.take().is_some()
+        if std::mem::take(&mut self.shortcuts_shown)
+            || self.picker.take().is_some()
             || self.settings.take().is_some()
             || self.status_viewer.take().is_some()
             || self.status_composer.take().is_some()
@@ -502,13 +515,14 @@ impl Render for Root {
                     .child(self.call_views.bar.clone()),
             );
         let opening = self.opening_layer(cx);
+        let shortcuts = self.shortcuts_layer(window, cx);
         let content = div()
             .size_full()
             .relative()
             .child(self.content(window.viewport_size().width, cx))
             .children(opening)
             .into_any_element();
-        div()
+        Self::answer_keys(div(), cx)
             .size_full()
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
@@ -521,6 +535,7 @@ impl Render for Root {
             .font(base_font())
             .text_color(rgb(theme.text))
             .child(window_frame(window, cx, title, content, theme))
+            .children(shortcuts)
             .into_any_element()
     }
 }

@@ -32,7 +32,7 @@ pub use desk::{
     ShareChoices, Sharing, VideoShown,
 };
 pub use group::CallGroup;
-pub use keys::{HangUp, ToggleCamera, ToggleMute, call_keys};
+pub use keys::{HangUp, ToggleCamera, ToggleMute, hotkeys};
 pub use log::{CallLog, CallsFiled};
 pub use pane::{CallBackRequested, CallChatRequested, CallsPane};
 pub use panel::VideoPanel;

@@ -3,7 +3,8 @@
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, ScrollHandle, SharedString, Window, div, px, rgb,
+    AnyElement, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString, Window,
+    div, px, rgb,
 };
 
 use crate::components::alert::{Alert, AlertTone};
@@ -18,11 +19,13 @@ use crate::components::rail::{RAIL_AVATAR, Rail, rail_avatar};
 use crate::components::scrollbar::scrollbar;
 use crate::components::separator::separator;
 use crate::components::settings_window::{SettingsClosed, SettingsPage, SettingsWindow};
+use crate::components::shortcuts_sheet::shortcuts_sheet;
 use crate::components::skeleton::skeleton;
 use crate::components::slider::Slider;
 use crate::components::switch::Switch;
+use crate::hotkeys::{Hotkey, HotkeyGroup};
 use crate::theme::{ActiveTheme as _, DISPLAY_FONT, Theme, base_font};
-use crate::{Icon, avatar, window_frame};
+use crate::{Icon, Shortcut, avatar, window_frame};
 
 /// The components window's content.
 #[derive(Debug, Default)]
@@ -108,6 +111,7 @@ impl Render for Gallery {
             ))
             .child(section("Dialogs", Self::dialog_buttons(cx), theme))
             .child(section("Color picker", row().child(picker), theme))
+            .child(section("Shortcuts sheet", shortcuts_sample(theme), theme))
             .children(self.settings.clone())
             .when(self.dialog_open, |sections| {
                 let gallery = cx.weak_entity();
@@ -414,4 +418,26 @@ impl Render for DemoPage {
             .text_color(rgb(cx.theme().muted))
             .child(self.0)
     }
+}
+
+/// The shortcuts sheet with a few made-up shortcuts.
+fn shortcuts_sample(theme: Theme) -> Div {
+    let groups = [
+        HotkeyGroup::new(
+            "Chats",
+            vec![
+                Hotkey::new(Shortcut::new("secondary-k"), "Go to a chat", NoAction),
+                Hotkey::new(Shortcut::new("alt-down"), "Next chat", NoAction),
+            ],
+        ),
+        HotkeyGroup::new(
+            "Calls",
+            vec![Hotkey::new(
+                Shortcut::new("secondary-shift-m"),
+                "Mute or unmute",
+                NoAction,
+            )],
+        ),
+    ];
+    shortcuts_sheet(&groups, theme)
 }

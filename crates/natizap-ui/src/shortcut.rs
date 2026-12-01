@@ -23,8 +23,14 @@ impl Shortcut {
     #[must_use]
     pub fn label(self) -> String {
         let mac = cfg!(target_os = "macos");
-        let parts: Vec<String> = self
-            .0
+        self.parts().join(if mac { "" } else { "+" })
+    }
+
+    /// Each key on its own, as keycaps show them: `Ctrl`, `Shift`, `M`.
+    #[must_use]
+    pub fn parts(self) -> Vec<String> {
+        let mac = cfg!(target_os = "macos");
+        self.0
             .split('-')
             .map(|part| match (part, mac) {
                 ("secondary", true) => "⌘".to_owned(),
@@ -39,8 +45,7 @@ impl Shortcut {
                 ("right", _) => "→".to_owned(),
                 (key, _) => key.to_uppercase(),
             })
-            .collect();
-        parts.join(if mac { "" } else { "+" })
+            .collect()
     }
 
     /// `tip`, with the keys that do the same after it.
