@@ -78,6 +78,8 @@ end-to-end encrypted; keys and history live only on your machine.
   dock.
 - **Tray**: closing the window keeps natizap running, connected and
   notifying.
+- **Headless**: `natizap headless` runs it on a server with no window,
+  linked, synced, serving agents and updating itself.
 - **Notifications**: system notifications while natizap is in the
   background, opening the chat when clicked, and a chime for new messages
   outside the chat on screen, with a choice of tones for chats and groups;
@@ -120,8 +122,33 @@ natizap keeps itself up to date: when a new release is out it downloads it
 in the background, checks it against the release's `SHA256SUMS`, and offers
 to restart into it from the title bar. Packages are installed through your
 package manager (it asks for your password); the AppImage and the Windows
-installer update in place. The archive, the zip and the Mac app only tell
-you a release is out.
+installer update in place, and so does the Linux archive. The zip and the
+Mac app only tell you a release is out.
+
+### On a server, without a window
+
+`natizap headless` runs natizap with no window and no desktop: it stays
+linked to your phone, keeps your chats and messages synced locally, and
+serves AI agents over MCP. It installs updates itself, then quits for its
+service to start the new version. On Ubuntu or Debian, as the user it
+should run as:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Murilinho145SG/natizap/main/packaging/linux/install-headless.sh | sh
+```
+
+The script unpacks the newest Linux archive into `~/.local/lib/natizap`
+and starts it as a systemd user service that runs from boot. Link it by
+scanning the QR code it prints in its log:
+
+```sh
+journalctl --user -u natizap -f -o cat
+```
+
+Agents stay out until you let them in, which on a server means writing
+`agents=on` to `~/.local/share/natizap/mcp.conf` and restarting the
+service (`systemctl --user restart natizap`). An agent on another machine
+reaches it through ssh: `ssh you@server ~/.local/lib/natizap/natizap mcp`.
 
 ## Building
 

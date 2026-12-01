@@ -179,6 +179,14 @@ and `ConversationView::set_agents_at_work`. It also shows the agents'
 `AgentActivity` in the title bar, a badge that lists what they did lately
 when clicked; its `AgentChatOpened` opens that chat.
 
+`natizap headless` runs natizap without a window, for a server: the
+binary builds only its `Stores` (the link, the stores it fills and the
+`McpServer`, connected to one another as in the window), prints each
+pairing QR code (`QrMatrix::text`) on standard output, and runs an
+`Updater::unattended`, which installs each update and quits for the
+service running natizap (systemd, set up by
+`packaging/linux/install-headless.sh`) to start the new version.
+
 The binary builds the features once per run and keeps them in its `Shell`,
 not in the window: closing the window leaves natizap running in the tray
 (`natizap-tray`'s `Tray`, whose `TrayAction`s reopen it or quit), still

@@ -1,10 +1,12 @@
 //! Entry point of the `natizap` binary: opens the main window and wires the
-//! feature crates together.
+//! feature crates together. `natizap headless` runs it without one, and
+//! `natizap mcp` relays an agent to the natizap running.
 
 // A Windows release opens without a console window behind it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents;
+mod headless;
 mod history;
 mod instance;
 mod keys;
@@ -44,17 +46,24 @@ fn main() -> anyhow::Result<()> {
         )
         // Standard output is the MCP channel under `natizap mcp`.
         .with_writer(std::io::stderr)
+        // A service's log, as `natizap headless` writes, shows colors'
+        // escape codes as text.
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .init();
 
     let data_dir = data_dir()?;
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|argument| argument == "mcp")
-    {
+    let command = std::env::args_os().nth(1);
+    if command.as_deref().is_some_and(|command| command == "mcp") {
         return serve_mcp(&data_dir);
     }
+    let headless = command
+        .as_deref()
+        .is_some_and(|command| command == "headless");
     let instance = match Instance::claim(&data_dir).context("could not claim the data folder")? {
         Claim::First(instance) => instance,
+        Claim::Running if headless => {
+            anyhow::bail!("natizap runs already from {}", data_dir.display())
+        }
         Claim::Running => {
             if let Err(error) = ask_to_show(&data_dir) {
                 tracing::warn!(%error, "natizap runs already but did not answer");
@@ -66,6 +75,10 @@ fn main() -> anyhow::Result<()> {
     // Read now: a rebuild replaces the file, and the path the running
     // process reports for it afterwards no longer opens.
     let executable = std::env::current_exe().context("could not find natizap's executable")?;
+    if headless {
+        headless::run(data_dir, executable, asked);
+        return Ok(());
+    }
     let app = gpui_platform::application()
         .with_assets(Assets)
         .with_restart_arguments(std::env::args_os().skip(1).collect());
