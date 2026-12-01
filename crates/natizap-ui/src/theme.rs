@@ -16,6 +16,30 @@ pub use light::{
     CATPPUCCIN_LATTE, GITHUB_LIGHT, GRUVBOX_LIGHT, LIGHT, ROSE_PINE_DAWN, SOLARIZED_LIGHT,
 };
 
+/// A see-through colour, `0xRRGGBBAA`. A type of its own, so it cannot be
+/// drawn as an opaque `rgb` colour by mistake, which shows its alpha byte
+/// as blue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Translucent(pub u32);
+
+impl From<Translucent> for gpui::Hsla {
+    fn from(color: Translucent) -> Self {
+        gpui::rgba(color.0).into()
+    }
+}
+
+impl From<Translucent> for gpui::Background {
+    fn from(color: Translucent) -> Self {
+        gpui::Hsla::from(color).into()
+    }
+}
+
+impl From<Translucent> for gpui::Fill {
+    fn from(color: Translucent) -> Self {
+        gpui::Hsla::from(color).into()
+    }
+}
+
 /// Every colour the app draws with. Copied freely: it is a handful of
 /// numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,18 +69,18 @@ pub struct Theme {
     /// Messages this account sent.
     pub outgoing: u32,
     /// Darkens a picture under text or icons drawn on it; `0xRRGGBBAA`.
-    pub scrim: u32,
+    pub scrim: Translucent,
     /// The rim of glass surfaces; `0xRRGGBBAA`.
-    pub edge: u32,
+    pub edge: Translucent,
     /// A scrollbar's thumb at rest; `0xRRGGBBAA`.
-    pub thumb: u32,
+    pub thumb: Translucent,
     /// A scrollbar's thumb under the pointer or dragged; `0xRRGGBBAA`.
-    pub thumb_active: u32,
+    pub thumb_active: Translucent,
     /// A faint tint over a row under the pointer, see-through so what the
     /// row holds stays distinct; `0xRRGGBBAA`.
-    pub hover: u32,
+    pub hover: Translucent,
     /// Selected text: the accent, faint; `0xRRGGBBAA`.
-    pub selection: u32,
+    pub selection: Translucent,
     /// Links in messages.
     pub link: u32,
     /// Code: keywords such as `fn`, `if` and `return`.
@@ -82,10 +106,7 @@ impl Theme {
     /// GPUI cannot blur what lies behind an element, and on GNOME not even
     /// behind the window.
     pub fn glass<E: Styled>(&self, element: E) -> E {
-        element
-            .border_1()
-            .border_color(gpui::rgba(self.edge))
-            .shadow_md()
+        element.border_1().border_color(self.edge).shadow_md()
     }
 }
 

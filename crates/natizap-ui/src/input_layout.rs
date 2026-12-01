@@ -3,7 +3,7 @@
 
 use gpui::{
     App, Bounds, PaintQuad, Pixels, Point, SharedString, Size, TextAlign, TextRun, UnderlineStyle,
-    Window, WrappedLine, fill, point, px, rgb, rgba, size,
+    Window, WrappedLine, fill, point, px, rgb, size,
 };
 
 use crate::input::TextInput;
@@ -230,7 +230,7 @@ impl TextLayout {
             let to = if top >= end.y { end.x } else { right };
             rows.push(fill(
                 Bounds::from_corners(point(from, top), point(to, top + self.line_height)),
-                rgba(theme.selection),
+                theme.selection,
             ));
             top += self.line_height;
         }

@@ -96,7 +96,7 @@ impl ConversationView {
                 .justify_center()
                 .gap_1()
                 .border_t_1()
-                .border_color(gpui::rgba(theme.edge))
+                .border_color(theme.edge)
                 .child(Self::tab_button(TrayTab::Emoji, tab, cx))
                 .child(Self::tab_button(TrayTab::Stickers, tab, cx))
         });

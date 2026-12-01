@@ -149,7 +149,7 @@ impl Render for EmojiPicker {
             .gap_0p5()
             .py_2()
             .border_r_1()
-            .border_color(gpui::rgba(theme.edge))
+            .border_color(theme.edge)
             .children(CATEGORIES.iter().enumerate().map(|(index, category)| {
                 div()
                     .id(("emoji-category", index))

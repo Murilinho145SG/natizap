@@ -104,9 +104,7 @@ impl SettingsWindow {
                     .when(on, |item| {
                         item.bg(rgb(theme.raised)).font_weight(FontWeight::MEDIUM)
                     })
-                    .when(!on, |item| {
-                        item.hover(|item| item.bg(gpui::rgba(theme.hover)))
-                    })
+                    .when(!on, |item| item.hover(|item| item.bg(theme.hover)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.shown = index;
                         cx.notify();

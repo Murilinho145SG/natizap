@@ -297,7 +297,7 @@ impl HitRow {
                 .gap_0p5()
                 .rounded_lg()
                 .cursor_pointer()
-                .hover(|row| row.bg(gpui::rgba(theme.hover)))
+                .hover(|row| row.bg(theme.hover))
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(opened.clone())))
                 .child(
                     div()

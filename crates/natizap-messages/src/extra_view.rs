@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{
     AnyElement, ClipboardItem, Div, ElementId, FontWeight, SharedString, WeakEntity, div, px, rgb,
-    rgba, svg,
+    svg,
 };
 use natizap_protocol::{ButtonAction, Buttons, Card, ChatId, Extra, Reply};
 use natizap_ui::theme::Theme;
@@ -96,7 +96,7 @@ pub(crate) fn render_buttons(
             .child(button.label.clone())
             .when(acts, |row| {
                 row.cursor_pointer()
-                    .hover(|row| row.bg(rgba(theme.hover)))
+                    .hover(|row| row.bg(theme.hover))
                     .on_click(move |_, _, cx| match &action {
                         ButtonAction::Url(url) => {
                             tracing::debug!(url, "opening a button's link");

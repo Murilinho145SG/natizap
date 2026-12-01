@@ -5,9 +5,7 @@ use std::collections::HashSet;
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{
-    Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, rgba, svg,
-};
+use gpui::{Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{CallOutcome, CallRecord, ChatId};
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
@@ -96,7 +94,7 @@ impl CallsPane {
                     .gap_3()
                     .rounded_lg()
                     .cursor_pointer()
-                    .hover(|row| row.bg(rgba(theme.hover)))
+                    .hover(|row| row.bg(theme.hover))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(CallChatRequested(opening.clone()));
                     }))

@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Div, FontWeight, ImageSource, ObjectFit, SharedString, Stateful, WeakEntity,
-    div, img, px, rgb, rgba, svg,
+    div, img, px, rgb, svg,
 };
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
@@ -222,7 +222,7 @@ fn round_icon(icon: Icon, size: f32, theme: Theme) -> Div {
         .items_center()
         .justify_center()
         .rounded_full()
-        .bg(rgba(theme.scrim))
+        .bg(theme.scrim)
         .child(
             svg()
                 .path(icon.path())
@@ -286,7 +286,7 @@ fn download_badge(media: &MediaView, theme: Theme) -> Div {
                 .px_3()
                 .py_1p5()
                 .rounded_full()
-                .bg(rgba(theme.scrim))
+                .bg(theme.scrim)
                 .text_size(px(13.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(rgb(theme.text))

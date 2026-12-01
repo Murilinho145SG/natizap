@@ -4,7 +4,7 @@
 use gpui::prelude::*;
 use gpui::{
     AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent, ObjectFit, SharedString,
-    Window, anchored, deferred, div, img, px, rgb, rgba, svg,
+    Window, anchored, deferred, div, img, px, rgb, svg,
 };
 use natizap_protocol::Me;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
@@ -152,7 +152,7 @@ impl OwnProfile {
                     .items_center()
                     .justify_center()
                     .gap_1()
-                    .bg(rgba(theme.scrim))
+                    .bg(theme.scrim)
                     .text_size(px(12.5))
                     .invisible()
                     .group_hover("own-picture", Styled::visible)

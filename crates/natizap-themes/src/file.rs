@@ -63,7 +63,7 @@ impl ThemeFile {
 
 #[cfg(test)]
 mod tests {
-    use natizap_ui::theme::MIDNIGHT;
+    use natizap_ui::theme::{MIDNIGHT, Translucent};
 
     use super::*;
 
@@ -71,7 +71,7 @@ mod tests {
     fn reads_back_what_it_writes() {
         let mut theme = MIDNIGHT;
         theme.accent = 0x12_34_56;
-        theme.hover = 0xab_cd_ef_10;
+        theme.hover = Translucent(0xab_cd_ef_10);
         let file = ThemeFile {
             base: "Midnight".into(),
             theme,

@@ -1,7 +1,7 @@
 //! The colours a theme is made of, as the editor groups them and as theme
 //! files name them.
 
-use natizap_ui::theme::Theme;
+use natizap_ui::theme::{Theme, Translucent};
 
 /// One colour of a theme.
 #[derive(Clone, Copy)]
@@ -17,13 +17,22 @@ pub(crate) struct Token {
 }
 
 macro_rules! token {
-    ($field:ident, $label:literal, $alpha:literal) => {
+    ($field:ident, $label:literal, false) => {
         Token {
             key: stringify!($field),
             label: $label,
-            alpha: $alpha,
+            alpha: false,
             get: |theme| theme.$field,
             set: |theme, color| theme.$field = color,
+        }
+    };
+    ($field:ident, $label:literal, true) => {
+        Token {
+            key: stringify!($field),
+            label: $label,
+            alpha: true,
+            get: |theme| theme.$field.0,
+            set: |theme, color| theme.$field = Translucent(color),
         }
     };
 }

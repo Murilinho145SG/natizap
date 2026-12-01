@@ -13,7 +13,7 @@ use std::time::Instant;
 use gpui::prelude::*;
 use gpui::{
     Bounds, ClickEvent, Context, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent,
-    Pixels, Point, Window, div, px, rgb, rgba,
+    Pixels, Point, Window, div, px, rgb,
 };
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
@@ -183,7 +183,7 @@ impl CallStage {
             .px_3()
             .py_2()
             .rounded_full()
-            .bg(rgba(cx.theme().scrim))
+            .bg(cx.theme().scrim)
             .child(mute_button(
                 call,
                 ButtonSize::Large,
@@ -246,7 +246,7 @@ impl CallStage {
             .gap_1()
             .p_1()
             .rounded_full()
-            .bg(rgba(theme.scrim))
+            .bg(theme.scrim)
             .when(main && !full, |row| {
                 row.child(
                     Button::new("call-stage-layout")
@@ -268,7 +268,7 @@ impl CallStage {
                         .tooltip("Open in its own window")
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(CallPoppedOut))),
                 )
-                .child(div().w(px(1.0)).h(px(16.0)).mx_1().bg(rgba(theme.edge)))
+                .child(div().w(px(1.0)).h(px(16.0)).mx_1().bg(theme.edge))
             })
             .child(full_screen)
     }
@@ -321,7 +321,7 @@ impl CallStage {
             .cursor_row_resize()
             .border_b_1()
             .border_color(rgb(theme.line))
-            .hover(|foot| foot.bg(rgba(theme.hover)))
+            .hover(|foot| foot.bg(theme.hover))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, _, cx| {

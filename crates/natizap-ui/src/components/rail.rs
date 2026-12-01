@@ -2,7 +2,7 @@
 //! app's places, with the account's own avatar at its foot.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Div, ElementId, Stateful, Window, div, px, rgb, rgba};
+use gpui::{AnyElement, App, Div, ElementId, Stateful, Window, div, px, rgb};
 
 use crate::theme::{ActiveTheme as _, Theme};
 
@@ -89,6 +89,6 @@ pub fn rail_avatar(
             gpui::transparent_black().into()
         })
         .cursor_pointer()
-        .hover(|item| item.bg(rgba(theme.hover)))
+        .hover(|item| item.bg(theme.hover))
         .child(avatar)
 }

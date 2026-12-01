@@ -5,7 +5,7 @@
 use gpui::prelude::*;
 use gpui::{
     App, Context, Entity, FontWeight, MouseButton, Pixels, Point, Window, anchored, deferred, div,
-    px, rgb, rgba, svg,
+    px, rgb, svg,
 };
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Icon, Slider, Switch, Tooltip};
@@ -150,7 +150,7 @@ pub(crate) fn peer_badge(call: &CallShown, theme: Theme) -> Option<gpui::Div> {
             .px_2()
             .py_1()
             .rounded_full()
-            .bg(rgba(theme.scrim))
+            .bg(theme.scrim)
             .child(marks)
     })
 }

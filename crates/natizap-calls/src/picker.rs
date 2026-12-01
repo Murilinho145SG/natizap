@@ -3,7 +3,7 @@
 //! picture of each, on two tabs. Clicking one shares it at once.
 
 use gpui::prelude::*;
-use gpui::{Context, Entity, FontWeight, Window, div, px, rgb, rgba};
+use gpui::{Context, Entity, FontWeight, Window, div, px, rgb};
 use natizap_playback::SourceKind;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, dialog};
@@ -183,7 +183,7 @@ fn card(
         .gap_1()
         .rounded_lg()
         .cursor_pointer()
-        .hover(|card| card.bg(rgba(theme.hover)))
+        .hover(|card| card.bg(theme.hover))
         .on_click(cx.listener(move |this, _, _, cx| {
             this.desk.update(cx, |desk, cx| desk.share_from(source, cx));
         }))

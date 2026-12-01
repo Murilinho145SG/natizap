@@ -9,7 +9,7 @@ use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, Div, Focusable as _, FontWeight, ObjectFit, SharedString, Stateful,
-    WeakEntity, Window, div, img, list, px, rgb, rgba, svg,
+    WeakEntity, Window, div, img, list, px, rgb, svg,
 };
 use natizap_protocol::ContentKind;
 use natizap_ui::motion::rise_in_after;
@@ -343,7 +343,7 @@ fn tile(
                     .gap_1()
                     .px_1()
                     .rounded_md()
-                    .bg(rgba(theme.scrim))
+                    .bg(theme.scrim)
                     .text_size(px(11.0))
                     .text_color(rgb(theme.text))
                     .child(
@@ -383,7 +383,7 @@ pub(super) fn entry(
         .py_2()
         .rounded_lg()
         .cursor_pointer()
-        .hover(|row| row.bg(rgba(theme.hover)))
+        .hover(|row| row.bg(theme.hover))
         .active(|row| row.bg(rgb(theme.raised)))
         .child(leading)
         .child(

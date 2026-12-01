@@ -4,7 +4,7 @@
 use gpui::prelude::*;
 use gpui::{
     Context, Div, ImageSource, MouseButton, ObjectFit, Pixels, Point, SharedString, Transformation,
-    div, img, px, rgb, rgba, svg,
+    div, img, px, rgb, svg,
 };
 use natizap_protocol::Disappearing;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
@@ -282,7 +282,7 @@ fn tile(tile: &Tile, theme: Theme) -> Div {
                 .left_1()
                 .px_1()
                 .rounded_md()
-                .bg(rgba(theme.scrim))
+                .bg(theme.scrim)
                 .text_size(px(11.0))
                 .text_color(rgb(theme.text))
                 .child(length)

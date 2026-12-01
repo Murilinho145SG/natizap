@@ -2,7 +2,7 @@
 //! bubble, albums of them in a grid, and stickers with no bubble at all.
 
 use gpui::prelude::*;
-use gpui::{Div, FontWeight, WeakEntity, div, px, rgb, rgba};
+use gpui::{Div, FontWeight, WeakEntity, div, px, rgb};
 use natizap_ui::theme::Theme;
 
 use super::{Attachments, author, forwarded, frame, jump_to_quoted};
@@ -47,7 +47,7 @@ pub(super) fn sticker_bubble(
                         .right(px(4.0))
                         .px_1p5()
                         .rounded_full()
-                        .bg(rgba(theme.scrim))
+                        .bg(theme.scrim)
                         .child(meta.text_color(rgb(theme.text))),
                 ),
         )
@@ -111,7 +111,7 @@ pub(super) fn album_bubble(
                         .absolute()
                         .inset_0()
                         .rounded(px(11.0))
-                        .bg(rgba(theme.scrim))
+                        .bg(theme.scrim)
                         .flex()
                         .items_center()
                         .justify_center()
@@ -192,7 +192,7 @@ fn framed(
                     .right(px(6.0))
                     .px_1p5()
                     .rounded_full()
-                    .bg(rgba(theme.scrim))
+                    .bg(theme.scrim)
                     .child(meta.text_color(rgb(theme.text))),
             ),
             None,

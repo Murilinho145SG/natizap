@@ -165,7 +165,7 @@ impl ConversationView {
             .pl_2()
             .rounded_lg()
             .cursor_pointer()
-            .when(marked, |row| row.bg(rgb(theme.hover)))
+            .when(marked, |row| row.bg(theme.selection))
             // Caught on the way down, so links, media and menus inside the
             // message do not take the click.
             .capture_any_mouse_down(move |event, _, cx| {

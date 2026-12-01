@@ -216,7 +216,7 @@ impl ChatSwitcher {
             .rounded_lg()
             .cursor_pointer()
             .when(lit, |row| row.bg(rgb(theme.raised)))
-            .hover(|row| row.bg(rgb(theme.hover)))
+            .hover(|row| row.bg(theme.hover))
             .on_click(cx.listener(move |this, _, _, cx| this.open(index, cx)))
             .child(avatar(id.as_str(), &title, picture, px(36.0)))
             .child(

@@ -316,7 +316,7 @@ fn runs(len: usize, marks: &[(Range<usize>, Mark)], lit: &Lit<'_>, theme: Theme)
                 .as_ref()
                 .is_some_and(|range| range.start <= edge[0] && range.end >= edge[1])
             {
-                run.background_color = Some(rgba(theme.selection).into());
+                run.background_color = Some(theme.selection.into());
             }
             run
         })

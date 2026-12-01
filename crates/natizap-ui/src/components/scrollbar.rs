@@ -7,7 +7,7 @@ use gpui::prelude::*;
 use gpui::{
     App, Bounds, Canvas, ElementId, Entity, Hitbox, HitboxBehavior, ListState, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollHandle, UniformListScrollHandle,
-    Window, canvas, point, px, quad, rgba, size,
+    Window, canvas, point, px, quad, size,
 };
 
 use crate::input::TextInput;
@@ -159,11 +159,11 @@ pub fn scrollbar(
                     size(width, thumb),
                 ),
                 width / 2.0,
-                rgba(if active {
+                if active {
                     theme.thumb_active
                 } else {
                     theme.thumb
-                }),
+                },
                 px(0.0),
                 gpui::transparent_black(),
                 gpui::BorderStyle::default(),

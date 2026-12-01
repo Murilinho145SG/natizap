@@ -3,9 +3,7 @@
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{
-    Context, Div, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, rgba,
-};
+use gpui::{Context, Div, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::ChatId;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
@@ -87,7 +85,7 @@ impl StatusPane {
             .gap_3()
             .rounded_lg()
             .cursor_pointer()
-            .hover(|row| row.bg(rgba(theme.hover)))
+            .hover(|row| row.bg(theme.hover))
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(StatusOpened(chat.clone()))))
             .child(status_ring(
                 avatar(poster.poster.as_str(), &title, picture, px(AVATAR)),
@@ -137,7 +135,7 @@ impl StatusPane {
                 .gap_3()
                 .rounded_lg()
                 .cursor_pointer()
-                .hover(|row| row.bg(rgba(theme.hover)))
+                .hover(|row| row.bg(theme.hover))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     if posted {
                         cx.emit(StatusOpened(me.clone()));

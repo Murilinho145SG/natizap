@@ -2,7 +2,7 @@
 //! place as the window dims.
 
 use gpui::prelude::*;
-use gpui::{App, Window, anchored, deferred, div, point, px, rgba};
+use gpui::{App, Window, anchored, deferred, div, point, px};
 
 use crate::motion::{fade_in, rise_in};
 use crate::theme::Theme;
@@ -27,7 +27,7 @@ pub fn dialog(
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(rgba(theme.scrim))
+                .bg(theme.scrim)
                 .occlude()
                 .on_click(move |_, window, cx| on_dismiss(window, cx))
                 .child(rise_in("dialog-in", div().child(content), 14.0)),

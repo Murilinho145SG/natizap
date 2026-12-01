@@ -4,7 +4,6 @@
 use gpui::prelude::*;
 use gpui::{
     AnyElement, Context, Div, MouseButton, MouseDownEvent, Stateful, Window, div, point, px, rgb,
-    rgba,
 };
 use natizap_ui::theme::Theme;
 use natizap_ui::{Button, ButtonVariant, Icon, avatar};
@@ -194,7 +193,7 @@ impl CallStage {
             .left_2()
             .p_1()
             .rounded_full()
-            .bg(rgba(theme.scrim))
+            .bg(theme.scrim)
             .child(button.variant(ButtonVariant::Ghost).round())
     }
 
@@ -236,7 +235,7 @@ impl CallStage {
                 .rounded(corners)
                 .bg(rgb(theme.panel))
                 .cursor_pointer()
-                .hover(|tile| tile.border_color(rgba(theme.edge)))
+                .hover(|tile| tile.border_color(theme.edge))
                 .border_1()
                 .border_color(rgb(theme.line))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -250,7 +249,7 @@ impl CallStage {
                 .rounded(corners)
                 .bg(rgb(theme.panel))
                 .border_1()
-                .border_color(rgba(theme.edge))
+                .border_color(theme.edge)
                 .shadow_lg()
                 .cursor_grab()
                 .on_mouse_down(
@@ -310,7 +309,7 @@ fn name_tag(label: gpui::SharedString, theme: Theme) -> impl IntoElement {
         .px_2()
         .py(px(2.0))
         .rounded_md()
-        .bg(rgba(theme.scrim))
+        .bg(theme.scrim)
         .text_xs()
         .child(label)
 }

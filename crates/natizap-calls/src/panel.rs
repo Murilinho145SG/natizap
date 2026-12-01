@@ -10,7 +10,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{
     Bounds, Context, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent, Pixels, Point,
-    Size, Window, div, point, px, rgb, rgba, size,
+    Size, Window, div, point, px, rgb, size,
 };
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
@@ -297,7 +297,7 @@ impl VideoPanel {
             .gap_1()
             .p_1()
             .rounded_full()
-            .bg(rgba(cx.theme().scrim))
+            .bg(cx.theme().scrim)
             .opacity(0.0)
             .group_hover("call-video-panel", |controls| controls.opacity(1.0))
             // A press on a control is the control's, not a hold of the panel.
@@ -412,7 +412,7 @@ fn own_picture(
                 .h(height)
                 .rounded_lg()
                 .border_1()
-                .border_color(rgba(theme.edge))
+                .border_color(theme.edge)
                 .bg(rgb(theme.panel))
                 .child(painted),
         )
