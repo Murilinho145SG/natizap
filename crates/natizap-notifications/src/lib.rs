@@ -28,7 +28,7 @@ use natizap_protocol::whatsapp_rust::prelude::EventKind;
 use natizap_protocol::{ChatId, PersonName, Protocol};
 
 use crate::heard::{Arrival, Quiet, arrivals};
-use crate::popup::{AWAY_TAG, Directory};
+use crate::popup::{AWAY_TAG, Directory, MARK_READ};
 
 pub use preferences::{Alert, Preferences};
 pub use settings::NotificationSettings;
@@ -41,6 +41,13 @@ const QUIET_AFTER_CHIME: Duration = Duration::from_millis(1500);
 /// offline, which may arrive over several batches.
 const QUIET_AFTER_AWAY: Duration = Duration::from_secs(60);
 
+/// The user pressed Mark as read on a chat's system notification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotificationMarkedRead {
+    /// The chat it was about.
+    pub chat: ChatId,
+}
+
 /// The user clicked a system notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotificationOpened {
@@ -51,7 +58,7 @@ pub struct NotificationOpened {
 /// Sounds a chime for messages that arrive where the user is not looking,
 /// and shows them in the system's notifications while natizap is in the
 /// background. Notifies observers when its preferences change, and emits
-/// [`NotificationOpened`].
+/// [`NotificationOpened`] and [`NotificationMarkedRead`].
 pub struct Notifier {
     preferences: Preferences,
     /// Where the preferences are kept.
@@ -75,6 +82,7 @@ impl std::fmt::Debug for Notifier {
 }
 
 impl EventEmitter<NotificationOpened> for Notifier {}
+impl EventEmitter<NotificationMarkedRead> for Notifier {}
 
 impl Notifier {
     /// Listens for messages arriving through `protocol`, with the
@@ -123,7 +131,10 @@ impl Notifier {
         cx.on_system_notification_response(move |response, cx| {
             let chat = (response.tag.as_ref() != AWAY_TAG && !response.tag.is_empty())
                 .then(|| ChatId::new(&response.tag));
-            let _ = opened.update(cx, |_, cx| cx.emit(NotificationOpened { chat }));
+            let _ = opened.update(cx, |_, cx| match (response.action_id.as_deref(), chat) {
+                (Some(MARK_READ), Some(chat)) => cx.emit(NotificationMarkedRead { chat }),
+                (_, chat) => cx.emit(NotificationOpened { chat }),
+            });
         });
         Self {
             preferences: Preferences::default(),

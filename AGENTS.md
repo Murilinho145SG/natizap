@@ -101,7 +101,9 @@ new messages itself; the binary tells it whether the window is focused,
 which chat `MessageLog` has open and which chats `ChatList` has muted or
 archived, and it chimes for messages anywhere else. While the window is in the
 background it also posts system notifications; clicking one emits
-`NotificationOpened`, which the binary answers by opening that chat. The
+`NotificationOpened`, which the binary answers by opening that chat. Its
+Mark as read button emits `NotificationMarkedRead`, which the binary
+answers through `ChatList`. The
 chat list emits `QueryChanged` as its search field is typed in; the binary
 hands it the messages' `MessageSearch` through
 `ChatListView::set_message_results`, passes the query on, and answers its

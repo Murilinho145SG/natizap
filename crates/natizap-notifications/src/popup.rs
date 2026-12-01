@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::{SharedString, SystemNotification};
+use gpui::{SharedString, SystemNotification, SystemNotificationAction};
 use natizap_protocol::{ChatId, PersonName};
 
 use crate::heard::Arrival;
@@ -11,6 +11,9 @@ use crate::heard::Arrival;
 /// The tag of the notification about messages queued while offline, which
 /// opens no chat in particular.
 pub(crate) const AWAY_TAG: &str = "natizap:away";
+
+/// The id of the button marking a chat's messages read.
+pub(crate) const MARK_READ: &str = "read";
 
 /// The names notifications show, as the chat list knows them.
 #[derive(Debug, Default)]
@@ -66,7 +69,10 @@ impl Directory {
                 .map_or_else(SharedString::default, |id| id.as_str().to_owned().into()),
             title: escaped(&title).into(),
             body: escaped(&body).into(),
-            actions: Vec::new(),
+            actions: vec![SystemNotificationAction {
+                id: MARK_READ.into(),
+                label: "Mark as read".into(),
+            }],
         }
     }
 
@@ -174,5 +180,17 @@ mod tests {
         code.summary = "if a < b && b > c".into();
         let popups = directory().popups(&[&code], true);
         assert_eq!(popups[0].body.as_ref(), "if a &lt; b &amp;&amp; b &gt; c");
+    }
+
+    #[test]
+    fn a_chat_notification_offers_to_mark_it_read() {
+        let popups = directory().popups(&[&arrival(&[PERSON])], true);
+        let labels: Vec<&str> = popups[0]
+            .actions
+            .iter()
+            .map(|action| action.label.as_ref())
+            .collect();
+        assert_eq!(labels, ["Mark as read"]);
+        assert_eq!(super::away().actions, Vec::new());
     }
 }

@@ -10,7 +10,8 @@ use gpui::{App, AppContext as _, Context, Entity, WindowHandle, WindowId};
 use natizap_calls::{CallRang, CallsFiled};
 use natizap_mcp::AgentAsked;
 use natizap_messages::{MessageSent, StoredStatus};
-use natizap_notifications::NotificationOpened;
+use natizap_notifications::{NotificationMarkedRead, NotificationOpened};
+use natizap_protocol::ChatAction;
 use natizap_protocol::ChatId;
 use natizap_status::Post;
 use natizap_themes::ThemeChosen;
@@ -36,6 +37,24 @@ impl Shell {
             &features.notifier,
             |shell, _, NotificationOpened { chat }, cx| {
                 shell.show(chat.as_ref(), cx);
+            },
+        )
+        .detach();
+        // Mark as read on a notification reads the chat, window or not.
+        let reading = features.chats.clone();
+        cx.subscribe(
+            &features.notifier,
+            move |_, _, NotificationMarkedRead { chat }, cx| {
+                let list = reading.read(cx);
+                let row = list
+                    .rows()
+                    .iter()
+                    .chain(list.archived().iter())
+                    .find(|row| row.addresses.contains(chat))
+                    .cloned();
+                if let Some(row) = row {
+                    list.act(&row, ChatAction::MarkRead(true), cx);
+                }
             },
         )
         .detach();
