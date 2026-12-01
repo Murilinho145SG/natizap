@@ -46,6 +46,8 @@ pub struct ProfileClosed;
 )]
 pub struct ProfilePanel {
     chat: ChatId,
+    /// The address their small picture is kept under.
+    seen_as: ChatId,
     title: SharedString,
     verified: bool,
     /// The chat is this account's own.
@@ -81,11 +83,13 @@ impl EventEmitter<crate::sections::MediaRequested> for ProfilePanel {}
 
 impl ProfilePanel {
     /// Opens `chat`'s profile, named `title`, with a seal when `verified`,
-    /// and fetches its details.
+    /// and fetches its details. `seen_as` is the address their small
+    /// picture is kept under, shown until the full one arrives.
     pub fn new(
         protocol: &Entity<Protocol>,
         pictures: &Entity<ProfilePictures>,
         chat: ChatId,
+        seen_as: ChatId,
         title: SharedString,
         verified: bool,
         cx: &mut Context<Self>,
@@ -136,6 +140,7 @@ impl ProfilePanel {
         Self {
             own: protocol.read(cx).is_own(&chat),
             chat,
+            seen_as,
             title,
             verified,
             picture: None,
@@ -331,7 +336,7 @@ impl ProfilePanel {
             // one the chat list shows stands in for it.
             let small = self
                 .pictures
-                .update(cx, |pictures, cx| pictures.picture(&self.chat, cx));
+                .update(cx, |pictures, cx| pictures.picture(&self.seen_as, cx));
             avatar(self.chat.as_str(), &self.title, small, px(size))
         };
         div()

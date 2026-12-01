@@ -167,6 +167,9 @@ pub struct ConversationView {
 pub struct ProfileRequested {
     /// Whose profile: the chat's phone-number address when it has one.
     pub chat: ChatId,
+    /// The address their small picture is kept under, the one chats and
+    /// messages show them by.
+    pub seen_as: ChatId,
     /// The chat's name, shown until the profile loads.
     pub title: SharedString,
     /// A business WhatsApp vouches for.

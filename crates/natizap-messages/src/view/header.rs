@@ -239,6 +239,7 @@ impl ConversationView {
                 .find(|address| address.phone_number().is_some())
                 .unwrap_or(&chat.id)
                 .clone(),
+            seen_as: chat.id.clone(),
             title: chat.title.clone(),
             verified: chat.verified,
         };

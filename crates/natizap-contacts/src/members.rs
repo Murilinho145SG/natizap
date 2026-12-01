@@ -17,6 +17,8 @@ use crate::panel::ProfilePanel;
 pub struct PersonOpened {
     /// Their address.
     pub chat: ChatId,
+    /// The address their small picture is kept under.
+    pub seen_as: ChatId,
     /// Their name as listed.
     pub title: SharedString,
 }
@@ -132,6 +134,7 @@ impl ProfilePanel {
                 }
                 let opened = PersonOpened {
                     chat: member.profile.clone(),
+                    seen_as: member.address.clone(),
                     title: member.name.trim_start_matches("~ ").to_owned().into(),
                 };
                 row.cursor_pointer()

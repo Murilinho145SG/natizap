@@ -228,6 +228,7 @@ fn targets(
                 let local = range.start - start..range.end - start;
                 let request = ProfileRequested {
                     chat: mentioned.profile.clone(),
+                    seen_as: mentioned.profile.clone(),
                     title: shown[local.start + 1..local.end]
                         .trim_start_matches('~')
                         .trim()

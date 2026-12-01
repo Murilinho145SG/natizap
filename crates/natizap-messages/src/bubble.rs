@@ -470,6 +470,7 @@ fn open_author(
 ) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static {
     let request = ProfileRequested {
         chat: author.profile.clone(),
+        seen_as: author.id.clone(),
         title: author.name.trim_start_matches("~ ").to_owned().into(),
         verified: false,
     };

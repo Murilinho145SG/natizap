@@ -18,7 +18,14 @@ impl Root {
     /// the chat's from its header, or a group member's from their message.
     pub(super) fn open_profiles(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
         cx.subscribe(conversation, |root, _, request: &ProfileRequested, cx| {
-            root.show_profile(&request.chat, request.title.clone(), request.verified, cx);
+            let request = request.clone();
+            root.show_profile(
+                &request.chat,
+                &request.seen_as,
+                request.title,
+                request.verified,
+                cx,
+            );
         })
         .detach();
     }
@@ -28,6 +35,7 @@ impl Root {
     fn show_profile(
         &mut self,
         chat: &ChatId,
+        seen_as: &ChatId,
         title: SharedString,
         verified: bool,
         cx: &mut Context<Self>,
@@ -38,6 +46,7 @@ impl Root {
                 &protocol,
                 &pictures,
                 chat.clone(),
+                seen_as.clone(),
                 title.clone(),
                 verified,
                 cx,
@@ -49,7 +58,8 @@ impl Root {
         })
         .detach();
         cx.subscribe(&panel, |root, _, opened: &PersonOpened, cx| {
-            root.show_profile(&opened.chat, opened.title.clone(), false, cx);
+            let opened = opened.clone();
+            root.show_profile(&opened.chat, &opened.seen_as, opened.title, false, cx);
         })
         .detach();
         cx.subscribe(&panel, |root, _, wanted: &ChatWanted, cx| {
