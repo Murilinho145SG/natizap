@@ -44,6 +44,7 @@ mod mentions;
 mod message_menu;
 mod reacting;
 mod recorder;
+mod replying;
 mod saving;
 mod scrolling;
 mod stickers;
@@ -510,6 +511,8 @@ impl Render for ConversationView {
             }))
             .on_key_down(cx.listener(Self::key_down))
             .on_action(cx.listener(|this, _: &FindInChat, window, cx| this.open_find(window, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.reply_earlier(action, cx)))
+            .on_action(cx.listener(|this, action, _, cx| this.reply_later(action, cx)))
             .child(header(&chat, picture, members, presence, agent, cx))
             .children(self.find_bar(cx))
             .when_some(self.sending.clone(), |pane, preview| {
