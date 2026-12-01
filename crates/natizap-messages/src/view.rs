@@ -33,6 +33,7 @@ mod arrivals;
 mod attach;
 mod carousel;
 mod composer;
+mod drafts;
 mod drop;
 mod editing;
 mod find;
@@ -54,6 +55,7 @@ mod votes;
 use arrivals::Arrivals;
 pub use attach::ContactsRequested;
 pub use carousel::PlayRequested;
+use drafts::Drafts;
 use drop::drop_zone;
 use editing::EditState;
 use going::GoingTo;
@@ -83,6 +85,8 @@ pub struct ConversationView {
     replying: Option<Replying>,
     /// The message being edited in the composer, if one is.
     editing: EditState,
+    /// What was being written in the chats not on screen.
+    drafts: Drafts,
     /// The bubble whose quick reactions are open.
     reacting: Option<SharedString>,
     /// The emoji and stickers tray, when open, and the tab it shows.
@@ -274,6 +278,7 @@ impl ConversationView {
             shown_chat: None,
             replying: None,
             editing: EditState::Idle,
+            drafts: Drafts::default(),
             reacting: None,
             tray: Tray::default(),
             emoji_picker,
@@ -326,9 +331,10 @@ impl ConversationView {
         }
         let same_chat = open == self.shown_chat;
         if !same_chat {
-            self.shown_chat = open;
+            let left = std::mem::replace(&mut self.shown_chat, open);
+            let opened = self.shown_chat.clone();
+            self.swap_drafts(left, opened.as_ref(), window, cx);
             self.replying = None;
-            self.cancel_edit(cx);
             self.reacting = None;
             self.tray.close();
             // The files and the media window were for the chat left behind.

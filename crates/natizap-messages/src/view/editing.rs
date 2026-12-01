@@ -49,6 +49,12 @@ impl EditState {
         }
     }
 
+    /// Ends any edit at once, leaving the composer as it is. Returns
+    /// whether one was under way.
+    pub(super) fn end(&mut self) -> bool {
+        matches!(std::mem::take(self), Self::Editing(_))
+    }
+
     /// Whether the composer is to be emptied of an edit given up, and
     /// done with it.
     pub(super) fn take_given_up(&mut self) -> bool {
