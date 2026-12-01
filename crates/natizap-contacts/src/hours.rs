@@ -15,12 +15,16 @@ pub(crate) struct Today {
 
 /// Today's hours in `week`, or nothing when the business gives none. The
 /// business's own time zone is not applied: it is nearly always the
-/// user's.
-pub(crate) fn today(week: &[DayHours]) -> Option<Today> {
-    today_at(week, Local::now().naive_local())
+/// user's. `tr` reads the hours' words in the interface's language.
+pub(crate) fn today(week: &[DayHours], tr: &dyn Fn(&'static str) -> &'static str) -> Option<Today> {
+    today_at(week, Local::now().naive_local(), tr)
 }
 
-fn today_at(week: &[DayHours], now: NaiveDateTime) -> Option<Today> {
+fn today_at(
+    week: &[DayHours],
+    now: NaiveDateTime,
+    tr: &dyn Fn(&'static str) -> &'static str,
+) -> Option<Today> {
     if week.is_empty() {
         return None;
     }
@@ -29,7 +33,7 @@ fn today_at(week: &[DayHours], now: NaiveDateTime) -> Option<Today> {
     let Some(day) = week.iter().find(|day| day.weekday == weekday) else {
         return Some(Today {
             open: Some(false),
-            hours: "Closed today".to_owned(),
+            hours: tr("Closed today").to_owned(),
         });
     };
     let open = match day.hours {
@@ -44,7 +48,7 @@ fn today_at(week: &[DayHours], now: NaiveDateTime) -> Option<Today> {
     };
     Some(Today {
         open,
-        hours: label(day.hours),
+        hours: label(day.hours, tr),
     })
 }
 
@@ -61,8 +65,12 @@ const DAYS: [(u8, &str); 7] = [
 ];
 
 /// Every day of `week` with its hours, Sunday first, or nothing when the
-/// business gives none.
-pub(crate) fn week(week: &[DayHours]) -> Vec<(&'static str, String)> {
+/// business gives none. Days are named in English, to translate; `tr`
+/// reads the hours' words in the interface's language.
+pub(crate) fn week(
+    week: &[DayHours],
+    tr: &dyn Fn(&'static str) -> &'static str,
+) -> Vec<(&'static str, String)> {
     if week.is_empty() {
         return Vec::new();
     }
@@ -71,16 +79,16 @@ pub(crate) fn week(week: &[DayHours]) -> Vec<(&'static str, String)> {
             let hours = week
                 .iter()
                 .find(|day| day.weekday == weekday)
-                .map_or_else(|| "Closed".to_owned(), |day| label(day.hours));
+                .map_or_else(|| tr("Closed").to_owned(), |day| label(day.hours, tr));
             (name, hours)
         })
         .collect()
 }
 
-fn label(hours: Hours) -> String {
+fn label(hours: Hours, tr: &dyn Fn(&'static str) -> &'static str) -> String {
     match hours {
-        Hours::AllDay => "Open 24 hours".to_owned(),
-        Hours::ByAppointment => "By appointment only".to_owned(),
+        Hours::AllDay => tr("Open 24 hours").to_owned(),
+        Hours::ByAppointment => tr("By appointment only").to_owned(),
         Hours::Between(opens, closes) => format!("{} – {}", clock(opens), clock(closes)),
     }
 }
@@ -94,6 +102,11 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::*;
+
+    /// Reads text in English, as the code writes it.
+    fn english(text: &'static str) -> &'static str {
+        text
+    }
 
     fn at(day: u32, hour: u32) -> NaiveDateTime {
         // 2026-11-16 is a Monday.
@@ -114,7 +127,7 @@ mod tests {
                 hours: Hours::Between(22 * 60, 2 * 60),
             },
         ];
-        let today = |day, hour| today_at(&week, at(day, hour));
+        let today = |day, hour| today_at(&week, at(day, hour), &english);
         assert_eq!(
             today(16, 9),
             Some(Today {
@@ -128,7 +141,7 @@ mod tests {
             today(18, 9).map(|today| today.hours),
             Some("Closed today".to_owned())
         );
-        assert_eq!(today_at(&[], at(16, 9)), None);
+        assert_eq!(today_at(&[], at(16, 9), &english), None);
     }
 
     #[test]
@@ -143,11 +156,11 @@ mod tests {
                 hours: Hours::AllDay,
             },
         ];
-        let listed = super::week(&week);
+        let listed = super::week(&week, &english);
         assert_eq!(listed.len(), 7);
         assert_eq!(listed[0], ("Sunday", "Open 24 hours".to_owned()));
         assert_eq!(listed[1], ("Monday", "08:00 – 18:00".to_owned()));
         assert_eq!(listed[2], ("Tuesday", "Closed".to_owned()));
-        assert_eq!(super::week(&[]), Vec::new());
+        assert_eq!(super::week(&[], &english), Vec::new());
     }
 }

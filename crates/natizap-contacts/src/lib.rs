@@ -8,12 +8,14 @@
 mod business_view;
 mod encryption;
 mod hours;
+mod i18n;
 mod members;
 mod own;
 mod panel;
 mod sections;
 mod upcoming;
 
+pub use i18n::PT_BR;
 pub use members::PersonOpened;
 pub use own::{OwnProfile, OwnProfileClosed};
 pub use panel::{ChatWanted, ProfileClosed, ProfilePanel};

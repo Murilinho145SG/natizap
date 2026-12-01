@@ -6,7 +6,7 @@ use gpui::prelude::*;
 use gpui::{ClipboardItem, Context, Div, FontWeight, SharedString, Window, div, px, rgb, svg};
 use natizap_protocol::SecurityCode;
 use natizap_ui::theme::{ActiveTheme as _, MONO_FONT, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, dialog};
+use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, dialog, fill};
 
 use crate::panel::ProfilePanel;
 
@@ -17,8 +17,9 @@ pub(crate) enum CodeShown {
     Working,
     /// The code.
     Found(SecurityCode),
-    /// It could not be had, and why.
-    Failed(SharedString),
+    /// It could not be had: the cause is logged, the user is told to
+    /// check the connection.
+    Failed,
 }
 
 impl ProfilePanel {
@@ -54,17 +55,17 @@ impl ProfilePanel {
                         div()
                             .text_size(px(14.5))
                             .text_color(rgb(theme.text))
-                            .child("Encryption"),
+                            .child(cx.tr("Encryption")),
                     )
                     .child(
                         div()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(if verifiable {
+                            .child(cx.tr(if verifiable {
                                 "Messages and calls are end-to-end encrypted. Click to verify."
                             } else {
                                 "Messages and calls are end-to-end encrypted."
-                            }),
+                            })),
                     ),
             )
             .when(verifiable, |row| {
@@ -84,11 +85,7 @@ impl ProfilePanel {
                 Ok(code) => CodeShown::Found(code),
                 Err(error) => {
                     tracing::warn!(%error, "no security code");
-                    CodeShown::Failed(
-                        "The security code could not be worked out. Check the connection \
-                         and try again."
-                            .into(),
-                    )
+                    CodeShown::Failed
                 }
             };
             let _ = panel.update(cx, |panel, cx| {
@@ -125,8 +122,14 @@ impl ProfilePanel {
             _ => None,
         };
         let body = match shown {
-            CodeShown::Working => note("Working out the security code…", theme),
-            CodeShown::Failed(why) => note(why, theme),
+            CodeShown::Working => note(cx.tr("Working out the security code…"), theme),
+            CodeShown::Failed => note(
+                cx.tr(
+                    "The security code could not be worked out. Check the connection \
+                     and try again.",
+                ),
+                theme,
+            ),
             CodeShown::Found(code) => digits(&code, theme),
         };
         let panel = div()
@@ -155,18 +158,20 @@ impl ProfilePanel {
                         div()
                             .text_size(px(16.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Verify security code"),
+                            .child(cx.tr("Verify security code")),
                     ),
             )
             .child(
                 div()
                     .text_size(px(13.5))
                     .text_color(rgb(theme.muted))
-                    .child(format!(
-                        "Messages and calls with {} are end-to-end encrypted. To be sure \
-                         they reach only them, compare these numbers with the ones on \
-                         their phone, in this chat's contact info, under Encryption.",
-                        self.title()
+                    .child(fill(
+                        cx.tr(
+                            "Messages and calls with {name} are end-to-end encrypted. To be \
+                             sure they reach only them, compare these numbers with the ones \
+                             on their phone, in this chat's contact info, under Encryption.",
+                        ),
+                        &[("name", self.title().as_ref())],
                     )),
             )
             .child(body)
@@ -178,7 +183,7 @@ impl ProfilePanel {
                     .gap_2()
                     .children(copied.map(|text| {
                         Button::new("copy-security-code")
-                            .label("Copy")
+                            .label(cx.tr("Copy"))
                             .variant(ButtonVariant::Ghost)
                             .on_click(move |_, _, cx| {
                                 cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
@@ -186,7 +191,7 @@ impl ProfilePanel {
                     }))
                     .child(
                         Button::new("close-security-code")
-                            .label("Done")
+                            .label(cx.tr("Done"))
                             .variant(ButtonVariant::Secondary)
                             .on_click(move |_, window, cx| closing(window, cx)),
                     ),

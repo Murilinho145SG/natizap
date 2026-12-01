@@ -2,23 +2,27 @@
 //! links the system opens, and its hours.
 
 use gpui::prelude::*;
-use gpui::{Div, div, px, rgb};
+use gpui::{App, Div, div, px, rgb};
 use natizap_protocol::Business;
+use natizap_ui::Tr as _;
 use natizap_ui::theme::Theme;
 
 use crate::hours;
 
 /// The business's description, address, email and websites, each that it
 /// gives.
-pub(crate) fn business_fields(business: &Business, theme: Theme) -> Vec<Div> {
+pub(crate) fn business_fields(business: &Business, theme: Theme, cx: &App) -> Vec<Div> {
     let fields = [
-        ("Description", business.description.clone()),
-        ("Address", business.address.clone()),
+        (cx.tr("Description"), business.description.clone()),
+        (cx.tr("Address"), business.address.clone()),
     ];
-    let email = business
-        .email
-        .clone()
-        .map(|email| links("Email", vec![(format!("mailto:{email}"), email)], theme));
+    let email = business.email.clone().map(|email| {
+        links(
+            cx.tr("Email"),
+            vec![(format!("mailto:{email}"), email)],
+            theme,
+        )
+    });
     let websites: Vec<(String, String)> = business
         .websites
         .iter()
@@ -31,7 +35,7 @@ pub(crate) fn business_fields(business: &Business, theme: Theme) -> Vec<Div> {
             (target, site.clone())
         })
         .collect();
-    let websites = (!websites.is_empty()).then(|| links("Website", websites, theme));
+    let websites = (!websites.is_empty()).then(|| links(cx.tr("Website"), websites, theme));
     fields
         .into_iter()
         .filter_map(|(label, value)| Some(field(label, value?, theme)))
@@ -42,18 +46,23 @@ pub(crate) fn business_fields(business: &Business, theme: Theme) -> Vec<Div> {
 
 /// Everything the business gives, its category and every day's hours
 /// included, as its own profile lists it.
-pub(crate) fn business_info(business: &Business, theme: Theme) -> Div {
+pub(crate) fn business_info(business: &Business, theme: Theme, cx: &App) -> Div {
     let category = business
         .category
         .clone()
-        .map(|category| field("Category", category, theme));
-    let week = hours::week(&business.hours);
+        .map(|category| field(cx.tr("Category"), category, theme));
+    let week = hours::week(&business.hours, &|text| cx.tr(text));
     let hours = (!week.is_empty()).then(|| {
-        labeled("Business hours", theme).children(week.into_iter().map(|(day, hours)| {
+        labeled(cx.tr("Business hours"), theme).children(week.into_iter().map(|(day, hours)| {
             div()
                 .flex()
                 .text_size(px(14.5))
-                .child(div().w(px(120.0)).flex_none().child(day))
+                .child(
+                    div()
+                        .w(px(120.0))
+                        .flex_none()
+                        .child(capitalized(cx.tr(day))),
+                )
                 .child(div().text_color(rgb(theme.muted)).child(hours))
         }))
     });
@@ -63,8 +72,17 @@ pub(crate) fn business_info(business: &Business, theme: Theme) -> Div {
         .flex_col()
         .gap_4()
         .children(category)
-        .children(business_fields(business, theme))
+        .children(business_fields(business, theme, cx))
         .children(hours)
+}
+
+/// `text` with its first letter capitalized, as a day heads its row:
+/// languages such as Portuguese write weekdays in lower case.
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 pub(crate) fn field(label: &'static str, value: String, theme: Theme) -> Div {

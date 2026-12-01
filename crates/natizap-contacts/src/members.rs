@@ -5,10 +5,10 @@ use std::collections::HashMap;
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, px, rgb};
+use gpui::{App, Context, Div, FontWeight, SharedString, Stateful, div, px, rgb};
 use natizap_protocol::{ChatId, GroupInfo, Member, PersonName, Role};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{BadgeTone, avatar, badge, separator};
+use natizap_ui::{BadgeTone, Tr as _, avatar, badge, fill, separator};
 
 use crate::panel::ProfilePanel;
 
@@ -128,7 +128,7 @@ impl ProfilePanel {
                 let picture = self
                     .pictures
                     .update(cx, |pictures, cx| pictures.picture(&member.address, cx));
-                let row = member_row(member, picture, theme).id(("member", index));
+                let row = member_row(member, picture, theme, cx).id(("member", index));
                 if member.own {
                     return row;
                 }
@@ -153,7 +153,10 @@ impl ProfilePanel {
                     .pb_2()
                     .text_size(px(13.5))
                     .text_color(rgb(theme.muted))
-                    .child(format!("{total} members")),
+                    .child(fill(
+                        cx.tr("{count} members"),
+                        &[("count", &total.to_string())],
+                    )),
             )
             .children(rows)
             .when(shown < total, |list| {
@@ -166,14 +169,17 @@ impl ProfilePanel {
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme.raised)))
                         .text_size(px(14.5))
-                        .child(format!("View all ({} more)", total - shown))
+                        .child(fill(
+                            cx.tr("View all ({count} more)"),
+                            &[("count", &(total - shown).to_string())],
+                        ))
                         .on_click(cx.listener(|panel, _, _, cx| {
                             panel.all_members = true;
                             cx.notify();
                         })),
                 )
             })
-            .children(origin(group, &self.names).map(|origin| {
+            .children(origin(group, &self.names, cx).map(|origin| {
                 div()
                     .pt_4()
                     .text_size(px(12.5))
@@ -183,7 +189,7 @@ impl ProfilePanel {
     }
 }
 
-fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme) -> Div {
+fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme, cx: &App) -> Div {
     div()
         .px_2()
         .py_1p5()
@@ -204,7 +210,11 @@ fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme
                 .truncate()
                 .text_size(px(14.5))
                 .text_color(rgb(theme.text))
-                .child(member.name.clone()),
+                .child(if member.own {
+                    cx.tr("You").to_owned()
+                } else {
+                    member.name.clone()
+                }),
         )
         .child(
             div()
@@ -214,7 +224,7 @@ fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme
                 .gap_0p5()
                 .when(member.role != Role::Member, |side| {
                     side.child(badge(
-                        SharedString::from("Group admin"),
+                        SharedString::from(cx.tr("Group admin")),
                         BadgeTone::Muted,
                         theme,
                     ))
@@ -230,11 +240,16 @@ fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme
 }
 
 /// "Created by Ana on 05/02/2025 at 06:27", as far as the group says.
-fn origin(group: &GroupInfo, names: &HashMap<ChatId, PersonName>) -> Option<String> {
+fn origin(group: &GroupInfo, names: &HashMap<ChatId, PersonName>, cx: &App) -> Option<String> {
     let created = group
         .created_at
         .and_then(|seconds| Local.timestamp_opt(seconds, 0).single())
-        .map(|at| at.format("on %d/%m/%Y at %H:%M").to_string());
+        .map(|at| {
+            (
+                at.format("%d/%m/%Y").to_string(),
+                at.format("%H:%M").to_string(),
+            )
+        });
     let creator = group.creator.as_ref().map(|creator| {
         let known = names.get(creator);
         known
@@ -246,9 +261,18 @@ fn origin(group: &GroupInfo, names: &HashMap<ChatId, PersonName>) -> Option<Stri
             .unwrap_or_else(|| creator.as_str().to_owned())
     });
     match (creator, created) {
-        (Some(creator), Some(created)) => Some(format!("Created by {creator} {created}")),
-        (Some(creator), None) => Some(format!("Created by {creator}")),
-        (None, Some(created)) => Some(format!("Created {created}")),
+        (Some(creator), Some((date, time))) => Some(fill(
+            cx.tr("Created by {creator} on {date} at {time}"),
+            &[("creator", &creator), ("date", &date), ("time", &time)],
+        )),
+        (Some(creator), None) => Some(fill(
+            cx.tr("Created by {creator}"),
+            &[("creator", &creator)],
+        )),
+        (None, Some((date, time))) => Some(fill(
+            cx.tr("Created on {date} at {time}"),
+            &[("date", &date), ("time", &time)],
+        )),
         (None, None) => None,
     }
 }

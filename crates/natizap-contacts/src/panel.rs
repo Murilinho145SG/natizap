@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Div, Entity, EventEmitter, FontWeight, Image, ImageFormat, ObjectFit, Pixels, Point,
-    SharedString, Stateful, Window, div, img, px, rgb,
+    App, Context, Div, Entity, EventEmitter, FontWeight, Image, ImageFormat, ObjectFit, Pixels,
+    Point, SharedString, Stateful, Window, div, img, px, rgb,
 };
 use std::collections::HashMap;
 
@@ -15,7 +15,9 @@ use crate::encryption::CodeShown;
 use crate::hours;
 use crate::sections::{ChatSettings, ChatSummary, DisappearingChosen, MuteToggled};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, avatar, dialog, separator, skeleton, verified_seal};
+use natizap_ui::{
+    Button, ButtonVariant, Icon, Tr as _, avatar, dialog, fill, separator, skeleton, verified_seal,
+};
 
 /// Size of the picture at the top of the panel.
 const PICTURE: f32 = 200.0;
@@ -231,12 +233,12 @@ impl Render for ProfilePanel {
                             .pb_8()
                             .when(self.cover.is_none(), Styled::pt_8)
                             .child(self.picture(cx))
-                            .child(self.identity(theme))
+                            .child(self.identity(theme, cx))
                             .children(self.message_button(cx))
                             .child(div().w_full().py_4().child(separator(theme)))
                             // Without details, a separator under them would
                             // leave an empty band between two lines.
-                            .children(self.details(theme).map(|details| {
+                            .children(self.details(theme, cx).map(|details| {
                                 div()
                                     .w_full()
                                     .child(details)
@@ -293,13 +295,13 @@ impl ProfilePanel {
 
     fn title_bar(&self, cx: &mut Context<Self>) -> Div {
         let theme = *cx.theme();
-        let heading = if self.chat.is_group() {
+        let heading = cx.tr(if self.chat.is_group() {
             "Group info"
         } else if self.business().is_some() {
             "Business info"
         } else {
             "Contact info"
-        };
+        });
         div()
             .h(px(60.0))
             .flex_none()
@@ -314,7 +316,7 @@ impl ProfilePanel {
                     .icon(Icon::Close)
                     .variant(ButtonVariant::Ghost)
                     .round()
-                    .tooltip("Close")
+                    .tooltip(cx.tr("Close"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(ProfileClosed))),
             )
             .child(div().font_weight(FontWeight::MEDIUM).child(heading))
@@ -380,23 +382,24 @@ impl ProfilePanel {
         Some(
             Button::new("message-person")
                 .icon(Icon::Chats)
-                .label("Message")
+                .label(cx.tr("Message"))
                 .variant(ButtonVariant::Secondary)
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(wanted.clone()))),
         )
     }
 
-    fn identity(&self, theme: Theme) -> Div {
+    fn identity(&self, theme: Theme, cx: &App) -> Div {
         let business = self.business();
         // A business shows the name WhatsApp verified, as the phone does.
         let mut name: String = business
             .and_then(|business| business.name.clone())
             .unwrap_or_else(|| self.title.to_string());
         if self.own {
-            name.push_str(" (You)");
+            name = fill(cx.tr("{name} (You)"), &[("name", &name)]);
         }
         let verified = self.verified || business.is_some_and(|business| business.verified);
-        let today = business.and_then(|business| hours::today(&business.hours));
+        let today =
+            business.and_then(|business| hours::today(&business.hours, &|text| cx.tr(text)));
         div()
             .flex()
             .flex_col()
@@ -424,15 +427,18 @@ impl ProfilePanel {
                     .child(phone)
             }))
             .children(self.group.as_ref().map(|group| {
-                let kind = if group.community.is_some() {
+                let kind = cx.tr(if group.community.is_some() {
                     "Community group"
                 } else {
                     "Group"
-                };
+                });
                 div()
                     .text_size(px(15.0))
                     .text_color(rgb(theme.muted))
-                    .child(format!("{kind} · {} members", group.members.len()))
+                    .child(fill(
+                        cx.tr("{kind} · {count} members"),
+                        &[("kind", kind), ("count", &group.members.len().to_string())],
+                    ))
             }))
             .children(
                 business
@@ -451,7 +457,7 @@ impl ProfilePanel {
                     } else {
                         ("Closed now", theme.alert)
                     };
-                    div().text_color(rgb(color)).child(label)
+                    div().text_color(rgb(color)).child(cx.tr(label))
                 });
                 div()
                     .pt_1()
@@ -468,13 +474,13 @@ impl ProfilePanel {
     /// The about line and a business's details, or a group's description,
     /// with placeholders while they load; `None` when there are none, such
     /// as when someone hides their about line.
-    fn details(&self, theme: Theme) -> Option<Div> {
+    fn details(&self, theme: Theme, cx: &App) -> Option<Div> {
         if let Some(group) = &self.group {
             let description = group.description.clone()?;
             return Some(
                 div()
                     .w_full()
-                    .child(field("Description", description, theme)),
+                    .child(field(cx.tr("Description"), description, theme)),
             );
         }
         let Some(profile) = &self.profile.as_ref().filter(|_| !self.chat.is_group()) else {
@@ -499,11 +505,11 @@ impl ProfilePanel {
         let about = profile
             .about
             .clone()
-            .map(|about| field("About", about, theme));
+            .map(|about| field(cx.tr("About"), about, theme));
         let business = profile
             .business
             .as_ref()
-            .map_or_else(Vec::new, |business| business_fields(business, theme));
+            .map_or_else(Vec::new, |business| business_fields(business, theme, cx));
         let shown: Vec<Div> = about.into_iter().chain(business).collect();
         (!shown.is_empty()).then(|| div().w_full().flex().flex_col().gap_4().children(shown))
     }

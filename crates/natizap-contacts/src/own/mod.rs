@@ -11,12 +11,12 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    Context, Entity, EventEmitter, FocusHandle, Focusable, Image, KeyDownEvent, PathPromptOptions,
-    Pixels, Point, SharedString, Window,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Image, KeyDownEvent,
+    PathPromptOptions, Pixels, Point, SharedString, Window,
 };
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ActionError, Business, Me, Protocol};
-use natizap_ui::{Submitted, TextInput};
+use natizap_ui::{Submitted, TextInput, Tr as _, fill};
 
 use crate::panel::image;
 use field::Field;
@@ -84,7 +84,7 @@ impl std::fmt::Debug for OwnProfile {
 impl EventEmitter<OwnProfileClosed> for OwnProfile {}
 
 impl Focusable for OwnProfile {
-    fn focus_handle(&self, _: &gpui::App) -> FocusHandle {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
     }
 }
@@ -207,7 +207,7 @@ impl OwnProfile {
     fn start_editing(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.value(field).unwrap_or_default();
         let input = cx.new(|cx| {
-            let input = TextInput::new(field.label(), cx);
+            let input = TextInput::new(cx.tr(field.label()), cx);
             match field {
                 Field::Name => input,
                 Field::About => input.wrapping(),
@@ -233,7 +233,7 @@ impl OwnProfile {
 
     /// Saves `text` as `field` on all your devices.
     fn save(&mut self, field: Field, text: &str, cx: &mut Context<Self>) {
-        let text = match field.check(text) {
+        let text = match field.check(text, &|text| cx.tr(text)) {
             Ok(text) => text,
             Err(why) => {
                 self.error = Some((Some(field), why.into()));
@@ -262,7 +262,7 @@ impl OwnProfile {
                         Field::Name => profile.me.name = Some(text),
                         Field::About => profile.about = Loaded::Ready(Some(text)),
                     },
-                    Err(error) => profile.failed(Some(field), &error),
+                    Err(error) => profile.failed(Some(field), &error, cx),
                 }
                 cx.notify();
             });
@@ -271,13 +271,20 @@ impl OwnProfile {
         cx.notify();
     }
 
-    fn failed(&mut self, field: Option<Field>, error: &ActionError) {
+    fn failed(&mut self, field: Option<Field>, error: &ActionError, cx: &App) {
         tracing::warn!(%error, "could not change the own profile");
-        let what = field.map_or("the picture", |field| match field {
-            Field::Name => "your name",
-            Field::About => "your about",
-        });
-        self.error = Some((field, format!("Could not change {what}: {error}").into()));
+        let template =
+            cx.tr(field.map_or(
+                "Could not change the picture: {error}",
+                |field| match field {
+                    Field::Name => "Could not change your name: {error}",
+                    Field::About => "Could not change your about: {error}",
+                },
+            ));
+        self.error = Some((
+            field,
+            fill(template, &[("error", &error.to_string())]).into(),
+        ));
     }
 
     /// Asks for a photo, then makes it your picture, cut square.
@@ -287,7 +294,7 @@ impl OwnProfile {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(cx.tr("Choose").into()),
         });
         cx.spawn(async move |this, cx| {
             let path: PathBuf = match picking.await {
@@ -315,8 +322,10 @@ impl OwnProfile {
                     let _ = this.update(cx, |profile, cx| {
                         profile.uploading = false;
                         tracing::warn!(%error, "could not read the chosen photo");
-                        profile.error =
-                            Some((None, "That file is not a photo natizap can read".into()));
+                        profile.error = Some((
+                            None,
+                            cx.tr("That file is not a photo natizap can read").into(),
+                        ));
                         cx.notify();
                     });
                     return;
@@ -335,7 +344,7 @@ impl OwnProfile {
                         profile.picture = Some(image(jpeg));
                         profile.refresh_avatar(cx);
                     }
-                    Err(error) => profile.failed(None, &error),
+                    Err(error) => profile.failed(None, &error, cx),
                 }
                 cx.notify();
             });
@@ -356,7 +365,7 @@ impl OwnProfile {
                         profile.picture = None;
                         profile.refresh_avatar(cx);
                     }
-                    Err(error) => profile.failed(None, &error),
+                    Err(error) => profile.failed(None, &error, cx),
                 }
                 cx.notify();
             });

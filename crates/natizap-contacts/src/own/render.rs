@@ -3,12 +3,12 @@
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent, ObjectFit, SharedString,
-    Window, anchored, deferred, div, img, px, rgb, svg,
+    AnyElement, App, Context, Div, FontWeight, MouseButton, MouseDownEvent, ObjectFit,
+    SharedString, Window, anchored, deferred, div, img, px, rgb, svg,
 };
 use natizap_protocol::Me;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, Menu, avatar, separator};
+use natizap_ui::{Button, ButtonVariant, Icon, Menu, Tr as _, avatar, separator};
 
 use super::field::Field;
 use super::{COVER, COVERED_PICTURE, Loaded, OwnProfile, OwnProfileClosed, PICTURE};
@@ -63,7 +63,7 @@ impl Render for OwnProfile {
                             .child(div().w_full().py_4().child(separator(theme)))
                             .child(self.line(Field::Name, cx))
                             .child(self.line(Field::About, cx))
-                            .child(phone_line(&self.me, theme))
+                            .child(phone_line(&self.me, theme, cx))
                             .children(
                                 match &self.business {
                                     Loaded::Ready(business) => business.as_ref(),
@@ -81,16 +81,16 @@ impl Render for OwnProfile {
                                                 .font_family(DISPLAY_FONT)
                                                 .text_size(px(16.0))
                                                 .font_weight(FontWeight::BOLD)
-                                                .child("Business info"),
+                                                .child(cx.tr("Business info")),
                                         )
-                                        .child(business_info(business, theme))
+                                        .child(business_info(business, theme, cx))
                                         .child(
                                             div()
                                                 .text_size(px(12.5))
                                                 .text_color(rgb(theme.muted))
                                                 .child(
-                                                    "Change these from WhatsApp Business \
-                                                 on your phone.",
+                                                    cx.tr("Change these from WhatsApp Business \
+                                                     on your phone."),
                                                 ),
                                         )
                                 }),
@@ -162,11 +162,11 @@ impl OwnProfile {
                             .size(px(24.0))
                             .text_color(rgb(theme.text)),
                     )
-                    .child(if self.uploading {
+                    .child(cx.tr(if self.uploading {
                         "Updating…"
                     } else {
                         "Change photo"
-                    }),
+                    })),
             )
     }
 
@@ -174,12 +174,12 @@ impl OwnProfile {
         let position = self.picture_menu?;
         let view = cx.weak_entity();
         let uploading = view.clone();
-        let mut menu = Menu::new().action(Icon::Camera, "Upload photo", move |_, cx| {
+        let mut menu = Menu::new().action(Icon::Camera, cx.tr("Upload photo"), move |_, cx| {
             let _ = uploading.update(cx, OwnProfile::upload_picture);
         });
         if self.picture.is_some() {
             let removing = view.clone();
-            menu = menu.danger(Icon::Trash, "Remove photo", move |_, cx| {
+            menu = menu.danger(Icon::Trash, cx.tr("Remove photo"), move |_, cx| {
                 let _ = removing.update(cx, OwnProfile::remove_picture);
             });
         }
@@ -209,7 +209,7 @@ impl OwnProfile {
             div()
                 .text_size(px(12.5))
                 .text_color(rgb(theme.muted))
-                .child(field.label()),
+                .child(cx.tr(field.label())),
         );
         let error = self
             .error
@@ -242,7 +242,7 @@ impl OwnProfile {
                                 .icon(Icon::Check)
                                 .variant(ButtonVariant::Ghost)
                                 .round()
-                                .tooltip("Save (Enter)")
+                                .tooltip(cx.tr("Save (Enter)"))
                                 .on_click(cx.listener(move |profile, _, _, cx| {
                                     let Some(editing) = &profile.editing else {
                                         return;
@@ -263,11 +263,12 @@ impl OwnProfile {
             (Some(text), _) => (text.clone(), true),
             (None, Some(text)) => (text, false),
             (None, None) if field == Field::About && self.about == Loaded::Loading => {
-                ("Loading…".to_owned(), true)
+                (cx.tr("Loading…").to_owned(), true)
             }
-            (None, None) if field == Field::About && self.about == Loaded::Failed => {
-                ("WhatsApp is busy; it loads next time".to_owned(), true)
-            }
+            (None, None) if field == Field::About && self.about == Loaded::Failed => (
+                cx.tr("WhatsApp is busy; it loads next time").to_owned(),
+                true,
+            ),
             (None, None) => (String::new(), true),
         };
         row.child(
@@ -292,7 +293,10 @@ impl OwnProfile {
                         .icon(Icon::Edit)
                         .variant(ButtonVariant::Ghost)
                         .round()
-                        .tooltip(format!("Change {}", field.label().to_lowercase()))
+                        .tooltip(cx.tr(match field {
+                            Field::Name => "Change name",
+                            Field::About => "Change about",
+                        }))
                         .on_click(cx.listener(move |profile, _, window, cx| {
                             profile.start_editing(field, window, cx);
                         })),
@@ -318,7 +322,7 @@ fn title_bar(cx: &mut Context<OwnProfile>) -> Div {
                 .icon(Icon::Back)
                 .variant(ButtonVariant::Ghost)
                 .round()
-                .tooltip("Back to chats")
+                .tooltip(cx.tr("Back to chats"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(OwnProfileClosed))),
         )
         .child(
@@ -326,11 +330,11 @@ fn title_bar(cx: &mut Context<OwnProfile>) -> Div {
                 .font_family(DISPLAY_FONT)
                 .text_size(px(20.0))
                 .font_weight(FontWeight::BOLD)
-                .child("Profile"),
+                .child(cx.tr("Profile")),
         )
 }
 
-fn phone_line(me: &Me, theme: Theme) -> Div {
+fn phone_line(me: &Me, theme: Theme, cx: &App) -> Div {
     div()
         .w_full()
         .flex()
@@ -341,7 +345,7 @@ fn phone_line(me: &Me, theme: Theme) -> Div {
             div()
                 .text_size(px(12.5))
                 .text_color(rgb(theme.muted))
-                .child("Phone"),
+                .child(cx.tr("Phone")),
         )
         .child(
             div()

@@ -8,7 +8,7 @@ use gpui::{
 };
 use natizap_protocol::Disappearing;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, Menu, Switch, separator};
+use natizap_ui::{Icon, Menu, Switch, Tr as _, separator};
 
 use crate::panel::ProfilePanel;
 
@@ -94,7 +94,7 @@ impl ProfilePanel {
         if let Some(summary) = &self.summary {
             sections = sections
                 .child(
-                    row(Icon::Camera, "Media, links and docs", theme)
+                    row(Icon::Camera, cx.tr("Media, links and docs"), theme)
                         .id("all-media")
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme.raised)))
@@ -126,7 +126,7 @@ impl ProfilePanel {
                 })
                 .child(div().w_full().py_2().child(separator(theme)))
                 .child(
-                    row(Icon::Star, "Starred messages", theme)
+                    row(Icon::Star, cx.tr("Starred messages"), theme)
                         .id("starred")
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme.raised)))
@@ -136,7 +136,7 @@ impl ProfilePanel {
         }
         if let Some(settings) = self.settings {
             sections = sections
-                .child(row(Icon::Muted, "Mute notifications", theme).child(
+                .child(row(Icon::Muted, cx.tr("Mute notifications"), theme).child(
                     Switch::new("mute-chat", settings.muted).on_toggle({
                         let panel = cx.weak_entity();
                         move |muted, _, cx| {
@@ -151,7 +151,7 @@ impl ProfilePanel {
                     }),
                 ))
                 .child(
-                    row(Icon::Clock, "Disappearing messages", theme)
+                    row(Icon::Clock, cx.tr("Disappearing messages"), theme)
                         .id("disappearing")
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme.raised)))
@@ -166,7 +166,9 @@ impl ProfilePanel {
                             div()
                                 .text_size(px(13.0))
                                 .text_color(rgb(theme.muted))
-                                .child(settings.disappearing.map_or("Off", Disappearing::label)),
+                                .child(
+                                    cx.tr(settings.disappearing.map_or("Off", Disappearing::label)),
+                                ),
                         ),
                 );
         }
@@ -202,9 +204,9 @@ fn timer_menu(position: Point<Pixels>, cx: &mut Context<ProfilePanel>) -> impl I
     };
     let mut menu = Menu::new()
         .on_dismiss(dismiss)
-        .action(Icon::Close, "Off", choose(None));
+        .action(Icon::Close, cx.tr("Off"), choose(None));
     for timer in Disappearing::ALL {
-        menu = menu.action(Icon::Clock, timer.label(), choose(Some(timer)));
+        menu = menu.action(Icon::Clock, cx.tr(timer.label()), choose(Some(timer)));
     }
     menu.at(position)
 }

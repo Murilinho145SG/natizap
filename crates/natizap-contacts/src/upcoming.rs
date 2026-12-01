@@ -3,8 +3,8 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Div, SharedString, div, px, rgb, svg};
-use natizap_ui::Icon;
 use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{Icon, Tr as _};
 
 use crate::panel::ProfilePanel;
 
@@ -53,7 +53,7 @@ impl ProfilePanel {
                                 .size(px(14.0))
                                 .text_color(rgb(theme.accent)),
                         )
-                        .child("COMING UP"),
+                        .child(cx.tr("COMING UP")),
                 )
                 .children(self.upcoming.iter().map(|event| {
                     div()
