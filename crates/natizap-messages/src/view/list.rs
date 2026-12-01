@@ -166,6 +166,7 @@ impl ConversationView {
                 .when(!centered, |list| list.px(px(56.0))),
             )
             .child(scrollbar)
+            .children(self.day_heading(cx))
             .children(self.latest_button(cx));
         rise_in(
             SharedString::from(format!("chat-{}", chat.as_str())),

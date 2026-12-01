@@ -5,10 +5,12 @@
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{Context, Div, ListOffset, ListState, div};
+use gpui::{Context, Div, ListOffset, ListState, SharedString, div};
+use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
 
 use super::ConversationView;
+use crate::bubble::day_pill;
 use crate::items::Item;
 
 impl ConversationView {
@@ -20,9 +22,12 @@ impl ConversationView {
         // in the event is all that may be read, not the list itself.
         messages.set_scroll_handler(move |event, _, cx| {
             let away = event.visible_range.end < event.count;
+            let start = event.visible_range.start;
             let _ = view.update(cx, |view, cx| {
-                if view.away_from_end != away {
+                let top_day = day_above(&view.shown_items, start);
+                if view.away_from_end != away || view.top_day != top_day {
                     view.away_from_end = away;
+                    view.top_day = top_day;
                     cx.notify();
                 }
             });
@@ -52,7 +57,7 @@ impl ConversationView {
 
     /// The message at the top of the view, and how far into it the view
     /// starts; the first message below a day's heading when one is there.
-    fn top_message(&self) -> Option<(gpui::SharedString, gpui::Pixels)> {
+    fn top_message(&self) -> Option<(SharedString, gpui::Pixels)> {
         let top = self.messages.logical_scroll_top();
         self.shown_items
             .iter()
@@ -69,6 +74,22 @@ impl ConversationView {
                 )),
                 Item::Day(_) => None,
             })
+    }
+
+    /// The day the messages at the top are from, pinned over them while
+    /// scrolled up, when their own heading has scrolled away.
+    pub(super) fn day_heading(&self, cx: &Context<Self>) -> Option<Div> {
+        let label = self.top_day.clone().filter(|_| self.away_from_end)?;
+        Some(
+            div()
+                .absolute()
+                .top_2()
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(day_pill(label, *cx.theme()).map(|pill| cx.theme().glass(pill))),
+        )
     }
 
     /// The round button back to the latest messages, while scrolled up.
@@ -91,8 +112,42 @@ impl ConversationView {
     }
 }
 
+/// The day of the item at `top`, unless it is that day's heading, on
+/// screen already.
+fn day_above(items: &[Item], top: usize) -> Option<SharedString> {
+    match items.get(top)? {
+        Item::Day(_) => None,
+        Item::Bubble(_) => items[..top].iter().rev().find_map(|item| match item {
+            Item::Day(label) => Some(label.clone()),
+            Item::Bubble(_) => None,
+        }),
+    }
+}
+
 fn position(items: &[Item], id: &str) -> Option<usize> {
     items
         .iter()
         .position(|item| matches!(item, Item::Bubble(bubble) if bubble.holds(id)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{chat_items, text_message};
+
+    #[test]
+    fn pins_the_day_of_the_top_message_once_its_heading_is_gone() {
+        // Two days apart: [day] bubble [day] bubble bubble.
+        let items = chat_items(&[
+            text_message("1", 1_000_000, false, "hi"),
+            text_message("2", 1_200_000, true, "hello"),
+            text_message("3", 1_200_060, false, "how are you?"),
+        ]);
+        let Some(Item::Day(second_day)) = items.get(2) else {
+            panic!("the second day has a heading");
+        };
+        assert_eq!(day_above(&items, 0), None);
+        assert_eq!(day_above(&items, 2), None);
+        assert_eq!(day_above(&items, 4).as_ref(), Some(second_day));
+    }
 }

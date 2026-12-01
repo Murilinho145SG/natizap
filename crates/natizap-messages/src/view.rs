@@ -87,6 +87,9 @@ pub struct ConversationView {
     editing: EditState,
     /// What was being written in the chats not on screen.
     drafts: Drafts,
+    /// The day of the messages at the top of the list, once its heading
+    /// has scrolled away.
+    top_day: Option<SharedString>,
     /// The bubble whose quick reactions are open.
     reacting: Option<SharedString>,
     /// The emoji and stickers tray, when open, and the tab it shows.
@@ -279,6 +282,7 @@ impl ConversationView {
             replying: None,
             editing: EditState::Idle,
             drafts: Drafts::default(),
+            top_day: None,
             reacting: None,
             tray: Tray::default(),
             emoji_picker,

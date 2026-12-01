@@ -83,6 +83,18 @@ fn lit_up(id: &str, shape: Div, theme: Theme) -> AnyElement {
         .into_any_element()
 }
 
+/// A day's name, as it heads the day's messages.
+pub(crate) fn day_pill(label: SharedString, theme: Theme) -> Div {
+    div()
+        .px_3()
+        .py_1()
+        .rounded_full()
+        .bg(rgb(theme.panel))
+        .text_size(px(12.0))
+        .text_color(rgb(theme.muted))
+        .child(label)
+}
+
 pub(crate) fn render_item(
     item: &Item,
     view: &WeakEntity<ConversationView>,
@@ -100,16 +112,7 @@ pub(crate) fn render_item(
             .justify_center()
             .pt_4()
             .pb_2()
-            .child(
-                div()
-                    .px_3()
-                    .py_1()
-                    .rounded_full()
-                    .bg(rgb(theme.panel))
-                    .text_size(px(12.0))
-                    .text_color(rgb(theme.muted))
-                    .child(label.clone()),
-            )
+            .child(day_pill(label.clone(), theme))
             .into_any_element(),
         Item::Bubble(bubble) => render_bubble(
             bubble,
