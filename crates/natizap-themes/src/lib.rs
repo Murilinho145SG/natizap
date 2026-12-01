@@ -5,8 +5,10 @@
 mod book;
 mod editor;
 mod file;
+mod i18n;
 mod settings;
 mod tokens;
 
-pub use book::{Choice, ThemeBook, ThemeChosen};
+pub use book::{Choice, LanguageChosen, ThemeBook, ThemeChosen};
+pub use i18n::PT_BR;
 pub use settings::ThemeSettings;

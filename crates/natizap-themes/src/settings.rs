@@ -4,7 +4,7 @@
 use gpui::prelude::*;
 use gpui::{Context, Entity, FontWeight, SharedString, Subscription, Window, div, px, rgb};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Language, Tr as _};
 
 use crate::book::{Choice, ThemeBook};
 use crate::editor::{Draft, actions};
@@ -154,7 +154,7 @@ impl ThemeSettings {
                                 .variant(ButtonVariant::Secondary)
                                 .size(ButtonSize::Small)
                                 .round()
-                                .tooltip("Delete theme")
+                                .tooltip(cx.tr("Delete theme"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     // The card behind would choose it.
                                     cx.stop_propagation();
@@ -173,13 +173,40 @@ impl Render for ThemeSettings {
         let book = self.book.read(cx);
         let chosen = book.chosen().clone();
         let choices = book.choices();
-        let section = div().flex().flex_col().gap_3().px_5().py_3().child(
+        let language = book.language();
+        let heading = |text: &'static str| {
             div()
                 .text_size(px(13.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme.muted))
-                .child("Theme"),
-        );
+                .child(text)
+        };
+        let section = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .px_5()
+            .py_3()
+            .child(heading(cx.tr("Language")))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .children(Language::ALL.iter().map(|&choice| {
+                        Button::new(SharedString::from(format!("language-{}", choice.code())))
+                            .label(choice.name())
+                            .variant(if choice == language {
+                                ButtonVariant::Primary
+                            } else {
+                                ButtonVariant::Secondary
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.book
+                                    .update(cx, |book, cx| book.choose_language(choice, cx));
+                            }))
+                    })),
+            )
+            .child(heading(cx.tr("Theme")));
         if let Some(draft) = &self.draft {
             let editing = draft.editing().is_some();
             return section.child(draft.render(theme, cx)).child(actions(
@@ -217,7 +244,7 @@ impl Render for ThemeSettings {
                 div().child(
                     Button::new("customize-theme")
                         .icon(Icon::Edit)
-                        .label("Customize")
+                        .label(cx.tr("Customize"))
                         .variant(ButtonVariant::Secondary)
                         .on_click(cx.listener(|this, _, window, cx| this.customize(window, cx))),
                 ),

@@ -8,6 +8,7 @@ use gpui::{
     Anchor, Context, Entity, FontWeight, SharedString, Window, anchored, deferred, div, px, rgb,
     rgba,
 };
+use natizap_ui::Tr as _;
 use natizap_ui::theme::Theme;
 use natizap_ui::{
     Button, ButtonVariant, ColorPicked, ColorPicker, ColorPickerDismissed, TextInput,
@@ -152,7 +153,7 @@ impl Draft {
             .flex()
             .flex_col()
             .gap_3()
-            .child(row("Name", None, self.name.clone(), theme, cx))
+            .child(row(cx.tr("Name"), None, self.name.clone(), theme, cx))
             .children(GROUPS.iter().map(|(group, members)| {
                 div()
                     .flex()
@@ -164,7 +165,7 @@ impl Draft {
                             .text_size(px(12.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(theme.muted))
-                            .child(*group),
+                            .child(cx.tr(group)),
                     )
                     .children(members.iter().filter_map(|member| {
                         let (token, input) = self
@@ -183,7 +184,7 @@ impl Draft {
                             .filter(|(open, _)| *open == token.key)
                             .map(|(_, picker)| picker.clone());
                         Some(row(
-                            token.label,
+                            cx.tr(token.label),
                             Some(Swatch {
                                 key: token.key,
                                 color: swatch,
@@ -275,7 +276,7 @@ pub(crate) fn actions<V: 'static>(
         .when(editing, |actions| {
             actions.child(
                 Button::new("delete-theme")
-                    .label("Delete")
+                    .label(cx.tr("Delete"))
                     .variant(ButtonVariant::Danger)
                     .on_click(cx.listener(move |this, _, _, cx| on_delete(this, cx))),
             )
@@ -283,13 +284,13 @@ pub(crate) fn actions<V: 'static>(
         .child(div().flex_1())
         .child(
             Button::new("cancel-theme")
-                .label("Cancel")
+                .label(cx.tr("Cancel"))
                 .variant(ButtonVariant::Ghost)
                 .on_click(cx.listener(move |this, _, _, cx| on_cancel(this, cx))),
         )
         .child(
             Button::new("save-theme")
-                .label("Save")
+                .label(cx.tr("Save"))
                 .on_click(cx.listener(move |this, _, _, cx| on_save(this, cx))),
         )
 }
