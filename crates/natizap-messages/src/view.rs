@@ -45,6 +45,7 @@ mod list;
 mod marking;
 mod mentions;
 mod message_menu;
+mod plans;
 mod quick;
 mod reacting;
 mod recorder;
@@ -76,6 +77,7 @@ pub use header::{ChatClosed, MuteRequested};
 use info::MessageInfo;
 use marking::Marking;
 use message_menu::MessagePopup;
+pub use plans::{PlanDismissed, PlanOffer, PlanTaken};
 use scrolling::Places;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
@@ -98,6 +100,8 @@ pub struct ConversationView {
     pane: Pane,
     /// What AI agents do in which chats.
     agents: HashMap<ChatId, SharedString>,
+    /// Plans agreed in chats, offered for the calendar in theirs.
+    plans: Vec<PlanOffer>,
     pictures: Entity<ProfilePictures>,
     composer: Entity<TextInput>,
     messages: ListState,
@@ -291,6 +295,7 @@ impl ConversationView {
             log,
             pane,
             agents: HashMap::new(),
+            plans: Vec::new(),
             pictures,
             composer,
             messages,

@@ -273,6 +273,7 @@ impl ConversationView {
                     .map_or_default(|replying| replying.reply.id.clone());
                 rise_in(SharedString::from(format!("reply-{id}")), bar, 8.0)
             }))
+            .children(self.plan_bar(cx))
             .children(self.held_bar(cx))
             .children(self.scheduled_bar(cx))
             .children(self.mic_problem(cx))
