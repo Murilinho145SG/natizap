@@ -4,6 +4,8 @@
 //!
 //! [`Updater`] does the work and draws what the title bar shows of it:
 //! nothing while natizap is current, then a button to restart into the
+//! new version. Without a window, [`Updater::unattended`] installs the
+//! update itself and exits, for the service running natizap to start the
 //! new version.
 
 mod install;
@@ -70,11 +72,21 @@ enum Stage {
     Offered { version: Version, page: String },
 }
 
+/// Who applies an update once it is ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Applied {
+    /// The user, from the title bar's button.
+    ByUser,
+    /// natizap itself, then it exits for its service to start it again.
+    Unattended,
+}
+
 /// Keeps natizap current. Draws the title bar's update button.
 #[derive(Debug)]
 pub struct Updater {
     install: Install,
     stage: Stage,
+    applied: Applied,
     _looking: Task<()>,
 }
 
@@ -82,12 +94,33 @@ impl Updater {
     /// Starts looking for updates for the copy running from `executable`,
     /// keeping downloaded packages in `cache`.
     pub fn new(executable: &std::path::Path, cache: PathBuf, cx: &mut Context<Self>) -> Self {
+        Self::start(executable, cache, Applied::ByUser, cx)
+    }
+
+    /// Like [`Updater::new`], but installs each update as soon as it is
+    /// downloaded and then quits natizap: whatever runs it, a system
+    /// service, starts the new version.
+    pub fn unattended(
+        executable: &std::path::Path,
+        cache: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::start(executable, cache, Applied::Unattended, cx)
+    }
+
+    fn start(
+        executable: &std::path::Path,
+        cache: PathBuf,
+        applied: Applied,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let install = Install::detect(executable);
-        tracing::info!(?install, "updates");
+        tracing::info!(?install, ?applied, "updates");
         let looking = Self::look(install.clone(), cache, cx);
         Self {
             install,
             stage: Stage::Current,
+            applied,
             _looking: looking,
         }
     }
@@ -123,6 +156,29 @@ impl Updater {
     fn show(&mut self, stage: Stage, cx: &mut Context<Self>) {
         self.stage = stage;
         cx.notify();
+        if self.applied == Applied::Unattended {
+            match &self.stage {
+                Stage::Ready { .. } => self.apply(cx),
+                Stage::Offered { version, page } => {
+                    tracing::warn!(%version, %page, "update by hand: this copy cannot install it");
+                }
+                Stage::Current | Stage::Installing => {}
+            }
+        }
+    }
+
+    /// Starts `executable`, the new version, in place of this one.
+    fn relaunch(&self, executable: PathBuf, cx: &mut Context<Self>) {
+        match self.applied {
+            Applied::ByUser => {
+                cx.set_restart_path(executable);
+                cx.restart();
+            }
+            Applied::Unattended => {
+                tracing::info!(executable = %executable.display(), "update installed; quitting for the service to start it");
+                cx.quit();
+            }
+        }
     }
 
     /// Restarts into the update, installing it first if it is a package,
@@ -132,10 +188,7 @@ impl Updater {
             Stage::Ready {
                 staged: Staged::Replaced(file),
                 ..
-            } => {
-                cx.set_restart_path(file);
-                cx.restart();
-            }
+            } => self.relaunch(file, cx),
             Stage::Ready {
                 staged: Staged::Installer(file),
                 version,
@@ -156,10 +209,7 @@ impl Updater {
                         .background_spawn(async move { install.install_package(&file) })
                         .await;
                     let _ = this.update(cx, |this, cx| match installed {
-                        Ok(executable) => {
-                            cx.set_restart_path(executable);
-                            cx.restart();
-                        }
+                        Ok(executable) => this.relaunch(executable, cx),
                         Err(error) => this.failed(&error, version, page, cx),
                     });
                 })
