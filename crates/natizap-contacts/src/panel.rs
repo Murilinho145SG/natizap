@@ -319,14 +319,20 @@ impl ProfilePanel {
         } else {
             PICTURE
         };
-        let picture = match &self.picture {
-            Some(picture) => div().size(px(size)).child(
+        let picture = if let Some(picture) = &self.picture {
+            div().size(px(size)).child(
                 img(picture.clone())
                     .size_full()
                     .rounded_full()
                     .object_fit(ObjectFit::Cover),
-            ),
-            None => avatar(self.chat.as_str(), &self.title, None, px(size)),
+            )
+        } else {
+            // Until the full-size picture arrives, or offline, the small
+            // one the chat list shows stands in for it.
+            let small = self
+                .pictures
+                .update(cx, |pictures, cx| pictures.picture(&self.chat, cx));
+            avatar(self.chat.as_str(), &self.title, small, px(size))
         };
         div()
             .id("profile-picture")
