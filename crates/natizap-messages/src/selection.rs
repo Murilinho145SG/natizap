@@ -13,6 +13,8 @@ use crate::view::ConversationView;
 pub(crate) struct Selection {
     /// Which stretch: unique among the texts on screen.
     pub(crate) key: SharedString,
+    /// The message the stretch is in.
+    message: SharedString,
     /// Where the drag started.
     anchor: usize,
     /// What is selected, as a byte range of `text`.
@@ -26,19 +28,36 @@ impl Selection {
     pub(crate) fn selected(&self) -> Option<&str> {
         Some(&self.text[self.range.clone()]).filter(|selected| !selected.is_empty())
     }
+
+    /// The selected text, when any is and it lies in the message `id`.
+    pub(crate) fn selected_in(&self, id: &str) -> Option<&str> {
+        self.selected().filter(|_| self.message == id)
+    }
 }
 
 /// A stretch of text on screen that mouse drags select in.
 #[derive(Clone)]
 pub(crate) struct TextHit {
     key: SharedString,
+    message: SharedString,
     layout: TextLayout,
     text: SharedString,
 }
 
 impl TextHit {
-    pub(crate) fn new(key: SharedString, layout: TextLayout, text: SharedString) -> Self {
-        Self { key, layout, text }
+    /// The stretch `key` of the message `message`, laid out as `layout`.
+    pub(crate) fn new(
+        key: SharedString,
+        message: SharedString,
+        layout: TextLayout,
+        text: SharedString,
+    ) -> Self {
+        Self {
+            key,
+            message,
+            layout,
+            text,
+        }
     }
 }
 
@@ -74,6 +93,7 @@ pub(crate) fn selectable(
             };
             let selection = Selection {
                 key: hit.key.clone(),
+                message: hit.message.clone(),
                 anchor: range.start,
                 range,
                 text: hit.text.clone(),

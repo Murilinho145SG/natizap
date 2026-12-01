@@ -57,8 +57,13 @@ impl ConversationView {
                     .is_some_and(|pinned| pinned.id == bubble.id);
                 // A sticker's own action comes first.
                 let start = self.with_favorite_sticker(Menu::new(), &bubble, cx);
+                let selected = self
+                    .selection
+                    .as_ref()
+                    .and_then(|selection| selection.selected_in(&bubble.id))
+                    .map(str::to_owned);
                 Some(
-                    Self::menu(&bubble, pinned, start, cx)
+                    Self::menu(&bubble, pinned, selected, start, cx)
                         .at(*position)
                         .into_any_element(),
                 )
@@ -76,8 +81,15 @@ impl ConversationView {
 
     /// Reply, copy, react and delete, as on the phone, after what `start`
     /// already offers. Copy only shows for messages with text, and only
-    /// delete for deleted ones.
-    fn menu(bubble: &Bubble, pinned: bool, start: Menu, cx: &mut Context<Self>) -> Menu {
+    /// delete for deleted ones; `selected`, the part of the text selected,
+    /// can be copied on its own.
+    fn menu(
+        bubble: &Bubble,
+        pinned: bool,
+        selected: Option<String>,
+        start: Menu,
+        cx: &mut Context<Self>,
+    ) -> Menu {
         let view = cx.weak_entity();
         let close = {
             let view = view.clone();
@@ -101,6 +113,13 @@ impl ConversationView {
                     view.reply_to(&replied, cx);
                 });
             });
+            if let Some(selected) = selected {
+                let copying = view.clone();
+                menu = menu.action(Icon::Copy, "Copy selection", move |_, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(selected.clone()));
+                    let _ = copying.update(cx, ConversationView::close_message_popup);
+                });
+            }
             if let Some(text) = text {
                 let copying = view.clone();
                 menu = menu.action(Icon::Copy, "Copy", move |_, cx| {

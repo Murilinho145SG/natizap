@@ -6,7 +6,10 @@ use std::collections::HashSet;
 use std::time::Instant;
 
 use gpui::prelude::*;
-use gpui::{AnimationElement, Context, Div, MouseButton, SharedString, Window, div, list, px};
+use gpui::{
+    AnimationElement, Context, Div, MouseButton, MouseDownEvent, SharedString, Window, div, list,
+    px,
+};
 use natizap_protocol::ChatId;
 use natizap_ui::motion::rise_in;
 use natizap_ui::scrollbar;
@@ -103,10 +106,11 @@ impl ConversationView {
             .flex()
             .flex_col()
             .items_center()
-            // A press anywhere drops the selected text; one on a
-            // message's text then starts a new selection.
-            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
-                if this.selection.take().is_some() {
+            // A left press anywhere drops the selected text; one on a
+            // message's text then starts a new selection. A right press
+            // keeps it for the message's menu to copy.
+            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                if event.button == MouseButton::Left && this.selection.take().is_some() {
                     cx.notify();
                 }
             }))

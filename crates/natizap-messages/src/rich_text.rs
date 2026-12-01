@@ -163,7 +163,12 @@ impl Shown<'_> {
         let (ranges, targets) = targets(text, &shown, &marks, start..end);
         let view = self.view.clone();
         let styled = StyledText::new(shown.clone()).with_runs(runs);
-        let hit = TextHit::new(key.clone(), styled.layout().clone(), shown);
+        let hit = TextHit::new(
+            key.clone(),
+            self.id.to_owned().into(),
+            styled.layout().clone(),
+            shown,
+        );
         let (hover_view, hover_key, hover_ranges) = (view.clone(), key.clone(), ranges.clone());
         let element = InteractiveText::new(ElementId::Name(key), styled)
             .on_click(
