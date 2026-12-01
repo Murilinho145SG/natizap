@@ -398,11 +398,18 @@ impl ConversationView {
             .update(cx, |log, cx| log.open_media(fetch, file.as_deref(), cx));
     }
 
-    /// Closes the quick reactions, the emoji picker and the speed menu.
+    /// Closes the quick reactions, the emoji picker, the speed menu and
+    /// the attach menu.
     pub(crate) fn close_popups(&mut self, cx: &mut Context<Self>) {
         let menu_was_open = self.voices.close_speed_menu();
         let picker_was_open = self.reaction_picker.take().is_some();
-        if self.reacting.is_some() || self.tray.is_open() || menu_was_open || picker_was_open {
+        let attach_was_open = self.attach_at.take().is_some();
+        if self.reacting.is_some()
+            || self.tray.is_open()
+            || menu_was_open
+            || picker_was_open
+            || attach_was_open
+        {
             self.reacting = None;
             self.tray.close();
             cx.notify();
@@ -438,7 +445,11 @@ impl ConversationView {
             self.close_message_popup(cx);
         } else if self.voices.close_speed_menu() {
             cx.notify();
-        } else if self.reacting.is_some() || self.tray.is_open() || self.reaction_picker.is_some() {
+        } else if self.reacting.is_some()
+            || self.tray.is_open()
+            || self.reaction_picker.is_some()
+            || self.attach_at.is_some()
+        {
             self.close_popups(cx);
         } else if self.end_marking(cx)
             || self.selection.take().is_some()

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use gpui::prelude::*;
 use gpui::{
     ClickEvent, Context, Div, Focusable as _, MouseButton, PathPromptOptions, SharedString,
-    Stateful, Window, div, px, rgb, svg,
+    Stateful, Window, div, point, px, rgb, svg,
 };
 use natizap_protocol::{Answer, ContentKind, Reply};
 use natizap_ui::motion::{fade_in, rise_in};
@@ -280,7 +280,8 @@ impl ConversationView {
                     .round()
                     .tooltip("Attach")
                     .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
-                        this.attach_at = Some(event.position());
+                        // Above the pointer, clear of the button's tooltip.
+                        this.attach_at = Some(event.position() - point(px(0.0), px(20.0)));
                         cx.notify();
                     })),
             )

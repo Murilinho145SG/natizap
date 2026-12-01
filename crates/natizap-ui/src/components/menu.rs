@@ -119,6 +119,22 @@ impl Menu {
     }
 }
 
+impl Menu {
+    /// The menu rising from `position`, its bottom left corner there: for
+    /// a button at the window's foot, such as the composer's.
+    #[must_use]
+    pub fn above(self, position: Point<Pixels>) -> impl IntoElement {
+        deferred(
+            anchored()
+                .anchor(gpui::Anchor::BottomLeft)
+                .position(position)
+                .snap_to_window_with_margin(px(8.0))
+                .child(rise_in("menu-in", div().child(self), 6.0)),
+        )
+        .with_priority(1)
+    }
+}
+
 impl RenderOnce for Menu {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();

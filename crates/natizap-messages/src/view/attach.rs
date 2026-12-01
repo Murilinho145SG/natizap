@@ -56,7 +56,7 @@ impl ConversationView {
                         cx.notify();
                     });
                 })
-                .at(position),
+                .above(position),
         )
     }
 
