@@ -16,4 +16,7 @@ mod view;
 
 pub use list::{ChatList, ChatRow};
 pub use picker::{ChatPicker, ChatsPicked, PickerDismissed};
-pub use view::{ChatForgotten, ChatListView, ChatSelected, QueryChanged, StatusRequested};
+pub use view::{
+    ChatAt, ChatForgotten, ChatListView, ChatSelected, ChatStep, NextChat, NextUnreadChat,
+    PreviousChat, QueryChanged, StatusRequested, hotkeys,
+};

@@ -47,6 +47,7 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
     ];
     Rc::from([
         HotkeyGroup::new("General", app),
+        HotkeyGroup::new("Chats", natizap_chats::hotkeys()),
         HotkeyGroup::new("Calls", natizap_calls::hotkeys()),
     ])
 }

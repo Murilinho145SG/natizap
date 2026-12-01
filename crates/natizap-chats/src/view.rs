@@ -16,15 +16,17 @@ use std::collections::HashMap;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind};
 
-use crate::filters::{Filter, chips, narrowed, search_field};
+use crate::filters::{Filter, chips, search_field};
 use crate::list::{ChatList, ChatRow};
 
 mod menu;
 mod searching;
+mod stepping;
 
 pub use menu::ChatForgotten;
 use menu::ChatPopup;
 pub use searching::QueryChanged;
+pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat, hotkeys};
 
 const ROW_HEIGHT: f32 = 68.0;
 const AVATAR_SIZE: f32 = 44.0;
@@ -158,7 +160,7 @@ impl Render for ChatListView {
             list.rows()
         };
         let query = self.search.read(cx).text().to_owned();
-        let rows = narrowed(source, self.filter, &query);
+        let rows = self.shown_rows(cx);
         let unread = list
             .rows()
             .iter()
