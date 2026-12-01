@@ -128,7 +128,8 @@ impl Render for ChatSettings {
         let theme = *cx.theme();
         let names = self.log.read(cx).typing_look() == TypingLook::NamesAndFaces;
         let dots = self.log.read(cx).backdrop() == Backdrop::Dots;
-        let (typing, backdrop) = (self.log.clone(), self.log.clone());
+        let undo = self.log.read(cx).undo_send();
+        let (typing, backdrop, holding) = (self.log.clone(), self.log.clone(), self.log.clone());
         div()
             .flex()
             .flex_col()
@@ -143,6 +144,15 @@ impl Render for ChatSettings {
                         TypingLook::FacesOnly
                     };
                     typing.update(cx, |log, cx| log.set_typing_look(look, cx));
+                }),
+                theme,
+            ))
+            .child(heading("Sending", theme))
+            .child(setting(
+                "Undo send",
+                "Wait 5 seconds before a message goes, to take it back",
+                Switch::new("undo-send", undo).on_toggle(move |on, _, cx| {
+                    holding.update(cx, |log, cx| log.set_undo_send(on, cx));
                 }),
                 theme,
             ))

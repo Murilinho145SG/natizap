@@ -103,6 +103,18 @@ impl MessageLog {
         self.keep_prefs(cx);
     }
 
+    /// Whether messages wait a moment before going, to be taken back.
+    #[must_use]
+    pub fn undo_send(&self) -> bool {
+        self.prefs.undo_send
+    }
+
+    /// Holds messages back a moment from now on, or not, and keeps it.
+    pub fn set_undo_send(&mut self, undo: bool, cx: &mut Context<Self>) {
+        self.prefs.undo_send = undo;
+        self.keep_prefs(cx);
+    }
+
     fn keep_prefs(&mut self, cx: &mut Context<Self>) {
         let (path, text) = (self.settings_path.clone(), self.prefs.format());
         cx.background_spawn(async move {

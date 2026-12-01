@@ -33,8 +33,15 @@ impl ConversationView {
         let reply = self.replying.take().map(|replying| replying.reply);
         let (text, mentions) = self.take_mentions(&text);
         self.unread.caught_up();
-        self.log
-            .update(cx, |log, cx| log.send(text, reply, &mentions, cx));
+        let open = self.log.read(cx).open_chat().map(|chat| chat.id.clone());
+        match open.filter(|_| self.log.read(cx).undo_send()) {
+            Some(chat) => self
+                .log
+                .update(cx, |log, cx| log.hold(chat, text, reply, mentions, cx)),
+            None => self
+                .log
+                .update(cx, |log, cx| log.send(text, reply, &mentions, cx)),
+        }
         // What was just sent shows, as on the phone.
         self.messages.scroll_to_end();
         self.away_from_end = false;
@@ -260,6 +267,7 @@ impl ConversationView {
                     .map_or_default(|replying| replying.reply.id.clone());
                 rise_in(SharedString::from(format!("reply-{id}")), bar, 8.0)
             }))
+            .children(self.held_bar(cx))
             .children(self.scheduled_bar(cx))
             .children(self.mic_problem(cx))
             .when(self.recording(), |composer| {

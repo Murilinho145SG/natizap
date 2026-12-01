@@ -47,7 +47,7 @@ impl MessageLog {
         self.send_text(chat, text, None, &[], cx)
     }
 
-    fn send_text(
+    pub(super) fn send_text(
         &mut self,
         chat: ChatId,
         text: String,

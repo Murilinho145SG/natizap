@@ -1,0 +1,64 @@
+//! Taking a message back: with undo send on, a message waits a few seconds
+//! under a bar saying so before it goes, and Undo puts it back in the
+//! composer.
+
+use gpui::prelude::*;
+use gpui::{Context, Div, Window, div, px, rgb, svg};
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{Button, ButtonVariant, Icon};
+
+use super::ConversationView;
+use crate::log::MessageLog;
+
+impl ConversationView {
+    /// Takes the held message back into the composer.
+    fn undo_send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(text) = self.log.update(cx, MessageLog::take_held) else {
+            return;
+        };
+        self.composer.update(cx, |composer, cx| {
+            composer.clear(window, cx);
+            composer.insert(&text, window, cx);
+        });
+    }
+
+    /// The bar over the composer while a message waits to go.
+    pub(super) fn held_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let held = self.log.read(cx).held_text()?.to_owned();
+        let theme = *cx.theme();
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_size(px(13.0))
+                .child(
+                    svg()
+                        .path(Icon::Clock.path())
+                        .size(px(14.0))
+                        .flex_none()
+                        .text_color(rgb(theme.accent)),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(rgb(theme.accent))
+                        .child("Sending"),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(rgb(theme.muted))
+                        .child(held),
+                )
+                .child(
+                    Button::new("undo-send")
+                        .label("Undo")
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(|this, _, window, cx| this.undo_send(window, cx))),
+                ),
+        )
+    }
+}

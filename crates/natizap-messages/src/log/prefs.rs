@@ -32,6 +32,8 @@ impl Backdrop {
 pub(super) struct ChatPrefs {
     pub(super) typing: TypingLook,
     pub(super) backdrop: Backdrop,
+    /// Messages wait a moment before going, so they can be taken back.
+    pub(super) undo_send: bool,
 }
 
 impl ChatPrefs {
@@ -54,15 +56,17 @@ impl ChatPrefs {
             backdrop: value("backdrop")
                 .and_then(|value| Backdrop::ALL.into_iter().find(|look| look.key() == value))
                 .unwrap_or_default(),
+            undo_send: value("undo").is_some_and(|value| value == "on"),
         }
     }
 
     /// The file's text.
     pub(super) fn format(self) -> String {
         format!(
-            "typing={}\nbackdrop={}\n",
+            "typing={}\nbackdrop={}\nundo={}\n",
             self.typing.key(),
-            self.backdrop.key()
+            self.backdrop.key(),
+            if self.undo_send { "on" } else { "off" }
         )
     }
 }
@@ -76,6 +80,7 @@ mod tests {
         let prefs = ChatPrefs {
             typing: TypingLook::FacesOnly,
             backdrop: Backdrop::Dots,
+            undo_send: true,
         };
         assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
         // Files written before the backdrop existed.
@@ -83,7 +88,8 @@ mod tests {
             ChatPrefs::parse("typing=faces\n"),
             ChatPrefs {
                 typing: TypingLook::FacesOnly,
-                backdrop: Backdrop::Plain
+                backdrop: Backdrop::Plain,
+                undo_send: false,
             }
         );
     }

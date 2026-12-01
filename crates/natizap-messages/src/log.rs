@@ -25,7 +25,9 @@ mod backlog;
 pub(crate) use backlog::Seen;
 pub(crate) mod calls;
 mod downloads;
+mod held;
 mod members;
+use held::Held;
 mod prefs;
 mod quick;
 mod records;
@@ -180,6 +182,8 @@ pub struct MessageLog {
     schedule: Schedule,
     /// Texts saved under a short word.
     quick_replies: Vec<QuickReply>,
+    /// A message waiting a moment before it goes, to be taken back.
+    held: Option<Held>,
     _tasks: [Task<()>; 7],
 }
 
@@ -317,6 +321,7 @@ impl MessageLog {
             typing: Typing::default(),
             schedule: Schedule::default(),
             quick_replies: Vec::new(),
+            held: None,
             _tasks: [forward, sync, apply, seen, retry, scheduler, quick],
         }
     }
