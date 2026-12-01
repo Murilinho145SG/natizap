@@ -54,14 +54,12 @@ impl ConversationView {
         // in the event is all that may be read, not the list itself.
         messages.set_scroll_handler(move |event, _, cx| {
             let away = event.visible_range.end < event.count;
-            let start = event.visible_range.start;
             let _ = view.update(cx, |view, cx| {
-                let top_day = day_above(&view.shown_items, start);
-                if view.away_from_end != away || view.top_day != top_day {
+                if view.away_from_end != away {
                     view.away_from_end = away;
-                    view.top_day = top_day;
-                    cx.notify();
                 }
+                // The day pinned on top follows every scroll.
+                cx.notify();
             });
         });
     }
@@ -120,7 +118,12 @@ impl ConversationView {
     /// The day the messages at the top are from, pinned over them while
     /// scrolled up, when their own heading has scrolled away.
     pub(super) fn day_heading(&self, cx: &Context<Self>) -> Option<Div> {
-        let label = self.top_day.clone().filter(|_| self.away_from_end)?;
+        if !self.away_from_end {
+            return None;
+        }
+        // Read as drawn: the range a scroll event reports lags behind.
+        let top = self.messages.logical_scroll_top().item_ix;
+        let label = day_above(&self.shown_items, top)?;
         Some(
             div()
                 .absolute()

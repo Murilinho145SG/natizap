@@ -96,9 +96,6 @@ pub struct ConversationView {
     marking: Option<Marking>,
     /// Where the chats left were scrolled to.
     places: Places,
-    /// The day of the messages at the top of the list, once its heading
-    /// has scrolled away.
-    top_day: Option<SharedString>,
     /// The bubble whose quick reactions are open.
     reacting: Option<SharedString>,
     /// The emoji and stickers tray, when open, and the tab it shows.
@@ -293,7 +290,6 @@ impl ConversationView {
             drafts: Drafts::default(),
             marking: None,
             places: Places::default(),
-            top_day: None,
             reacting: None,
             tray: Tray::default(),
             emoji_picker,
