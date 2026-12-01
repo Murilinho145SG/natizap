@@ -1,5 +1,5 @@
 use super::*;
-use crate::text_search::Case;
+use crate::text_search::{Case, Kind};
 use std::path::PathBuf;
 
 use natizap_protocol::{ContentKind, Extra, HdThumbnail, LinkPreview, Poll};
@@ -481,15 +481,15 @@ fn finds_text_mid_word_newest_first_in_one_chat_or_all() -> rusqlite::Result<()>
     ])?;
     let one = [ChatId::new("1@lid")];
     assert_eq!(
-        ids(&store.search(Some(&one), "tendim", Case::Insensitive, 10)?),
+        ids(&store.search(Some(&one), "tendim", Case::Insensitive, Kind::Any, 10)?),
         ["b", "a"]
     );
     assert_eq!(
-        ids(&store.search(None, "atendimento", Case::Insensitive, 10)?),
+        ids(&store.search(None, "atendimento", Case::Insensitive, Kind::Any, 10)?),
         ["c", "b", "a"]
     );
     assert_eq!(
-        ids(&store.search(None, "atendimento", Case::Insensitive, 2)?),
+        ids(&store.search(None, "atendimento", Case::Insensitive, Kind::Any, 2)?),
         ["c", "b"]
     );
     Ok(())
@@ -503,19 +503,22 @@ fn tells_capitals_apart_only_when_asked() -> rusqlite::Result<()> {
         MessageChange::Received(message("1@lid", "b", 20, "AÇÃO MARCADA")),
     ])?;
     assert_eq!(
-        ids(&store.search(None, "ação", Case::Insensitive, 10)?),
+        ids(&store.search(None, "ação", Case::Insensitive, Kind::Any, 10)?),
         ["b", "a"]
     );
     assert_eq!(
-        ids(&store.search(None, "Ação", Case::Sensitive, 10)?),
+        ids(&store.search(None, "Ação", Case::Sensitive, Kind::Any, 10)?),
         ["a"]
     );
     // Shorter than the index reads, still folded beyond ASCII.
     assert_eq!(
-        ids(&store.search(None, "çã", Case::Insensitive, 10)?),
+        ids(&store.search(None, "çã", Case::Insensitive, Kind::Any, 10)?),
         ["b", "a"]
     );
-    assert_eq!(ids(&store.search(None, "ÇÃ", Case::Sensitive, 10)?), ["b"]);
+    assert_eq!(
+        ids(&store.search(None, "ÇÃ", Case::Sensitive, Kind::Any, 10)?),
+        ["b"]
+    );
     Ok(())
 }
 
@@ -542,19 +545,19 @@ fn forgets_old_text_once_edited_or_deleted() -> rusqlite::Result<()> {
         },
     ])?;
     assert_eq!(
-        ids(&store.search(None, "primeira", Case::Insensitive, 10)?),
+        ids(&store.search(None, "primeira", Case::Insensitive, Kind::Any, 10)?),
         Vec::<&str>::new()
     );
     assert_eq!(
-        ids(&store.search(None, "segunda", Case::Insensitive, 10)?),
+        ids(&store.search(None, "segunda", Case::Insensitive, Kind::Any, 10)?),
         ["a"]
     );
     assert_eq!(
-        ids(&store.search(None, "vai", Case::Insensitive, 10)?),
+        ids(&store.search(None, "vai", Case::Insensitive, Kind::Any, 10)?),
         Vec::<&str>::new()
     );
     assert_eq!(
-        ids(&store.search(None, "   ", Case::Insensitive, 10)?),
+        ids(&store.search(None, "   ", Case::Insensitive, Kind::Any, 10)?),
         Vec::<&str>::new()
     );
     Ok(())
@@ -662,5 +665,35 @@ fn call_lengths_filed_in_milliseconds_become_seconds() -> rusqlite::Result<()> {
     };
     assert_eq!(extra("rang")?, "call\t1\tanswered\t1798");
     assert_eq!(extra("made")?, "call\t0\tanswered\t346");
+    Ok(())
+}
+
+#[test]
+fn finds_a_document_by_its_file_name_and_narrows_by_kind() -> rusqlite::Result<()> {
+    let mut store = MessageStore::in_memory()?;
+    let mut document = message("1@lid", "doc", 10, "");
+    document.text = None;
+    document.kind = ContentKind::Document;
+    document.media = Some(Media {
+        file_name: Some("boleto-novembro.pdf".into()),
+        ..Media::default()
+    });
+    let said = message("1@lid", "said", 20, "o boleto chegou");
+    let link = message("1@lid", "link", 30, "veja https://boleto.example");
+    store.apply(&[
+        MessageChange::Received(document),
+        MessageChange::Received(said),
+        MessageChange::Received(link),
+    ])?;
+    let found = |kind| -> rusqlite::Result<Vec<String>> {
+        Ok(store
+            .search(None, "boleto", Case::Insensitive, kind, 10)?
+            .into_iter()
+            .map(|message| message.id)
+            .collect())
+    };
+    assert_eq!(found(Kind::Any)?, ["link", "said", "doc"]);
+    assert_eq!(found(Kind::Documents)?, ["doc"]);
+    assert_eq!(found(Kind::Links)?, ["link"]);
     Ok(())
 }

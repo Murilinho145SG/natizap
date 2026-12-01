@@ -134,6 +134,30 @@ const MIGRATIONS: &[&str] = &[
     );",
     // Texts saved under a short word, typed after a slash.
     "CREATE TABLE quick_replies (word TEXT PRIMARY KEY, text TEXT NOT NULL);",
+    // The search index takes in documents' file names too, so a file is
+    // found by its name.
+    "DROP TRIGGER messages_fts_insert;
+     DROP TRIGGER messages_fts_delete;
+     DROP TRIGGER messages_fts_update;
+     DROP TABLE messages_fts;
+     CREATE VIRTUAL TABLE messages_fts USING fts5(
+        text, media_name, content = 'messages', content_rowid = 'rowid', tokenize = 'trigram'
+     );
+     CREATE TRIGGER messages_fts_insert AFTER INSERT ON messages BEGIN
+        INSERT INTO messages_fts (rowid, text, media_name)
+            VALUES (new.rowid, new.text, new.media_name);
+     END;
+     CREATE TRIGGER messages_fts_delete AFTER DELETE ON messages BEGIN
+        INSERT INTO messages_fts (messages_fts, rowid, text, media_name)
+            VALUES ('delete', old.rowid, old.text, old.media_name);
+     END;
+     CREATE TRIGGER messages_fts_update AFTER UPDATE OF text, media_name ON messages BEGIN
+        INSERT INTO messages_fts (messages_fts, rowid, text, media_name)
+            VALUES ('delete', old.rowid, old.text, old.media_name);
+        INSERT INTO messages_fts (rowid, text, media_name)
+            VALUES (new.rowid, new.text, new.media_name);
+     END;
+     INSERT INTO messages_fts (messages_fts) VALUES ('rebuild');",
 ];
 
 /// Every message natizap has seen, on disk.

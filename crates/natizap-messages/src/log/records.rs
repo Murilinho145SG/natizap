@@ -9,7 +9,7 @@ use natizap_protocol::{ChatId, ContentKind};
 use super::MessageLog;
 use crate::message::Message;
 use crate::store::MessageStore;
-use crate::text_search::Case;
+use crate::text_search::{Case, Kind};
 
 /// A message as the store keeps it, for reading outside a conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +87,7 @@ impl MessageLog {
         limit: usize,
         cx: &App,
     ) -> Task<Vec<MessageRecord>> {
-        let searching = self.search(chats, query, Case::Insensitive, limit, cx);
+        let searching = self.search(chats, query, Case::Insensitive, Kind::Any, limit, cx);
         cx.background_spawn(async move {
             searching
                 .await

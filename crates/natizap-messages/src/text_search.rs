@@ -17,6 +17,42 @@ impl Case {
     }
 }
 
+/// What kind of message a search looks among.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Kind {
+    #[default]
+    Any,
+    /// Photos and videos.
+    Media,
+    Documents,
+    /// Messages holding a link.
+    Links,
+}
+
+impl Kind {
+    pub(crate) const ALL: [Self; 4] = [Self::Any, Self::Media, Self::Documents, Self::Links];
+
+    /// How the search's chips name it.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Any => "All",
+            Self::Media => "Photos",
+            Self::Documents => "Documents",
+            Self::Links => "Links",
+        }
+    }
+
+    /// The SQL test that keeps messages of this kind.
+    pub(crate) fn sql(self) -> &'static str {
+        match self {
+            Self::Any => "1",
+            Self::Media => "messages.kind IN ('Photo', 'Video')",
+            Self::Documents => "messages.kind = 'Document'",
+            Self::Links => "(messages.link_url IS NOT NULL OR instr(messages.text, 'http') > 0)",
+        }
+    }
+}
+
 /// Where `query` is in `text`, as byte ranges of `text`, left to right
 /// and not overlapping.
 pub(crate) fn occurrences(text: &str, query: &str, case: Case) -> Vec<Range<usize>> {

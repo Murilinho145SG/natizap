@@ -17,7 +17,7 @@ use natizap_ui::{Button, ButtonVariant, scrollbar};
 
 use crate::log::MessageLog;
 use crate::message::Message;
-use crate::text_search::{Case, occurrences};
+use crate::text_search::{Case, Kind, occurrences};
 
 /// How long typing rests before every chat is searched.
 const TYPING_REST: Duration = Duration::from_millis(150);
@@ -44,6 +44,8 @@ pub struct MessageSearch {
     titles: HashMap<ChatId, SharedString>,
     query: String,
     case: Case,
+    /// The kind of message looked among.
+    kind: Kind,
     hits: Vec<Message>,
     searched: bool,
     searching: Task<()>,
@@ -70,6 +72,7 @@ impl MessageSearch {
             titles: HashMap::new(),
             query: String::new(),
             case: Case::Insensitive,
+            kind: Kind::Any,
             hits: Vec::new(),
             searched: false,
             searching: Task::ready(()),
@@ -102,11 +105,11 @@ impl MessageSearch {
             cx.notify();
             return;
         }
-        let (query, case, log) = (self.query.clone(), self.case, self.log.clone());
+        let (query, case, kind, log) = (self.query.clone(), self.case, self.kind, self.log.clone());
         self.searching = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(TYPING_REST).await;
             let Ok(searching) = this.update(cx, |_, cx| {
-                log.read(cx).search(None, query, case, MOST_HITS, cx)
+                log.read(cx).search(None, query, case, kind, MOST_HITS, cx)
             }) else {
                 return;
             };
@@ -127,6 +130,26 @@ impl MessageSearch {
             Case::Sensitive => Case::Insensitive,
         };
         self.run(cx);
+    }
+
+    /// Chips choosing the kind of message looked among.
+    fn kind_chips(&self, cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .flex_none()
+            .px_4()
+            .pb_1()
+            .flex()
+            .gap_1()
+            .children(Kind::ALL.into_iter().map(|kind| {
+                Button::new(SharedString::from(format!("search-kind-{}", kind.label())))
+                    .label(kind.label())
+                    .variant(ButtonVariant::Ghost)
+                    .selected(self.kind == kind)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.kind = kind;
+                        this.run(cx);
+                    }))
+            }))
     }
 
     fn title(&self, chat: &ChatId) -> SharedString {
@@ -188,6 +211,7 @@ impl Render for MessageSearch {
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_case(cx))),
                     ),
             )
+            .child(self.kind_chips(cx))
             .child(
                 div()
                     .relative()
@@ -236,7 +260,17 @@ struct HitRow {
 impl HitRow {
     fn of(message: &Message, title: &SharedString, query: &str, case: Case) -> Self {
         let text = Marked::parse(message.text.as_deref().unwrap_or_default()).text;
-        let flat = text.replace('\n', " ");
+        // A file found by its name shows the name, its text not holding
+        // what was looked for.
+        let name = message
+            .media
+            .as_ref()
+            .and_then(|media| media.file_name.as_deref());
+        let shown = match name {
+            Some(name) if !case.finds(&text, query) => name,
+            _ => text.as_str(),
+        };
+        let flat = shown.replace('\n', " ");
         // Starts a little before the first match, so the match shows.
         let first = occurrences(&flat, query, case)
             .first()

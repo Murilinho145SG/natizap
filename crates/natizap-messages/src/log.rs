@@ -18,7 +18,7 @@ use crate::overview::{self, ChatOverview};
 use crate::presence::Presence;
 use crate::store::{MessageStore, QuickReply, Scheduled};
 use crate::sync::Sync;
-use crate::text_search::Case;
+use crate::text_search::{Case, Kind};
 
 mod actions;
 mod backlog;
@@ -447,13 +447,14 @@ impl MessageLog {
         chats: Option<Vec<ChatId>>,
         query: String,
         case: Case,
+        kind: Kind,
         limit: usize,
         cx: &App,
     ) -> Task<Vec<Message>> {
         let path = self.store_path.clone();
         cx.background_spawn(async move {
             let found = MessageStore::open(&path)
-                .and_then(|store| store.search(chats.as_deref(), &query, case, limit));
+                .and_then(|store| store.search(chats.as_deref(), &query, case, kind, limit));
             found.unwrap_or_else(|error| {
                 tracing::warn!(%error, "could not search the messages");
                 Vec::new()

@@ -7,7 +7,7 @@ use rusqlite::types::Value;
 
 use super::{MessageStore, message_from_row};
 use crate::message::Message;
-use crate::text_search::Case;
+use crate::text_search::{Case, Kind};
 
 /// The fewest characters the trigram index can look up; shorter queries
 /// read the chat's messages one by one.
@@ -39,6 +39,7 @@ impl MessageStore {
         chats: Option<&[ChatId]>,
         query: &str,
         case: Case,
+        kind: Kind,
         limit: usize,
     ) -> rusqlite::Result<Vec<Message>> {
         let query = query.trim();
@@ -61,8 +62,16 @@ impl MessageStore {
                 Case::Sensitive => vec![query.to_owned()],
                 Case::Insensitive => spellings(query),
             };
-            let tests = vec!["instr(messages.text, ?) > 0"; spellings.len()].join(" OR ");
-            values.extend(spellings.into_iter().map(Value::from));
+            let tests = vec![
+                "instr(messages.text, ?) > 0 OR instr(messages.media_name, ?) > 0";
+                spellings.len()
+            ]
+            .join(" OR ");
+            values.extend(
+                spellings
+                    .into_iter()
+                    .flat_map(|spelling| [Value::from(spelling.clone()), Value::from(spelling)]),
+            );
             ("messages", format!("({tests})"))
         };
         let scope = match chats {
@@ -87,18 +96,23 @@ impl MessageStore {
             .connection
             .prepare(&format!(
                 "SELECT messages.* FROM {source}
-                 WHERE {matching} AND {scope} AND messages.deleted = 0
-                 ORDER BY messages.sent_at DESC LIMIT ?"
+                 WHERE {matching} AND {scope} AND {kind} AND messages.deleted = 0
+                 ORDER BY messages.sent_at DESC LIMIT ?",
+                kind = kind.sql()
             ))?
             .query_map(params_from_iter(values), message_from_row)?
             .collect::<rusqlite::Result<_>>()?;
         Ok(found
             .into_iter()
             .filter(|message| {
-                message
-                    .text
-                    .as_deref()
-                    .is_some_and(|text| case.finds(text, query))
+                let name = message
+                    .media
+                    .as_ref()
+                    .and_then(|media| media.file_name.as_deref());
+                [message.text.as_deref(), name]
+                    .into_iter()
+                    .flatten()
+                    .any(|text| case.finds(text, query))
             })
             .take(limit)
             .collect())

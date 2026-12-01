@@ -15,7 +15,7 @@ use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput};
 
 use super::ConversationView;
 use crate::rich_text::Found;
-use crate::text_search::Case;
+use crate::text_search::{Case, Kind};
 
 /// How long typing rests before the chat is searched.
 const TYPING_REST: Duration = Duration::from_millis(120);
@@ -130,7 +130,8 @@ impl ConversationView {
         find.searching = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(TYPING_REST).await;
             let Ok(searching) = this.update(cx, |_, cx| {
-                log.read(cx).search(chats, query, case, MOST_HITS, cx)
+                log.read(cx)
+                    .search(chats, query, case, Kind::Any, MOST_HITS, cx)
             }) else {
                 return;
             };
