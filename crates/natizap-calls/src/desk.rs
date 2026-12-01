@@ -409,7 +409,8 @@ impl CallDesk {
             (None, None)
         };
         let call = NewCall {
-            peer: ring.caller.clone(),
+            // A group call is filed and shown as the group's.
+            peer: ring.group.clone().unwrap_or_else(|| ring.caller.clone()),
             at: ring.at,
             video,
             begin: Begin::Answer(ring, ends),

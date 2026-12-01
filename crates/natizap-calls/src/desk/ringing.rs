@@ -3,7 +3,7 @@
 
 use gpui::{Context, SystemNotification};
 use natizap_protocol::{Ring, RingChange};
-use natizap_ui::Tr as _;
+use natizap_ui::{Tr as _, fill};
 
 use super::{CallDesk, CallRang, Phase};
 use crate::ringtone::Ringing;
@@ -15,17 +15,34 @@ impl CallDesk {
                 if self.rings.iter().any(|other| other.id == ring.id) {
                     return;
                 }
-                let title = self.title(&ring.caller, cx);
-                cx.show_system_notification(SystemNotification {
-                    tag: ring.caller.as_str().to_owned().into(),
-                    title,
-                    body: cx
-                        .tr(if ring.video {
+                let caller = self.title(&ring.caller, cx);
+                // A group call is the group's, with who called under it.
+                let (title, body) = match &ring.group {
+                    Some(group) => (
+                        self.title(group, cx),
+                        fill(
+                            cx.tr(if ring.video {
+                                "{caller} · group video call"
+                            } else {
+                                "{caller} · group voice call"
+                            }),
+                            &[("caller", &caller)],
+                        ),
+                    ),
+                    None => (
+                        caller,
+                        cx.tr(if ring.video {
                             "Incoming video call"
                         } else {
                             "Incoming voice call"
                         })
-                        .into(),
+                        .to_owned(),
+                    ),
+                };
+                cx.show_system_notification(SystemNotification {
+                    tag: ring.caller.as_str().to_owned().into(),
+                    title,
+                    body: body.into(),
                     actions: Vec::new(),
                 });
                 cx.emit(CallRang {

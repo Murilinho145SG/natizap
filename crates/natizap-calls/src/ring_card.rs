@@ -16,7 +16,7 @@ use natizap_profiles::ProfilePictures;
 use natizap_protocol::Ring;
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar, fill};
 
 use crate::desk::CallDesk;
 use crate::look::ringed;
@@ -126,11 +126,17 @@ impl Render for RingCard {
         let Some(ring) = self.desk.read(cx).ringing().cloned() else {
             return div().into_any_element();
         };
-        let title = self.desk.read(cx).title(&ring.caller, cx);
+        // A group call shows the group, and who called under its name.
+        let shown = ring.group.clone().unwrap_or_else(|| ring.caller.clone());
+        let title = self.desk.read(cx).title(&shown, cx);
+        let caller = ring
+            .group
+            .is_some()
+            .then(|| self.desk.read(cx).title(&ring.caller, cx));
         let in_call = self.desk.read(cx).call(cx).is_some();
         let picture = self
             .pictures
-            .update(cx, |pictures, cx| pictures.picture(&ring.caller, cx));
+            .update(cx, |pictures, cx| pictures.picture(&shown, cx));
         let place = self.place(cx);
         let dragging = self.held.is_some_and(|(_, _, moved)| moved);
         let measure = Rc::clone(&self.card);
@@ -156,7 +162,14 @@ impl Render for RingCard {
                     .absolute()
                     .size_full(),
             )
-            .child(Self::body(&ring, title, picture, in_call, theme, cx));
+            .child(Self::body(
+                &ring,
+                (title, caller),
+                picture,
+                in_call,
+                theme,
+                cx,
+            ));
         div()
             .absolute()
             .inset_0()
@@ -182,10 +195,11 @@ impl Render for RingCard {
 }
 
 impl RingCard {
-    /// The caller, what rings, and the answers.
+    /// The caller (the group, and who called in it, for a group call),
+    /// what rings, and the answers.
     fn body(
         ring: &Ring,
-        title: SharedString,
+        (title, caller): (SharedString, Option<SharedString>),
         picture: Option<PathBuf>,
         in_call: bool,
         theme: Theme,
@@ -201,7 +215,12 @@ impl RingCard {
             .items_center()
             .child(ringed(
                 SharedString::from(format!("ring-pulse-{}", ring.id)),
-                avatar(ring.caller.as_str(), &title, picture, px(84.0)),
+                avatar(
+                    ring.group.as_ref().unwrap_or(&ring.caller).as_str(),
+                    &title,
+                    picture,
+                    px(84.0),
+                ),
                 84.0,
                 true,
                 theme,
@@ -216,7 +235,7 @@ impl RingCard {
                     .text_size(px(20.0))
                     .child(title),
             )
-            .child(kind_line(ring.video, in_call, cx))
+            .child(kind_line(ring.video, in_call, caller.as_deref(), cx))
             .child(
                 div()
                     .pt_6()
@@ -252,7 +271,7 @@ impl RingCard {
 }
 
 /// What rings, under the caller's name.
-fn kind_line(video: bool, in_call: bool, cx: &App) -> Div {
+fn kind_line(video: bool, in_call: bool, group_caller: Option<&str>, cx: &App) -> Div {
     let theme = *cx.theme();
     div()
         .pt_1()
@@ -267,12 +286,24 @@ fn kind_line(video: bool, in_call: bool, cx: &App) -> Div {
                 .size(px(13.0))
                 .text_color(rgb(theme.accent)),
         )
-        .child(cx.tr(match (video, in_call) {
-            (true, false) => "Incoming video call",
-            (false, false) => "Incoming voice call",
-            // Answering ends the call under way.
-            (_, true) => "Calling you · answering ends your call",
-        }))
+        .child(match (group_caller, in_call) {
+            (Some(caller), false) => fill(
+                cx.tr(if video {
+                    "{caller} · group video call"
+                } else {
+                    "{caller} · group voice call"
+                }),
+                &[("caller", caller)],
+            ),
+            _ => cx
+                .tr(match (video, in_call) {
+                    (true, false) => "Incoming video call",
+                    (false, false) => "Incoming voice call",
+                    // Answering ends the call under way.
+                    (_, true) => "Calling you · answering ends your call",
+                })
+                .to_owned(),
+        })
 }
 
 /// A round answer to the ringing call, named under it; the one taking
