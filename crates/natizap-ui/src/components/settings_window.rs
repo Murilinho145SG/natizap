@@ -7,6 +7,7 @@ use gpui::{AnyView, Context, EventEmitter, FontWeight, SharedString, Window, div
 use crate::assets::Icon;
 use crate::components::button::{Button, ButtonVariant};
 use crate::components::dialog::dialog;
+use crate::i18n::Tr as _;
 use crate::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 
 /// The user closed the settings.
@@ -86,7 +87,7 @@ impl SettingsWindow {
                     .font_family(DISPLAY_FONT)
                     .text_size(px(17.0))
                     .font_weight(FontWeight::BOLD)
-                    .child("Settings"),
+                    .child(cx.tr("Settings")),
             )
             .children(self.pages.iter().enumerate().map(|(index, page)| {
                 let on = index == self.shown;
@@ -116,7 +117,7 @@ impl SettingsWindow {
                             .flex_none()
                             .text_color(rgb(if on { theme.accent } else { theme.muted })),
                     )
-                    .child(page.title.clone())
+                    .child(SharedString::from(cx.tr_text(&page.title).to_owned()))
             }))
     }
 
@@ -143,14 +144,16 @@ impl SettingsWindow {
                             .flex_1()
                             .text_size(px(15.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .children(page.map(|page| page.title.clone())),
+                            .children(page.map(|page| {
+                                SharedString::from(cx.tr_text(&page.title).to_owned())
+                            })),
                     )
                     .child(
                         Button::new("close-settings")
                             .icon(Icon::Close)
                             .variant(ButtonVariant::Ghost)
                             .round()
-                            .tooltip("Close")
+                            .tooltip(cx.tr("Close"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsClosed))),
                     ),
             )

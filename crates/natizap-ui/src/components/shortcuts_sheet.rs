@@ -2,17 +2,18 @@
 //! learn them.
 
 use gpui::prelude::*;
-use gpui::{Div, FontWeight, div, px, rgb};
+use gpui::{App, Div, FontWeight, div, px, rgb};
 
 use crate::components::keycaps::keycaps;
 use crate::hotkeys::HotkeyGroup;
+use crate::i18n::Tr as _;
 use crate::theme::{DISPLAY_FONT, Theme};
 
 /// The sheet listing `groups`' shortcuts, each with its keys as keycaps,
 /// in two columns so it fits a window's height. Put it in a
 /// [`dialog`](crate::dialog) to show it over the window.
 #[must_use]
-pub fn shortcuts_sheet(groups: &[HotkeyGroup], theme: Theme) -> Div {
+pub fn shortcuts_sheet(groups: &[HotkeyGroup], theme: Theme, cx: &App) -> Div {
     let sizes: Vec<usize> = groups
         .iter()
         .map(|group| group.listed().count() + 1)
@@ -25,7 +26,7 @@ pub fn shortcuts_sheet(groups: &[HotkeyGroup], theme: Theme) -> Div {
             .flex()
             .flex_col()
             .gap_5()
-            .children(groups.iter().map(|group| group_list(group, theme)))
+            .children(groups.iter().map(|group| group_list(group, theme, cx)))
     };
     div()
         .w(px(760.0))
@@ -42,7 +43,7 @@ pub fn shortcuts_sheet(groups: &[HotkeyGroup], theme: Theme) -> Div {
                 .font_weight(FontWeight::BOLD)
                 .text_size(px(18.0))
                 .text_color(rgb(theme.text))
-                .child("Keyboard shortcuts"),
+                .child(cx.tr("Keyboard shortcuts")),
         )
         .child(
             div()
@@ -54,7 +55,7 @@ pub fn shortcuts_sheet(groups: &[HotkeyGroup], theme: Theme) -> Div {
 }
 
 /// One group: its heading, then a row per shortcut.
-fn group_list(group: &HotkeyGroup, theme: Theme) -> Div {
+fn group_list(group: &HotkeyGroup, theme: Theme, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
@@ -65,7 +66,7 @@ fn group_list(group: &HotkeyGroup, theme: Theme) -> Div {
                 .text_size(px(12.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme.muted))
-                .child(group.title()),
+                .child(cx.tr(group.title())),
         )
         .children(group.listed().map(|hotkey| {
             div()
@@ -79,7 +80,7 @@ fn group_list(group: &HotkeyGroup, theme: Theme) -> Div {
                         .truncate()
                         .text_size(px(14.0))
                         .text_color(rgb(theme.text))
-                        .child(hotkey.what()),
+                        .child(cx.tr(hotkey.what())),
                 )
                 .child(keycaps(hotkey.shortcut(), theme))
         }))

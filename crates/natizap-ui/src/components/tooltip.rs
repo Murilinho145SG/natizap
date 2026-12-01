@@ -3,6 +3,7 @@
 use gpui::prelude::*;
 use gpui::{AnyView, App, Context, SharedString, Window, div, px, rgb};
 
+use crate::i18n::Tr as _;
 use crate::motion::fade_in;
 use crate::theme::ActiveTheme as _;
 
@@ -33,7 +34,9 @@ impl Render for Tooltip {
                 .map(|surface| theme.glass(surface))
                 .text_size(px(12.0))
                 .text_color(rgb(theme.text))
-                .child(self.text.clone()),
+                // Tooltips are often made where no context is at hand, so
+                // they read in the interface's language here.
+                .child(SharedString::from(cx.tr_text(&self.text).to_owned())),
         )
     }
 }

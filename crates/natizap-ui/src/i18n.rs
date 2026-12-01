@@ -106,12 +106,22 @@ pub trait Tr {
     /// English or the text has no translation.
     fn tr(&self, english: &'static str) -> &'static str;
 
+    /// Like [`Tr::tr`], for text that is not `'static`, such as a
+    /// component's stored label.
+    fn tr_text<'a>(&self, english: &'a str) -> &'a str;
+
     /// The language in use.
     fn language(&self) -> Language;
 }
 
 impl Tr for App {
     fn tr(&self, english: &'static str) -> &'static str {
+        self.try_global::<Translations>()
+            .and_then(|translations| translations.texts.get(english).copied())
+            .unwrap_or(english)
+    }
+
+    fn tr_text<'a>(&self, english: &'a str) -> &'a str {
         self.try_global::<Translations>()
             .and_then(|translations| translations.texts.get(english).copied())
             .unwrap_or(english)
@@ -258,6 +268,14 @@ pub const PT_BR: Catalog = &[
     ("October", "outubro"),
     ("November", "novembro"),
     ("December", "dezembro"),
+    ("Minimize", "Minimizar"),
+    ("Maximize", "Maximizar"),
+    ("Restore", "Restaurar"),
+    ("Close", "Fechar"),
+    ("Settings", "Configurações"),
+    ("Keyboard shortcuts", "Atalhos de teclado"),
+    ("Type a command", "Digite um comando"),
+    ("Verified business", "Empresa verificada"),
 ];
 
 #[cfg(test)]

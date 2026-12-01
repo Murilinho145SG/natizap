@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString, Window,
-    div, px, rgb,
+    AnyElement, App, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString,
+    Window, div, px, rgb,
 };
 
 use crate::components::alert::{Alert, AlertTone};
@@ -119,14 +119,18 @@ impl Render for Gallery {
             ))
             .child(section("Dialogs", Self::dialog_buttons(cx), theme))
             .child(section("Color picker", row().child(picker), theme))
-            .child(section("Shortcuts sheet", shortcuts_sample(theme), theme))
+            .child(section(
+                "Shortcuts sheet",
+                shortcuts_sample(theme, cx),
+                theme,
+            ))
             .child(section("Keycaps", keycaps_sample(theme), theme))
             .child(section("Command palette", row().child(palette), theme))
             .child(section("Empty state", empty_sample(theme), theme))
             .children(self.settings.clone())
             .when(self.dialog_open, |sections| {
                 let gallery = cx.weak_entity();
-                let close = move |_: &mut Window, cx: &mut gpui::App| {
+                let close = move |_: &mut Window, cx: &mut App| {
                     let _ = gallery.update(cx, |gallery, cx| {
                         gallery.dialog_open = false;
                         cx.notify();
@@ -443,7 +447,7 @@ impl Render for DemoPage {
 }
 
 /// The shortcuts sheet with a few made-up shortcuts.
-fn shortcuts_sample(theme: Theme) -> Div {
+fn shortcuts_sample(theme: Theme, cx: &App) -> Div {
     let groups = [
         HotkeyGroup::new(
             "Chats",
@@ -461,7 +465,7 @@ fn shortcuts_sample(theme: Theme) -> Div {
             )],
         ),
     ];
-    shortcuts_sheet(&groups, theme)
+    shortcuts_sheet(&groups, theme, cx)
 }
 
 /// Keycaps for a short and a long shortcut.

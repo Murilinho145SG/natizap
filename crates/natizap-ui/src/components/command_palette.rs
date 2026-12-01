@@ -12,6 +12,7 @@ use gpui::{
 use crate::TextInput;
 use crate::components::keycaps::keycaps;
 use crate::hotkeys::{Hotkey, HotkeyGroup};
+use crate::i18n::Tr as _;
 use crate::input_keys::{Down, Submit, Up};
 use crate::theme::ActiveTheme as _;
 
@@ -49,7 +50,7 @@ impl Focusable for CommandPalette {
 impl CommandPalette {
     /// A palette over `groups`' shortcuts, taking the keyboard.
     pub fn new(groups: Rc<[HotkeyGroup]>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new("Type a command", cx));
+        let search = cx.new(|cx| TextInput::new(cx.tr("Type a command"), cx));
         cx.observe(&search, |this, _, cx| {
             this.lit = 0;
             this.scroll.scroll_to_item(0, ScrollStrategy::Top);
@@ -66,7 +67,9 @@ impl CommandPalette {
     }
 
     fn matches(&self, cx: &App) -> Vec<(&'static str, &Hotkey)> {
-        matching(&self.groups, self.search.read(cx).text())
+        matching(&self.groups, self.search.read(cx).text(), |text| {
+            cx.tr(text)
+        })
     }
 
     fn step(&mut self, down: bool, cx: &mut Context<Self>) {
@@ -97,16 +100,24 @@ impl CommandPalette {
 
 /// The listed shortcuts whose description or group holds `query`, with
 /// their group, those whose description starts with it first.
-fn matching<'a>(groups: &'a [HotkeyGroup], query: &str) -> Vec<(&'static str, &'a Hotkey)> {
+///
+/// Both are read through `tr`, the interface's language, so people find
+/// commands by the words they see.
+fn matching<'a>(
+    groups: &'a [HotkeyGroup],
+    query: &str,
+    tr: impl Fn(&'static str) -> &'static str,
+) -> Vec<(&'static str, &'a Hotkey)> {
     let query = query.trim().to_lowercase();
     let (mut starting, rest): (Vec<_>, Vec<_>) = groups
         .iter()
         .flat_map(|group| group.listed().map(move |hotkey| (group.title(), hotkey)))
         .filter(|(group, hotkey)| {
-            hotkey.what().to_lowercase().contains(&query) || group.to_lowercase().contains(&query)
+            tr(hotkey.what()).to_lowercase().contains(&query)
+                || tr(group).to_lowercase().contains(&query)
         })
         .partition(|(_, hotkey)| {
-            !query.is_empty() && hotkey.what().to_lowercase().starts_with(&query)
+            !query.is_empty() && tr(hotkey.what()).to_lowercase().starts_with(&query)
         });
     starting.extend(rest);
     starting
@@ -118,7 +129,7 @@ impl Render for CommandPalette {
         let rows: Vec<(&'static str, &'static str, crate::Shortcut)> = self
             .matches(cx)
             .into_iter()
-            .map(|(group, hotkey)| (group, hotkey.what(), hotkey.shortcut()))
+            .map(|(group, hotkey)| (cx.tr(group), cx.tr(hotkey.what()), hotkey.shortcut()))
             .collect();
         let count = rows.len();
         let current = self.lit.min(count.saturating_sub(1));
@@ -245,7 +256,7 @@ mod tests {
 
     fn found(query: &str) -> Vec<&'static str> {
         let groups = groups();
-        matching(&groups, query)
+        matching(&groups, query, |text| text)
             .iter()
             .map(|(_, hotkey)| hotkey.what())
             .collect()

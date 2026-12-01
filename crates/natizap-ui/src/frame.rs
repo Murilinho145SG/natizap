@@ -7,6 +7,7 @@ use gpui::{
 
 use crate::Icon;
 use crate::components::tooltip::Tooltip;
+use crate::i18n::Tr as _;
 use crate::theme::Theme;
 
 /// Width of the invisible band around the window that resizes it, also used
@@ -184,7 +185,7 @@ fn title_bar(
                     .gap_0p5()
                     .child(window_button(
                         "minimize",
-                        "Minimize",
+                        cx.tr("Minimize"),
                         Icon::Minimize,
                         theme.raised,
                         |window| {
@@ -194,7 +195,7 @@ fn title_bar(
                     ))
                     .child(window_button(
                         "maximize",
-                        if maximized { "Restore" } else { "Maximize" },
+                        cx.tr(if maximized { "Restore" } else { "Maximize" }),
                         if maximized {
                             Icon::Restore
                         } else {
@@ -206,7 +207,7 @@ fn title_bar(
                     ))
                     .child(window_button(
                         "close",
-                        "Close",
+                        cx.tr("Close"),
                         Icon::Close,
                         theme.alert,
                         Window::remove_window,

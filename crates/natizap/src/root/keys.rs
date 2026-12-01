@@ -204,6 +204,14 @@ impl Root {
                 cx.notify();
             });
         };
-        Some(dialog(window, shortcuts_sheet(&self.hotkeys, theme), close, theme).into_any_element())
+        Some(
+            dialog(
+                window,
+                shortcuts_sheet(&self.hotkeys, theme, cx),
+                close,
+                theme,
+            )
+            .into_any_element(),
+        )
     }
 }
