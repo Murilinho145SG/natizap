@@ -5,17 +5,18 @@ use gpui::{App, Task};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-use crate::{SIDE, TrayAction, TrayError};
+use crate::{Labels, SIDE, TrayAction, TrayError};
 
 /// The icon while it shows.
 pub(crate) type Icon = tray_icon::TrayIcon;
 
 pub(crate) fn show(
     rgba: Vec<u8>,
+    labels: Labels,
     actions: async_channel::Sender<TrayAction>,
     _cx: &mut App,
 ) -> Task<Result<Icon, TrayError>> {
-    Task::ready(build(rgba, actions))
+    Task::ready(build(rgba, labels, actions))
 }
 
 pub(crate) fn set_icon(icon: &Icon, rgba: Vec<u8>, _cx: &mut App) {
@@ -30,10 +31,14 @@ pub(crate) fn set_icon(icon: &Icon, rgba: Vec<u8>, _cx: &mut App) {
     }
 }
 
-fn build(rgba: Vec<u8>, actions: async_channel::Sender<TrayAction>) -> Result<Icon, TrayError> {
+fn build(
+    rgba: Vec<u8>,
+    labels: Labels,
+    actions: async_channel::Sender<TrayAction>,
+) -> Result<Icon, TrayError> {
     let unavailable = |error: &dyn std::fmt::Display| TrayError::Unavailable(error.to_string());
-    let open = MenuItem::new("Open natizap", true, None);
-    let quit = MenuItem::new("Quit natizap", true, None);
+    let open = MenuItem::new(labels.open, true, None);
+    let quit = MenuItem::new(labels.quit, true, None);
     let menu = Menu::new();
     menu.append_items(&[&open, &PredefinedMenuItem::separator(), &quit])
         .map_err(|error| unavailable(&error))?;

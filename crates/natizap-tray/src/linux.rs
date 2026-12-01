@@ -5,13 +5,14 @@ use gpui::{App, AppContext as _, Task};
 use ksni::TrayMethods as _;
 use ksni::menu::{MenuItem, StandardItem};
 
-use crate::{SIDE, TrayAction, TrayError};
+use crate::{Labels, SIDE, TrayAction, TrayError};
 
 /// The icon while it shows.
 pub(crate) type Icon = ksni::Handle<Item>;
 
 pub(crate) struct Item {
     pixmap: ksni::Icon,
+    labels: Labels,
     actions: async_channel::Sender<TrayAction>,
 }
 
@@ -42,14 +43,14 @@ impl ksni::Tray for Item {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
             StandardItem {
-                label: "Open natizap".into(),
+                label: self.labels.open.into(),
                 activate: Box::new(|item: &mut Self| item.ask(TrayAction::Open)),
                 ..Default::default()
             }
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Quit natizap".into(),
+                label: self.labels.quit.into(),
                 activate: Box::new(|item: &mut Self| item.ask(TrayAction::Quit)),
                 ..Default::default()
             }
@@ -60,11 +61,13 @@ impl ksni::Tray for Item {
 
 pub(crate) fn show(
     rgba: Vec<u8>,
+    labels: Labels,
     actions: async_channel::Sender<TrayAction>,
     cx: &mut App,
 ) -> Task<Result<Icon, TrayError>> {
     let item = Item {
         pixmap: pixmap(rgba),
+        labels,
         actions,
     };
     let spawning = gpui_tokio::Tokio::spawn(cx, async move { item.spawn().await });

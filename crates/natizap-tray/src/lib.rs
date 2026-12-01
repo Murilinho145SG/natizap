@@ -7,9 +7,10 @@
 //! macOS a menu bar extra.
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
-use natizap_ui::app_icon;
 use natizap_ui::theme::Theme;
+use natizap_ui::{Tr as _, app_icon};
 
+mod i18n;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod platform;
@@ -17,8 +18,17 @@ mod platform;
 #[path = "tray_icon.rs"]
 mod platform;
 
+pub use i18n::PT_BR;
+
 /// The app icon, drawn into the tray at this side.
 const SIDE: u32 = 64;
+
+/// The tray menu's items, in the interface's language.
+#[derive(Debug, Clone, Copy)]
+struct Labels {
+    open: &'static str,
+    quit: &'static str,
+}
 
 /// What the user asked of the tray icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,14 +62,19 @@ impl std::fmt::Debug for Tray {
 impl EventEmitter<TrayAction> for Tray {}
 
 impl Tray {
-    /// Puts natizap's icon, drawn in `theme`, in the tray.
+    /// Puts natizap's icon, drawn in `theme`, in the tray, its menu in the
+    /// interface's language.
     ///
     /// # Errors
     ///
     /// The task fails when the desktop has no tray to show it in.
     pub fn start(theme: Theme, cx: &mut App) -> Task<Result<Entity<Self>, TrayError>> {
         let (actions, heard) = async_channel::unbounded();
-        let showing = platform::show(app_icon(theme, SIDE), actions, cx);
+        let labels = Labels {
+            open: cx.tr("Open natizap"),
+            quit: cx.tr("Quit natizap"),
+        };
+        let showing = platform::show(app_icon(theme, SIDE), labels, actions, cx);
         cx.spawn(async move |cx| {
             let icon = showing.await?;
             Ok(cx.new(|cx: &mut Context<Self>| Self {
