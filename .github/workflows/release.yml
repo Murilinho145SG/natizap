@@ -239,8 +239,10 @@ jobs:
             $env:CMAKE_GENERATOR = "Ninja"
             $env:CMAKE_C_COMPILER = "clang-cl"
             $env:CMAKE_CXX_COMPILER = "clang-cl"
-            $env:CMAKE_C_FLAGS = "--target=aarch64-pc-windows-msvc"
-            $env:CMAKE_CXX_FLAGS = "--target=aarch64-pc-windows-msvc"
+            # These replace CMake's defaults for MSVC, which they repeat:
+            # without /EHsc, C++ exceptions are off.
+            $env:CMAKE_C_FLAGS = "--target=aarch64-pc-windows-msvc /DWIN32 /D_WINDOWS"
+            $env:CMAKE_CXX_FLAGS = "--target=aarch64-pc-windows-msvc /DWIN32 /D_WINDOWS /EHsc"
           }
           cargo build --release --locked -p natizap
 
