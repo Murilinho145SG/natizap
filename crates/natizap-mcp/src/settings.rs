@@ -7,7 +7,9 @@ use gpui::{
     ClipboardItem, Context, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb,
 };
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Switch, code_block, separator};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, Switch, Tr as _, code_block, fill, separator,
+};
 
 use crate::access::Access;
 use crate::server::McpServer;
@@ -58,12 +60,12 @@ impl AgentSettings {
                     .flex()
                     .flex_col()
                     .gap_0p5()
-                    .child(label)
+                    .child(cx.tr(label))
                     .child(
                         div()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(description),
+                            .child(cx.tr(description)),
                     ),
             )
             .child(Switch::new(id, on).on_toggle(move |on, _, cx| {
@@ -82,9 +84,15 @@ impl AgentSettings {
         let theme = *cx.theme();
         let names: Vec<&str> = self.server.read(cx).connected().collect();
         let (dot, text) = if names.is_empty() {
-            (theme.muted, "No agent connected".to_owned())
+            (theme.muted, cx.tr("No agent connected").to_owned())
         } else {
-            (theme.mint, format!("Connected now: {}", names.join(", ")))
+            (
+                theme.mint,
+                fill(
+                    cx.tr("Connected now: {agents}"),
+                    &[("agents", &names.join(", "))],
+                ),
+            )
         };
         div()
             .flex()
@@ -118,19 +126,19 @@ impl AgentSettings {
                     .text_size(px(13.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme.muted))
-                    .child("Add natizap to an agent"),
+                    .child(cx.tr("Add natizap to an agent")),
             )
             .child(
                 div()
                     .text_size(px(12.5))
                     .text_color(rgb(theme.muted))
-                    .child(
+                    .child(cx.tr(
                         "Agents reach the natizap running here, so keep it open, or in the \
                          tray, while they work.",
-                    ),
+                    )),
             )
             .child(div().flex().flex_wrap().gap_2().children(chips))
-            .child(div().text_size(px(13.0)).child(setup.place))
+            .child(div().text_size(px(13.0)).child(cx.tr(setup.place)))
             .child(code_block(setup.snippet, theme))
             .child(
                 div().flex().child(
@@ -138,7 +146,7 @@ impl AgentSettings {
                         .variant(ButtonVariant::Secondary)
                         .size(ButtonSize::Small)
                         .icon(if self.copied { Icon::Check } else { Icon::Copy })
-                        .label(if self.copied { "Copied" } else { "Copy" })
+                        .label(cx.tr(if self.copied { "Copied" } else { "Copy" }))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(snippet.clone()));
                             this.copied = true;

@@ -11,6 +11,7 @@ use std::time::Instant;
 
 use gpui::{AppContext as _, AsyncApp, Context, EventEmitter, SharedString, WeakEntity};
 use natizap_protocol::{ChatId, PersonName};
+use natizap_ui::Tr as _;
 
 use crate::access::Access;
 use crate::activity::{Doing, Journal, LINGER, Progress, agent_name};
@@ -34,6 +35,10 @@ pub struct McpServer {
     connections: u64,
     /// What agents are doing and have just done.
     journal: Journal,
+    /// The chats agents work in, each with its typing line, in the
+    /// interface's language: worked out as the journal changes, where the
+    /// translations can be read.
+    at_work: HashMap<ChatId, SharedString>,
 }
 
 /// A tool call needs something from the app: answer it through the
@@ -101,6 +106,7 @@ impl McpServer {
             connected: Vec::new(),
             connections: 0,
             journal: Journal::default(),
+            at_work: HashMap::new(),
         }
     }
 
@@ -171,7 +177,7 @@ impl McpServer {
                         let Ok((access, activity)) = server.update(cx, |server, cx| {
                             let at = chrono::Local::now().timestamp();
                             let activity = server.journal.begin(&agent, tool.first_look(), at);
-                            cx.notify();
+                            server.journal_changed(cx);
                             (server.access, activity)
                         }) else {
                             break;
@@ -187,7 +193,7 @@ impl McpServer {
                                 None => tool.run(&asker, cx).await,
                             };
                             let progress = match &outcome {
-                                Ok(ran) => Progress::Done(ran.summary.clone()),
+                                Ok(ran) => Progress::Done(ran.summary),
                                 Err(why) => Progress::Failed(why.clone()),
                             };
                             asker.end(progress, cx);
@@ -216,11 +222,17 @@ impl McpServer {
     /// say there, as a typing line: "Claude Code is reading…".
     #[must_use]
     pub fn at_work(&self) -> HashMap<ChatId, SharedString> {
-        self.journal
-            .at_work(Instant::now())
+        self.at_work.clone()
+    }
+
+    fn journal_changed(&mut self, cx: &mut Context<Self>) {
+        self.at_work = self
+            .journal
+            .at_work(Instant::now(), |text| cx.tr(text))
             .into_iter()
             .map(|(chat, line)| (chat, line.into()))
-            .collect()
+            .collect();
+        cx.notify();
     }
 }
 
@@ -271,18 +283,18 @@ impl Asker {
     pub(crate) fn clarify(&self, doing: Doing, cx: &mut AsyncApp) {
         let _ = self.server.update(cx, |server, cx| {
             server.journal.clarify(self.activity, doing);
-            cx.notify();
+            server.journal_changed(cx);
         });
     }
 
     fn end(&self, progress: Progress, cx: &mut AsyncApp) {
         let _ = self.server.update(cx, |server, cx| {
             server.journal.end(self.activity, progress);
-            cx.notify();
+            server.journal_changed(cx);
             // The chat stops saying the agent works there once it lingered.
             cx.spawn(async move |server, cx| {
                 cx.background_executor().timer(LINGER).await;
-                let _ = server.update(cx, |_, cx| cx.notify());
+                let _ = server.update(cx, McpServer::journal_changed);
             })
             .detach();
         });

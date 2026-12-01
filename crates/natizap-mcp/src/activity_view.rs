@@ -6,13 +6,13 @@
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
-    Anchor, Animation, AnimationExt as _, Context, Div, Entity, EventEmitter, FontWeight,
+    Anchor, Animation, AnimationExt as _, App, Context, Div, Entity, EventEmitter, FontWeight,
     SharedString, Stateful, Window, anchored, deferred, div, px, rgb, svg,
 };
 use natizap_protocol::ChatId;
 use natizap_ui::motion::{BREATH, swell};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, fill};
 
 use crate::activity::{Activity, Doing, Progress};
 use crate::server::McpServer;
@@ -58,7 +58,7 @@ impl AgentActivity {
     fn badge(names: &[&str], working: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = *cx.theme();
         let label = if names.is_empty() {
-            "Agents".to_owned()
+            cx.tr("Agents").to_owned()
         } else {
             names.join(", ")
         };
@@ -134,13 +134,13 @@ impl AgentActivity {
                             .flex_1()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(13.5))
-                            .child("Lately"),
+                            .child(cx.tr("Lately")),
                     )
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(rgb(theme.muted))
-                            .child(if working { "Working…" } else { "Idle" }),
+                            .child(cx.tr(if working { "Working…" } else { "Idle" })),
                     )
                     .child(
                         Button::new("agent-card-close")
@@ -157,9 +157,9 @@ impl AgentActivity {
                         .pb_2()
                         .text_size(px(12.5))
                         .text_color(rgb(theme.muted))
-                        .child(
+                        .child(cx.tr(
                             "Nothing yet. What an agent reads or sends shows here as it happens.",
-                        ),
+                        )),
                 )
             })
             .children(rows)
@@ -168,10 +168,20 @@ impl AgentActivity {
     /// One thing an agent did; clicking it opens the chat it happened in.
     fn entry(activity: &Activity, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = *cx.theme();
-        let (verb, object) = activity.doing.headline();
+        let (verb, object) = headline(&activity.doing, cx);
+        let agent = activity.agent.as_str();
         let (note, note_color) = match &activity.progress {
-            Progress::Working => (format!("{} · now", activity.agent), theme.muted),
-            Progress::Done(summary) => (format!("{} · {summary}", activity.agent), theme.muted),
+            Progress::Working => (
+                fill(cx.tr("{agent} · now"), &[("agent", agent)]),
+                theme.muted,
+            ),
+            Progress::Done(summary) => {
+                let summary = fill(
+                    cx.tr(summary.words()),
+                    &[("count", &summary.count.to_string())],
+                );
+                (format!("{agent} · {summary}"), theme.muted)
+            }
             Progress::Failed(why) => (why.clone(), theme.alert),
         };
         let opens = activity.doing.chat().cloned().map(|chat| AgentChatOpened {
@@ -251,6 +261,29 @@ impl AgentActivity {
                     .text_color(rgb(theme.muted))
                     .child(clock(activity.at)),
             )
+    }
+}
+
+/// What an agent does, and on what: "Reading" and the chat's name.
+fn headline(doing: &Doing, cx: &App) -> (String, Option<String>) {
+    let quoted = |query: &str| fill(cx.tr("“{query}”"), &[("query", query)]);
+    match doing {
+        Doing::ListingChats { query } => (
+            cx.tr("Looking through chats").to_owned(),
+            query.as_deref().map(quoted),
+        ),
+        Doing::ListingContacts { query } => (
+            cx.tr("Looking through contacts").to_owned(),
+            query.as_deref().map(quoted),
+        ),
+        Doing::Reading { title, .. } => (cx.tr("Reading").to_owned(), Some(title.clone())),
+        Doing::Searching { query, within } => (
+            fill(cx.tr("Searching for “{query}”"), &[("query", query)]),
+            within
+                .as_ref()
+                .map(|(_, title)| fill(cx.tr("in {chat}"), &[("chat", title)])),
+        ),
+        Doing::Sending { title, .. } => (cx.tr("Sending to").to_owned(), Some(title.clone())),
     }
 }
 

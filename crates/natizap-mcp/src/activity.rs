@@ -5,6 +5,7 @@ use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 use natizap_protocol::ChatId;
+use natizap_ui::fill;
 
 /// Entries kept; older ones fall off.
 const KEPT: usize = 20;
@@ -65,33 +66,14 @@ impl Doing {
         }
     }
 
-    /// What it does in its chat, as the chat says it: "reading…".
-    fn gerund(&self) -> &'static str {
+    /// What it does in its chat, as the chat says it, with `{agent}` for
+    /// who: "{agent} is reading…".
+    fn typing_line(&self) -> &'static str {
         match self {
-            Self::ListingChats { .. } | Self::ListingContacts { .. } => "looking…",
-            Self::Reading { .. } => "reading…",
-            Self::Searching { .. } => "searching…",
-            Self::Sending { .. } => "writing…",
-        }
-    }
-
-    /// What it does, and on what: "Reading" and the chat's name.
-    pub(crate) fn headline(&self) -> (String, Option<String>) {
-        match self {
-            Self::ListingChats { query } => (
-                "Looking through chats".into(),
-                query.as_ref().map(|query| format!("“{query}”")),
-            ),
-            Self::ListingContacts { query } => (
-                "Looking through contacts".into(),
-                query.as_ref().map(|query| format!("“{query}”")),
-            ),
-            Self::Reading { title, .. } => ("Reading".into(), Some(title.clone())),
-            Self::Searching { query, within } => (
-                format!("Searching for “{query}”"),
-                within.as_ref().map(|(_, title)| format!("in {title}")),
-            ),
-            Self::Sending { title, .. } => ("Sending to".into(), Some(title.clone())),
+            Self::ListingChats { .. } | Self::ListingContacts { .. } => "{agent} is looking…",
+            Self::Reading { .. } => "{agent} is reading…",
+            Self::Searching { .. } => "{agent} is searching…",
+            Self::Sending { .. } => "{agent} is writing…",
         }
     }
 }
@@ -120,12 +102,39 @@ pub(crate) fn agent_name(client: &str) -> String {
     )
 }
 
+/// What came of a tool call, in a few words: "50 messages".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Summary {
+    /// The words, with `{count}` for how many, when there is one…
+    pub(crate) one: &'static str,
+    /// …and when there are several, or none.
+    pub(crate) many: &'static str,
+    pub(crate) count: usize,
+}
+
+impl Summary {
+    /// `count` things, said by `one` or `many`.
+    pub(crate) fn counted((one, many): (&'static str, &'static str), count: usize) -> Self {
+        Self { one, many, count }
+    }
+
+    /// Words that count nothing.
+    pub(crate) fn said(words: &'static str) -> Self {
+        Self::counted((words, words), 0)
+    }
+
+    /// The words that fit the count, with `{count}` still in them.
+    pub(crate) fn words(self) -> &'static str {
+        if self.count == 1 { self.one } else { self.many }
+    }
+}
+
 /// How far a tool call got.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Progress {
     Working,
-    /// Done, with what came of it: "50 messages".
-    Done(String),
+    /// Done, with what came of it.
+    Done(Summary),
     /// Refused or failed, and why.
     Failed(String),
 }
@@ -179,8 +188,13 @@ impl Journal {
     }
 
     /// The chats agents work in now or did a moment before `now`, each
-    /// with what to say there: "Claude Code is reading…".
-    pub(crate) fn at_work(&self, now: Instant) -> HashMap<ChatId, String> {
+    /// with what to say there, in the words `tr` puts it in: "Claude Code
+    /// is reading…".
+    pub(crate) fn at_work(
+        &self,
+        now: Instant,
+        tr: impl Fn(&'static str) -> &'static str,
+    ) -> HashMap<ChatId, String> {
         let mut lines = HashMap::new();
         // Oldest first, so the newest call in a chat has the last word.
         for entry in self.entries.iter().rev() {
@@ -190,7 +204,7 @@ impl Journal {
             if let (true, Some(chat)) = (recent, entry.doing.chat()) {
                 lines.insert(
                     chat.clone(),
-                    format!("{} is {}", entry.agent, entry.doing.gerund()),
+                    fill(tr(entry.doing.typing_line()), &[("agent", &entry.agent)]),
                 );
             }
         }
@@ -231,12 +245,23 @@ mod tests {
         );
         let now = Instant::now();
         assert_eq!(
-            journal.at_work(now).get(&chat).map(String::as_str),
+            journal
+                .at_work(now, |text| text)
+                .get(&chat)
+                .map(String::as_str),
             Some("Codex is reading…")
         );
-        journal.end(id, Progress::Done("4 messages".into()));
-        assert!(journal.at_work(Instant::now()).contains_key(&chat));
-        assert!(journal.at_work(Instant::now() + LINGER).is_empty());
+        journal.end(id, Progress::Done(Summary::said("Read")));
+        assert!(
+            journal
+                .at_work(Instant::now(), |text| text)
+                .contains_key(&chat)
+        );
+        assert!(
+            journal
+                .at_work(Instant::now() + LINGER, |text| text)
+                .is_empty()
+        );
     }
 
     #[test]
@@ -256,7 +281,7 @@ mod tests {
             title: "Ana Souza".into(),
         };
         journal.clarify(id, found.clone());
-        journal.end(id, Progress::Done("50 messages".into()));
+        journal.end(id, Progress::Done(Summary::said("Read")));
         assert!(!journal.working());
         let entry = journal.entries().next().cloned();
         assert_eq!(entry.map(|entry| entry.doing), Some(found));

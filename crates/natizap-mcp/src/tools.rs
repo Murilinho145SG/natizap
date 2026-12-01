@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::access::Access;
-use crate::activity::Doing;
+use crate::activity::{Doing, Summary};
 use crate::directory::{self, Chat, Message};
 use crate::server::Asker;
 
@@ -127,11 +127,17 @@ impl Tool {
         match self {
             Self::ListChats(args) => {
                 let chats = asker.chats(cx).await?;
-                Ok(Ran::new(list_chats(&args, &chats), "chats"))
+                Ok(Ran::new(
+                    list_chats(&args, &chats),
+                    ("{count} chat", "{count} chats"),
+                ))
             }
             Self::ListContacts(args) => {
                 let names = asker.names(cx).await?;
-                Ok(Ran::new(list_contacts(&args, &names), "contacts"))
+                Ok(Ran::new(
+                    list_contacts(&args, &names),
+                    ("{count} contact", "{count} contacts"),
+                ))
             }
             Self::ReadMessages(args) => {
                 let (chats, names) = (asker.chats(cx).await?, asker.names(cx).await?);
@@ -152,7 +158,8 @@ impl Tool {
                 let older = (messages.len() == limit)
                     .then(|| messages.first().map(|message| message.sent_at))
                     .flatten();
-                let summary = format!("{} messages", messages.len());
+                let summary =
+                    Summary::counted(("{count} message", "{count} messages"), messages.len());
                 let value = json!({
                     "chat": target.id.as_str(),
                     "title": target.title,
@@ -183,7 +190,10 @@ impl Tool {
                 };
                 let limit = args.limit.unwrap_or(MESSAGES_READ).min(MOST_MESSAGES);
                 let found = asker.search(within, args.query, limit, cx).await?;
-                Ok(Ran::new(search_hits(&found, &chats, &names), "found"))
+                Ok(Ran::new(
+                    search_hits(&found, &chats, &names),
+                    ("{count} found", "{count} found"),
+                ))
             }
             Self::SendMessage(args) => {
                 if args.text.trim().is_empty() {
@@ -203,7 +213,7 @@ impl Tool {
                 let id = asker.send(target.id.clone(), args.text, cx).await?;
                 Ok(Ran {
                     value: json!({ "sent": true, "id": id, "chat": target.id.as_str(), "title": target.title }),
-                    summary: "Sent".into(),
+                    summary: Summary::said("Sent"),
                 })
             }
         }
@@ -215,16 +225,16 @@ impl Tool {
 #[derive(Debug)]
 pub(crate) struct Ran {
     pub(crate) value: Value,
-    pub(crate) summary: String,
+    pub(crate) summary: Summary,
 }
 
 impl Ran {
-    /// A list, summed up by how many `things` it holds.
-    fn new(list: Value, things: &str) -> Self {
+    /// A list, summed up by how many things it holds, in `words`.
+    fn new(list: Value, words: (&'static str, &'static str)) -> Self {
         let count = list.as_array().map_or(0, Vec::len);
         Self {
             value: list,
-            summary: format!("{count} {things}"),
+            summary: Summary::counted(words, count),
         }
     }
 }
