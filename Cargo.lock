@@ -4252,8 +4252,10 @@ dependencies = [
  "gpui_tokio",
  "natizap-calendar",
  "natizap-calls",
+ "natizap-channels",
  "natizap-chats",
  "natizap-contacts",
+ "natizap-groups",
  "natizap-launcher",
  "natizap-mcp",
  "natizap-messages",
@@ -4302,6 +4304,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "natizap-channels"
+version = "0.6.0"
+dependencies = [
+ "chrono",
+ "gpui",
+ "natizap-protocol",
+ "natizap-ui",
+ "rusqlite",
+ "tracing",
+]
+
+[[package]]
 name = "natizap-chats"
 version = "0.6.0"
 dependencies = [
@@ -4325,6 +4339,17 @@ dependencies = [
  "natizap-profiles",
  "natizap-protocol",
  "natizap-ui",
+ "tracing",
+]
+
+[[package]]
+name = "natizap-groups"
+version = "0.6.0"
+dependencies = [
+ "gpui",
+ "natizap-protocol",
+ "natizap-ui",
+ "rusqlite",
  "tracing",
 ]
 

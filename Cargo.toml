@@ -108,6 +108,7 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 natizap-calendar = { path = "crates/natizap-calendar" }
+natizap-channels = { path = "crates/natizap-channels" }
 natizap-calls = { path = "crates/natizap-calls" }
 natizap-chats = { path = "crates/natizap-chats" }
 natizap-contacts = { path = "crates/natizap-contacts" }
