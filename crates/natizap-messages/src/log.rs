@@ -168,14 +168,21 @@ pub(crate) struct Pinned {
     pub(crate) text: SharedString,
 }
 
-/// The user wants to forward a message: the app asks which chats to send
-/// it to, then hands them to [`MessageLog::forward`].
+/// The user wants to forward messages: the app asks which chats to send
+/// them to, then hands them to [`MessageLog::forward`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ForwardRequested {
+    /// The messages, in the order they go out.
+    messages: Vec<Forwarded>,
+}
+
+/// One message to forward.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Forwarded {
     /// What to send again.
-    pub forward: Forward,
+    pub(crate) forward: Forward,
     /// The file on disk, so forwarded copies show it at once.
-    pub file: Option<PathBuf>,
+    pub(crate) file: Option<PathBuf>,
 }
 
 /// A voice note or audio file asked to play finished downloading.

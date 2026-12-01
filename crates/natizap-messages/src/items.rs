@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use natizap_protocol::{
-    CallDetails, CallOutcome, ChatId, ContentKind, Extra, Forwarding, Mark, Marked, Reply,
+    CallDetails, CallOutcome, ChatId, ContentKind, Extra, Forward, Forwarding, Mark, Marked, Reply,
 };
 
 pub(crate) use crate::authors::Members;
 use crate::authors::Tint;
 use crate::authors::{Author, Mentioned, Senders};
+use crate::log::Forwarded;
 use crate::media::Fetch;
 use crate::message::{Delivery, Message, Reaction};
 use crate::poll::{Addons, PollState};
@@ -152,6 +153,21 @@ pub(crate) struct Text {
 }
 
 impl Bubble {
+    /// What forwarding it sends again.
+    pub(crate) fn forwarded(&self) -> Forwarded {
+        Forwarded {
+            forward: Forward {
+                kind: self
+                    .media
+                    .as_ref()
+                    .map_or(ContentKind::Text, |media| media.fetch.kind),
+                text: self.source_text.clone(),
+                media: self.media.as_ref().map(|media| media.fetch.media.clone()),
+            },
+            file: self.media.as_ref().and_then(|media| media.file.clone()),
+        }
+    }
+
     /// Whether message `id` shows in this bubble: it is the bubble's own,
     /// or a picture folded into its album.
     pub(crate) fn holds(&self, id: &str) -> bool {

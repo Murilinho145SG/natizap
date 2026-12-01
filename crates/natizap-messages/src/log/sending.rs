@@ -10,7 +10,7 @@ use natizap_protocol::{
     ActionError, Answer, ChatId, ContentKind, Extra, Forward, Quote, Reply, Sent, Sticker,
 };
 
-use super::{ForwardRequested, Input, MessageLog, MessageSent};
+use super::{ForwardRequested, Forwarded, Input, MessageLog, MessageSent};
 use crate::message::{Delivery, Message, MessageChange};
 
 impl MessageLog {
@@ -170,18 +170,19 @@ impl MessageLog {
         format!("local-{}-{}", unix_nanos(), self.sent_count)
     }
 
-    /// Asks the app, through `log`, to pick chats to forward `forward` to.
-    pub(crate) fn request_forward(
-        log: &Entity<Self>,
-        forward: Forward,
-        file: Option<PathBuf>,
-        cx: &mut App,
-    ) {
-        log.update(cx, |_, cx| cx.emit(ForwardRequested { forward, file }));
+    /// Asks the app, through `log`, to pick chats to forward `messages`
+    /// to.
+    pub(crate) fn request_forward(log: &Entity<Self>, messages: Vec<Forwarded>, cx: &mut App) {
+        if messages.is_empty() {
+            return;
+        }
+        log.update(cx, |_, cx| cx.emit(ForwardRequested { messages }));
     }
 
-    /// Sends `request` to each of `chats`, marked as forwarded. Each copy
-    /// shows in its chat at once, before WhatsApp has it.
+    /// Sends `request`'s messages to each of `chats`, marked as
+    /// forwarded. Every copy shows in its chat at once, before WhatsApp
+    /// has it; each chat gets them one after the other, so they arrive in
+    /// order.
     pub fn forward(
         &mut self,
         request: &ForwardRequested,
@@ -190,40 +191,53 @@ impl MessageLog {
     ) {
         let sent_at = Local::now().timestamp();
         for chat in chats {
-            let local_id = self.next_local_id();
-            let mut message = outgoing_message(&chat, &local_id, sent_at, None);
-            message.kind = request.forward.kind;
-            message.text.clone_from(&request.forward.text);
-            message.media.clone_from(&request.forward.media);
-            message.media_file.clone_from(&request.file);
-            self.send_input(Input::from(MessageChange::Sending(message)));
-            cx.emit(MessageSent {
-                chat: chat.clone(),
-                kind: request.forward.kind,
-                text: request.forward.text.clone().unwrap_or_default(),
-                sent_at,
-            });
-            let sending = self
-                .protocol
-                .read(cx)
-                .forward(&chat, request.forward.clone(), cx);
+            let queued: Vec<(String, Forward)> = request
+                .messages
+                .iter()
+                .map(|forwarded| {
+                    let local_id = self.next_local_id();
+                    let mut message = outgoing_message(&chat, &local_id, sent_at, None);
+                    message.kind = forwarded.forward.kind;
+                    message.text.clone_from(&forwarded.forward.text);
+                    message.media.clone_from(&forwarded.forward.media);
+                    message.media_file.clone_from(&forwarded.file);
+                    self.send_input(Input::from(MessageChange::Sending(message)));
+                    cx.emit(MessageSent {
+                        chat: chat.clone(),
+                        kind: forwarded.forward.kind,
+                        text: forwarded.forward.text.clone().unwrap_or_default(),
+                        sent_at,
+                    });
+                    (local_id, forwarded.forward.clone())
+                })
+                .collect();
             let inputs = self.inputs.clone();
-            cx.background_spawn(async move {
-                let change = match sending.await {
-                    Ok(sent) => MessageChange::Accepted {
-                        chat,
-                        local_id,
-                        id: sent.id,
-                        media: None,
-                        secret: sent.secret,
-                    },
-                    Err(error) => {
-                        tracing::warn!(%error, "message not forwarded");
-                        MessageChange::Rejected { chat, local_id }
-                    }
-                };
-                // Only fails while shutting down, when nothing is left to update.
-                let _ = inputs.send(Input::from(change)).await;
+            cx.spawn(async move |log, cx| {
+                for (local_id, forward) in queued {
+                    let Ok(sending) = log.update(cx, |log, cx| {
+                        log.protocol.read(cx).forward(&chat, forward, cx)
+                    }) else {
+                        return;
+                    };
+                    let change = match sending.await {
+                        Ok(sent) => MessageChange::Accepted {
+                            chat: chat.clone(),
+                            local_id,
+                            id: sent.id,
+                            media: None,
+                            secret: sent.secret,
+                        },
+                        Err(error) => {
+                            tracing::warn!(%error, "message not forwarded");
+                            MessageChange::Rejected {
+                                chat: chat.clone(),
+                                local_id,
+                            }
+                        }
+                    };
+                    // Only fails while shutting down, when nothing is left to update.
+                    let _ = inputs.send(Input::from(change)).await;
+                }
             })
             .detach();
         }

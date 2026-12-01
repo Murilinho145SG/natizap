@@ -2,7 +2,7 @@
 
 use gpui::prelude::*;
 use gpui::{ClipboardItem, Context, Pixels, Point, SharedString, WeakEntity, div, px, rgb, svg};
-use natizap_protocol::{ContentKind, Forward, PinFor};
+use natizap_protocol::{ContentKind, PinFor};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 
@@ -318,19 +318,11 @@ fn with_saving(mut menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationVi
 
 fn with_forward(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>) -> Menu {
     let view = view.clone();
-    let forward = Forward {
-        kind: bubble
-            .media
-            .as_ref()
-            .map_or(ContentKind::Text, |media| media.fetch.kind),
-        text: bubble.source_text.clone(),
-        media: bubble.media.as_ref().map(|media| media.fetch.media.clone()),
-    };
-    let file = bubble.media.as_ref().and_then(|media| media.file.clone());
+    let forwarded = bubble.forwarded();
     menu.action(Icon::Forward, "Forward", move |_, cx| {
         let _ = view.update(cx, |view, cx| {
             view.close_message_popup(cx);
-            MessageLog::request_forward(&view.log, forward.clone(), file.clone(), cx);
+            MessageLog::request_forward(&view.log, vec![forwarded.clone()], cx);
         });
     })
 }
