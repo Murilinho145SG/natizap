@@ -5,8 +5,8 @@ use std::time::Instant;
 
 use gpui::{
     AnyView, App, ClipboardItem, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle,
-    Focusable as _, FontWeight, KeyDownEvent, ListAlignment, ListState, Pixels, Point,
-    SharedString, Window, anchored, deferred, div, px, rgb, svg,
+    Focusable, FontWeight, KeyDownEvent, ListAlignment, ListState, Pixels, Point, SharedString,
+    Window, anchored, deferred, div, px, rgb, svg,
 };
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
@@ -150,6 +150,14 @@ pub struct ProfileRequested {
 }
 
 impl EventEmitter<ProfileRequested> for ConversationView {}
+
+/// The conversation takes the keyboard in its composer, where the user
+/// is about to type.
+impl Focusable for ConversationView {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.composer.focus_handle(cx)
+    }
+}
 
 /// The user asked to call the person the open chat is with.
 #[derive(Debug, Clone, PartialEq, Eq)]

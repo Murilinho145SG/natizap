@@ -7,16 +7,20 @@
 mod actions;
 mod book;
 mod filters;
+mod keys;
 mod list;
 mod picker;
 mod store;
+mod switcher;
 mod sync;
 mod typing;
 mod view;
 
+pub use keys::hotkeys;
 pub use list::{ChatList, ChatRow};
 pub use picker::{ChatPicker, ChatsPicked, PickerDismissed};
+pub use switcher::{ChatSwitcher, SwitchChat};
 pub use view::{
     ChatAt, ChatForgotten, ChatListView, ChatSelected, ChatStep, NextChat, NextUnreadChat,
-    PreviousChat, QueryChanged, StatusRequested, hotkeys,
+    PreviousChat, QueryChanged, StatusRequested,
 };

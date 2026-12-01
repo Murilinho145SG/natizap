@@ -9,7 +9,8 @@ use gpui::{
 };
 use natizap_calls::{CallDesk, CallLog, CallWindow, CallsPane};
 use natizap_chats::{
-    ChatList, ChatListView, ChatPicker, ChatRow, ChatSelected, ChatsPicked, PickerDismissed,
+    ChatList, ChatListView, ChatPicker, ChatRow, ChatSelected, ChatSwitcher, ChatsPicked,
+    PickerDismissed,
 };
 use natizap_contacts::{OwnProfile, ProfilePanel};
 use natizap_mcp::{AgentActivity, McpServer};
@@ -83,6 +84,8 @@ pub(crate) struct Root {
     hotkeys: Rc<[HotkeyGroup]>,
     /// Whether the shortcuts sheet shows.
     shortcuts_shown: bool,
+    /// Going to a chat by name, while open.
+    switcher: Option<Entity<ChatSwitcher>>,
     session: Entity<Session>,
     chats: Entity<ChatList>,
     pairing: Entity<PairingView>,
@@ -204,6 +207,7 @@ impl Root {
         Self {
             hotkeys,
             shortcuts_shown: false,
+            switcher: None,
             session,
             chats,
             pairing,
@@ -443,6 +447,7 @@ impl Root {
     /// composed), then goes back to the chat before.
     fn go_back(&mut self, cx: &mut Context<Self>) {
         if std::mem::take(&mut self.shortcuts_shown)
+            || self.switcher.take().is_some()
             || self.picker.take().is_some()
             || self.settings.take().is_some()
             || self.status_viewer.take().is_some()
@@ -536,6 +541,7 @@ impl Render for Root {
             .text_color(rgb(theme.text))
             .child(window_frame(window, cx, title, content, theme))
             .children(shortcuts)
+            .children(self.switcher.clone())
             .into_any_element()
     }
 }

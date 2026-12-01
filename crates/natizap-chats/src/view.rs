@@ -26,7 +26,7 @@ mod stepping;
 pub use menu::ChatForgotten;
 use menu::ChatPopup;
 pub use searching::QueryChanged;
-pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat, hotkeys};
+pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat};
 
 const ROW_HEIGHT: f32 = 68.0;
 const AVATAR_SIZE: f32 = 44.0;

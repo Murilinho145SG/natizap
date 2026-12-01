@@ -2,8 +2,11 @@
 //! every shortcut.
 
 use gpui::prelude::*;
-use gpui::{Action, AnyElement, App, Context, Div, KeyDownEvent, Window};
-use natizap_chats::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat};
+use gpui::{Action, AnyElement, App, Context, Div, Focusable as _, KeyDownEvent, Window};
+use natizap_chats::{
+    ChatAt, ChatSelected, ChatStep, ChatSwitcher, NextChat, NextUnreadChat, PickerDismissed,
+    PreviousChat, SwitchChat,
+};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{dialog, shortcuts_sheet};
 
@@ -21,6 +24,9 @@ impl Root {
             }))
             .on_action(cx.listener(|root, _: &GoBack, _, cx| root.go_back(cx)))
             .on_action(cx.listener(|root, _: &GoForward, _, cx| root.go_forward(cx)))
+            .on_action(
+                cx.listener(|root, _: &SwitchChat, window, cx| root.open_switcher(window, cx)),
+            )
             .on_action(Self::step_chats::<PreviousChat>(cx))
             .on_action(Self::step_chats::<NextChat>(cx))
             .on_action(Self::step_chats::<NextUnreadChat>(cx))
@@ -49,6 +55,45 @@ impl Root {
             root.chat_list
                 .update(cx, |list, cx| list.step(ChatStep::from(action), cx));
         })
+    }
+
+    /// Opens the quick switcher, or closes it when it is open, as the
+    /// shortcut is pressed again.
+    fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.switcher.take().is_some() {
+            cx.notify();
+            return;
+        }
+        let (chats, pictures) = (self.chats.clone(), self.pictures.clone());
+        let switcher = cx.new(|cx| ChatSwitcher::new(chats, pictures, window, cx));
+        // The keyboard goes back to the conversation, as the switcher
+        // took it from there.
+        cx.subscribe_in(
+            &switcher,
+            window,
+            |root, _, ChatSelected(row), window, cx| {
+                root.switcher = None;
+                root.close_own_profile(cx);
+                root.place = Place::Chats;
+                root.history.visit(row.id.clone());
+                root.open_chat(row, cx);
+                window.focus(&root.conversation.focus_handle(cx), cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        cx.subscribe_in(
+            &switcher,
+            window,
+            |root, _, _: &PickerDismissed, window, cx| {
+                root.switcher = None;
+                window.focus(&root.conversation.focus_handle(cx), cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        self.switcher = Some(switcher);
+        cx.notify();
     }
 
     /// The shortcuts sheet over the window, while it is asked for.
