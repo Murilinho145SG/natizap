@@ -70,6 +70,8 @@ icons! {
     ChevronLeft => "chevron-left.svg",
     /// On to a later item, e.g. the next photo.
     ChevronRight => "chevron-right.svg",
+    /// The calendar, and a day on it.
+    Calendar => "calendar.svg",
     /// Waiting, e.g. a message still sending.
     Clock => "clock.svg",
     /// A photo.
