@@ -90,7 +90,9 @@ pub(super) async fn sync(
                     arrived.extend(arrivals(open.as_ref(), &changes));
                     log_error(store.apply(&changes), "could not store messages");
                 }
-                Input::Draft(chat, text) => keep_draft(&store, &chat, text.as_deref()),
+                aside @ (Input::Draft(..) | Input::Schedule(_) | Input::Unschedule(_)) => {
+                    keep_aside(&store, &aside);
+                }
                 Input::Apply(change) => {
                     refresh |= touches(open.as_ref(), std::slice::from_ref(&change));
                     log_error(store.apply(&[*change]), "could not store a message");
@@ -271,6 +273,14 @@ fn log_error(result: rusqlite::Result<()>, context: &str) {
     }
 }
 
-fn keep_draft(store: &MessageStore, chat: &str, text: Option<&str>) {
-    log_error(store.keep_draft(chat, text), "could not keep a draft");
+/// Keeps what waits beside the messages: drafts and messages to send
+/// later.
+fn keep_aside(store: &MessageStore, input: &Input) {
+    let kept = match input {
+        Input::Draft(chat, text) => store.keep_draft(chat, text.as_deref()),
+        Input::Schedule(scheduled) => store.schedule(scheduled),
+        Input::Unschedule(id) => store.unschedule(id),
+        _ => Ok(()),
+    };
+    log_error(kept, "could not keep a draft or a scheduled message");
 }

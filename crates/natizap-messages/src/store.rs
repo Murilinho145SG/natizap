@@ -117,6 +117,13 @@ const MIGRATIONS: &[&str] = &[
         AND CAST(substr(extra, 8 + instr(substr(extra, 8), char(9))) AS INTEGER) > 10800;",
     // What was written in a chat and not sent, so it outlives a restart.
     "CREATE TABLE drafts (chat TEXT PRIMARY KEY, text TEXT NOT NULL);",
+    // Messages written to go out later, kept until they do.
+    "CREATE TABLE scheduled (
+        id TEXT PRIMARY KEY,
+        chat TEXT NOT NULL,
+        text TEXT NOT NULL,
+        at INTEGER NOT NULL
+    );",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -409,7 +416,7 @@ impl MessageStore {
     pub(crate) fn clear(&mut self) -> rusqlite::Result<()> {
         self.connection.execute_batch(
             "DELETE FROM messages; DELETE FROM reactions; DELETE FROM votes;
-                 DELETE FROM drafts;",
+                 DELETE FROM drafts; DELETE FROM scheduled;",
         )
     }
 }
@@ -578,6 +585,8 @@ mod votes;
 pub(crate) use votes::Vote;
 mod backlog;
 mod drafts;
+mod scheduled;
+pub(crate) use scheduled::Scheduled;
 mod forget;
 mod library;
 mod rows;

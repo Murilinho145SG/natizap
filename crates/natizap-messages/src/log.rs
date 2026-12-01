@@ -16,7 +16,7 @@ use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
 use crate::overview::{self, ChatOverview};
 use crate::presence::Presence;
-use crate::store::MessageStore;
+use crate::store::{MessageStore, Scheduled};
 use crate::sync::Sync;
 use crate::text_search::Case;
 
@@ -26,6 +26,8 @@ pub(crate) mod calls;
 mod downloads;
 mod members;
 mod records;
+mod scheduled;
+use scheduled::Schedule;
 mod sending;
 mod typing;
 mod uploads;
@@ -89,6 +91,10 @@ enum Input {
     /// What was written in a chat and not sent, by the chat's address;
     /// `None` forgets it.
     Draft(String, Option<String>),
+    /// A message to send later, kept until it goes.
+    Schedule(Scheduled),
+    /// A message sent or given up, by id.
+    Unschedule(String),
 }
 
 impl From<MessageChange> for Input {
@@ -157,7 +163,9 @@ pub struct MessageLog {
     seen: Presence,
     /// Who is typing or recording, in every chat.
     typing: Typing,
-    _tasks: [Task<()>; 5],
+    /// Messages waiting to go out later.
+    schedule: Schedule,
+    _tasks: [Task<()>; 6],
 }
 
 impl EventEmitter<MessageSent> for MessageLog {}
@@ -253,7 +261,11 @@ impl MessageLog {
         let connects = protocol.read(cx).subscribe(&[EventKind::Connected]);
         let retry = cx.spawn(async move |this, cx| {
             while connects.recv().await.is_ok() {
-                if this.update(cx, |log, _| log.retry_failed()).is_err() {
+                let reconnected = this.update(cx, |log, cx| {
+                    log.retry_failed();
+                    log.schedule_online(cx);
+                });
+                if reconnected.is_err() {
                     break;
                 }
             }
@@ -266,6 +278,7 @@ impl MessageLog {
             }
         });
 
+        let scheduler = Self::run_schedule(store_path.clone(), cx);
         Self {
             protocol,
             inputs: inputs_tx,
@@ -286,7 +299,8 @@ impl MessageLog {
             settings_path,
             seen: Presence::default(),
             typing: Typing::default(),
-            _tasks: [forward, sync, apply, seen, retry],
+            schedule: Schedule::default(),
+            _tasks: [forward, sync, apply, seen, retry, scheduler],
         }
     }
 

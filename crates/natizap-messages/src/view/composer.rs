@@ -257,6 +257,7 @@ impl ConversationView {
                     .map_or_default(|replying| replying.reply.id.clone());
                 rise_in(SharedString::from(format!("reply-{id}")), bar, 8.0)
             }))
+            .children(self.scheduled_bar(cx))
             .children(self.mic_problem(cx))
             .when(self.recording(), |composer| {
                 composer.child(rise_in("recording-in", self.recording_bar(cx), 8.0))
@@ -315,7 +316,18 @@ impl ConversationView {
                 } else {
                     "send-in"
                 },
-                div().child(self.send_or_record(cx)),
+                div()
+                    .child(self.send_or_record(cx))
+                    // A right click on send offers to send later.
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                            if !this.composer.read(cx).text().trim().is_empty() {
+                                this.later_at = Some(event.position - point(px(160.0), px(12.0)));
+                                cx.notify();
+                            }
+                        }),
+                    ),
             ))
     }
 }

@@ -92,7 +92,10 @@ impl MessageLog {
     }
 }
 
-fn read<T>(path: &Path, query: impl FnOnce(&MessageStore) -> rusqlite::Result<Vec<T>>) -> Vec<T> {
+pub(super) fn read<T>(
+    path: &Path,
+    query: impl FnOnce(&MessageStore) -> rusqlite::Result<Vec<T>>,
+) -> Vec<T> {
     MessageStore::open(path)
         .and_then(|store| query(&store))
         .unwrap_or_else(|error| {

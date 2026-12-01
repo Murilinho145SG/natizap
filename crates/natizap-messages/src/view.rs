@@ -46,6 +46,7 @@ mod reacting;
 mod recorder;
 mod replying;
 mod saving;
+mod scheduling;
 mod scrolling;
 mod stickers;
 mod text;
@@ -117,6 +118,8 @@ pub struct ConversationView {
     reaction_emojis: Entity<EmojiPicker>,
     /// Where the plus button's menu is open.
     attach_at: Option<Point<Pixels>>,
+    /// Where the send button's menu of times to send later is open.
+    later_at: Option<Point<Pixels>>,
     /// A poll being written.
     poll_draft: Option<Entity<PollComposer>>,
     /// The poll bubble whose votes show, by id.
@@ -310,6 +313,7 @@ impl ConversationView {
             message_popup: None,
             reaction_picker: None,
             attach_at: None,
+            later_at: None,
             poll_draft: None,
             votes_shown: None,
             selection: None,
@@ -417,7 +421,7 @@ impl ConversationView {
     pub(crate) fn close_popups(&mut self, cx: &mut Context<Self>) {
         let menu_was_open = self.voices.close_speed_menu();
         let picker_was_open = self.reaction_picker.take().is_some();
-        let attach_was_open = self.attach_at.take().is_some();
+        let attach_was_open = self.attach_at.take().is_some() | self.later_at.take().is_some();
         if self.reacting.is_some()
             || self.tray.is_open()
             || menu_was_open
@@ -463,6 +467,7 @@ impl ConversationView {
             || self.tray.is_open()
             || self.reaction_picker.is_some()
             || self.attach_at.is_some()
+            || self.later_at.is_some()
         {
             self.close_popups(cx);
         } else if self.end_marking(cx)
@@ -547,6 +552,7 @@ impl Render for ConversationView {
             .children(self.marking_dialog(cx))
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
+            .children(self.later_menu(cx))
             .children(self.poll_dialog(window, cx))
             .children(self.votes_dialog(window, cx))
             .children(self.browsing.clone())
