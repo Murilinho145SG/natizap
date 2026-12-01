@@ -32,6 +32,7 @@ impl ConversationView {
         }
         let reply = self.replying.take().map(|replying| replying.reply);
         let (text, mentions) = self.take_mentions(&text);
+        self.unread.caught_up();
         self.log
             .update(cx, |log, cx| log.send(text, reply, &mentions, cx));
         // What was just sent shows, as on the phone.

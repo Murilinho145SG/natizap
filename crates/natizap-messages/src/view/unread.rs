@@ -36,6 +36,12 @@ impl UnreadBand {
         Some(first)
     }
 
+    /// Takes the band away: the user answered, so is caught up.
+    pub(super) fn caught_up(&mut self) {
+        self.pending = None;
+        self.placed = None;
+    }
+
     /// How many messages are unread, when the band goes before message
     /// `id`.
     pub(super) fn before(&self, id: &str) -> Option<u32> {
@@ -118,5 +124,7 @@ mod tests {
         assert_eq!(band.before("3"), Some(2));
         // Placed once: later reads keep it where it is.
         assert_eq!(band.place(&chat()), None);
+        band.caught_up();
+        assert_eq!(band.before("3"), None);
     }
 }
