@@ -1,0 +1,154 @@
+//! The features that keep natizap linked, its local stores filling and its
+//! agents served, window or not: what `natizap headless` runs alone, and
+//! what the window's features build on.
+
+use std::path::{Path, PathBuf};
+
+use gpui::{App, AppContext as _, Entity};
+use natizap_calls::{CallLog, CallsFiled};
+use natizap_chats::ChatList;
+use natizap_mcp::{AgentAsked, McpServer};
+use natizap_messages::{MessageLog, MessageSent, StoredStatus};
+use natizap_protocol::Protocol;
+use natizap_session::Session;
+use natizap_status::{Post, StatusBook};
+use natizap_stickers::StickerShelf;
+
+use crate::agents;
+
+/// How long a status lasts, in seconds.
+const DAY: i64 = 24 * 60 * 60;
+
+/// The link to the phone, the stores it fills and the agents' server,
+/// connected to one another.
+pub(crate) struct Stores {
+    pub(crate) protocol: Entity<Protocol>,
+    pub(crate) session: Entity<Session>,
+    pub(crate) chats: Entity<ChatList>,
+    pub(crate) messages: Entity<MessageLog>,
+    pub(crate) stickers: Entity<StickerShelf>,
+    pub(crate) status: Entity<StatusBook>,
+    pub(crate) calls: Entity<CallLog>,
+    pub(crate) mcp: Entity<McpServer>,
+}
+
+impl Stores {
+    /// Opens the stores in `data_dir` and links to the phone; agents are
+    /// told to start `executable` to reach natizap.
+    pub(crate) fn new(data_dir: &Path, executable: &Path, cx: &mut App) -> Self {
+        let protocol = cx.new(|cx| Protocol::new(data_dir.join("session.db"), cx));
+        let chats = cx.new(|cx| ChatList::new(&protocol, data_dir.join("chats.db"), cx));
+        let messages = cx.new(|cx| {
+            MessageLog::new(
+                protocol.clone(),
+                data_dir.join("messages.db"),
+                data_dir.join("media"),
+                data_dir.join("conversation.conf"),
+                &data_dir.join("models"),
+                cx,
+            )
+        });
+        let session = cx.new(|cx| Session::new(protocol.clone(), cx));
+        let stickers = cx.new(|cx| {
+            StickerShelf::new(
+                &protocol,
+                data_dir.join("stickers.db"),
+                data_dir.join("media").join("stickers"),
+                cx,
+            )
+        });
+        let status = cx.new(|cx| {
+            StatusBook::new(
+                &protocol,
+                data_dir.join("status.db"),
+                data_dir.join("media").join("status"),
+                cx,
+            )
+        });
+        let calls = cx.new(|cx| CallLog::new(&protocol, data_dir.join("calls.db"), cx));
+        // An AppImage runs from a mount that goes when natizap ends; agents
+        // start the image itself.
+        let reachable =
+            std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
+        let mcp = cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable));
+        let stores = Self {
+            protocol,
+            session,
+            chats,
+            messages,
+            stickers,
+            status,
+            calls,
+            mcp,
+        };
+        stores.connect(cx);
+        stores.hand_over_backlog(cx);
+        stores
+    }
+
+    fn connect(&self, cx: &mut App) {
+        // Each call the history files shows in its chat, as on the phone.
+        let messages = self.messages.clone();
+        cx.subscribe(&self.calls, move |_, CallsFiled(calls), cx| {
+            messages.read(cx).file_calls(calls);
+        })
+        .detach();
+        // A message sent from this computer, on screen or by an agent with
+        // the window closed, heads its chat in the list.
+        let chats = self.chats.clone();
+        cx.subscribe(&self.messages, move |_, sent: &MessageSent, cx| {
+            chats.read(cx).record_sent(
+                sent.chat.clone(),
+                sent.kind,
+                sent.text.clone(),
+                sent.sent_at,
+            );
+        })
+        .detach();
+        let (chats, messages) = (self.chats.clone(), self.messages.clone());
+        cx.subscribe(&self.mcp, move |_, AgentAsked(ask), cx| {
+            agents::answer(ask, &chats, &messages, cx);
+        })
+        .detach();
+    }
+
+    /// Gives the status and the call history what the message store kept
+    /// for them from before they had stores of their own: the last day's
+    /// status updates and missed calls.
+    fn hand_over_backlog(&self, cx: &mut App) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| {
+                i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+            });
+        let messages = self.messages.read(cx);
+        let statuses = messages.stored_statuses(now - DAY, cx);
+        let calls = messages.stored_missed_calls(cx);
+        let (status, log) = (self.status.clone(), self.calls.clone());
+        cx.spawn(async move |cx| {
+            let posts: Vec<Post> = statuses.await.into_iter().map(post).collect();
+            status.update(cx, |status, _| status.import(posts));
+            let calls = calls.await;
+            log.update(cx, |log, _| log.import(calls));
+        })
+        .detach();
+    }
+}
+
+/// A status update the message store kept, as the status shows it.
+fn post(stored: StoredStatus) -> Post {
+    Post {
+        poster: stored.poster,
+        id: stored.id,
+        sent_at: stored.sent_at,
+        kind: stored.kind,
+        text: stored.text,
+        background: None,
+        author: stored.author,
+        media: stored.media,
+        file: None,
+        seen: stored.mine,
+        mine: stored.mine,
+        link: None,
+    }
+}

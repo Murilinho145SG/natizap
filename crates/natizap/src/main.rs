@@ -12,6 +12,7 @@ mod keys;
 mod macos;
 mod root;
 mod shell;
+mod stores;
 
 use std::path::{Path, PathBuf};
 
@@ -20,16 +21,9 @@ use gpui::{
     App, AppContext as _, Bounds, Pixels, Size, WindowBackgroundAppearance, WindowBounds,
     WindowDecorations, WindowOptions, px, size,
 };
-use natizap_calls::{CallDesk, CallLog};
-use natizap_chats::ChatList;
-use natizap_mcp::McpServer;
-use natizap_messages::MessageLog;
+use natizap_calls::CallDesk;
 use natizap_notifications::Notifier;
 use natizap_profiles::ProfilePictures;
-use natizap_protocol::Protocol;
-use natizap_session::Session;
-use natizap_status::StatusBook;
-use natizap_stickers::StickerShelf;
 use natizap_themes::ThemeBook;
 use natizap_ui::{
     Assets, Gallery, bind_hotkeys, bind_text_input_keys, load_fonts, titlebar_options,
@@ -41,6 +35,7 @@ use crate::instance::{Asked, Claim, Instance, ask_to_show, reach_mcp};
 use crate::keys::{OpenComponents, Restart};
 use crate::root::Features;
 use crate::shell::Shell;
+use crate::stores::Stores;
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -186,40 +181,20 @@ fn main_window_options(cx: &App) -> WindowOptions {
 fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
     // First, so everything draws in the chosen theme from the start.
     let themes = cx.new(|cx| ThemeBook::new(data_dir, cx));
-    let protocol = cx.new(|cx| Protocol::new(data_dir.join("session.db"), cx));
-    let chats = cx.new(|cx| ChatList::new(&protocol, data_dir.join("chats.db"), cx));
-    let messages = cx.new(|cx| {
-        MessageLog::new(
-            protocol.clone(),
-            data_dir.join("messages.db"),
-            data_dir.join("media"),
-            data_dir.join("conversation.conf"),
-            &data_dir.join("models"),
-            cx,
-        )
-    });
+    let Stores {
+        protocol,
+        session,
+        chats,
+        messages,
+        stickers,
+        status,
+        calls,
+        mcp,
+    } = Stores::new(data_dir, executable, cx);
     let pictures =
         cx.new(|cx| ProfilePictures::new(protocol.clone(), data_dir.join("avatars"), cx));
-    let session = cx.new(|cx| Session::new(protocol.clone(), cx));
     let notifier = cx.new(|cx| Notifier::new(&protocol, data_dir.join("notifications.conf"), cx));
-    let stickers = cx.new(|cx| {
-        StickerShelf::new(
-            &protocol,
-            data_dir.join("stickers.db"),
-            data_dir.join("media").join("stickers"),
-            cx,
-        )
-    });
     let updater = cx.new(|cx| Updater::new(executable, data_dir.join("updates"), cx));
-    let status = cx.new(|cx| {
-        StatusBook::new(
-            &protocol,
-            data_dir.join("status.db"),
-            data_dir.join("media").join("status"),
-            cx,
-        )
-    });
-    let calls = cx.new(|cx| CallLog::new(&protocol, data_dir.join("calls.db"), cx));
     let desk = cx.new(|cx| {
         CallDesk::new(
             protocol.clone(),
@@ -228,11 +203,6 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
             cx,
         )
     });
-    // An AppImage runs from a mount that goes when natizap ends; agents
-    // start the image itself.
-    let reachable =
-        std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
-    let mcp = cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable));
     Features {
         hotkeys: keys::hotkeys(),
         session,
