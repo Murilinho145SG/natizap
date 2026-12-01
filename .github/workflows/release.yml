@@ -231,11 +231,16 @@ jobs:
           # MSYS2's sh first: Git for Windows' own sh is on PATH too, and its
           # tools shadow MSVC's linker the same way.
           $env:PATH = "C:\msys64\usr\bin;$env:PATH"
-          # whisper.cpp's ggml refuses MSVC on ARM ("use clang"): its CMake
-          # build takes Visual Studio's clang-cl there instead. CMake reads
-          # this variable itself, and whisper-rs-sys hands it on too.
+          # whisper.cpp's ggml refuses MSVC on ARM ("use clang"), and the
+          # cmake crate pins Visual Studio generators to the MSVC toolset:
+          # its CMake build goes through Ninja with clang-cl there instead.
+          # whisper-rs-sys hands every CMAKE_* variable on to CMake.
           if ("${{ matrix.arch }}" -eq "arm64") {
-            $env:CMAKE_GENERATOR_TOOLSET = "ClangCL"
+            $env:CMAKE_GENERATOR = "Ninja"
+            $env:CMAKE_C_COMPILER = "clang-cl"
+            $env:CMAKE_CXX_COMPILER = "clang-cl"
+            $env:CMAKE_C_FLAGS = "--target=aarch64-pc-windows-msvc"
+            $env:CMAKE_CXX_FLAGS = "--target=aarch64-pc-windows-msvc"
           }
           cargo build --release --locked -p natizap
 
@@ -290,13 +295,6 @@ jobs:
           fi
           echo "version=$declared" >> "$GITHUB_OUTPUT"
 
-      # The Intel runner ran out of disk making the disk image once
-      # whisper.cpp joined the build: the SDKs natizap never uses go first.
-      - name: Free disk space
-        run: |
-          sudo rm -rf "$HOME/Library/Android" /usr/local/share/dotnet "$HOME/.dotnet"
-          df -h /
-
       # FFmpeg's x86 assembly needs nasm; Xcode brings the rest, libclang
       # for bindgen and the Metal compiler for GPUI's shaders included.
       - name: Install build dependencies
@@ -343,7 +341,11 @@ jobs:
           ln -s /Applications "$stage/Applications"
           mkdir -p dist
           dmg="dist/natizap-$VERSION-$ARCH-macos.dmg"
-          hdiutil create -volname natizap -srcfolder "$stage" -ov -format UDZO "$dmg"
+          # hdiutil sizes the image from the folder and can guess short
+          # ("No space left on device" with the disk nearly empty): it gets
+          # the folder's size and room to spare instead.
+          megabytes=$(( $(du -sm "$stage" | cut -f1) * 2 + 20 ))
+          hdiutil create -volname natizap -srcfolder "$stage" -size "${megabytes}m" -ov -format UDZO "$dmg"
           # A package that lost the binary is a few kilobytes.
           if [ "$(stat -f %z "$dmg")" -lt 1000000 ]; then
             echo "$dmg is too small to hold natizap" >&2
