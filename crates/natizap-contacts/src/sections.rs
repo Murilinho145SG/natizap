@@ -86,7 +86,11 @@ impl ProfilePanel {
     /// encryption, as on the phone; empty until the app says what it knows.
     pub(crate) fn sections(&self, cx: &mut Context<Self>) -> Div {
         let theme = *cx.theme();
-        let mut sections = div().w_full().flex().flex_col();
+        let mut sections = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .children(self.upcoming_section(cx));
         if let Some(summary) = &self.summary {
             sections = sections
                 .child(

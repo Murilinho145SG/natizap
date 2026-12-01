@@ -72,6 +72,8 @@ pub struct ProfilePanel {
     pub(crate) timer_menu: Option<Point<Pixels>>,
     /// The chat's security code, while its dialog is open.
     pub(crate) code: Option<CodeShown>,
+    /// The events on the calendar with them.
+    pub(crate) upcoming: Vec<crate::Upcoming>,
 }
 
 impl EventEmitter<ProfileClosed> for ProfilePanel {}
@@ -156,7 +158,14 @@ impl ProfilePanel {
             summary: None,
             settings: None,
             timer_menu: None,
+            upcoming: Vec::new(),
         }
+    }
+
+    /// The addresses the chat whose profile shows goes by.
+    #[must_use]
+    pub fn addresses(&self) -> [ChatId; 2] {
+        [self.chat.clone(), self.seen_as.clone()]
     }
 
     /// Names a group's members by `names`, by address.

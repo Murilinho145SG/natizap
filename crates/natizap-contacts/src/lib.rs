@@ -12,6 +12,7 @@ mod members;
 mod own;
 mod panel;
 mod sections;
+mod upcoming;
 
 pub use members::PersonOpened;
 pub use own::{OwnProfile, OwnProfileClosed};
@@ -20,3 +21,4 @@ pub use sections::{
     ChatSettings, ChatSummary, DisappearingChosen, MediaRequested, MuteToggled, StarredRequested,
     Tile, TileOpened,
 };
+pub use upcoming::Upcoming;
