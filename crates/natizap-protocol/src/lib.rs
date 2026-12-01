@@ -20,6 +20,7 @@ mod edit;
 mod encryption;
 mod fanout;
 mod group;
+mod i18n;
 mod link;
 mod live_call;
 mod markup;
@@ -48,6 +49,7 @@ pub use content::{CallDetails, Card, Content, ContentKind, Extra, Forwarding, Po
 pub use edit::EDITABLE_FOR_SECONDS;
 pub use encryption::SecurityCode;
 pub use group::{GroupInfo, Member, Role};
+pub use i18n::PT_BR;
 pub use link::LinkPreview;
 pub use live_call::{
     CallEnd, CallProgress, LiveCall, MediaCounts, Ring, RingChange, Rings, VOICE_FRAME, VOICE_RATE,
