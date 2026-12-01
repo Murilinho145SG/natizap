@@ -2,10 +2,11 @@
 //! the chat's messages are read again, followed to the end only when it
 //! sat there, and a button back to the latest messages once scrolled up.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{Context, Div, ListOffset, ListState, SharedString, div};
+use gpui::{Context, Div, ListOffset, ListState, Pixels, SharedString, div};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
 
@@ -13,7 +14,38 @@ use super::ConversationView;
 use crate::bubble::day_pill;
 use crate::items::Item;
 
+/// Where each chat left on screen was scrolled to, so it opens there
+/// again, as in Telegram.
+#[derive(Debug, Default)]
+pub(super) struct Places {
+    /// The message at the top of each chat left scrolled up, and how far
+    /// into it the view started.
+    left: HashMap<SharedString, (SharedString, Pixels)>,
+    /// The place the chat just opened goes back to, once its messages are
+    /// read.
+    pending: Option<(SharedString, Pixels)>,
+}
+
 impl ConversationView {
+    /// Remembers where chat `left` was scrolled to, and makes chat
+    /// `opened` go back to where it was left, if it was left scrolled up.
+    pub(super) fn swap_places(
+        &mut self,
+        left: Option<SharedString>,
+        opened: Option<&SharedString>,
+    ) {
+        if let Some(left) = left {
+            let place = (self.messages.is_scrolled_to_end() == Some(false))
+                .then(|| self.top_message())
+                .flatten();
+            match place {
+                Some(place) => self.places.left.insert(left, place),
+                None => self.places.left.remove(&left),
+            };
+        }
+        self.places.pending = opened.and_then(|opened| self.places.left.remove(opened));
+    }
+
     /// Hears the list scroll, to show the way back to the latest messages
     /// only while it is away from them.
     pub(super) fn watch_scroll(messages: &ListState, cx: &mut Context<Self>) {
@@ -41,6 +73,14 @@ impl ConversationView {
         let kept = (same_chat && self.messages.is_scrolled_to_end() == Some(false))
             .then(|| self.top_message())
             .flatten();
+        // The chat's messages are read after it opens; a place left in
+        // older messages than those read is given up.
+        let returning = if items.is_empty() {
+            None
+        } else {
+            self.places.pending.take()
+        };
+        let kept = kept.or(returning);
         self.messages.reset(items.len());
         if let Some((id, offset_in_item)) = kept
             && let Some(item_ix) = position(&items, &id)
@@ -49,6 +89,7 @@ impl ConversationView {
                 item_ix,
                 offset_in_item,
             });
+            self.away_from_end = true;
         } else {
             self.away_from_end = false;
         }
@@ -57,7 +98,7 @@ impl ConversationView {
 
     /// The message at the top of the view, and how far into it the view
     /// starts; the first message below a day's heading when one is there.
-    fn top_message(&self) -> Option<(SharedString, gpui::Pixels)> {
+    fn top_message(&self) -> Option<(SharedString, Pixels)> {
         let top = self.messages.logical_scroll_top();
         self.shown_items
             .iter()
@@ -69,7 +110,7 @@ impl ConversationView {
                     if index == top.item_ix {
                         top.offset_in_item
                     } else {
-                        gpui::Pixels::ZERO
+                        Pixels::ZERO
                     },
                 )),
                 Item::Day(_) => None,

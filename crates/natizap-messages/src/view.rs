@@ -65,6 +65,7 @@ use header::header;
 pub use header::{ChatClosed, MuteRequested};
 use marking::Marking;
 use message_menu::MessagePopup;
+use scrolling::Places;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
 use tray::Tray;
@@ -93,6 +94,8 @@ pub struct ConversationView {
     drafts: Drafts,
     /// The messages chosen to act on together, while choosing.
     marking: Option<Marking>,
+    /// Where the chats left were scrolled to.
+    places: Places,
     /// The day of the messages at the top of the list, once its heading
     /// has scrolled away.
     top_day: Option<SharedString>,
@@ -289,6 +292,7 @@ impl ConversationView {
             editing: EditState::Idle,
             drafts: Drafts::default(),
             marking: None,
+            places: Places::default(),
             top_day: None,
             reacting: None,
             tray: Tray::default(),
@@ -344,7 +348,8 @@ impl ConversationView {
         if !same_chat {
             let left = std::mem::replace(&mut self.shown_chat, open);
             let opened = self.shown_chat.clone();
-            self.swap_drafts(left, opened.as_ref(), window, cx);
+            self.swap_drafts(left.clone(), opened.as_ref(), window, cx);
+            self.swap_places(left, opened.as_ref());
             self.marking = None;
             self.replying = None;
             self.reacting = None;
