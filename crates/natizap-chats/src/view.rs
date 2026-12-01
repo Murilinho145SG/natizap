@@ -13,7 +13,7 @@ use natizap_ui::{
 use std::collections::HashMap;
 
 use natizap_profiles::ProfilePictures;
-use natizap_protocol::ChatId;
+use natizap_protocol::{ChatAction, ChatId};
 
 use crate::filters::{Filter, chips, none_shown, search_field};
 use crate::list::{ChatList, ChatRow};
@@ -192,12 +192,16 @@ impl Render for ChatListView {
         } else if rows.is_empty() {
             none_shown(self.filter, theme).into_any_element()
         } else {
+            let catching_up = self.filter == Filter::Unread && !self.in_archive;
             div()
                 .relative()
                 .flex_1()
                 .min_h_0()
                 .flex()
                 .flex_col()
+                .when(catching_up, |body| {
+                    body.child(Self::mark_all_read(&rows, cx))
+                })
                 .child(Self::chats(rows, &self.scroll, cx))
                 .child(scrollbar("chats-scrollbar", &self.scroll, window, cx))
                 .into_any_element()
@@ -253,6 +257,23 @@ impl Render for ChatListView {
 }
 
 impl ChatListView {
+    /// A button marking every chat in `rows` read at once, over the
+    /// unread chats.
+    fn mark_all_read(rows: &[ChatRow], cx: &mut Context<Self>) -> Div {
+        let rows = rows.to_vec();
+        div().flex().justify_end().px_4().pb_1().child(
+            Button::new("mark-all-read")
+                .label("Mark all as read")
+                .variant(ButtonVariant::Ghost)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let list = this.list.read(cx);
+                    for row in &rows {
+                        list.act(row, ChatAction::MarkRead(true), cx);
+                    }
+                })),
+        )
+    }
+
     /// `rows` as a lazily drawn list: only rows on screen are built.
     fn chats(
         rows: Vec<ChatRow>,
