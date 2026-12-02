@@ -2,14 +2,17 @@ use std::borrow::Cow;
 
 use gpui::{App, AssetSource, SharedString};
 
+const FIGTREE_BOLD: &[u8] = include_bytes!("../assets/fonts/figtree/Figtree-Bold.ttf");
+const EMOJI: &[u8] = include_bytes!("../assets/fonts/emoji/NatizapEmoji.ttf");
+
 const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/figtree/Figtree-Regular.ttf"),
     include_bytes!("../assets/fonts/figtree/Figtree-Medium.ttf"),
     include_bytes!("../assets/fonts/figtree/Figtree-SemiBold.ttf"),
-    include_bytes!("../assets/fonts/figtree/Figtree-Bold.ttf"),
+    FIGTREE_BOLD,
     include_bytes!("../assets/fonts/bricolage/BricolageGrotesque-SemiBold.ttf"),
     include_bytes!("../assets/fonts/bricolage/BricolageGrotesque-Bold.ttf"),
-    include_bytes!("../assets/fonts/emoji/NatizapEmoji.ttf"),
+    EMOJI,
     include_bytes!("../assets/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"),
     include_bytes!("../assets/fonts/jetbrains-mono/JetBrainsMono-Bold.ttf"),
 ];
@@ -106,6 +109,22 @@ icons! {
     Emoji => "emoji.svg",
     /// Change something written, e.g. your name.
     Edit => "edit.svg",
+    /// Draws by hand on a photo.
+    Brush => "brush.svg",
+    /// Hides part of a photo behind big squares.
+    Blur => "blur.svg",
+    /// Cuts a photo down to part of it.
+    Crop => "crop.svg",
+    /// Mirrors a photo left to right.
+    Flip => "flip.svg",
+    /// Does again what was undone.
+    Redo => "redo.svg",
+    /// Turns a photo a quarter turn.
+    Rotate => "rotate.svg",
+    /// Writes on a photo.
+    Text => "text.svg",
+    /// Takes back the last change.
+    Undo => "undo.svg",
     /// A shared or live location.
     Location => "location.svg",
     /// A document.
@@ -223,6 +242,12 @@ impl AssetSource for Assets {
             .collect())
     }
 }
+
+/// The typefaces text is written into pictures in, such as words put on
+/// a photo before sending it: bold Figtree, falling back on the emoji
+/// font: the families [`crate::theme::UI_FONT`] and
+/// [`crate::theme::EMOJI_FONT`].
+pub const PICTURE_FONTS: [&[u8]; 2] = [FIGTREE_BOLD, EMOJI];
 
 /// Registers the bundled typefaces, so text looks the same on every system.
 ///

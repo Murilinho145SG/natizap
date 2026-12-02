@@ -31,7 +31,7 @@ mod text_boundary;
 pub mod theme;
 
 pub use app_icon::app_icon;
-pub use assets::{Assets, Icon, load_fonts};
+pub use assets::{Assets, Icon, PICTURE_FONTS, load_fonts};
 pub use avatar::{avatar, name_color, name_tint, status_ring};
 pub use call_length::call_length;
 pub use components::alert::{Alert, AlertTone};
