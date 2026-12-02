@@ -85,11 +85,17 @@ impl ConversationView {
         // A chat with unread messages opens where they start, as on the
         // phone, rather than where it was left.
         let first_unread = self.unread.place(&items).map(|first| (first, Pixels::ZERO));
-        let kept = kept.or(first_unread).or(returning);
+        let kept = kept.or(first_unread.clone()).or(returning);
         self.messages.reset(items.len());
         if let Some((id, offset_in_item)) = kept
             && let Some(item_ix) = position(&items, &id)
         {
+            // Unread messages that start a day open under its heading, so
+            // the day shows above the band rather than pinned over it.
+            let item_ix = match first_unread {
+                Some((ref first, _)) if *first == id => day_heading_above(&items, item_ix),
+                _ => item_ix,
+            };
             self.messages.scroll_to(ListOffset {
                 item_ix,
                 offset_in_item,
@@ -129,8 +135,15 @@ impl ConversationView {
             return None;
         }
         // Read as drawn: the range a scroll event reports lags behind.
-        let top = self.messages.logical_scroll_top().item_ix;
-        let day = day_above(&self.shown_items, top)?;
+        let top = self.messages.logical_scroll_top();
+        if self
+            .shown_items
+            .get(top.item_ix)
+            .is_some_and(|item| self.unread.in_sight_at_top(item, top.offset_in_item))
+        {
+            return None;
+        }
+        let day = day_above(&self.shown_items, top.item_ix)?;
         Some(
             div()
                 .absolute()
@@ -175,6 +188,14 @@ fn day_above(items: &[Item], top: usize) -> Option<NaiveDate> {
     }
 }
 
+/// The heading of the day item `index` starts, or else `index` itself.
+fn day_heading_above(items: &[Item], index: usize) -> usize {
+    match index.checked_sub(1).and_then(|above| items.get(above)) {
+        Some(Item::Day(_)) => index - 1,
+        _ => index,
+    }
+}
+
 fn position(items: &[Item], id: &str) -> Option<usize> {
     items
         .iter()
@@ -200,5 +221,18 @@ mod tests {
         assert_eq!(day_above(&items, 0), None);
         assert_eq!(day_above(&items, 2), None);
         assert_eq!(day_above(&items, 4).as_ref(), Some(second_day));
+    }
+
+    #[test]
+    fn unread_messages_that_start_a_day_open_under_its_heading() {
+        // [day] bubble [day] bubble bubble.
+        let items = chat_items(&[
+            text_message("1", 1_000_000, false, "hi"),
+            text_message("2", 1_200_000, false, "hello"),
+            text_message("3", 1_200_060, false, "how are you?"),
+        ]);
+        assert_eq!(day_heading_above(&items, 3), 2);
+        assert_eq!(day_heading_above(&items, 4), 4);
+        assert_eq!(day_heading_above(&items, 1), 0);
     }
 }

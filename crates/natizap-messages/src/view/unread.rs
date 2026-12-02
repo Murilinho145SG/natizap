@@ -2,11 +2,14 @@
 //! the first of them, which the chat opens at.
 
 use gpui::prelude::*;
-use gpui::{App, Div, SharedString, div, px, rgb};
+use gpui::{App, Div, FontWeight, Pixels, SharedString, div, px, rgb, svg};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Tr as _, fill};
+use natizap_ui::{Icon, Tr as _, fill};
 
 use crate::items::Item;
+
+/// How tall the band is, above the message it goes before.
+const BAND_HEIGHT: Pixels = px(48.0);
 
 /// The unread messages of the chat on screen.
 #[derive(Debug, Clone, Default)]
@@ -51,6 +54,14 @@ impl UnreadBand {
             .filter(|(first, _)| first == id)
             .map(|(_, count)| *count)
     }
+
+    /// Whether the band is still in sight when the view starts
+    /// `offset_in_item` into `item`, the top one: then it says where the
+    /// view is, and no day needs pinning over it.
+    pub(super) fn in_sight_at_top(&self, item: &Item, offset_in_item: Pixels) -> bool {
+        matches!(item, Item::Bubble(bubble) if self.before(&bubble.id).is_some())
+            && offset_in_item < BAND_HEIGHT
+    }
 }
 
 /// The first of the last `count` messages others sent, among `items`.
@@ -74,24 +85,49 @@ fn first_unread(items: &[Item], count: u32) -> Option<SharedString> {
         .cloned()
 }
 
-/// The band itself, across the conversation.
+/// The band itself, across the conversation: a pill in the accent, the
+/// colour kept for what is unread, on a faint rule of the same.
 pub(super) fn unread_band(count: u32, theme: Theme, cx: &App) -> Div {
+    let rule = || div().flex_1().h(px(1.0)).bg(theme.selection);
     div()
         .w_full()
-        .my_2()
-        .py_1p5()
+        .h(BAND_HEIGHT)
+        .px_4()
+        .pt_2()
         .flex()
-        .justify_center()
-        .bg(theme.selection)
-        .text_size(px(12.5))
-        .text_color(rgb(theme.text))
-        .child(match count {
-            1 => cx.tr("1 unread message").to_owned(),
-            count => fill(
-                cx.tr("{count} unread messages"),
-                &[("count", &count.to_string())],
-            ),
-        })
+        .items_center()
+        .gap_3()
+        .child(rule())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .px_3()
+                .py_1()
+                .rounded_full()
+                .bg(rgb(theme.panel))
+                .border_1()
+                .border_color(theme.selection)
+                .text_size(px(12.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgb(theme.accent))
+                .child(
+                    svg()
+                        .path(Icon::ArrowDown.path())
+                        .size(px(12.0))
+                        .flex_none()
+                        .text_color(rgb(theme.accent)),
+                )
+                .child(match count {
+                    1 => cx.tr("1 unread message").to_owned(),
+                    count => fill(
+                        cx.tr("{count} unread messages"),
+                        &[("count", &count.to_string())],
+                    ),
+                }),
+        )
+        .child(rule())
 }
 
 #[cfg(test)]
