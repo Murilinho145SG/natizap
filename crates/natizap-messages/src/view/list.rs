@@ -17,6 +17,7 @@ use natizap_ui::scrollbar;
 
 use super::backdrop::dot_grid;
 use super::marking::Marking;
+use super::summing::sum_up_button;
 use super::unread::{UnreadBand, unread_band};
 use super::{ARRIVAL_RISE, CENTERED_WIDTH, ConversationView};
 use crate::bubble::{Attachments, LIT_FOR, render_item};
@@ -232,7 +233,13 @@ fn decorate(
             .w_full()
             .flex()
             .flex_col()
-            .child(unread_band(count, theme, cx))
+            .child(unread_band(
+                count,
+                ConversationView::offers_summary(count, bubble.participant.is_some())
+                    .then(|| sum_up_button(view, cx)),
+                theme,
+                cx,
+            ))
             .child(shown)
             .into_any_element(),
         None => shown,

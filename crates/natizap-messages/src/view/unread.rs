@@ -2,7 +2,7 @@
 //! the first of them, which the chat opens at.
 
 use gpui::prelude::*;
-use gpui::{App, Div, FontWeight, Pixels, SharedString, div, px, rgb, svg};
+use gpui::{AnyElement, App, Div, FontWeight, Pixels, SharedString, div, px, rgb, svg};
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, fill};
 
@@ -38,6 +38,16 @@ impl UnreadBand {
         let first = first_unread(items, count)?;
         self.placed = Some((first.clone(), count));
         Some(first)
+    }
+
+    /// How many messages were unread when the chat opened, until the user
+    /// caught up; 0 then.
+    pub(super) fn count(&self) -> u32 {
+        self.placed
+            .as_ref()
+            .map(|(_, count)| *count)
+            .or(self.pending)
+            .unwrap_or(0)
     }
 
     /// Takes the band away: the user answered, so is caught up.
@@ -87,7 +97,7 @@ fn first_unread(items: &[Item], count: u32) -> Option<SharedString> {
 
 /// The band itself, across the conversation: a pill in the accent, the
 /// colour kept for what is unread, on a faint rule of the same.
-pub(super) fn unread_band(count: u32, theme: Theme, cx: &App) -> Div {
+pub(super) fn unread_band(count: u32, sum_up: Option<AnyElement>, theme: Theme, cx: &App) -> Div {
     let rule = || div().flex_1().h(px(1.0)).bg(theme.selection);
     div()
         .w_full()
@@ -127,6 +137,7 @@ pub(super) fn unread_band(count: u32, theme: Theme, cx: &App) -> Div {
                     ),
                 }),
         )
+        .children(sum_up)
         .child(rule())
 }
 

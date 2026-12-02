@@ -38,6 +38,7 @@ mod selection;
 mod send_preview;
 mod settings_view;
 mod store;
+mod summary;
 mod sync;
 #[cfg(test)]
 mod testing;

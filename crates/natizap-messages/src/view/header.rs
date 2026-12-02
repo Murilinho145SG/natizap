@@ -235,6 +235,11 @@ impl ConversationView {
                     }),
                 )
                 .action(
+                    Icon::Summary,
+                    cx.tr("Sum up what I missed"),
+                    act(ConversationView::sum_up),
+                )
+                .action(
                     Icon::Download,
                     cx.tr("Export chat"),
                     act(ConversationView::export_chat),

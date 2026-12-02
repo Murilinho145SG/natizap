@@ -26,7 +26,9 @@ actions!(
         /// Forwards the message replied to.
         ForwardChosen,
         /// Asks how to delete the message replied to.
-        DeleteChosen
+        DeleteChosen,
+        /// Sums up what the user missed in the open chat.
+        SumUpChat
     ]
 );
 
@@ -69,6 +71,11 @@ pub fn hotkeys() -> Vec<Hotkey> {
             Shortcut::new("secondary-shift-backspace"),
             "Delete the chosen message",
             DeleteChosen,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-u"),
+            "Sum up what I missed",
+            SumUpChat,
         ),
         Hotkey::new(
             Shortcut::new("secondary-z"),

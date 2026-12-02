@@ -221,7 +221,7 @@ fn site_of(target: &str) -> String {
 
 /// The web links in message `text`, each once: where it leads and how it
 /// was written.
-fn web_links(text: &str) -> Vec<(String, String)> {
+pub(crate) fn web_links(text: &str) -> Vec<(String, String)> {
     let marked = Marked::parse(text);
     let mut links: Vec<(String, String)> = Vec::new();
     for (range, mark) in &marked.marks {

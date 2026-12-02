@@ -4,6 +4,31 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    // What the user missed, summed up.
+    ("Sum up what I missed", "Resumir o que perdi"),
+    ("Sum up", "Resumir"),
+    ("What you missed", "O que você perdeu"),
+    (
+        "Nobody else wrote since your last message.",
+        "Ninguém mais escreveu desde a sua última mensagem.",
+    ),
+    ("Talked about: {topics}", "Assuntos: {topics}"),
+    ("For you", "Para você"),
+    ("Highlights", "Destaques"),
+    ("Shared", "Compartilhado"),
+    ("{count} links", "{count} links"),
+    ("{count} photos and videos", "{count} fotos e vídeos"),
+    ("{count} documents", "{count} documentos"),
+    ("1 message", "1 mensagem"),
+    ("{count} messages", "{count} mensagens"),
+    (
+        "{count} messages from {people} people",
+        "{count} mensagens de {people} pessoas",
+    ),
+    ("{line} · since {time}", "{line} · desde {time}"),
+    ("{named} and 1 other", "{named} e mais 1"),
+    ("{named} and {others} others", "{named} e mais {others}"),
+    ("Most active: {people}", "Mais ativos: {people}"),
     // Shared places.
     ("Live location", "Localização em tempo real"),
     // Days, dates and times.

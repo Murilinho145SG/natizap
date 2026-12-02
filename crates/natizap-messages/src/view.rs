@@ -21,7 +21,7 @@ use crate::authors::Tint;
 use crate::carousel::Carousel;
 use crate::emoji::EmojiPicker;
 use crate::items::{Bubble, Item, MediaView};
-use crate::keys::FindInChat;
+use crate::keys::{FindInChat, SumUpChat};
 use crate::log::{MessageLog, Pane, SoundReady};
 use crate::media_browser::MediaBrowser;
 use crate::poll::Ballot;
@@ -63,6 +63,7 @@ mod scheduling;
 mod scrolling;
 mod spelling;
 mod stickers;
+mod summing;
 mod text;
 mod transcribing;
 mod translating;
@@ -203,6 +204,8 @@ pub struct ConversationView {
     gif_tray: gif_tab::GifTray,
     notes: notes::Notes,
     noting: note_recorder::Noting,
+    /// What the user missed, summed up over the messages, while asked for.
+    summing: Option<summing::Summing>,
 }
 
 /// The user clicked the conversation's header to see the chat's profile.
@@ -376,6 +379,7 @@ impl ConversationView {
             gif_tray: gif_tab::GifTray::new(cx),
             notes: notes::Notes::default(),
             noting: note_recorder::Noting::default(),
+            summing: None,
             reaction_emojis,
         }
     }
@@ -405,6 +409,7 @@ impl ConversationView {
             self.swap_drafts(left.clone(), opened.as_ref(), window, cx);
             self.swap_places(left, opened.as_ref());
             self.unread.opened(unread);
+            self.summing = None;
             self.marking = None;
             self.info = None;
             self.replying = None;
@@ -590,6 +595,7 @@ impl Render for ConversationView {
             .on_action(cx.listener(|this, action, _, cx| this.star_chosen(action, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.forward_chosen(action, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.delete_chosen(action, cx)))
+            .on_action(cx.listener(|this, _: &SumUpChat, _, cx| this.sum_up(cx)))
             .child(header(
                 &chat,
                 picture,
@@ -605,6 +611,7 @@ impl Render for ConversationView {
             })
             .when(self.sending.is_none(), |pane| {
                 pane.children(pinned.map(|pinned| self.pinned_bar(&pinned, cx)))
+                    .children(self.summary_card(cx))
                     .child(messages)
                     .children(self.typing_note(cx))
                     .child(match self.marking_bar(cx) {
