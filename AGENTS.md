@@ -70,7 +70,7 @@ settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ri
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed with (downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed and dictation written down with (downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
 added to them, `media/` for downloaded

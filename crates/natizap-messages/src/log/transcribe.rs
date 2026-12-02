@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{AppContext as _, Context, Task};
+use natizap_playback::Heard;
 use natizap_speech::SAMPLE_RATE;
 
 use super::backlog::read;
@@ -94,6 +95,28 @@ impl MessageLog {
             });
         })
         .detach();
+    }
+
+    /// What was said in `heard`, dictated: written down by the speech
+    /// model, downloading it first if need be. `None` when nothing could
+    /// be made out.
+    pub(crate) fn write_down(&self, heard: Heard, cx: &mut Context<Self>) -> Task<Option<String>> {
+        let speech = self.speech.clone();
+        let language = self.speech_language().code();
+        cx.background_spawn(async move {
+            let written = speech
+                .download()
+                .and_then(|()| speech.transcribe(&heard.samples_at(SAMPLE_RATE), language));
+            match written {
+                // Silence comes back as a note in brackets, "[BLANK_AUDIO]".
+                Ok(text) if text.is_empty() || text.starts_with('[') => None,
+                Ok(text) => Some(text),
+                Err(error) => {
+                    tracing::warn!(%error, "dictation not written down");
+                    None
+                }
+            }
+        })
     }
 
     fn set_transcript(&mut self, message_id: &str, transcript: Transcript, cx: &mut Context<Self>) {

@@ -60,32 +60,36 @@ impl ConversationView {
                 })
                 .detach();
             }
-            Err(error) => {
-                tracing::warn!(%error, "could not record");
-                let problem: SharedString = match error {
-                    RecordError::NoMicrophone => cx.tr("No microphone was found.").into(),
-                    // The usual cause on Windows and macOS: the system
-                    // keeps apps from the microphone until allowed.
-                    _ => cx
-                        .tr(
-                            "The microphone could not be opened. Check that natizap may use it \
-                             in your system's privacy settings.",
-                        )
-                        .into(),
-                };
-                self.mic_problem = Some(problem.clone());
-                cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(PROBLEM_SHOWN).await;
-                    let _ = this.update(cx, |this, cx| {
-                        if this.mic_problem.as_ref() == Some(&problem) {
-                            this.mic_problem = None;
-                            cx.notify();
-                        }
-                    });
-                })
-                .detach();
-            }
+            Err(error) => self.mic_failed(&error, cx),
         }
+        cx.notify();
+    }
+
+    /// Shows a while why the microphone would not record.
+    pub(super) fn mic_failed(&mut self, error: &RecordError, cx: &mut Context<Self>) {
+        tracing::warn!(%error, "could not record");
+        let problem: SharedString = match error {
+            RecordError::NoMicrophone => cx.tr("No microphone was found.").into(),
+            // The usual cause on Windows and macOS: the system keeps apps
+            // from the microphone until allowed.
+            _ => cx
+                .tr(
+                    "The microphone could not be opened. Check that natizap may use it in \
+                     your system's privacy settings.",
+                )
+                .into(),
+        };
+        self.mic_problem = Some(problem.clone());
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PROBLEM_SHOWN).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.mic_problem.as_ref() == Some(&problem) {
+                    this.mic_problem = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
         cx.notify();
     }
 

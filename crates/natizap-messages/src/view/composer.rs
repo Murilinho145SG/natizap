@@ -278,6 +278,7 @@ impl ConversationView {
             .children(self.held_bar(cx))
             .children(self.scheduled_bar(cx))
             .children(self.mic_problem(cx))
+            .children(self.dictation_bar(cx))
             .when(self.recording(), |composer| {
                 composer.child(rise_in("recording-in", self.recording_bar(cx), 8.0))
             })
@@ -286,7 +287,7 @@ impl ConversationView {
             })
     }
 
-    /// Attach, emoji, the text field, and send or record.
+    /// Attach, emoji, dictation, the text field, and send or record.
     fn writing_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
@@ -322,6 +323,7 @@ impl ConversationView {
                         cx.notify();
                     })),
             )
+            .child(self.dictate_button(cx))
             .child(
                 text_pill("composer-scrollbar", &self.composer, window, cx)
                     .flex_1()

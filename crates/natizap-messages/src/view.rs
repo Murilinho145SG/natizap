@@ -36,6 +36,7 @@ mod attach;
 mod backdrop;
 mod carousel;
 mod composer;
+mod dictating;
 mod drafts;
 mod drop;
 mod editing;
@@ -72,6 +73,7 @@ mod votes;
 use arrivals::Arrivals;
 pub use attach::ContactsRequested;
 pub use carousel::PlayRequested;
+use dictating::Dictation;
 use drafts::Drafts;
 pub use drafts::DraftsChanged;
 use drop::drop_zone;
@@ -178,6 +180,7 @@ pub struct ConversationView {
     recorder: Option<Recorder>,
     /// Why the microphone would not record, shown for a while.
     mic_problem: Option<SharedString>,
+    dictation: Dictation,
     /// The favorite stickers to pick from, as the app hands them over.
     sticker_picker: Option<AnyView>,
     /// The hashes of the favorite stickers.
@@ -352,6 +355,7 @@ impl ConversationView {
             chat_menu: None,
             recorder: None,
             mic_problem: None,
+            dictation: Dictation::default(),
             sticker_picker: None,
             favorite_stickers: HashSet::new(),
             sending: None,
@@ -600,6 +604,7 @@ impl Render for ConversationView {
             .children(self.marking_dialog(cx))
             .children(self.info_dialog(window, cx))
             .children(self.transcribe_dialog(cx))
+            .children(self.dictate_dialog(cx))
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
             .children(self.later_menu(cx))

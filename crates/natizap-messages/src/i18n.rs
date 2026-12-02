@@ -280,6 +280,23 @@ pub const PT_BR: Catalog = &[
     ("Finding corrections…", "Procurando correções…"),
     ("No corrections", "Nenhuma correção"),
     ("Add to dictionary", "Adicionar ao dicionário"),
+    ("Dictate", "Ditar"),
+    ("Write down what you said", "Escrever o que você disse"),
+    (
+        "Writing down what you said…",
+        "Escrevendo o que você disse…",
+    ),
+    (
+        "Listening… click the waveform again to write it down",
+        "Ouvindo… clique na onda de novo para escrever",
+    ),
+    ("Dictate on this computer?", "Ditar neste computador?"),
+    (
+        "natizap downloads a {size} MB speech model once. What you say is then \
+         written down here: your voice never leaves your computer.",
+        "O natizap baixa uma vez um modelo de fala de {size} MB. O que você diz \
+         passa a ser escrito aqui: sua voz nunca sai do seu computador.",
+    ),
     (
         "Wait 5 seconds before a message goes, to take it back",
         "Esperar 5 segundos antes de enviar, para poder desfazer",

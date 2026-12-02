@@ -137,6 +137,15 @@ pub struct Heard {
     rate: u32,
 }
 
+impl Heard {
+    /// What was heard, mono, at `rate` samples a second: e.g. for the
+    /// speech model, which listens at its own rate.
+    #[must_use]
+    pub fn samples_at(&self, rate: u32) -> Vec<f32> {
+        resample(&self.samples, self.rate, rate)
+    }
+}
+
 /// Encodes `heard` as an Opus voice note at `path`.
 ///
 /// Blocks while encoding; run it off the UI thread.
@@ -271,6 +280,17 @@ fn write_packets(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hands_what_was_heard_at_the_rate_asked() {
+        let heard = Heard {
+            samples: vec![0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+            rate: 48_000,
+        };
+        assert_eq!(heard.samples_at(48_000).len(), 8);
+        assert_eq!(heard.samples_at(16_000).len(), 2);
+        assert_eq!(heard.samples_at(96_000).len(), 16);
+    }
 
     #[test]
     fn saves_a_voice_note_ffmpeg_reads_back() -> Result<(), Box<dyn std::error::Error>> {
