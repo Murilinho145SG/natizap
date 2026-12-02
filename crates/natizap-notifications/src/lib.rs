@@ -14,6 +14,7 @@ mod heard;
 mod i18n;
 mod popup;
 mod preferences;
+mod responses;
 mod settings;
 mod tone;
 
@@ -30,7 +31,7 @@ use natizap_protocol::{ChatId, PersonName, Protocol};
 use natizap_ui::Tr as _;
 
 use crate::heard::{Arrival, Quiet, arrivals};
-use crate::popup::{AWAY_TAG, Directory, MARK_READ};
+use crate::popup::Directory;
 
 pub use i18n::PT_BR;
 pub use preferences::{Alert, Preferences};
@@ -72,6 +73,9 @@ pub struct Notifier {
     /// When the user was last told of messages queued while offline.
     told_away: Option<Instant>,
     tones: Vec<(Tone, Arc<[f32]>)>,
+    /// Which notifier this is, among the accounts', for clicks on its
+    /// notifications to come back to it.
+    number: usize,
     _tasks: [Task<()>; 2],
 }
 
@@ -128,17 +132,7 @@ impl Notifier {
                 cx.notify();
             });
         });
-        let opened = cx.weak_entity();
-        // The app has one handler for every notification, and natizap
-        // posts none but these.
-        cx.on_system_notification_response(move |response, cx| {
-            let chat = (response.tag.as_ref() != AWAY_TAG && !response.tag.is_empty())
-                .then(|| ChatId::new(&response.tag));
-            let _ = opened.update(cx, |_, cx| match (response.action_id.as_deref(), chat) {
-                (Some(MARK_READ), Some(chat)) => cx.emit(NotificationMarkedRead { chat }),
-                (_, chat) => cx.emit(NotificationOpened { chat }),
-            });
-        });
+        let number = responses::register(cx.weak_entity(), cx);
         Self {
             preferences: Preferences::default(),
             path,
@@ -150,6 +144,7 @@ impl Notifier {
                 .into_iter()
                 .map(|tone| (tone, tone.samples().into()))
                 .collect(),
+            number,
             _tasks: [hearing, loading],
         }
     }
@@ -238,7 +233,7 @@ impl Notifier {
             .directory
             .popups(&live, self.preferences.previews, &|text| cx.tr(text))
         {
-            cx.show_system_notification(popup);
+            cx.show_system_notification(responses::tagged(self.number, popup));
         }
         let now = Instant::now();
         let told = self
@@ -246,7 +241,10 @@ impl Notifier {
             .is_some_and(|told| now.duration_since(told) < QUIET_AFTER_AWAY);
         if !offline.is_empty() && !told {
             self.told_away = Some(now);
-            cx.show_system_notification(popup::away(&|text| cx.tr(text)));
+            cx.show_system_notification(responses::tagged(
+                self.number,
+                popup::away(&|text| cx.tr(text)),
+            ));
         }
     }
 
