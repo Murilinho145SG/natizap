@@ -80,6 +80,8 @@ const PT_BR: Catalog = &[
     ),
     ("Forward to", "Encaminhar para"),
     ("Share contacts", "Compartilhar contatos"),
+    ("Next", "Avançar"),
+    ("Add", "Adicionar"),
     ("Connecting…", "Conectando…"),
     ("Syncing chats…", "Sincronizando conversas…"),
     ("Not linked", "Não conectado"),

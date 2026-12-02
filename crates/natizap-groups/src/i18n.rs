@@ -17,6 +17,22 @@ pub const PT_BR: Catalog = &[
         "Pick a group to open its chat",
         "Escolha um grupo para abrir a conversa",
     ),
+    // Making a group.
+    ("New group", "Novo grupo"),
+    ("Group name", "Nome do grupo"),
+    ("{count} people chosen", "{count} pessoas escolhidas"),
+    ("Cancel", "Cancelar"),
+    ("Create", "Criar"),
+    ("Creating…", "Criando…"),
+    ("Choose", "Escolher"),
+    (
+        "Could not make the group: {error}",
+        "Não foi possível criar o grupo: {error}",
+    ),
+    (
+        "That file is not a photo natizap can read",
+        "Esse arquivo não é uma foto que o natizap consiga ler",
+    ),
 ];
 
 #[cfg(test)]

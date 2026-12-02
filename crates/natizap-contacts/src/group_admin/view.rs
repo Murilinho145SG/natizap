@@ -1,0 +1,434 @@
+//! How running a group looks in its profile: the rows an admin or member
+//! may use, the line being written, and the menus and question over them.
+
+use gpui::prelude::*;
+use gpui::{
+    AnyElement, App, Context, Div, KeyDownEvent, MouseButton, MouseDownEvent, Window, div, px, rgb,
+};
+use natizap_protocol::{ChatId, GroupRule, MemberChange};
+use natizap_ui::theme::{ActiveTheme as _, Theme};
+use natizap_ui::{
+    AlertDialog, Button, ButtonSize, ButtonVariant, Icon, Menu, Switch, Tr as _, separator,
+};
+
+use super::{GroupField, MemberMenu, MembersAddRequested};
+use crate::panel::ProfilePanel;
+use crate::sections::row;
+
+impl ProfilePanel {
+    /// What this account may do to the group: write its lines, change its
+    /// picture, add people, share its link, set its rules, answer those
+    /// asking to join, and leave. `None` until the group is read.
+    pub(crate) fn group_admin(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let group = self.group.clone()?;
+        let theme = *cx.theme();
+        let mut section = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .when(self.admin.busy, |section| section.opacity(0.6))
+            .child(div().w_full().py_2().child(separator(theme)))
+            .children(self.editing_line(cx));
+        if self.can_edit(cx) {
+            section = section.children(edit_rows(theme, cx));
+        }
+        if group.own_admin {
+            section = section
+                .children(self.admin_rows(theme, cx))
+                .child(Self::rule_row(
+                    GroupRule::AdminsOnlySend,
+                    group.admins_only,
+                    Icon::Chats,
+                    "Only admins can send messages",
+                    cx,
+                ))
+                .child(Self::rule_row(
+                    GroupRule::AdminsOnlyEdit,
+                    group.locked,
+                    Icon::Lock,
+                    "Only admins can edit group info",
+                    cx,
+                ))
+                .children(self.requests(theme, cx));
+        }
+        if self.is_member(cx) {
+            section = section.child(
+                clickable(
+                    row(Icon::Leave, cx.tr("Leave group"), theme),
+                    "leave-group",
+                    theme,
+                )
+                .text_color(rgb(theme.alert))
+                .on_click(cx.listener(|panel, _, _, cx| {
+                    panel.admin.confirm_leave = true;
+                    cx.notify();
+                })),
+            );
+        }
+        Some(section.children(self.admin.note.clone().map(|note| {
+            div()
+                .w_full()
+                .px_2()
+                .pt_2()
+                .text_size(px(12.5))
+                .text_color(rgb(theme.muted))
+                .child(note)
+        })))
+    }
+
+    /// An admin's rows: adding people, and the invite link once shown.
+    fn admin_rows(&self, theme: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut rows = vec![
+            clickable(
+                row(Icon::Plus, cx.tr("Add members"), theme),
+                "add-members",
+                theme,
+            )
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(MembersAddRequested)))
+            .into_any_element(),
+            clickable(
+                row(Icon::Link, cx.tr("Invite via link"), theme),
+                "invite",
+                theme,
+            )
+            .on_click(cx.listener(|panel, _, _, cx| panel.invite_link(false, cx)))
+            .into_any_element(),
+        ];
+        if let Some(link) = self.admin.invite.clone() {
+            rows.push(
+                div()
+                    .w_full()
+                    .pl(px(44.0))
+                    .pb_2()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(13.0))
+                            .text_color(rgb(theme.link))
+                            .child(link),
+                    )
+                    .child(
+                        Button::new("reset-invite")
+                            .label(cx.tr("Reset link"))
+                            .variant(ButtonVariant::Ghost)
+                            .size(ButtonSize::Small)
+                            .on_click(cx.listener(|panel, _, _, cx| {
+                                panel.invite_link(true, cx);
+                            })),
+                    )
+                    .into_any_element(),
+            );
+        }
+        rows
+    }
+
+    fn rule_row(
+        rule: GroupRule,
+        on: bool,
+        icon: Icon,
+        label: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let theme = *cx.theme();
+        let panel = cx.weak_entity();
+        row(icon, cx.tr(label), theme).child(Switch::new(label, on).on_toggle(move |on, _, cx| {
+            let _ = panel.update(cx, |panel, cx| panel.set_rule(rule, on, cx));
+        }))
+    }
+
+    /// The line being written, with how much of it is left and a way to
+    /// save it.
+    fn editing_line(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let (field, input) = self.admin.editing.clone()?;
+        let theme = *cx.theme();
+        let count = input.read(cx).text().trim().chars().count();
+        let over = count > field.limit();
+        Some(
+            div()
+                .w_full()
+                .pb_2()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .on_key_down(cx.listener(|panel, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        panel.stop_editing(cx);
+                        cx.stop_propagation();
+                    }
+                }))
+                .child(
+                    div()
+                        .w_full()
+                        .px_3()
+                        .py_2()
+                        .rounded_lg()
+                        .bg(rgb(theme.raised))
+                        .child(input.clone()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(12.0))
+                                .text_color(rgb(if over { theme.alert } else { theme.muted }))
+                                .child(format!("{count}/{}", field.limit())),
+                        )
+                        .child(
+                            Button::new("cancel-group-edit")
+                                .label(cx.tr("Cancel"))
+                                .variant(ButtonVariant::Ghost)
+                                .size(ButtonSize::Small)
+                                .on_click(cx.listener(|panel, _, _, cx| panel.stop_editing(cx))),
+                        )
+                        .child(
+                            Button::new("save-group-edit")
+                                .label(cx.tr("Save"))
+                                .size(ButtonSize::Small)
+                                .on_click(cx.listener(move |panel, _, _, cx| {
+                                    let text = input.read(cx).text().to_owned();
+                                    panel.save(field, &text, cx);
+                                })),
+                        ),
+                ),
+        )
+    }
+
+    /// The people asking to join, each let in or turned away.
+    fn requests(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        if self.admin.requests.is_empty() {
+            return None;
+        }
+        let rows: Vec<Div> = self
+            .admin
+            .requests
+            .iter()
+            .enumerate()
+            .map(|(index, person)| {
+                let (approve, reject) = (person.clone(), person.clone());
+                div()
+                    .w_full()
+                    .px_2()
+                    .py_1p5()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(14.0))
+                            .child(self.person_name(person)),
+                    )
+                    .child(
+                        Button::new(("reject-request", index))
+                            .label(cx.tr("Decline"))
+                            .variant(ButtonVariant::Ghost)
+                            .size(ButtonSize::Small)
+                            .on_click(cx.listener(move |panel, _, _, cx| {
+                                panel.answer_requests(std::slice::from_ref(&reject), false, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new(("approve-request", index))
+                            .label(cx.tr("Approve"))
+                            .size(ButtonSize::Small)
+                            .on_click(cx.listener(move |panel, _, _, cx| {
+                                panel.answer_requests(std::slice::from_ref(&approve), true, cx);
+                            })),
+                    )
+            })
+            .collect();
+        Some(
+            div()
+                .w_full()
+                .pt_2()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .px_2()
+                        .pb_1()
+                        .text_size(px(13.0))
+                        .text_color(rgb(theme.muted))
+                        .child(natizap_ui::fill(
+                            cx.tr("{count} asking to join"),
+                            &[("count", &rows.len().to_string())],
+                        )),
+                )
+                .children(rows),
+        )
+    }
+
+    /// What `person` is called here: their saved or chosen name, or their
+    /// number.
+    fn person_name(&self, person: &ChatId) -> String {
+        let known = self.names.get(person);
+        known
+            .and_then(|known| known.saved.clone())
+            .or_else(|| {
+                known.and_then(|known| known.chosen.as_ref().map(|name| format!("~ {name}")))
+            })
+            .or_else(|| person.phone_number())
+            .unwrap_or_else(|| person.as_str().to_owned())
+    }
+
+    /// The menus and the question running the group opens over the panel.
+    pub(crate) fn group_overlays(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut shown = Vec::new();
+        if let Some(menu) = self.admin.member_menu.clone() {
+            shown.push(member_menu(&menu, cx));
+        }
+        if let Some(position) = self.admin.picture_menu {
+            shown.push(self.picture_menu(position, cx));
+        }
+        if self.admin.confirm_leave {
+            let (stay, leave) = (cx.weak_entity(), cx.weak_entity());
+            let close = move |_: &mut Window, cx: &mut App| {
+                let _ = stay.update(cx, |panel, cx| {
+                    panel.admin.confirm_leave = false;
+                    cx.notify();
+                });
+            };
+            shown.push(
+                AlertDialog::new(cx.tr("Leave this group?"), close.clone())
+                    .description(
+                        cx.tr("You will stop getting its messages. An admin can add you again."),
+                    )
+                    .action(cx.tr("Cancel"), ButtonVariant::Ghost, close)
+                    .action(cx.tr("Leave group"), ButtonVariant::Danger, move |_, cx| {
+                        let _ = leave.update(cx, ProfilePanel::leave);
+                    })
+                    .into_any_element(),
+            );
+        }
+        shown
+    }
+
+    fn picture_menu(
+        &self,
+        position: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (upload, remove, dismiss) = (cx.weak_entity(), cx.weak_entity(), cx.weak_entity());
+        let mut menu = Menu::new()
+            .action(Icon::Camera, cx.tr("Upload photo"), move |_, cx| {
+                let _ = upload.update(cx, ProfilePanel::upload_picture);
+            })
+            .on_dismiss(move |_, cx| {
+                let _ = dismiss.update(cx, |panel, cx| {
+                    panel.admin.picture_menu = None;
+                    cx.notify();
+                });
+            });
+        if self.picture.is_some() {
+            menu = menu.danger(Icon::Trash, cx.tr("Remove photo"), move |_, cx| {
+                let _ = remove.update(cx, |panel, cx| panel.send_picture(None, cx));
+            });
+        }
+        menu.at(position).into_any_element()
+    }
+}
+
+/// A row that answers the pointer.
+fn clickable(row: Div, id: &'static str, theme: Theme) -> gpui::Stateful<Div> {
+    row.id(id)
+        .cursor_pointer()
+        .hover(move |row| row.bg(rgb(theme.raised)))
+}
+
+/// The rows changing the group's name, description and picture.
+fn edit_rows(theme: Theme, cx: &mut Context<ProfilePanel>) -> [gpui::Stateful<Div>; 3] {
+    [
+        clickable(
+            row(Icon::Edit, cx.tr("Edit group name"), theme),
+            "edit-name",
+            theme,
+        )
+        .on_click(cx.listener(|panel, _, window, cx| {
+            panel.start_editing(GroupField::Name, window, cx);
+        })),
+        clickable(
+            row(Icon::Edit, cx.tr("Edit group description"), theme),
+            "edit-description",
+            theme,
+        )
+        .on_click(cx.listener(|panel, _, window, cx| {
+            panel.start_editing(GroupField::Description, window, cx);
+        })),
+        clickable(
+            row(Icon::Camera, cx.tr("Change group photo"), theme),
+            "group-photo",
+            theme,
+        )
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|panel, event: &MouseDownEvent, _, cx| {
+                panel.admin.picture_menu = Some(event.position);
+                cx.stop_propagation();
+                cx.notify();
+            }),
+        ),
+    ]
+}
+
+/// What an admin may do to a member, where they clicked.
+fn member_menu(menu: &MemberMenu, cx: &mut Context<ProfilePanel>) -> AnyElement {
+    let (rank, remove, dismiss) = (cx.weak_entity(), cx.weak_entity(), cx.weak_entity());
+    let (ranked, removed) = (menu.member.clone(), menu.member.clone());
+    let change = if menu.admin {
+        MemberChange::Demote
+    } else {
+        MemberChange::Promote
+    };
+    Menu::new()
+        .action(
+            Icon::Admin,
+            cx.tr(if menu.admin {
+                "Dismiss as admin"
+            } else {
+                "Make group admin"
+            }),
+            move |_, cx| {
+                let _ = rank.update(cx, |panel, cx| {
+                    panel.change_members(change, std::slice::from_ref(&ranked), cx);
+                });
+            },
+        )
+        .danger(Icon::Trash, cx.tr("Remove from group"), move |_, cx| {
+            let _ = remove.update(cx, |panel, cx| {
+                panel.change_members(MemberChange::Remove, std::slice::from_ref(&removed), cx);
+            });
+        })
+        .on_dismiss(move |_, cx| {
+            let _ = dismiss.update(cx, |panel, cx| {
+                panel.admin.member_menu = None;
+                cx.notify();
+            });
+        })
+        .at(menu.at)
+        .into_any_element()
+}
+
+impl ProfilePanel {
+    /// Opens `member`'s menu at `at`, for an admin.
+    pub(crate) fn open_member_menu(
+        &mut self,
+        member: ChatId,
+        admin: bool,
+        at: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        self.admin.member_menu = Some(MemberMenu { at, member, admin });
+        cx.notify();
+    }
+}

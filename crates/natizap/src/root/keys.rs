@@ -53,6 +53,11 @@ impl Root {
                 cx.listener(|root, _: &SwitchChat, window, cx| root.open_switcher(window, cx)),
             )
             .on_action(cx.listener(|root, _: &NewChat, window, cx| root.open_switcher(window, cx)))
+            .on_action(
+                cx.listener(|root, _: &natizap_groups::NewGroup, window, cx| {
+                    root.start_group(window, cx);
+                }),
+            )
             .on_action(Self::step_chats::<PreviousChat>(cx))
             .on_action(Self::step_chats::<NextChat>(cx))
             .on_action(Self::step_chats::<NextUnreadChat>(cx))

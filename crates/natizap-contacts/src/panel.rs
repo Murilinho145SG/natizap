@@ -48,21 +48,23 @@ pub struct ProfileClosed;
               facts about what the panel shows"
 )]
 pub struct ProfilePanel {
-    chat: ChatId,
+    pub(crate) chat: ChatId,
     /// The address their small picture is kept under.
     seen_as: ChatId,
-    title: SharedString,
+    pub(crate) title: SharedString,
     verified: bool,
     /// The chat is this account's own.
     own: bool,
-    picture: Option<Arc<Image>>,
+    pub(crate) picture: Option<Arc<Image>>,
     /// A business's banner.
     cover: Option<Arc<Image>>,
     /// The picture is shown full size over the window.
     enlarged: bool,
     profile: Option<Profile>,
     /// A group's details, for a group's profile.
-    group: Option<GroupInfo>,
+    pub(crate) group: Option<GroupInfo>,
+    /// What running the group has under way.
+    pub(crate) admin: crate::group_admin::Admin,
     pub(crate) protocol: Entity<Protocol>,
     pub(crate) pictures: Entity<ProfilePictures>,
     /// What people are called, to name a group's members.
@@ -112,19 +114,6 @@ impl ProfilePanel {
             Err(error) => tracing::debug!(%error, "no full-size picture"),
         })
         .detach();
-        if chat.is_group() {
-            let group = protocol.read(cx).group_info(&chat, cx);
-            cx.spawn(async move |this, cx| match group.await {
-                Ok(group) => {
-                    let _ = this.update(cx, |panel, cx| {
-                        panel.group = Some(group);
-                        cx.notify();
-                    });
-                }
-                Err(error) => tracing::debug!(%error, "group details unavailable"),
-            })
-            .detach();
-        }
         let profile = protocol.read(cx).profile(&chat, cx);
         cx.spawn(async move |this, cx| {
             let profile = profile.await.unwrap_or_else(|error| {
@@ -142,7 +131,7 @@ impl ProfilePanel {
             });
         })
         .detach();
-        Self {
+        let mut panel = Self {
             own: protocol.read(cx).is_own(&chat),
             chat,
             seen_as,
@@ -162,7 +151,12 @@ impl ProfilePanel {
             settings: None,
             timer_menu: None,
             upcoming: Vec::new(),
+            admin: crate::group_admin::Admin::default(),
+        };
+        if panel.chat.is_group() {
+            panel.reload_group(cx);
         }
+        panel
     }
 
     /// The addresses the chat whose profile shows goes by.
@@ -246,6 +240,7 @@ impl Render for ProfilePanel {
                                     .child(div().w_full().pt_4().pb_2().child(separator(theme)))
                             }))
                             .child(self.sections(cx))
+                            .children(self.group_admin(cx))
                             .children(self.group.clone().map(|group| self.members(&group, cx))),
                     ),
             )
@@ -276,6 +271,7 @@ impl Render for ProfilePanel {
                 }))
             })
             .children(self.code_dialog(window, cx))
+            .children(self.group_overlays(cx))
     }
 }
 

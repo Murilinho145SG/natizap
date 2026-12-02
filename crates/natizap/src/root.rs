@@ -46,6 +46,7 @@ mod calls;
 mod channels;
 mod communities;
 mod focus;
+mod groups;
 mod home;
 mod keys;
 mod layout;
@@ -105,8 +106,10 @@ pub(crate) struct Root {
     conversation: Entity<ConversationView>,
     /// A second chat, read beside the first.
     side: Entity<ConversationView>,
-    /// Choosing chats to forward a message to.
+    /// Choosing chats to forward a message to, or people for a group.
     picker: Option<Entity<ChatPicker>>,
+    /// Naming a new group, once its people are chosen.
+    new_group: Option<Entity<natizap_groups::NewGroupForm>>,
     /// The open chat's profile, beside the conversation.
     profile: Option<Entity<ProfilePanel>>,
     messages: Entity<MessageLog>,
@@ -192,7 +195,7 @@ impl Root {
         Self::play_videos(&conversation, window, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
         Self::share_names(&chats, messages, cx);
-        Self::follow_conversation(&conversation, cx);
+        Self::follow_conversation(&conversation, window, cx);
         Self::follow_list_menu(&chat_list, &chats, messages, cx);
         Self::share_drafts(&conversation, &chat_list, cx);
         Self::share_contacts(
@@ -231,6 +234,7 @@ impl Root {
             conversation,
             side,
             picker: None,
+            new_group: None,
             profile: None,
             messages: messages.clone(),
             history: History::default(),
@@ -331,8 +335,12 @@ impl Root {
     /// Closes the open chat, or mutes it, when its header menu says so.
     /// Answers what the main conversation asks of the window: a profile,
     /// a number to open, its menu's actions.
-    fn follow_conversation(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        Self::open_profiles(conversation, cx);
+    fn follow_conversation(
+        conversation: &Entity<ConversationView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        Self::open_profiles(conversation, window, cx);
         Self::open_numbers(conversation, cx);
         Self::follow_chat_menu(conversation, cx);
     }
@@ -472,6 +480,7 @@ impl Root {
             || self.switcher.take().is_some()
             || self.palette.take().is_some()
             || self.picker.take().is_some()
+            || self.new_group.take().is_some()
             || self.settings.take().is_some()
             || self.status_viewer.take().is_some()
             || self.status_composer.take().is_some()

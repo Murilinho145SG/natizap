@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{Context, Entity, SharedString};
+use gpui::{Context, Entity, SharedString, Window};
 use natizap_contacts::{
     ChatSettings, ChatSummary, ChatWanted, DisappearingChosen, MediaRequested, MuteToggled,
     PersonOpened, ProfileClosed, ProfilePanel, StarredRequested, Tile, TileOpened,
@@ -16,17 +16,26 @@ use super::Root;
 impl Root {
     /// Shows a profile beside the conversation when the conversation asks:
     /// the chat's from its header, or a group member's from their message.
-    pub(super) fn open_profiles(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        cx.subscribe(conversation, |root, _, request: &ProfileRequested, cx| {
-            let request = request.clone();
-            root.show_profile(
-                &request.chat,
-                &request.seen_as,
-                request.title,
-                request.verified,
-                cx,
-            );
-        })
+    pub(super) fn open_profiles(
+        conversation: &Entity<ConversationView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(
+            conversation,
+            window,
+            |root, _, request: &ProfileRequested, window, cx| {
+                let request = request.clone();
+                root.show_profile(
+                    &request.chat,
+                    &request.seen_as,
+                    request.title,
+                    request.verified,
+                    window,
+                    cx,
+                );
+            },
+        )
         .detach();
     }
 
@@ -38,6 +47,7 @@ impl Root {
         seen_as: &ChatId,
         title: SharedString,
         verified: bool,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let (protocol, pictures) = (self.protocol.clone(), self.pictures.clone());
@@ -57,11 +67,23 @@ impl Root {
             cx.notify();
         })
         .detach();
-        cx.subscribe(&panel, |root, _, opened: &PersonOpened, cx| {
-            let opened = opened.clone();
-            root.show_profile(&opened.chat, &opened.seen_as, opened.title, false, cx);
-        })
+        cx.subscribe_in(
+            &panel,
+            window,
+            |root, _, opened: &PersonOpened, window, cx| {
+                let opened = opened.clone();
+                root.show_profile(
+                    &opened.chat,
+                    &opened.seen_as,
+                    opened.title,
+                    false,
+                    window,
+                    cx,
+                );
+            },
+        )
         .detach();
+        Self::add_members_through_picker(&panel, window, cx);
         cx.subscribe(&panel, |root, _, wanted: &ChatWanted, cx| {
             root.chat_with(&wanted.chat, wanted.title.clone(), cx);
         })

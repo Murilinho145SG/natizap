@@ -115,6 +115,69 @@ pub const PT_BR: Catalog = &[
     ("Back to chats", "Voltar às conversas"),
     ("Profile", "Perfil"),
     ("Phone", "Telefone"),
+    // Running a group.
+    ("Group name", "Nome do grupo"),
+    ("Group description", "Descrição do grupo"),
+    ("Edit group name", "Editar nome do grupo"),
+    ("Edit group description", "Editar descrição do grupo"),
+    ("Change group photo", "Mudar foto do grupo"),
+    ("Add members", "Adicionar membros"),
+    ("Invite via link", "Convidar por link"),
+    ("Reset link", "Redefinir link"),
+    ("Link copied", "Link copiado"),
+    (
+        "Only admins can send messages",
+        "Só admins podem enviar mensagens",
+    ),
+    (
+        "Only admins can edit group info",
+        "Só admins podem editar os dados do grupo",
+    ),
+    ("{count} asking to join", "{count} pedindo para entrar"),
+    ("Approve", "Aprovar"),
+    ("Decline", "Recusar"),
+    ("Leave group", "Sair do grupo"),
+    ("Leave this group?", "Sair deste grupo?"),
+    (
+        "You will stop getting its messages. An admin can add you again.",
+        "Você deixará de receber as mensagens dele. Um admin pode adicionar você de novo.",
+    ),
+    ("Cancel", "Cancelar"),
+    ("Make group admin", "Tornar admin do grupo"),
+    ("Dismiss as admin", "Remover como admin"),
+    ("Remove from group", "Remover do grupo"),
+    (
+        "Could not rename the group: {error}",
+        "Não foi possível renomear o grupo: {error}",
+    ),
+    (
+        "Could not change the description: {error}",
+        "Não foi possível mudar a descrição: {error}",
+    ),
+    (
+        "Could not change the group's members: {error}",
+        "Não foi possível mudar os membros do grupo: {error}",
+    ),
+    (
+        "{count} could not be added or changed: their privacy settings may not allow it",
+        "{count} não puderam ser adicionados ou alterados: a privacidade deles pode não permitir",
+    ),
+    (
+        "Could not change the group's settings: {error}",
+        "Não foi possível mudar as configurações do grupo: {error}",
+    ),
+    (
+        "Could not get the invite link: {error}",
+        "Não foi possível obter o link de convite: {error}",
+    ),
+    (
+        "Could not answer the request: {error}",
+        "Não foi possível responder ao pedido: {error}",
+    ),
+    (
+        "Could not leave the group: {error}",
+        "Não foi possível sair do grupo: {error}",
+    ),
 ];
 
 #[cfg(test)]

@@ -76,10 +76,12 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         Hotkey::new(Shortcut::new("alt-5"), "Channels", ShowChannels),
         Hotkey::new(Shortcut::new("alt-6"), "Calendar", ShowCalendar),
     ];
+    let mut chats = natizap_chats::hotkeys();
+    chats.extend(natizap_groups::hotkeys());
     Rc::from([
         HotkeyGroup::new("General", app),
         HotkeyGroup::new("Go to", places),
-        HotkeyGroup::new("Chats", natizap_chats::hotkeys()),
+        HotkeyGroup::new("Chats", chats),
         HotkeyGroup::new("Conversation", natizap_messages::hotkeys()),
         HotkeyGroup::new("Calls", natizap_calls::hotkeys()),
     ])

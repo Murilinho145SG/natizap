@@ -5,10 +5,13 @@ use std::collections::HashMap;
 
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
-use gpui::{App, Context, Div, FontWeight, SharedString, Stateful, div, px, rgb};
+use gpui::{
+    App, Context, Div, FontWeight, MouseButton, MouseDownEvent, SharedString, Stateful, div, px,
+    rgb, svg,
+};
 use natizap_protocol::{ChatId, GroupInfo, Member, PersonName, Role};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{BadgeTone, Tr as _, avatar, badge, fill, separator};
+use natizap_ui::{BadgeTone, Icon, Tr as _, avatar, badge, fill, separator};
 
 use crate::panel::ProfilePanel;
 
@@ -120,6 +123,7 @@ impl ProfilePanel {
         } else {
             total.min(FIRST_MEMBERS)
         };
+        let admin = self.own_admin();
         let rows: Vec<Stateful<Div>> = listed
             .iter()
             .take(shown)
@@ -137,9 +141,15 @@ impl ProfilePanel {
                     seen_as: member.address.clone(),
                     title: member.name.trim_start_matches("~ ").to_owned().into(),
                 };
-                row.cursor_pointer()
+                let row = row
+                    .cursor_pointer()
                     .hover(|row| row.bg(rgb(theme.raised)))
-                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(opened.clone())))
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(opened.clone())));
+                if admin {
+                    Self::admin_controls(row, member, index, theme, cx)
+                } else {
+                    row
+                }
             })
             .collect();
         div()
@@ -186,6 +196,50 @@ impl ProfilePanel {
                     .text_color(rgb(theme.muted))
                     .child(origin)
             }))
+    }
+}
+
+impl ProfilePanel {
+    /// `row` with the ways an admin runs `member`: a right click, or the
+    /// button at its end.
+    fn admin_controls(
+        row: Stateful<Div>,
+        member: &Listed,
+        index: usize,
+        theme: Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        // An admin runs each member from a right click or the
+        // button at the row's end.
+        let (address, ranked) = (member.address.clone(), member.role != Role::Member);
+        let pressed = address.clone();
+        row.on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |panel, event: &MouseDownEvent, _, cx| {
+                panel.open_member_menu(address.clone(), ranked, event.position, cx);
+            }),
+        )
+        .child(
+            div()
+                .id(("member-more", index))
+                .p_1()
+                .rounded_md()
+                .hover(|button| button.bg(rgb(theme.line)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |panel, event: &MouseDownEvent, _, cx| {
+                        cx.stop_propagation();
+                        panel.open_member_menu(pressed.clone(), ranked, event.position, cx);
+                    }),
+                )
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .child(
+                    svg()
+                        .path(Icon::More.path())
+                        .size(px(16.0))
+                        .text_color(rgb(theme.muted)),
+                ),
+        )
     }
 }
 

@@ -75,7 +75,7 @@ impl Root {
         })
         .detach();
         Self::play_videos(side, window, cx);
-        Self::open_profiles(side, cx);
+        Self::open_profiles(side, window, cx);
         Self::open_numbers(side, cx);
         Self::share_drafts(side, chat_list, cx);
         Self::share_contacts(side, Pane::Side, messages, chats, pictures, window, cx);

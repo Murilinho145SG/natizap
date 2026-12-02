@@ -5174,6 +5174,7 @@ name = "natizap-groups"
 version = "0.8.1"
 dependencies = [
  "gpui",
+ "natizap-profiles",
  "natizap-protocol",
  "natizap-ui",
  "rusqlite",

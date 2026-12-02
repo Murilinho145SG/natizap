@@ -109,7 +109,11 @@ conversation emits `ProfileRequested` from its header, which the binary
 answers by showing the contacts' `ProfilePanel` beside it. The panel emits
 `TileOpened`, `MediaRequested` and `StarredRequested`, which the binary
 answers with `ConversationView::show_tile`, `ConversationView::browse_media`
-and `ConversationView::browse_starred`. `Notifier` hears
+and `ConversationView::browse_starred`. A group's profile runs the group
+for its admins (name, description, picture, members, rules, invite link,
+join requests) and lets anyone leave; its `MembersAddRequested` the binary
+answers with the chats' `ChatPicker::people`, handing the people chosen
+to `ProfilePanel::add_members`. `Notifier` hears
 new messages itself; the binary tells it whether the window is focused,
 which chat `MessageLog` has open and which chats `ChatList` has muted or
 archived, and it chimes for messages anywhere else. While the window is in the
@@ -180,7 +184,10 @@ their `ChannelFeed` in the chat's area, both reading the `ChannelBook`;
 its Communities button shows the groups' `CommunitiesPane`, whose
 `CommunityGroupOpened` opens that group's chat, and the binary tells the
 `CommunityBook` which group chats the account is in
-(`CommunityBook::set_member_of`) so the others offer to be joined.
+(`CommunityBook::set_member_of`) so the others offer to be joined. The
+groups' `NewGroup` action (Ctrl+Shift+N) makes the binary ask who to put
+in a new group with `ChatPicker::people`, then show the groups'
+`NewGroupForm`, whose `GroupCreated` opens the new group's chat.
 
 Text is written in English and looked up when drawn (`natizap-ui`'s
 `i18n`, `cx.tr`): each crate keeps its Portuguese catalog (`PT_BR`) beside
@@ -320,13 +327,13 @@ organizing rule of the codebase.
 | `natizap-protocol` | shared  | Owns the WhatsApp client; fans its events out to features. |
 | `natizap-calls`    | feature | Voice and video calls placed and answered, and their history. |
 | `natizap-chats`    | feature | Chat list synced from WhatsApp, cached in SQLite, and its view. |
-| `natizap-contacts` | feature | Profiles of people and businesses, and your own, editable. |
+| `natizap-contacts` | feature | Profiles of people, businesses and groups, and your own, editable. |
 | `natizap-messages` | feature | Message store, the open conversation and sending.         |
 | `natizap-notifications` | feature | Chimes for messages arriving outside the chat on screen, and Do Not Disturb. |
 | `natizap-outbox`   | shared  | Turns a picked file into a message or status to send.     |
 | `natizap-playback` | shared | Media engine: static FFmpeg decoding, cpal sound, clock. |
 | `natizap-player`   | feature | The video player the media carousel plays videos on.     |
-| `natizap-profiles` | shared  | Profile pictures: fetched on sight, cached on disk.        |
+| `natizap-profiles` | shared  | Profile pictures: fetched on sight, cached on disk, made to upload. |
 | `natizap-speech`   | shared  | Speech to text on this computer: whisper.cpp and its model. |
 | `natizap-spelling` | shared  | Spelling checked on this computer: Hunspell dictionaries, pt-BR and en. |
 | `natizap-ocr`      | shared  | Text read from photos on this computer, so search finds them: ocrs. |
@@ -339,7 +346,7 @@ organizing rule of the codebase.
 | `natizap-mcp`      | feature | MCP server: agents list chats and contacts, read, search and send messages. |
 | `natizap-calendar` | feature | Calendar: plans agreed in chats, detected locally by rules, and events. |
 | `natizap-channels` | feature | Channels followed: their posts, reactions, following by link, muting. |
-| `natizap-groups`   | feature | Communities and their groups, opened or joined.           |
+| `natizap-groups`   | feature | Communities and their groups, opened or joined; new groups made. |
 | `natizap-backup`   | feature | Encrypted backups of the local data, scheduled, and restoring one. |
 | `natizap-accounts` | feature | Several accounts at once: their folders, switching, adding, removing. |
 | `natizap-lock`     | feature | The app lock: a password before natizap and the locked chats show. |
