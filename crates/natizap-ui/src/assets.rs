@@ -46,6 +46,8 @@ macro_rules! icons {
 icons! {
     /// AI agents that use natizap.
     Agent => "agent.svg",
+    /// Runs a group: makes or unmakes an admin.
+    Admin => "admin.svg",
     /// Something went wrong, e.g. a message was not sent.
     Alert => "alert.svg",
     /// Archived chats.
@@ -112,6 +114,8 @@ icons! {
     Forward => "forward.svg",
     /// A web link.
     Link => "link.svg",
+    /// Leaves a group.
+    Leave => "leave.svg",
     /// End-to-end encryption.
     Lock => "lock.svg",
     /// natizap's mark: an "n" that is also a speech bubble.
