@@ -27,6 +27,7 @@ fn message(chat: &str, id: &str, sent_at: i64, text: &str) -> Message {
         forwarding: None,
         link: None,
         secret: None,
+        view_once: None,
     }
 }
 

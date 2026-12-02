@@ -15,6 +15,7 @@ impl MessageStore {
         self.connection
             .prepare(&format!(
                 "SELECT * FROM messages WHERE chat IN ({placeholders}) AND deleted = 0
+                 AND view_once IS NULL
                  AND (kind IN ('Photo', 'Video', 'Document', 'Audio') OR text LIKE '%.%'
                       OR starred = 1)
                  ORDER BY sent_at DESC"

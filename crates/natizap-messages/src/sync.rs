@@ -1,12 +1,15 @@
 //! Translates protocol events into [`MessageChange`]s.
 
 use natizap_protocol::whatsapp_rust::prelude::{Event, EventKind, MessageExt as _, wa};
-use natizap_protocol::whatsapp_rust::types::events::{InboundMessage, LazyHistorySync};
+use natizap_protocol::whatsapp_rust::types::events::{
+    InboundMessage, LazyHistorySync, UnavailableType, UndecryptableMessage,
+};
 use natizap_protocol::whatsapp_rust::types::presence::ReceiptType;
+use natizap_protocol::whatsapp_rust::wacore::types::wire_enums::EncMediaType;
 use natizap_protocol::{ChatId, Content, ContentKind, Extra, MissedCall, Ringing, SealedVote};
 
 use crate::log::calls::missed_message;
-use crate::message::{Delivery, Message, MessageChange};
+use crate::message::{Delivery, Message, MessageChange, ViewOnce};
 
 /// Protocol events the message store learns from, besides the calls
 /// [`Ringing`] follows.
@@ -16,6 +19,7 @@ const MESSAGE_EVENTS: &[EventKind] = &[
     EventKind::Receipt,
     EventKind::LoggedOut,
     EventKind::StarUpdate,
+    EventKind::UndecryptableMessage,
 ];
 
 /// Translates protocol events, following calls between them to mark the
@@ -89,6 +93,9 @@ fn changes(event: &Event) -> Vec<MessageChange> {
             message_id: update.message_id.clone(),
             starred: update.action.starred.unwrap_or(false),
         }],
+        Event::UndecryptableMessage(unavailable) => {
+            kept_on_phone(unavailable).into_iter().collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -170,6 +177,7 @@ fn live_change(inbound: &InboundMessage) -> Option<MessageChange> {
         forwarding: content.forwarding,
         link: content.link,
         secret: content.secret,
+        view_once: view_once(content.view_once, source.is_from_me),
         media_file: None,
         media_poster: None,
         starred: false,
@@ -178,6 +186,62 @@ fn live_change(inbound: &InboundMessage) -> Option<MessageChange> {
             .flatten()
             .map(|alt| ChatId::new(&alt.to_string()))
             .filter(|alt| alt.phone_number().is_some()),
+        edited: false,
+        deleted: false,
+        delivery: Delivery::Sent,
+    }))
+}
+
+/// Where a message that opens only once starts out: one sent from this
+/// account never opens here.
+fn view_once(view_once: bool, from_me: bool) -> Option<ViewOnce> {
+    view_once.then_some(if from_me {
+        ViewOnce::Sent
+    } else {
+        ViewOnce::Sealed
+    })
+}
+
+/// A view-once message WhatsApp keeps for the phone: linked devices get
+/// only word that it came, and what kind it is.
+fn kept_on_phone(unavailable: &UndecryptableMessage) -> Option<MessageChange> {
+    if unavailable.unavailable_type != UnavailableType::ViewOnce {
+        return None;
+    }
+    let info = &unavailable.info;
+    let source = &info.source;
+    let kind = match info.media_type {
+        Some(EncMediaType::Video | EncMediaType::Ptv | EncMediaType::Gif) => ContentKind::Video,
+        Some(EncMediaType::Ptt | EncMediaType::Audio) => ContentKind::VoiceMessage,
+        _ => ContentKind::Photo,
+    };
+    let in_group = source.is_group && !source.is_from_me;
+    Some(MessageChange::Received(Message {
+        chat: ChatId::new(&source.chat.to_string()),
+        id: info.id.to_string(),
+        from_me: source.is_from_me,
+        sender: in_group.then(|| ChatId::new(&source.sender.to_string())),
+        author: in_group
+            .then(|| info.push_name.to_string())
+            .filter(|name| !name.is_empty()),
+        sent_at: info.timestamp.as_secs(),
+        kind,
+        text: None,
+        quote: None,
+        media: None,
+        extra: None,
+        forwarding: None,
+        link: None,
+        secret: None,
+        view_once: Some(if source.is_from_me {
+            ViewOnce::Sent
+        } else {
+            ViewOnce::OnPhone
+        }),
+        media_file: None,
+        media_poster: None,
+        starred: false,
+        sender_phone: None,
         edited: false,
         deleted: false,
         delivery: Delivery::Sent,
@@ -319,6 +383,7 @@ fn missed_call_stub(info: &wa::WebMessageInfo) -> Option<Content> {
         forwarding: None,
         link: None,
         secret: None,
+        view_once: false,
     })
 }
 
@@ -350,6 +415,7 @@ fn history_content(chat: &ChatId, info: &wa::WebMessageInfo) -> Option<MessageCh
         link: content.link,
         // The history keeps it beside the message too.
         secret: content.secret.or_else(|| info.message_secret.clone()),
+        view_once: view_once(content.view_once, from_me),
         media_file: None,
         media_poster: None,
         starred: false,

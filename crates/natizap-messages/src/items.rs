@@ -14,7 +14,7 @@ pub(crate) use crate::authors::Members;
 use crate::authors::{Author, Mentioned, Senders};
 use crate::log::Forwarded;
 use crate::media::Fetch;
-use crate::message::{Delivery, Message, Reaction};
+use crate::message::{Delivery, Message, Reaction, ViewOnce};
 use crate::poll::{Addons, PollState};
 use crate::preview::preview;
 
@@ -72,6 +72,9 @@ pub(crate) struct Bubble {
     pub(crate) starts_burst: bool,
     /// The votes, on a poll.
     pub(crate) poll: Option<PollState>,
+    /// The photo, video or voice message that opens only once, while it
+    /// still can: shown only on a click, never inline.
+    pub(crate) sealed: Option<MediaView>,
 }
 
 /// What a bubble shows.
@@ -84,6 +87,13 @@ pub(crate) enum Body {
         /// It was a video call.
         video: bool,
         details: CallDetails,
+    },
+    /// A photo, video or voice message that opens only once.
+    ViewOnce {
+        /// What it is.
+        kind: ContentKind,
+        /// Where it stands.
+        state: ViewOnce,
     },
     /// The message's content.
     Content {
@@ -171,6 +181,12 @@ impl Bubble {
             },
             file: self.media.as_ref().and_then(|media| media.file.clone()),
         }
+    }
+
+    /// Whether it can be sent on: not deleted, and not something that opens
+    /// only once, which WhatsApp never lets go further.
+    pub(crate) fn forwardable(&self) -> bool {
+        !matches!(self.body, Body::Deleted | Body::ViewOnce { .. })
     }
 
     /// Whether message `id` shows in this bubble: it is the bubble's own,
@@ -277,6 +293,11 @@ fn bubble(
         forwarding: message.forwarding,
         body: if message.deleted {
             Body::Deleted
+        } else if let Some(state) = message.view_once {
+            Body::ViewOnce {
+                kind: message.kind,
+                state,
+            }
         } else if let Some((video, details)) = call_of(message) {
             Body::Call { video, details }
         } else {
@@ -296,6 +317,9 @@ fn bubble(
             }
         },
         media: media_view(message),
+        sealed: (message.view_once == Some(ViewOnce::Sealed) && !message.deleted)
+            .then(|| attachment_view(message))
+            .flatten(),
         album: Vec::new(),
         quote,
         reactions: Vec::new(),
@@ -329,11 +353,20 @@ const MEDIA_BOX: (f32, f32) = (300.0, 340.0);
 /// Stickers render at a fixed size, like on the phone.
 const STICKER_SIZE: f32 = 150.0;
 
+pub(crate) fn media_view(message: &Message) -> Option<MediaView> {
+    // What opens only once never shows inline: see [`Bubble::sealed`].
+    if message.view_once.is_some() {
+        return None;
+    }
+    attachment_view(message)
+}
+
+/// `message`'s attachment, ready to render, whatever opens it.
 #[expect(
     clippy::cast_precision_loss,
     reason = "image sides are far below f32's exact range"
 )]
-pub(crate) fn media_view(message: &Message) -> Option<MediaView> {
+fn attachment_view(message: &Message) -> Option<MediaView> {
     let fetch = Fetch::of(message)?;
     let media = &fetch.media;
     let size = match (message.kind, media.width, media.height) {

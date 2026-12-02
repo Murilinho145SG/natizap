@@ -23,12 +23,22 @@ pub(crate) const MOST_FILES: usize = 30;
 /// Width the still of a video is drawn at.
 const STILL_WIDTH: u32 = 960;
 
-/// The user sent the files: each with its caption, as documents when
-/// `as_document`.
+/// How files go out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SendAs {
+    /// Photos, videos and sound as such, other files as documents.
+    Media,
+    /// Every file as a document, so pictures keep their quality.
+    Document,
+    /// One photo or video the other side may open only once.
+    ViewOnce,
+}
+
+/// The user sent the files: each with its caption, as `send_as` says.
 #[derive(Debug, Clone)]
 pub(crate) struct PreviewSent {
     pub(crate) files: Vec<(PathBuf, Option<String>)>,
-    pub(crate) as_document: bool,
+    pub(crate) send_as: SendAs,
 }
 
 /// The user closed the preview, or removed every file from it.
@@ -55,6 +65,8 @@ pub(crate) struct SendPreview {
     selected: usize,
     caption: Entity<TextInput>,
     as_document: bool,
+    /// The user chose to let the one photo or video be opened only once.
+    view_once: bool,
 }
 
 impl EventEmitter<PreviewSent> for SendPreview {}
@@ -82,6 +94,7 @@ impl SendPreview {
             selected: 0,
             caption: input,
             as_document,
+            view_once: false,
         };
         preview.add(paths, cx);
         if let Some(first) = preview.files.first_mut() {
@@ -221,10 +234,28 @@ impl SendPreview {
                 )
             })
             .collect();
-        cx.emit(PreviewSent {
-            files,
-            as_document: self.as_document,
-        });
+        let send_as = if self.as_document {
+            SendAs::Document
+        } else if self.view_once && self.can_view_once() {
+            SendAs::ViewOnce
+        } else {
+            SendAs::Media
+        };
+        cx.emit(PreviewSent { files, send_as });
+    }
+
+    /// Whether what is about to go can be sent to be opened only once: a
+    /// single photo or video, as on the phone.
+    fn can_view_once(&self) -> bool {
+        matches!(
+            self.files.as_slice(),
+            [file] if matches!(file.kind, ContentKind::Photo | ContentKind::Video)
+        )
+    }
+
+    fn toggle_view_once(&mut self, cx: &mut Context<Self>) {
+        self.view_once = !self.view_once;
+        cx.notify();
     }
 
     /// Keeps what the caption field says as the selected file's caption.

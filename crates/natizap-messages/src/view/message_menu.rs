@@ -437,6 +437,9 @@ fn with_forward(
     view: &WeakEntity<ConversationView>,
     cx: &App,
 ) -> Menu {
+    if !bubble.forwardable() {
+        return menu;
+    }
     let view = view.clone();
     let forwarded = bubble.forwarded();
     menu.action(Icon::Forward, cx.tr("Forward"), move |_, cx| {

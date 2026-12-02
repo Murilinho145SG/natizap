@@ -33,6 +33,7 @@ pub(crate) fn text_message(id: &str, sent_at: i64, from_me: bool, text: &str) ->
         forwarding: None,
         link: None,
         secret: None,
+        view_once: None,
     }
 }
 

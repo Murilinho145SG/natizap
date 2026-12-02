@@ -100,7 +100,7 @@ impl ConversationView {
     }
 
     pub(super) fn forward_chosen(&mut self, _: &ForwardChosen, cx: &mut Context<Self>) {
-        if let Some(bubble) = self.chosen(cx) {
+        if let Some(bubble) = self.chosen(cx).filter(Bubble::forwardable) {
             MessageLog::request_forward(&self.log, vec![bubble.forwarded()], cx);
         }
     }
@@ -114,7 +114,7 @@ impl ConversationView {
 
 /// Whether a reply can quote `bubble`: deleted messages and calls cannot.
 fn repliable(bubble: &Bubble) -> bool {
-    matches!(bubble.body, Body::Content { .. })
+    matches!(bubble.body, Body::Content { .. } | Body::ViewOnce { .. })
 }
 
 /// The message before (`earlier`) or after `current` among `bubbles`,

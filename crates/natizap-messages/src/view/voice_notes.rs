@@ -31,6 +31,21 @@ impl ConversationView {
     /// between them, as the phone does; nothing when the next message is
     /// not a voice note.
     fn play_next_voice(&mut self, ended: &str, cx: &mut Context<Self>) {
+        // A voice message that opens only once is heard to its end once.
+        let sealed = self
+            .log
+            .read(cx)
+            .items(self.pane)
+            .iter()
+            .find_map(|item| match item {
+                Item::Bubble(bubble) if bubble.id.as_ref() == ended => bubble.sealed.clone(),
+                _ => None,
+            });
+        if let Some(sealed) = sealed {
+            self.log
+                .update(cx, |log, cx| log.opened_once(sealed.fetch, cx));
+            return;
+        }
         let next = {
             let items = self.log.read(cx).items(self.pane);
             items

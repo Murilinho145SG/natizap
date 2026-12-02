@@ -383,6 +383,22 @@ pub const PT_BR: Catalog = &[
         "Encaminhar a mensagem escolhida",
     ),
     ("Delete the chosen message", "Apagar a mensagem escolhida"),
+    ("Opened", "Aberta"),
+    ("View once", "Visualização única"),
+    (
+        "For your privacy, it opens only on your phone",
+        "Para sua privacidade, ela só abre no seu celular",
+    ),
+    (
+        "It could not be fetched; open it on your phone",
+        "Não foi possível baixá-la; abra no seu celular",
+    ),
+    (
+        "View once: it goes once closed",
+        "Visualização única: some ao fechar",
+    ),
+    ("Opens only once: on", "Abre só uma vez: ligado"),
+    ("Let it be opened only once", "Permitir abrir só uma vez"),
 ];
 
 #[cfg(test)]

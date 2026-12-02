@@ -27,6 +27,7 @@ impl MessageStore {
             .prepare_cached(
                 "SELECT id, media_file FROM messages
                  WHERE kind = 'Photo' AND media_file IS NOT NULL AND deleted = 0
+                   AND view_once IS NULL
                    AND id NOT IN (SELECT message_id FROM photo_text)
                  ORDER BY sent_at DESC",
             )?

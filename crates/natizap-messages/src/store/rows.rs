@@ -6,7 +6,7 @@ use natizap_protocol::{ChatId, ContentKind, Forwarding, HdThumbnail, LinkPreview
 use rusqlite::Row;
 
 use super::extra;
-use crate::message::{Delivery, Message};
+use crate::message::{Delivery, Message, ViewOnce};
 
 fn media_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
     let Some(direct_path) = row.get::<_, Option<String>>("media_direct_path")? else {
@@ -68,6 +68,12 @@ fn quote_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Quote>> {
 pub(super) fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
     let kind: String = row.get("kind")?;
     let delivery: String = row.get("delivery")?;
+    let view_once = row
+        .get::<_, Option<u8>>("view_once")?
+        .and_then(ViewOnce::from_code);
+    // What opened once, or opens on the phone alone, shows nothing of
+    // itself here, whatever a resent history brought back.
+    let shown = !matches!(view_once, Some(ViewOnce::Opened | ViewOnce::OnPhone));
     Ok(Message {
         chat: ChatId::new(&row.get::<_, String>("chat")?),
         id: row.get("id")?,
@@ -83,13 +89,15 @@ pub(super) fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         deleted: row.get("deleted")?,
         delivery: Delivery::from_name(&delivery).unwrap_or(Delivery::Sent),
         quote: quote_from_row(row)?,
-        media: media_from_row(row)?,
+        media: media_from_row(row)?.filter(|_| shown),
         media_file: row
             .get::<_, Option<String>>("media_file")?
-            .map(PathBuf::from),
+            .map(PathBuf::from)
+            .filter(|_| shown),
         media_poster: row
             .get::<_, Option<String>>("media_poster")?
-            .map(PathBuf::from),
+            .map(PathBuf::from)
+            .filter(|_| shown),
         starred: row.get("starred")?,
         sender_phone: row
             .get::<_, Option<String>>("sender_phone")?
@@ -107,6 +115,7 @@ pub(super) fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         ),
         link: link_from_row(row)?,
         secret: row.get("secret")?,
+        view_once,
     })
 }
 

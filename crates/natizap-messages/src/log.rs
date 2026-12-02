@@ -50,6 +50,7 @@ use scheduled::Schedule;
 mod sending;
 mod typing;
 mod uploads;
+mod view_once;
 mod worker;
 
 pub use backlog::StoredStatus;

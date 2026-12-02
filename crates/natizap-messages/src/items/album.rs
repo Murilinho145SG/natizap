@@ -64,6 +64,7 @@ pub(super) fn fold(
 fn foldable(message: &Message) -> bool {
     matches!(message.kind, ContentKind::Photo | ContentKind::Video)
         && message.media.is_some()
+        && message.view_once.is_none()
         && !message.deleted
         && message.quote.is_none()
 }

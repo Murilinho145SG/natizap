@@ -26,15 +26,19 @@ use crate::poll_view::Faces;
 use crate::quote::{name_and_phone, quoted};
 use crate::rich_text::{TextFocus, rich_text};
 use crate::selection::selectable;
+use crate::view::translation_line;
 use crate::view::{ConversationView, ProfileRequested};
-use crate::view::{transcript_line, translation_line};
 use crate::voice::VoiceUi;
 
 mod actions;
 mod pictures;
+mod view_once;
+mod voice;
 
 use actions::{hover_actions, quick_reactions, reaction_chips};
 use pictures::{album_bubble, picture_bubble, sticker_bubble};
+use view_once::view_once_body;
+use voice::voice_shape;
 
 /// How attachments show in this draw: the voice note playing, and the
 /// downloads under way and how far along each is, by message id.
@@ -58,7 +62,6 @@ impl Attachments {
         self.downloads.get(&media.fetch.message_id).copied()
     }
 }
-use crate::voice_view::render_voice;
 
 /// Size of a group sender's picture beside their messages.
 const SENDER_PICTURE: f32 = 28.0;
@@ -300,6 +303,7 @@ fn body(
             .text_color(rgb(theme.muted))
             .child(cx.tr("This message was deleted")),
         Body::Call { video, details } => call_body(&bubble.id, *video, *details, view, theme, cx),
+        Body::ViewOnce { kind, state } => view_once_body(bubble, *kind, *state, view, theme, cx),
         Body::Content {
             media, text, extra, ..
         } => div()
@@ -350,40 +354,10 @@ fn shape(
 ) -> Div {
     let theme = shown.theme;
     let meta = meta(bubble, shown, cx);
-    // A voice note carries no text, so its time and ticks sit inside the
-    // player instead of on a line of their own, as on the phone.
-    let voice_note = bubble.media.as_ref().filter(|media| {
-        matches!(
-            media.fetch.kind,
-            ContentKind::VoiceMessage | ContentKind::Audio
-        )
-    });
-    if let Some(media) = voice_note {
-        let downloading = shown.progress(media);
-        // Only voice notes are said to be transcribed; audio files are
-        // often music.
-        let transcript = (media.fetch.kind == ContentKind::VoiceMessage)
-            .then(|| {
-                transcript_line(
-                    media,
-                    shown.transcripts.get(&media.fetch.message_id),
-                    view,
-                    theme,
-                    cx,
-                )
-            })
-            .flatten();
-        return padded(bubble, view, theme, cx)
-            .child(render_voice(
-                media,
-                &shown.voice,
-                downloading,
-                meta,
-                view,
-                theme,
-            ))
-            .children(transcript);
-    }
+    let meta = match voice_shape(bubble, view, shown, focus, meta, cx) {
+        Ok(voice) => return voice,
+        Err(meta) => meta,
+    };
     if let Some(sticker) = bubble
         .media
         .as_ref()

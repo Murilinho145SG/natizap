@@ -49,6 +49,40 @@ impl Delivery {
     }
 }
 
+/// Where a photo, video or voice message that opens only once stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ViewOnce {
+    /// Received and not opened yet: a click opens it, once.
+    Sealed,
+    /// Received and opened: its file is gone.
+    Opened,
+    /// Received, but WhatsApp keeps it for the phone: linked devices are
+    /// never sent what opens only once.
+    OnPhone,
+    /// Sent by this account; it never opens here, as on the phone.
+    Sent,
+}
+
+impl ViewOnce {
+    /// Every state.
+    const ALL: [Self; 4] = [Self::Sealed, Self::Opened, Self::OnPhone, Self::Sent];
+
+    /// Stable number for storage.
+    pub(crate) fn code(self) -> u8 {
+        match self {
+            Self::Sealed => 1,
+            Self::Opened => 2,
+            Self::OnPhone => 3,
+            Self::Sent => 4,
+        }
+    }
+
+    /// The state stored as `code`.
+    pub(crate) fn from_code(code: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|state| state.code() == code)
+    }
+}
+
 /// One message in a chat.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(
@@ -100,6 +134,9 @@ pub(crate) struct Message {
     pub(crate) link: Option<LinkPreview>,
     /// The secret votes on a poll are sealed with.
     pub(crate) secret: Option<Vec<u8>>,
+    /// The photo, video or voice message opens only once, and where it
+    /// stands.
+    pub(crate) view_once: Option<ViewOnce>,
 }
 
 /// One fact learned about the messages.
@@ -184,6 +221,9 @@ pub(crate) enum MessageChange {
     /// A vote arrived still sealed; it is opened with its poll's secret
     /// before it is kept.
     VoteArrived(SealedVote),
+    /// A view-once message was opened here and closed: it cannot be opened
+    /// again. Matched by id.
+    OpenedOnce { message_id: String },
 }
 
 /// One reaction on a message.
@@ -212,7 +252,8 @@ impl MessageChange {
             | Self::Starred { .. }
             | Self::Pinned { .. }
             | Self::Voted { .. }
-            | Self::VoteArrived(_) => None,
+            | Self::VoteArrived(_)
+            | Self::OpenedOnce { .. } => None,
         }
     }
 }

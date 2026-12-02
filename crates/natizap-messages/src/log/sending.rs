@@ -326,6 +326,7 @@ pub(super) fn outgoing_message(
         forwarding: None,
         link: None,
         secret: None,
+        view_once: None,
         quote: reply.map(|reply| Quote {
             id: reply.id.clone(),
             sender: reply.sender.clone(),

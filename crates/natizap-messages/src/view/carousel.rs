@@ -175,7 +175,11 @@ impl ConversationView {
     }
 
     pub(super) fn close_carousel(&mut self, cx: &mut Context<Self>) {
-        if self.carousel.take().is_some() {
+        if let Some(carousel) = self.carousel.take() {
+            if carousel.view_once {
+                let fetch = carousel.current().fetch.clone();
+                self.log.update(cx, |log, cx| log.opened_once(fetch, cx));
+            }
             self.refocus = true;
             cx.notify();
         }
@@ -227,8 +231,11 @@ impl ConversationView {
             .occlude()
             .child(Self::carousel_bar(carousel, cx))
             .child(self.carousel_stage(carousel, window, cx))
-            .child(strip::strip(carousel, cx))
-            .children(Self::carousel_menu(carousel, cx));
+            .when(!carousel.view_once, |layer| {
+                layer
+                    .child(strip::strip(carousel, cx))
+                    .children(Self::carousel_menu(carousel, cx))
+            });
         Some(
             deferred(
                 anchored()
@@ -270,7 +277,14 @@ impl ConversationView {
             );
             format!("{place}{sent}")
         });
-        let photo = media.fetch.kind == ContentKind::Photo;
+        // Nothing of what opens only once may be kept.
+        let keepable = !carousel.view_once;
+        let place = if carousel.view_once {
+            Some(cx.tr("View once: it goes once closed").to_owned())
+        } else {
+            place
+        };
+        let photo = media.fetch.kind == ContentKind::Photo && keepable;
         let going_to = carousel.at().and_then(|at| items.get(at)).map(|item| {
             (
                 SharedString::from(item.media.fetch.message_id.clone()),
@@ -302,10 +316,12 @@ impl ConversationView {
                     ),
                 )
             })
-            .child({
+            .when(keepable, |bar| {
                 let media = media.clone();
-                bar_button("carousel-save", Icon::Download, cx.tr("Save as…"))
-                    .on_click(cx.listener(move |_, _, _, cx| Self::save_media_as(&media, cx)))
+                bar.child(
+                    bar_button("carousel-save", Icon::Download, cx.tr("Save as…"))
+                        .on_click(cx.listener(move |_, _, _, cx| Self::save_media_as(&media, cx))),
+                )
             })
             .children(going_to.map(|(id, sent_at, chats)| {
                 bar_button("carousel-go", Icon::Chats, cx.tr("Go to message")).on_click(

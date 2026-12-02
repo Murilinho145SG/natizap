@@ -113,10 +113,10 @@ impl ConversationView {
             window,
             |this, _, sent: &PreviewSent, window, cx| {
                 let reply = this.replying.take().map(|replying| replying.reply);
-                let PreviewSent { files, as_document } = sent.clone();
+                let PreviewSent { files, send_as } = sent.clone();
                 let pane = this.pane;
                 this.log.update(cx, |log, cx| {
-                    log.send_files(pane, files, reply, as_document, cx);
+                    log.send_files(pane, files, reply, send_as, cx);
                 });
                 this.close_preview(window, cx);
             },

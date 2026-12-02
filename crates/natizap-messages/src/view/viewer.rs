@@ -5,6 +5,7 @@ use gpui::{AnyElement, AppContext as _, Context, SharedString, Window};
 use natizap_protocol::{ChatId, ContentKind};
 
 use super::ConversationView;
+use crate::carousel::Carousel;
 use crate::items::MediaView;
 use crate::media_browser::{
     BrowserClosed, MediaBrowser, MediaChosen, MediaUse, MessageWanted, Tab,
@@ -24,6 +25,14 @@ impl ConversationView {
             self.log.update(cx, |log, cx| log.download(fetch, cx));
         }
         self.viewing = Some(media.clone());
+        cx.notify();
+    }
+
+    /// Opens a photo or video that opens only once, alone in the carousel;
+    /// closing it is the last of it.
+    pub(crate) fn open_sealed(&mut self, media: &MediaView, cx: &mut Context<Self>) {
+        self.carousel = Some(Carousel::sealed(media.clone(), cx.focus_handle()));
+        self.settle_carousel(cx);
         cx.notify();
     }
 

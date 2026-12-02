@@ -65,6 +65,22 @@ impl SendPreview {
                     .flex_1()
                     .max_w(px(640.0)),
             )
+            .when(self.can_view_once(), |bar| {
+                bar.child(
+                    Button::new("view-once")
+                        .icon(Icon::ViewOnce)
+                        .size(ButtonSize::Large)
+                        .variant(ButtonVariant::Ghost)
+                        .round()
+                        .selected(self.view_once)
+                        .tooltip(if self.view_once {
+                            cx.tr("Opens only once: on")
+                        } else {
+                            cx.tr("Let it be opened only once")
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_view_once(cx))),
+                )
+            })
             .child(
                 div()
                     .relative()

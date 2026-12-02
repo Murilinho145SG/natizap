@@ -205,6 +205,7 @@ pub(crate) async fn send(
         height: sticker.media.height,
         seconds: None,
         waveform: None,
+        view_once: false,
     };
     outgoing::send(client, to, outgoing, None).await
 }

@@ -104,6 +104,7 @@ pub fn prepare(
         height: None,
         seconds: None,
         waveform: None,
+        view_once: false,
     };
     match kind {
         ContentKind::Photo => {

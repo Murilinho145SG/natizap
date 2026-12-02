@@ -10,7 +10,8 @@ use super::Pane;
 use super::sending::outgoing_message;
 use super::{Input, MessageLog, MessageSent};
 use crate::media::Fetch;
-use crate::message::MessageChange;
+use crate::message::{MessageChange, ViewOnce};
+use crate::send_preview::SendAs;
 use natizap_outbox::prepare;
 
 impl MessageLog {
@@ -22,7 +23,7 @@ impl MessageLog {
         pane: Pane,
         files: Vec<(PathBuf, Option<String>)>,
         mut reply: Option<Reply>,
-        as_document: bool,
+        send_as: SendAs,
         cx: &mut Context<Self>,
     ) {
         for (path, caption) in files {
@@ -35,8 +36,9 @@ impl MessageLog {
             cx.spawn(async move |this, cx| {
                 let prepared = cx
                     .background_spawn(async move {
-                        let outgoing = prepare(&path, caption, as_document)
+                        let mut outgoing = prepare(&path, caption, send_as == SendAs::Document)
                             .map_err(|error| error.to_string())?;
+                        outgoing.view_once = send_as == SendAs::ViewOnce;
                         // The bubble shows and plays this copy, the very
                         // bytes sent, from the start.
                         let kept = Fetch {
@@ -103,6 +105,7 @@ impl MessageLog {
                         height: None,
                         seconds: Some(recording.seconds),
                         waveform: Some(recording.waveform),
+                        view_once: false,
                     };
                     Ok::<_, String>((outgoing, recorded))
                 })
@@ -138,6 +141,7 @@ impl MessageLog {
         message.text.clone_from(&outgoing.caption);
         message.media = Some(describe(&outgoing));
         message.media_file = Some(kept);
+        message.view_once = outgoing.view_once.then_some(ViewOnce::Sent);
         self.send_input(Input::from(MessageChange::Sending(message)));
         cx.emit(MessageSent {
             chat: chat.clone(),

@@ -82,6 +82,7 @@ fn message(
         forwarding: None,
         link: None,
         secret: None,
+        view_once: None,
         media_file: None,
         media_poster: None,
         starred: false,

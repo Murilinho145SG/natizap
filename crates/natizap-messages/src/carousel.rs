@@ -57,6 +57,9 @@ pub(crate) struct Carousel {
     pub(crate) zoom: Zoom,
     /// Where the pointer was as the zoomed photo is dragged.
     pub(crate) dragging: Option<Point<Pixels>>,
+    /// It shows a photo or video that opens only once: alone, with nothing
+    /// to save, copy or step to, and gone once closed.
+    pub(crate) view_once: bool,
     _reading: Task<()>,
     pub(crate) making: Task<()>,
 }
@@ -93,8 +96,17 @@ impl Carousel {
             menu: None,
             zoom: Zoom::default(),
             dragging: None,
+            view_once: false,
             _reading: reading,
             making: Task::ready(()),
+        }
+    }
+
+    /// Opens on `media` alone, a photo or video that opens only once.
+    pub(crate) fn sealed(media: MediaView, focus: FocusHandle) -> Self {
+        Self {
+            view_once: true,
+            ..Self::new(media, Vec::new(), focus, Task::ready(()))
         }
     }
 

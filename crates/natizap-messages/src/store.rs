@@ -6,7 +6,7 @@ use natizap_protocol::{ChatId, Forwarding, Media, Unread};
 use rusqlite::types::Value;
 use rusqlite::{Connection, TransactionBehavior, params, params_from_iter};
 
-use crate::message::{Delivery, Message, MessageChange, Reaction};
+use crate::message::{Delivery, Message, MessageChange, Reaction, ViewOnce};
 
 /// Schema history: `MIGRATIONS[n]` upgrades a store from version `n` to
 /// `n + 1`. Stores are migrated, never rebuilt: WhatsApp sends the history
@@ -170,6 +170,9 @@ const MIGRATIONS: &[&str] = &[
     // The words read in photos, folded to small letters without accents,
     // which is how they are looked up.
     "CREATE TABLE photo_text (message_id TEXT PRIMARY KEY, folded TEXT NOT NULL);",
+    // Photos, videos and voice messages that open only once, and where
+    // each stands (`ViewOnce::code`).
+    "ALTER TABLE messages ADD COLUMN view_once INTEGER;",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -251,24 +254,7 @@ impl MessageStore {
                     delivery,
                     by,
                     at,
-                } => {
-                    receipts::keep(&tx, ids, by, *delivery, *at)?;
-                    // Receipts arrive out of order; a message only moves
-                    // forward.
-                    let behind: Vec<&str> = Delivery::ALL
-                        .into_iter()
-                        .filter(|state| (Delivery::Sending..*delivery).contains(state))
-                        .map(Delivery::name)
-                        .collect();
-                    let mut progress = tx.prepare_cached(&format!(
-                        "UPDATE messages SET delivery = ?1
-                         WHERE id = ?2 AND from_me = 1 AND delivery IN ('{}')",
-                        behind.join("', '")
-                    ))?;
-                    for id in ids {
-                        progress.execute(params![delivery.name(), id])?;
-                    }
-                }
+                } => progress(&tx, ids, *delivery, by, *at)?,
                 MessageChange::MediaSaved {
                     message_id,
                     file,
@@ -304,6 +290,7 @@ impl MessageStore {
                 }
                 // Opened into `Voted` by `open_votes` before it is kept.
                 MessageChange::VoteArrived(_) => {}
+                MessageChange::OpenedOnce { message_id } => view_once::open(&tx, message_id)?,
                 MessageChange::Rejected { chat, local_id } => {
                     tx.prepare_cached(
                         "UPDATE messages SET delivery = 'failed' WHERE chat = ?1 AND id = ?2",
@@ -361,7 +348,8 @@ impl MessageStore {
         let count: i64 = self.connection.query_row(
             &format!(
                 "SELECT COUNT(*) FROM messages WHERE chat IN ({placeholders})
-                 AND deleted = 0 AND kind IN ('Photo', 'Video', 'Document')"
+                 AND deleted = 0 AND kind IN ('Photo', 'Video', 'Document')
+                 AND view_once IS NULL"
             ),
             addresses(),
             |row| row.get(0),
@@ -370,7 +358,7 @@ impl MessageStore {
             .connection
             .prepare(&format!(
                 "SELECT * FROM messages WHERE chat IN ({placeholders})
-                 AND deleted = 0 AND kind IN ('Photo', 'Video')
+                 AND deleted = 0 AND kind IN ('Photo', 'Video') AND view_once IS NULL
                  ORDER BY sent_at DESC LIMIT {recent}"
             ))?
             .query_map(addresses(), message_from_row)?
@@ -547,10 +535,10 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
              media_key, media_sha256, media_enc_sha256, media_file, media_waveform,
              media_hd_thumbnail_path, media_hd_thumbnail_sha256,
              media_hd_thumbnail_enc_sha256, sender_phone, extra, forwarding, media_pages,
-             link_url, link_title, link_description, link_thumbnail, secret)
+             link_url, link_title, link_description, link_thumbnail, secret, view_once)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
              ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28,
-             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39)
+             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40)
              ON CONFLICT (chat, id) DO UPDATE SET
                  media_mime = coalesce(media_mime, excluded.media_mime),
                  media_name = coalesce(media_name, excluded.media_name),
@@ -575,7 +563,8 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
                  link_title = coalesce(link_title, excluded.link_title),
                  link_description = coalesce(link_description, excluded.link_description),
                  link_thumbnail = coalesce(link_thumbnail, excluded.link_thumbnail),
-                 secret = coalesce(secret, excluded.secret)",
+                 secret = coalesce(secret, excluded.secret),
+                 view_once = coalesce(view_once, excluded.view_once)",
     )?
     .execute(params![
         message.chat.as_str(),
@@ -627,6 +616,7 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
         link.and_then(|link| link.description.as_ref()),
         link.and_then(|link| link.thumbnail.as_ref()),
         message.secret,
+        message.view_once.map(ViewOnce::code),
     ])?;
 
     Ok(())
@@ -651,8 +641,36 @@ mod forget;
 mod library;
 mod rows;
 mod search;
+mod view_once;
 
 use rows::message_from_row;
+
+/// Moves messages this account sent forward to `delivery`, as `by`'s
+/// phone said at `at`, and keeps who got and read each.
+fn progress(
+    tx: &rusqlite::Transaction<'_>,
+    ids: &[String],
+    delivery: Delivery,
+    by: &ChatId,
+    at: i64,
+) -> rusqlite::Result<()> {
+    receipts::keep(tx, ids, by, delivery, at)?;
+    // Receipts arrive out of order; a message only moves forward.
+    let behind: Vec<&str> = Delivery::ALL
+        .into_iter()
+        .filter(|state| (Delivery::Sending..delivery).contains(state))
+        .map(Delivery::name)
+        .collect();
+    let mut progress = tx.prepare_cached(&format!(
+        "UPDATE messages SET delivery = ?1
+         WHERE id = ?2 AND from_me = 1 AND delivery IN ('{}')",
+        behind.join("', '")
+    ))?;
+    for id in ids {
+        progress.execute(params![delivery.name(), id])?;
+    }
+    Ok(())
+}
 
 /// Records where a still of `message_id`'s video was saved.
 fn save_poster(

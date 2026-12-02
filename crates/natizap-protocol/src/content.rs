@@ -106,6 +106,8 @@ pub struct Content {
     pub link: Option<LinkPreview>,
     /// The secret votes on a poll are sealed with.
     pub secret: Option<Vec<u8>>,
+    /// The photo, video or voice message opens only once.
+    pub view_once: bool,
 }
 
 /// How far a forwarded message has travelled.
@@ -374,6 +376,7 @@ impl Content {
             link: LinkPreview::of(message),
             // Wrapped messages may keep it on either layer.
             secret: crate::polls::secret(outer).or_else(|| crate::polls::secret(message)),
+            view_once: outer.is_view_once(),
         })
     }
 
@@ -523,6 +526,28 @@ mod tests {
             Some(ContentKind::Photo)
         );
         assert_eq!(unreachable.and_then(|content| content.media), None);
+    }
+
+    #[test]
+    fn tells_a_photo_that_opens_only_once() {
+        let mut photo = wa::Message::default();
+        photo.image_message = MessageField::some(wa::message::ImageMessage::default());
+        let mut sealed = wa::Message::default();
+        sealed.view_once_message = MessageField::some({
+            let mut wrapper = wa::message::FutureProofMessage::default();
+            wrapper.message = MessageField::some(photo.clone());
+            wrapper
+        });
+
+        let content = Content::of(&sealed);
+        assert_eq!(
+            content.map(|content| (content.kind, content.view_once)),
+            Some((ContentKind::Photo, true))
+        );
+        assert_eq!(
+            Content::of(&photo).map(|content| content.view_once),
+            Some(false)
+        );
     }
 
     #[test]

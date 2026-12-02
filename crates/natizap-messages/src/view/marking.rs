@@ -126,7 +126,7 @@ impl ConversationView {
         let forwarded = self
             .marked(cx)
             .iter()
-            .filter(|bubble| !matches!(bubble.body, Body::Deleted))
+            .filter(|bubble| bubble.forwardable())
             .map(Bubble::forwarded)
             .collect();
         MessageLog::request_forward(&self.log, forwarded, cx);

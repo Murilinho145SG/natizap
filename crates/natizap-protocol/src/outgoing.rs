@@ -33,6 +33,8 @@ pub struct Outgoing {
     pub seconds: Option<u32>,
     /// Loudness bars of a voice note, 0 to 100 each.
     pub waveform: Option<Vec<u8>>,
+    /// A photo, video or voice message the other side may open only once.
+    pub view_once: bool,
 }
 
 /// A file WhatsApp accepted.
@@ -85,11 +87,14 @@ pub(crate) async fn send(
     reply: Option<Reply>,
 ) -> Result<SentMedia, ActionError> {
     let rejected = |error: &dyn std::fmt::Display| ActionError::Rejected(error.to_string());
-    let (kind, caption) = (outgoing.kind, outgoing.caption.take());
+    let (kind, caption, view_once) = (outgoing.kind, outgoing.caption.take(), outgoing.view_once);
     let (media, fresh) = upload(&client, outgoing).await?;
     let mut message = media_message(kind, &media, caption, Some(fresh));
     if let Some(reply) = reply {
         message.set_context_info(reply_context(&client, reply)?);
+    }
+    if view_once {
+        message = seal_once(message);
     }
     let sent = client
         .send_message(to, message)
@@ -143,6 +148,27 @@ pub(crate) async fn upload(
         sidecar: upload.streaming_sidecar,
     };
     Ok((media, fresh))
+}
+
+/// `message` as a view-once message: the flag on its photo, video or
+/// sound, and the wrapper older phones look for, as WhatsApp Web sends it.
+fn seal_once(mut message: wa::Message) -> wa::Message {
+    if let Some(image) = message.image_message.as_option_mut() {
+        image.view_once = Some(true);
+    }
+    if let Some(video) = message.video_message.as_option_mut() {
+        video.view_once = Some(true);
+    }
+    if let Some(audio) = message.audio_message.as_option_mut() {
+        audio.view_once = Some(true);
+    }
+    let mut sealed = wa::Message::default();
+    sealed.view_once_message = MessageField::some({
+        let mut wrapper = wa::message::FutureProofMessage::default();
+        wrapper.message = MessageField::some(message);
+        wrapper
+    });
+    sealed
 }
 
 /// What only a fresh upload knows; a forwarded file goes without.

@@ -87,6 +87,8 @@ const SMALL_VIDEO: u64 = 16 * 1024 * 1024;
 pub(crate) fn fetch_on_sight(messages: &[Message]) -> Vec<Fetch> {
     messages
         .iter()
+        // What opens only once waits for its click.
+        .filter(|message| message.view_once.is_none())
         .filter(|message| !message.media.as_ref().is_some_and(Media::link_expired))
         .filter(|message| match message.kind {
             ContentKind::Photo | ContentKind::Sticker => true,
@@ -132,7 +134,7 @@ pub(crate) enum PosterSource {
 pub(crate) fn posters_on_sight(messages: &[Message]) -> Vec<PosterJob> {
     messages
         .iter()
-        .filter(|message| message.kind == ContentKind::Video)
+        .filter(|message| message.kind == ContentKind::Video && message.view_once.is_none())
         .filter(|message| on_disk(message.media_poster.as_deref()).is_none())
         .filter_map(|message| {
             let fetch = Fetch::of(message)?;
@@ -245,6 +247,7 @@ mod tests {
             forwarding: None,
             link: None,
             secret: None,
+            view_once: None,
         }
     }
 
