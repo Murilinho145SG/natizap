@@ -12,12 +12,20 @@ use crate::{ActionError, ChatId};
 
 /// A group as its conversation shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate setting or fact WhatsApp reports about the group"
+)]
 pub struct GroupInfo {
     /// Every address of every admin: a person may write under their LID or
     /// their phone number.
     pub admins: Vec<ChatId>,
     /// Only admins may send messages.
     pub admins_only: bool,
+    /// Only admins may change the group's name, picture and description.
+    pub locked: bool,
+    /// New members wait for an admin to let them in.
+    pub approval: bool,
     /// The announcements group of a community, where community admins post
     /// to every member.
     pub community_announcements: bool,
@@ -123,6 +131,8 @@ pub(crate) async fn info(client: Arc<Client>, group: Jid) -> Result<GroupInfo, A
         own_admin: own.iter().any(|own| admins.contains(own)),
         admins,
         admins_only: metadata.is_announcement,
+        locked: metadata.is_locked,
+        approval: metadata.membership_approval,
         community_announcements: metadata.is_default_sub_group,
         phones,
         subject: metadata.subject.unwrap_or_default(),

@@ -22,6 +22,7 @@ mod edit;
 mod encryption;
 mod fanout;
 mod group;
+mod group_admin;
 mod i18n;
 mod link;
 mod live_call;
@@ -53,6 +54,7 @@ pub use content::{CallDetails, Card, Content, ContentKind, Extra, Forwarding, Po
 pub use edit::EDITABLE_FOR_SECONDS;
 pub use encryption::SecurityCode;
 pub use group::{GroupInfo, Member, Role};
+pub use group_admin::{GROUP_DESCRIPTION_LIMIT, GROUP_NAME_LIMIT, GroupRule, MemberChange};
 pub use i18n::PT_BR;
 pub use link::LinkPreview;
 pub use live_call::{
