@@ -1,11 +1,10 @@
-//! The features that keep natizap linked, its local stores filling and its
-//! agents served, window or not: what `natizap headless` runs alone, and
-//! what the window's features build on.
+//! The features that keep an account linked and its local stores filling,
+//! window or not, and the agents' server reading them: what `natizap
+//! headless` runs alone, and what the window's features build on.
 
 use std::path::{Path, PathBuf};
 
 use gpui::{App, AppContext as _, Entity};
-use natizap_backup::Backups;
 use natizap_calendar::Calendar;
 use natizap_calls::{CallLog, CallsFiled};
 use natizap_chats::ChatList;
@@ -21,8 +20,8 @@ use crate::agents;
 /// How long a status lasts, in seconds.
 const DAY: i64 = 24 * 60 * 60;
 
-/// The link to the phone, the stores it fills and the agents' server,
-/// connected to one another.
+/// One account's link to the phone and the stores it fills, connected to
+/// one another.
 pub(crate) struct Stores {
     pub(crate) protocol: Entity<Protocol>,
     pub(crate) session: Entity<Session>,
@@ -32,14 +31,12 @@ pub(crate) struct Stores {
     pub(crate) status: Entity<StatusBook>,
     pub(crate) calls: Entity<CallLog>,
     pub(crate) calendar: Entity<Calendar>,
-    pub(crate) mcp: Entity<McpServer>,
-    pub(crate) backups: Entity<Backups>,
 }
 
 impl Stores {
-    /// Opens the stores in `data_dir` and links to the phone; agents are
-    /// told to start `executable` to reach natizap.
-    pub(crate) fn new(data_dir: &Path, executable: &Path, cx: &mut App) -> Self {
+    /// Opens the stores in the account's folder `data_dir` and links to the
+    /// phone; voice notes are transcribed with the model kept in `models`.
+    pub(crate) fn new(data_dir: &Path, models: &Path, cx: &mut App) -> Self {
         let protocol = cx.new(|cx| Protocol::new(data_dir.join("session.db"), cx));
         let chats = cx.new(|cx| ChatList::new(&protocol, data_dir.join("chats.db"), cx));
         let messages = cx.new(|cx| {
@@ -48,7 +45,7 @@ impl Stores {
                 data_dir.join("messages.db"),
                 data_dir.join("media"),
                 data_dir.join("conversation.conf"),
-                &data_dir.join("models"),
+                models,
                 cx,
             )
         });
@@ -71,12 +68,6 @@ impl Stores {
         });
         let calls = cx.new(|cx| CallLog::new(&protocol, data_dir.join("calls.db"), cx));
         let calendar = cx.new(|cx| Calendar::new(&protocol, data_dir.join("calendar.db"), cx));
-        // An AppImage runs from a mount that goes when natizap ends; agents
-        // start the image itself.
-        let reachable =
-            std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
-        let mcp = cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable));
-        let backups = cx.new(|cx| Backups::new(data_dir, cx));
         let stores = Self {
             protocol,
             session,
@@ -86,8 +77,6 @@ impl Stores {
             status,
             calls,
             calendar,
-            mcp,
-            backups,
         };
         stores.connect(cx);
         stores.hand_over_backlog(cx);
@@ -118,11 +107,6 @@ impl Stores {
             );
         })
         .detach();
-        let (chats, messages) = (self.chats.clone(), self.messages.clone());
-        cx.subscribe(&self.mcp, move |_, AgentAsked(ask), cx| {
-            agents::answer(ask, &chats, &messages, cx);
-        })
-        .detach();
     }
 
     /// Gives the status and the call history what the message store kept
@@ -146,6 +130,31 @@ impl Stores {
         })
         .detach();
     }
+}
+
+/// Lets agents read and write, through `mcp`, the account whose chats and
+/// messages these are.
+pub(crate) fn serve_agents(
+    chats: &Entity<ChatList>,
+    messages: &Entity<MessageLog>,
+    mcp: &Entity<McpServer>,
+    cx: &mut App,
+) {
+    let (chats, messages) = (chats.clone(), messages.clone());
+    cx.subscribe(mcp, move |_, AgentAsked(ask), cx| {
+        agents::answer(ask, &chats, &messages, cx);
+    })
+    .detach();
+}
+
+/// The agents' server for natizap's data folder `data_dir`; agents are told
+/// to start `executable` to reach natizap.
+pub(crate) fn agents_server(data_dir: &Path, executable: &Path, cx: &mut App) -> Entity<McpServer> {
+    // An AppImage runs from a mount that goes when natizap ends; agents
+    // start the image itself.
+    let reachable =
+        std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
+    cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable))
 }
 
 /// A status update the message store kept, as the status shows it.

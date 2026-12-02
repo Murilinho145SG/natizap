@@ -40,6 +40,13 @@ impl Opening {
 }
 
 impl Root {
+    /// Leaves the splash out: natizap was open already, and the window
+    /// only changed account.
+    pub(crate) fn skip_opening(&mut self, cx: &mut Context<Self>) {
+        self.opening = None;
+        cx.notify();
+    }
+
     /// Whether there is something to show behind the splash: the chats, or
     /// the pairing screen with its code.
     fn opened(&self, cx: &Context<Self>) -> bool {

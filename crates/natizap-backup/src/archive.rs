@@ -22,10 +22,12 @@ const FORMAT: u32 = 1;
 /// whole for natizap to start again.
 pub(crate) const UNPACKING: &str = "restore.partial";
 pub(crate) const PENDING: &str = "restore.pending";
+/// Where the accounts added after the first keep their data.
+const ACCOUNTS: &str = "accounts";
 
-/// What is left out of a backup, by name at the top of the data folder:
-/// the link's keys, which belong to this one computer, and what natizap
-/// fetches or builds again by itself.
+/// What is left out of a backup, by name at the top of the data folder or
+/// of an account's folder in it: the link's keys, which belong to this
+/// one computer, and what natizap fetches or builds again by itself.
 const LEFT_OUT: &[&str] = &[
     "session.db",
     "natizap.lock",
@@ -149,6 +151,17 @@ fn kept(relative: &Path, media: bool) -> bool {
     if LEFT_OUT.iter().any(|left| top == *left) {
         return false;
     }
+    // Each account after the first keeps its data in a folder of its own,
+    // laid out as the data folder is.
+    if top == ACCOUNTS {
+        return match parts.next() {
+            None => true,
+            Some(Component::Normal(_)) => {
+                parts.as_path().as_os_str().is_empty() || kept(parts.as_path(), media)
+            }
+            Some(_) => false,
+        };
+    }
     if top == "media" {
         return match parts.next() {
             // Small copies, drawn again from the files.
@@ -270,21 +283,19 @@ pub(crate) fn finish(data_dir: &Path) -> Result<bool, BackupError> {
         .and_then(Manifest::parse)
         .ok_or(BackupError::NotABackup)?;
     let _ = fs::remove_file(pending.join(MANIFEST));
+    let mut databases = Vec::new();
     let entries = fs::read_dir(&pending).map_err(|error| BackupError::io(&pending, error))?;
     for entry in entries {
         let entry = entry.map_err(|error| BackupError::io(&pending, error))?;
-        let target = data_dir.join(entry.file_name());
-        if is_database(&target) {
-            // The journal belongs to the database being replaced.
-            for journal in ["-wal", "-shm"] {
-                let mut name = target.clone().into_os_string();
-                name.push(journal);
-                let _ = fs::remove_file(PathBuf::from(name));
-            }
-        }
-        place(&entry.path(), &target)?;
-        if is_database(&target) && manifest.data_dir != data_dir {
-            crate::paths::moved(&target, &manifest.data_dir, data_dir)?;
+        place(
+            &entry.path(),
+            &data_dir.join(entry.file_name()),
+            &mut databases,
+        )?;
+    }
+    if manifest.data_dir != data_dir {
+        for database in &databases {
+            crate::paths::moved(database, &manifest.data_dir, data_dir)?;
         }
     }
     fs::remove_dir_all(&pending).map_err(|error| BackupError::io(&pending, error))?;
@@ -293,17 +304,28 @@ pub(crate) fn finish(data_dir: &Path) -> Result<bool, BackupError> {
 
 /// Moves `from` to `to`; folders merge, so files downloaded since the
 /// backup stay.
-fn place(from: &Path, to: &Path) -> Result<(), BackupError> {
-    if from.is_dir() && to.is_dir() {
+/// The databases placed are added to `databases`.
+fn place(from: &Path, to: &Path, databases: &mut Vec<PathBuf>) -> Result<(), BackupError> {
+    if from.is_dir() && (to.is_dir() || !to.exists()) {
+        fs::create_dir_all(to).map_err(|error| BackupError::io(to, error))?;
         let entries = fs::read_dir(from).map_err(|error| BackupError::io(from, error))?;
         for entry in entries {
             let entry = entry.map_err(|error| BackupError::io(from, error))?;
-            place(&entry.path(), &to.join(entry.file_name()))?;
+            place(&entry.path(), &to.join(entry.file_name()), databases)?;
         }
         return Ok(());
     }
     if to.is_dir() {
         fs::remove_dir_all(to).map_err(|error| BackupError::io(to, error))?;
+    }
+    if is_database(to) {
+        // The journal belongs to the database being replaced.
+        for journal in ["-wal", "-shm"] {
+            let mut name = to.as_os_str().to_owned();
+            name.push(journal);
+            let _ = fs::remove_file(PathBuf::from(name));
+        }
+        databases.push(to.to_owned());
     }
     fs::rename(from, to).map_err(|error| BackupError::io(to, error))
 }
@@ -333,6 +355,9 @@ mod tests {
             "media/thumbs/A.jpg",
             "media/stickers/B.webp",
             "natizap.port",
+            "accounts/2/session.db",
+            "accounts/2/chats.db",
+            "accounts/2/media/thumbs/C.jpg",
         ];
         assert_eq!(
             kept_names(&names, true),
@@ -340,12 +365,18 @@ mod tests {
                 "messages.db",
                 "themes.conf",
                 "media/A.jpg",
-                "media/stickers/B.webp"
+                "media/stickers/B.webp",
+                "accounts/2/chats.db"
             ]
         );
         assert_eq!(
             kept_names(&names, false),
-            ["messages.db", "themes.conf", "media/stickers/B.webp"]
+            [
+                "messages.db",
+                "themes.conf",
+                "media/stickers/B.webp",
+                "accounts/2/chats.db"
+            ]
         );
     }
 
@@ -372,6 +403,13 @@ mod tests {
         fs::write(old.join("media").join("a.jpg"), b"jpeg")?;
         fs::write(old.join("themes.conf"), b"theme=Nord\n")?;
         fs::write(old.join("session.db"), b"old keys")?;
+        let second = Path::new(ACCOUNTS).join("2");
+        fs::create_dir_all(old.join(&second))?;
+        rusqlite::Connection::open(old.join(&second).join("chats.db"))?.execute_batch(&format!(
+            "CREATE TABLE c (file TEXT); INSERT INTO c VALUES ('{}');",
+            old.join(&second).join("a.jpg").to_string_lossy()
+        ))?;
+        fs::write(old.join(&second).join("session.db"), b"second keys")?;
         fs::write(new.join("session.db"), b"new keys")?;
         fs::write(new.join("themes.conf"), b"theme=Light\n")?;
 
@@ -398,6 +436,10 @@ mod tests {
             |row| row.get(0),
         )?;
         assert_eq!(file, new.join("media").join("a.jpg").to_string_lossy());
+        assert!(!new.join(&second).join("session.db").exists());
+        let file: String = rusqlite::Connection::open(new.join(&second).join("chats.db"))?
+            .query_row("SELECT file FROM c", [], |row| row.get(0))?;
+        assert_eq!(file, new.join(&second).join("a.jpg").to_string_lossy());
         assert!(!new.join(PENDING).exists());
         let _ = fs::remove_dir_all(&root);
         Ok(())

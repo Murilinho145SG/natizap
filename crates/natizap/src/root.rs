@@ -1,12 +1,10 @@
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
     Context, Entity, FocusHandle, MouseButton, NavigationDirection, Window, WindowHandle, div, rgb,
 };
-use natizap_backup::Backups;
 use natizap_calendar::Calendar;
 use natizap_calls::{CallDesk, CallLog, CallWindow};
 use natizap_channels::ChannelBook;
@@ -16,7 +14,7 @@ use natizap_chats::{
 };
 use natizap_contacts::{OwnProfile, ProfilePanel};
 use natizap_groups::CommunityBook;
-use natizap_mcp::{AgentActivity, McpServer};
+use natizap_mcp::AgentActivity;
 use natizap_messages::{
     ChatClosed, ChatRequested, ContactsRequested, ConversationView, ForwardRequested, MessageLog,
     MuteRequested, Pane,
@@ -27,12 +25,11 @@ use natizap_protocol::{Card, ChatId, Extra, PersonName, Protocol};
 use natizap_session::{PairingView, Session, SessionState};
 use natizap_status::{StatusBook, StatusComposer, StatusViewer};
 use natizap_stickers::StickerShelf;
-use natizap_themes::ThemeBook;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, base_font};
-use natizap_ui::{CommandPalette, HotkeyGroup, SettingsWindow, window_frame};
-use natizap_update::Updater;
+use natizap_ui::{CommandPalette, SettingsWindow, window_frame};
 
+use crate::accounts::Shared;
 use crate::history::History;
 use calls::CallViews;
 use opening::Opening;
@@ -41,6 +38,7 @@ use places::PlaceViews;
 use side::open_chat;
 use wordmark::wordmark;
 
+mod accounts;
 mod agents;
 mod calendar;
 mod calls;
@@ -65,9 +63,8 @@ mod wordmark;
 /// run: they outlive the window, which comes and goes.
 #[derive(Clone)]
 pub(crate) struct Features {
-    /// Every keyboard shortcut, as bound and as the shortcuts sheet lists
-    /// them.
-    pub(crate) hotkeys: Rc<[HotkeyGroup]>,
+    /// What every account's window shows alike.
+    pub(crate) shared: Shared,
     pub(crate) session: Entity<Session>,
     pub(crate) chats: Entity<ChatList>,
     pub(crate) messages: Entity<MessageLog>,
@@ -75,23 +72,20 @@ pub(crate) struct Features {
     pub(crate) protocol: Entity<Protocol>,
     pub(crate) notifier: Entity<Notifier>,
     pub(crate) stickers: Entity<StickerShelf>,
-    pub(crate) updater: Entity<Updater>,
     pub(crate) status: Entity<StatusBook>,
     pub(crate) calls: Entity<CallLog>,
     pub(crate) calendar: Entity<Calendar>,
     pub(crate) channels: Entity<ChannelBook>,
     pub(crate) communities: Entity<CommunityBook>,
     pub(crate) desk: Entity<CallDesk>,
-    pub(crate) themes: Entity<ThemeBook>,
-    pub(crate) mcp: Entity<McpServer>,
-    pub(crate) backups: Entity<Backups>,
 }
 
 /// The main window's content: the pairing screen until this device is linked,
 /// then the chat list beside the conversation pane.
 pub(crate) struct Root {
-    /// Every keyboard shortcut, for the shortcuts sheet.
-    hotkeys: Rc<[HotkeyGroup]>,
+    /// What every account's window shows alike: the shortcuts, the theme,
+    /// the update, the agents, the backups and the accounts.
+    shared: Shared,
     /// Whether the shortcuts sheet shows.
     shortcuts_shown: bool,
     /// Going to a chat by name, while open.
@@ -130,7 +124,6 @@ pub(crate) struct Root {
     /// What the side column shows, under your profile when it is open.
     place: Place,
     calls: Entity<CallLog>,
-    themes: Entity<ThemeBook>,
     calendar: Entity<Calendar>,
     channels: Entity<ChannelBook>,
     communities: Entity<CommunityBook>,
@@ -146,16 +139,10 @@ pub(crate) struct Root {
     /// Posting a status.
     status_composer: Option<Entity<StatusComposer>>,
     notifier: Entity<Notifier>,
-    /// Serves AI agents; its page shows in the settings.
-    mcp: Entity<McpServer>,
-    /// Keeps backups of the local data; its page shows in the settings.
-    backups: Entity<Backups>,
     /// What agents are doing, live, in the title bar.
     agents: Entity<AgentActivity>,
     /// The splash, while natizap opens.
     opening: Option<Opening>,
-    /// Shown in the title bar once an update is out.
-    updater: Entity<Updater>,
 }
 
 impl Root {
@@ -171,7 +158,7 @@ impl Root {
 
     pub(crate) fn new(features: Features, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let Features {
-            hotkeys,
+            shared,
             session,
             chats,
             messages,
@@ -179,16 +166,12 @@ impl Root {
             protocol,
             notifier,
             stickers,
-            updater,
             status,
             calls,
             calendar,
             channels,
             communities,
             desk,
-            themes,
-            mcp,
-            backups,
         } = features;
         let (messages, pictures) = (&messages, &pictures);
         cx.observe(&chats, |_, _, cx| cx.notify()).detach();
@@ -226,10 +209,10 @@ impl Root {
         Self::follow_status(&status, &chats, &chat_list, window, cx);
         Self::follow_calls(&calls, &chats, cx);
         let call_views = Self::follow_desk(&desk, pictures, &conversation, cx);
-        let agents = Self::follow_agents(&mcp, &chat_list, &conversation, cx);
+        let agents = Self::follow_agents(&shared.mcp, &chat_list, &conversation, cx);
 
         Self {
-            hotkeys,
+            shared,
             shortcuts_shown: false,
             switcher: None,
             palette: None,
@@ -252,7 +235,6 @@ impl Root {
             status,
             place: Place::Chats,
             calls,
-            themes,
             calendar,
             channels,
             communities,
@@ -264,11 +246,8 @@ impl Root {
             status_viewer: None,
             status_composer: None,
             notifier,
-            mcp,
-            backups,
             agents,
             opening: Some(Opening::start(cx)),
-            updater,
         }
     }
 
@@ -542,7 +521,7 @@ impl Render for Root {
             .child(
                 wordmark(self.session.read(cx).state(), theme, cx)
                     .flex_none()
-                    .child(div().ml_4().child(self.updater.clone()))
+                    .child(div().ml_4().child(self.shared.updater.clone()))
                     .child(div().ml_3().child(self.agents.clone())),
             )
             .child(

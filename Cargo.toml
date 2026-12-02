@@ -108,6 +108,7 @@ unicode-segmentation = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+natizap-accounts = { path = "crates/natizap-accounts" }
 natizap-backup = { path = "crates/natizap-backup" }
 natizap-calendar = { path = "crates/natizap-calendar" }
 natizap-channels = { path = "crates/natizap-channels" }

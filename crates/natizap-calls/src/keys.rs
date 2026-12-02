@@ -1,6 +1,8 @@
 //! The call's controls on the keyboard, wherever natizap has focus: the
 //! keys meeting apps use, so hands that know them need not learn new ones.
 
+use std::rc::Rc;
+
 use gpui::{App, Entity, actions};
 use natizap_ui::{Hotkey, Shortcut};
 
@@ -33,13 +35,32 @@ pub fn hotkeys() -> Vec<Hotkey> {
 }
 
 impl CallDesk {
-    /// Answers the call controls' keys in every window, for `desk`.
-    pub fn answer_keys(desk: &Entity<Self>, cx: &mut App) {
-        let muting = desk.clone();
-        cx.on_action(move |_: &ToggleMute, cx| muting.update(cx, Self::toggle_muted));
-        let filming = desk.clone();
-        cx.on_action(move |_: &ToggleCamera, cx| filming.update(cx, Self::toggle_camera));
-        let ending = desk.clone();
-        cx.on_action(move |_: &HangUp, cx| ending.update(cx, Self::hang_up));
+    /// Answers the call controls' keys in every window, for whichever of
+    /// the desks `desks` gives has a call under way: each account has a
+    /// desk, and GPUI hands an app-wide action to one listener only.
+    pub fn answer_keys(desks: impl Fn(&App) -> Vec<Entity<Self>> + 'static, cx: &mut App) {
+        let desks = Rc::new(desks);
+        let busy = move |cx: &App| {
+            desks(cx)
+                .into_iter()
+                .find(|desk| desk.read(cx).call(cx).is_some())
+        };
+        let muting = busy.clone();
+        cx.on_action(move |_: &ToggleMute, cx| {
+            if let Some(desk) = muting(cx) {
+                desk.update(cx, Self::toggle_muted);
+            }
+        });
+        let filming = busy.clone();
+        cx.on_action(move |_: &ToggleCamera, cx| {
+            if let Some(desk) = filming(cx) {
+                desk.update(cx, Self::toggle_camera);
+            }
+        });
+        cx.on_action(move |_: &HangUp, cx| {
+            if let Some(desk) = busy(cx) {
+                desk.update(cx, Self::hang_up);
+            }
+        });
     }
 }

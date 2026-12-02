@@ -4694,6 +4694,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "gpui_tokio",
+ "natizap-accounts",
  "natizap-backup",
  "natizap-calendar",
  "natizap-calls",
@@ -4717,6 +4718,16 @@ dependencies = [
  "natizap-update",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "natizap-accounts"
+version = "0.7.0"
+dependencies = [
+ "gpui",
+ "natizap-ui",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

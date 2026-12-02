@@ -2,17 +2,19 @@
 //! linked to the phone, keeps the local stores filling, serves agents over
 //! MCP and installs updates itself, quitting for the service that runs it
 //! to start the new version. Until the phone links it, it prints the
-//! pairing QR code on standard output.
+//! pairing QR code on standard output. Every account added in the window
+//! stays connected; agents reach the first.
 
 use std::io::Write as _;
 use std::path::PathBuf;
 
 use gpui::{App, AppContext as _, Entity};
+use natizap_accounts::accounts;
 use natizap_session::{Session, SessionState};
 use natizap_update::Updater;
 
 use crate::instance::Asked;
-use crate::stores::Stores;
+use crate::stores::{Stores, agents_server, serve_agents};
 
 /// Runs natizap from `data_dir` without a window until it quits, hearing
 /// later launches on `asked`.
@@ -21,10 +23,19 @@ pub(crate) fn run(data_dir: PathBuf, executable: PathBuf, asked: async_channel::
         gpui_tokio::init(cx);
         // No window ever opens, so none closing may end the run.
         cx.set_quit_mode(gpui::QuitMode::Explicit);
-        let stores = Stores::new(&data_dir, &executable, cx);
-        follow_pairing(&stores.session, cx);
+        let models = data_dir.join("models");
+        let stores: Vec<Stores> = accounts(&data_dir)
+            .iter()
+            .map(|account| Stores::new(&account.path, &models, cx))
+            .collect();
+        for account in &stores {
+            follow_pairing(&account.session, cx);
+        }
+        let mcp = agents_server(&data_dir, &executable, cx);
+        if let Some(first) = stores.first() {
+            serve_agents(&first.chats, &first.messages, &mcp, cx);
+        }
         let updater = cx.new(|cx| Updater::unattended(&executable, data_dir.join("updates"), cx));
-        let mcp = stores.mcp.clone();
         cx.spawn(async move |cx| {
             // Held for the whole run: dropping them would stop them.
             let _kept = (stores, updater);

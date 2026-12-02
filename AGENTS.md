@@ -75,6 +75,10 @@ once, when the user agrees), `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
 drawn in the theme in use and `updates/` for downloaded update packages).
+The first account keeps its files there; each account added after it
+keeps its own, laid out the same, in `accounts/<n>/`, beside an
+`account.conf` naming it while it is offline. Themes, the speech model,
+updates, agents and backups stay natizap's own, in the data folder.
 
 Local stores are migrated, never dropped and rebuilt: WhatsApp sends the
 history only once, right after linking, so lost data cannot be synced
@@ -118,7 +122,8 @@ binary draws the navigation rail (`natizap-ui`'s `Rail`) itself: its
 Settings button opens `natizap-ui`'s `SettingsWindow`, a sidebar of
 categories whose pages each feature brings: the themes' `ThemeSettings`,
 the notifications' `NotificationSettings`, the messages'
-`ChatSettings`, the calls' `CallSettings`, the agents' `AgentSettings` and the backups'
+`ChatSettings`, the calls' `CallSettings`, the accounts'
+`AccountSettings`, the agents' `AgentSettings` and the backups'
 `BackupSettings`, and
 your avatar opens the contacts' `OwnProfile` in place of the chat list,
 which emits `OwnProfileClosed` to go back. Its Status button shows the
@@ -205,7 +210,18 @@ and `ConversationView::set_agents_at_work`. It also shows the agents'
 `AgentActivity` in the title bar, a badge that lists what they did lately
 when clicked; its `AgentChatOpened` opens that chat.
 
-The `Stores` also hold the backups' `Backups`, which write the data
+natizap runs several WhatsApp accounts at once, all connected and
+notifying. The binary builds every account's features (an `Account`,
+from `natizap-accounts`' `AccountDir`) and shares the rest among them
+(`Shared`: the shortcuts, the `ThemeBook`, the `Updater`, the
+`McpServer`, which serves the first account, the `Backups` and the
+accounts' `AccountBook`). The window shows one account: the rail lists
+the others with their unread chats, and the book's `AccountAsked` makes
+the `Shell` show another (a fresh `Root` on its features), add one to
+be linked, or unlink one and delete its folder at the next start. A
+notification or a call from an account not shown shows it.
+
+The backups' `Backups` write the data
 folder, sealed with a key only the user keeps (natizap keeps just its
 public half), into a folder they choose, by a schedule or when asked;
 its page in the settings is `BackupSettings`. A restore is unpacked
@@ -214,8 +230,9 @@ while natizap runs and put in place at the next start by
 keys (`session.db`) are never backed up nor replaced.
 
 `natizap headless` runs natizap without a window, for a server: the
-binary builds only its `Stores` (the link, the stores it fills and the
-`McpServer`, connected to one another as in the window), prints each
+binary builds only each account's `Stores` (the link and the stores it
+fills, connected to one another as in the window) and the `McpServer`
+on the first, prints each
 pairing QR code (`QrMatrix::text`) on standard output, and runs an
 `Updater::unattended`, which installs each update and quits for the
 service running natizap (systemd, set up by
@@ -286,6 +303,7 @@ organizing rule of the codebase.
 | `natizap-channels` | feature | Channels followed: their posts, reactions, following by link, muting. |
 | `natizap-groups`   | feature | Communities and their groups, opened or joined.           |
 | `natizap-backup`   | feature | Encrypted backups of the local data, scheduled, and restoring one. |
+| `natizap-accounts` | feature | Several accounts at once: their folders, switching, adding, removing. |
 
 Keep this table current when a crate is added, renamed or removed.
 

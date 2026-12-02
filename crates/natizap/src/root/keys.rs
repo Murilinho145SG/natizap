@@ -156,7 +156,7 @@ impl Root {
             cx.notify();
             return;
         }
-        let groups = Rc::clone(&self.hotkeys);
+        let groups = Rc::clone(&self.shared.hotkeys);
         let palette = cx.new(|cx| CommandPalette::new(groups, window, cx));
         // The action runs where the keyboard was before the palette took
         // it, so actions of the conversation reach it.
@@ -224,7 +224,7 @@ impl Root {
         Some(
             dialog(
                 window,
-                shortcuts_sheet(&self.hotkeys, theme, cx),
+                shortcuts_sheet(&self.shared.hotkeys, theme, cx),
                 close,
                 theme,
             )

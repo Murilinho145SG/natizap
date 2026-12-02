@@ -3,6 +3,7 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Window, px};
+use natizap_accounts::AccountSettings;
 use natizap_backup::BackupSettings;
 use natizap_calls::CallSettings;
 use natizap_contacts::{OwnProfile, OwnProfileClosed};
@@ -84,6 +85,7 @@ impl Root {
                     })),
             );
         }
+        rail = self.other_accounts(rail, cx);
         rail = rail.bottom(
             Button::new("rail-settings")
                 .icon(Icon::Settings)
@@ -115,13 +117,14 @@ impl Root {
     /// Shows the settings over the chats: every feature's page, one
     /// category at a time.
     pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
+        let accounts = self.shared.accounts.clone();
         let (notifier, messages, themes, desk, mcp, backups) = (
             self.notifier.clone(),
             self.messages.clone(),
-            self.themes.clone(),
+            self.shared.themes.clone(),
             self.desk.clone(),
-            self.mcp.clone(),
-            self.backups.clone(),
+            self.shared.mcp.clone(),
+            self.shared.backups.clone(),
         );
         let pages = vec![
             SettingsPage::new(
@@ -143,6 +146,11 @@ impl Root {
                 Icon::Call,
                 "Calls",
                 cx.new(|cx| CallSettings::new(desk, cx)),
+            ),
+            SettingsPage::new(
+                Icon::Contact,
+                "Accounts",
+                cx.new(|cx| AccountSettings::new(accounts, cx)),
             ),
             SettingsPage::new(
                 Icon::Agent,

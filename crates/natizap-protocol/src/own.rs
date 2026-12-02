@@ -33,6 +33,25 @@ impl Protocol {
         })
     }
 
+    /// Unlinks this device from the phone, which then lists it no more.
+    /// The keys stay in the store; the caller forgets the account.
+    ///
+    /// # Errors
+    ///
+    /// When natizap is offline or WhatsApp refused; the phone then keeps
+    /// listing this device until it is removed there.
+    pub fn log_out(&self, cx: &App) -> Task<Result<(), ActionError>> {
+        self.connection.run(cx, move |client| async move {
+            match client.logout().await.deregistration {
+                whatsapp_rust::DeregistrationOutcome::Confirmed => Ok(()),
+                whatsapp_rust::DeregistrationOutcome::Failed { source } => {
+                    Err(ActionError::Rejected(source.to_string()))
+                }
+                _ => Err(ActionError::Offline),
+            }
+        })
+    }
+
     /// This account's about line, if it has one.
     pub fn own_about(&self, cx: &App) -> Task<Result<Option<String>, ActionError>> {
         self.connection.run(cx, move |client| async move {

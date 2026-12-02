@@ -8,7 +8,7 @@ use natizap_session::SessionState;
 use natizap_ui::Tr as _;
 use natizap_ui::motion::slide_in;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Alert, AlertTone, RAIL_WIDTH};
+use natizap_ui::{Alert, AlertTone, RAIL_WIDTH, Rail};
 
 use natizap_messages::Pane;
 
@@ -76,7 +76,22 @@ impl Root {
     /// The window's content, laid out for a window `width` wide.
     pub(super) fn content(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
         if !self.shows_chats(cx) {
-            return self.pairing.clone().into_any_element();
+            // An account being linked leaves the way back to the others.
+            if self.shared.accounts.read(cx).others().next().is_none() {
+                return self.pairing.clone().into_any_element();
+            }
+            return div()
+                .size_full()
+                .flex()
+                .child(self.other_accounts(Rail::new(), cx))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(self.pairing.clone()),
+                )
+                .into_any_element();
         }
         let reconnecting = matches!(self.session.read(cx).state(), SessionState::Reconnecting);
         div()

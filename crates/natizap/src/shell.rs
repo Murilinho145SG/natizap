@@ -1,81 +1,242 @@
-//! natizap running, with or without its window: the features live here for
-//! the whole run, so closing the window to the tray keeps the connection
-//! and the notifications going, and the window opens again on the same
-//! state.
+//! natizap running, with or without its window: the features of every
+//! account live here for the whole run, so closing the window to the tray
+//! keeps each connection and its notifications going, and the window
+//! opens again on the same state. The window shows one account at a time.
 
 use std::collections::HashSet;
 use std::net::TcpStream;
+use std::path::PathBuf;
 
-use gpui::{App, AppContext as _, Context, Entity, WindowHandle, WindowId};
-use natizap_calls::CallRang;
+use gpui::{App, AppContext as _, Context, Entity, Subscription, WindowHandle, WindowId};
+use natizap_accounts::{AccountAsked, AccountId, add_account, forget_account};
+use natizap_calls::{CallDesk, CallRang};
 use natizap_notifications::{NotificationMarkedRead, NotificationOpened};
 use natizap_protocol::ChatAction;
 use natizap_protocol::ChatId;
 use natizap_themes::ThemeChosen;
 use natizap_tray::{Tray, TrayAction};
 
+use crate::accounts::{Account, Shared};
 use crate::main_window_options;
 use crate::root::{Features, Root};
 
-/// The running app: its features, and its main window while it is open.
+/// The running app: every account's features, and its main window while it
+/// is open.
 pub(crate) struct Shell {
-    features: Features,
+    /// natizap's data folder, where accounts are added.
+    data_dir: PathBuf,
+    shared: Shared,
+    accounts: Vec<Running>,
+    /// The account the window shows.
+    active: AccountId,
     window: Option<WindowHandle<Root>>,
     /// The tray icon, once it shows.
     tray: Option<Entity<Tray>>,
 }
 
+/// An account and what the shell hears from it, which goes with it.
+struct Running {
+    account: Account,
+    _heard: Vec<Subscription>,
+}
+
 impl Shell {
-    /// Keeps `features` for the whole run, and opens the chat of a
-    /// notification clicked even while the window is closed.
-    pub(crate) fn new(features: Features, cx: &mut Context<Self>) -> Self {
+    /// Keeps `accounts`, the first one shown, for the whole run.
+    pub(crate) fn new(
+        data_dir: PathBuf,
+        shared: Shared,
+        accounts: Vec<Account>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.subscribe(
-            &features.notifier,
-            |shell, _, NotificationOpened { chat }, cx| {
-                shell.show(chat.as_ref(), cx);
+            &shared.accounts,
+            |shell, _, asked: &AccountAsked, cx| match *asked {
+                AccountAsked::Chosen(id) => shell.switch_to(id, cx),
+                AccountAsked::Added => shell.add(cx),
+                AccountAsked::Removed(id) => shell.remove(id, cx),
             },
         )
-        .detach();
-        // Mark as read on a notification reads the chat, window or not.
-        let reading = features.chats.clone();
-        cx.subscribe(
-            &features.notifier,
-            move |_, _, NotificationMarkedRead { chat }, cx| {
-                let list = reading.read(cx);
-                let row = list
-                    .rows()
-                    .iter()
-                    .chain(list.archived().iter())
-                    .find(|row| row.addresses.contains(chat))
-                    .cloned();
-                if let Some(row) = row {
-                    list.act(&row, ChatAction::MarkRead(true), cx);
-                }
-            },
-        )
-        .detach();
-        // A call rings in natizap's window: one closed to the tray opens.
-        cx.subscribe(&features.desk, |shell, _, _: &CallRang, cx| {
-            if shell.window.is_none() {
-                shell.show(None, cx);
-            }
-        })
         .detach();
         let shell = cx.weak_entity();
         cx.on_window_closed(move |cx, closed| {
             let _ = shell.update(cx, |shell, cx| shell.window_closed(closed, cx));
         })
         .detach();
-        Self {
-            features,
+        let accounts = accounts
+            .into_iter()
+            .map(|account| Self::hear(account, cx))
+            .collect();
+        let mut shell = Self {
+            data_dir,
+            shared,
+            accounts,
+            active: AccountId::FIRST,
             window: None,
             tray: None,
+        };
+        shell.refresh_cards(cx);
+        shell
+    }
+
+    /// Opens the chat of a notification clicked, even while the window is
+    /// closed, reads the chat its Mark as read was pressed for, and opens
+    /// the window on a call ringing; follows what the account card shows.
+    fn hear(account: Account, cx: &mut Context<Self>) -> Running {
+        let id = account.dir.id;
+        let features = &account.features;
+        let reading = features.chats.clone();
+        let heard = vec![
+            cx.subscribe(
+                &features.notifier,
+                move |shell, _, NotificationOpened { chat }, cx| {
+                    shell.switch_to(id, cx);
+                    shell.show(chat.as_ref(), cx);
+                },
+            ),
+            cx.subscribe(
+                &features.notifier,
+                move |_, _, NotificationMarkedRead { chat }, cx| {
+                    let list = reading.read(cx);
+                    let row = list
+                        .rows()
+                        .iter()
+                        .chain(list.archived().iter())
+                        .find(|row| row.addresses.contains(chat))
+                        .cloned();
+                    if let Some(row) = row {
+                        list.act(&row, ChatAction::MarkRead(true), cx);
+                    }
+                },
+            ),
+            // A call rings in natizap's window, showing the account called:
+            // one closed to the tray opens.
+            cx.subscribe(&features.desk, move |shell, _, _: &CallRang, cx| {
+                shell.switch_to(id, cx);
+                if shell.window.is_none() {
+                    shell.show(None, cx);
+                }
+            }),
+            cx.observe(&features.chats, |shell, _, cx| shell.refresh_cards(cx)),
+            cx.observe(&features.protocol, |shell, _, cx| shell.refresh_cards(cx)),
+            cx.observe(&features.session, |shell, _, cx| shell.refresh_cards(cx)),
+            cx.observe(&features.pictures, |shell, _, cx| shell.refresh_cards(cx)),
+        ];
+        Running {
+            account,
+            _heard: heard,
         }
+    }
+
+    /// Every account's call desk, for the call keys to reach the one with a
+    /// call.
+    pub(crate) fn desks(&self) -> Vec<Entity<CallDesk>> {
+        self.accounts
+            .iter()
+            .map(|running| running.account.features.desk.clone())
+            .collect()
+    }
+
+    fn features(&self, id: AccountId) -> Option<&Features> {
+        self.accounts
+            .iter()
+            .find(|running| running.account.dir.id == id)
+            .map(|running| &running.account.features)
+    }
+
+    fn refresh_cards(&mut self, cx: &mut App) {
+        let cards = self
+            .accounts
+            .iter_mut()
+            .map(|running| running.account.card(cx))
+            .collect();
+        self.shared
+            .accounts
+            .update(cx, |book, cx| book.set_cards(cards, cx));
+    }
+
+    /// Shows account `id` in the window.
+    fn switch_to(&mut self, id: AccountId, cx: &mut Context<Self>) {
+        if id == self.active {
+            return;
+        }
+        let Some(features) = self.features(id).cloned() else {
+            return;
+        };
+        if let Some(left) = self.features(self.active) {
+            // Nothing of the account left is on screen any more.
+            left.notifier.update(cx, |notifier, _| {
+                notifier.set_focused(false);
+                notifier.set_open(HashSet::new());
+            });
+        }
+        self.active = id;
+        self.shared
+            .accounts
+            .update(cx, |book, cx| book.set_active(id, cx));
+        if let Some(window) = self.window {
+            let _ = window.update(cx, |_, window, cx| {
+                window
+                    .replace_root(cx, |window, cx| Root::new(features, window, cx))
+                    .update(cx, Root::skip_opening);
+            });
+        }
+    }
+
+    /// Adds an account and shows it, to be linked to its phone.
+    fn add(&mut self, cx: &mut Context<Self>) {
+        let dirs: Vec<_> = self
+            .accounts
+            .iter()
+            .map(|running| running.account.dir.clone())
+            .collect();
+        let dir = match add_account(&self.data_dir, &dirs) {
+            Ok(dir) => dir,
+            Err(error) => {
+                tracing::error!(%error, "could not add an account");
+                return;
+            }
+        };
+        let id = dir.id;
+        let account = Account::open(dir, &self.data_dir.join("models"), &self.shared, cx);
+        let running = Self::hear(account, cx);
+        self.accounts.push(running);
+        self.refresh_cards(cx);
+        self.switch_to(id, cx);
+        self.show(None, cx);
+    }
+
+    /// Unlinks account `id` from its phone and deletes its data here.
+    fn remove(&mut self, id: AccountId, cx: &mut Context<Self>) {
+        if id == AccountId::FIRST {
+            return;
+        }
+        let Some(at) = self
+            .accounts
+            .iter()
+            .position(|running| running.account.dir.id == id)
+        else {
+            return;
+        };
+        if self.active == id {
+            self.switch_to(AccountId::FIRST, cx);
+        }
+        let Running { account, .. } = self.accounts.remove(at);
+        self.refresh_cards(cx);
+        let unlinking = account.features.protocol.read(cx).log_out(cx);
+        cx.background_spawn(async move {
+            if let Err(error) = unlinking.await {
+                tracing::warn!(%error, "the phone keeps listing the account removed");
+            }
+            if let Err(error) = forget_account(&account.dir) {
+                tracing::error!(%error, "could not mark the account removed");
+            }
+        })
+        .detach();
     }
 
     /// Serves the agent `natizap mcp` connected through `stream`.
     pub(crate) fn serve_agent(&self, stream: TcpStream, cx: &mut Context<Self>) {
-        self.features
+        self.shared
             .mcp
             .update(cx, |server, cx| server.serve(stream, cx));
     }
@@ -105,7 +266,10 @@ impl Shell {
     }
 
     fn open(&mut self, cx: &mut Context<Self>) -> anyhow::Result<WindowHandle<Root>> {
-        let features = self.features.clone();
+        let features = self
+            .features(self.active)
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("the account shown is gone"))?;
         let options = main_window_options(cx);
         let window = cx.open_window(options, |window, cx| {
             cx.new(|cx| Root::new(features, window, cx))
@@ -118,7 +282,7 @@ impl Shell {
     /// natizap running there. Without a tray, closing still quits, so
     /// natizap never runs where nothing shows it.
     pub(crate) fn start_tray(&self, cx: &mut Context<Self>) {
-        let themes = self.features.themes.clone();
+        let themes = self.shared.themes.clone();
         let starting = Tray::start(themes.read(cx).theme(), cx);
         cx.spawn(async move |shell, cx| {
             let tray = match starting.await {
@@ -154,7 +318,7 @@ impl Shell {
         launcher: natizap_launcher::Launcher,
         cx: &mut Context<Self>,
     ) {
-        let themes = self.features.themes.clone();
+        let themes = self.shared.themes.clone();
         launcher.show(themes.read(cx).theme(), cx);
         cx.subscribe(&themes, move |_, _, ThemeChosen(theme), cx| {
             launcher.show(*theme, cx);
@@ -169,9 +333,11 @@ impl Shell {
             return;
         }
         self.window = None;
-        self.features.notifier.update(cx, |notifier, _| {
-            notifier.set_focused(false);
-            notifier.set_open(HashSet::new());
-        });
+        if let Some(features) = self.features(self.active) {
+            features.notifier.update(cx, |notifier, _| {
+                notifier.set_focused(false);
+                notifier.set_open(HashSet::new());
+            });
+        }
     }
 }

@@ -5,6 +5,7 @@
 // A Windows release opens without a console window behind it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accounts;
 mod agents;
 mod headless;
 mod history;
@@ -21,14 +22,12 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use gpui::{
-    App, AppContext as _, Bounds, Pixels, Size, WindowBackgroundAppearance, WindowBounds,
+    App, AppContext as _, Bounds, Entity, Pixels, Size, WindowBackgroundAppearance, WindowBounds,
     WindowDecorations, WindowOptions, px, size,
 };
+use natizap_accounts::{AccountBook, AccountId};
+use natizap_backup::Backups;
 use natizap_calls::CallDesk;
-use natizap_channels::ChannelBook;
-use natizap_groups::CommunityBook;
-use natizap_notifications::Notifier;
-use natizap_profiles::ProfilePictures;
 use natizap_themes::ThemeBook;
 use natizap_ui::{
     Assets, Gallery, bind_hotkeys, bind_text_input_keys, load_fonts, titlebar_options,
@@ -36,11 +35,10 @@ use natizap_ui::{
 use natizap_update::Updater;
 use tracing_subscriber::EnvFilter;
 
+use crate::accounts::{Account, Shared};
 use crate::instance::{Asked, Claim, Instance, ask_to_show, reach_mcp};
 use crate::keys::{OpenComponents, Restart};
-use crate::root::Features;
 use crate::shell::Shell;
-use crate::stores::Stores;
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -115,10 +113,7 @@ fn main() -> anyhow::Result<()> {
             // System fonts still render every screen, just less consistently.
             tracing::error!(?error, "could not load the bundled fonts");
         }
-        let features = features(&data_dir, &executable, cx);
-        bind_hotkeys(&features.hotkeys, cx);
-        CallDesk::answer_keys(&features.desk, cx);
-        let shell = cx.new(|cx| Shell::new(features, cx));
+        let shell = shell(&data_dir, &executable, cx);
         shell.update(cx, |shell, cx| {
             shell.show(None, cx);
             shell.start_tray(cx);
@@ -199,58 +194,46 @@ fn main_window_options(cx: &App) -> WindowOptions {
     )
 }
 
-/// Every feature, built once for the whole run.
-fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
+/// Every account, connected, and what they share: built once for the whole
+/// run.
+fn shell(data_dir: &Path, executable: &Path, cx: &mut App) -> Entity<Shell> {
+    let shared = shared(data_dir, executable, cx);
+    bind_hotkeys(&shared.hotkeys, cx);
+    let models = data_dir.join("models");
+    let accounts: Vec<Account> = natizap_accounts::accounts(data_dir)
+        .into_iter()
+        .map(|dir| Account::open(dir, &models, &shared, cx))
+        .collect();
+    if let Some(first) = accounts.first() {
+        let features = &first.features;
+        stores::serve_agents(&features.chats, &features.messages, &shared.mcp, cx);
+    }
+    let shell = cx.new(|cx| Shell::new(data_dir.to_owned(), shared, accounts, cx));
+    let desks = shell.downgrade();
+    CallDesk::answer_keys(
+        move |cx| {
+            desks
+                .upgrade()
+                .map_or_else(Vec::new, |shell| shell.read(cx).desks())
+        },
+        cx,
+    );
+    shell
+}
+
+/// What every account shares.
+fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
     // First, so everything draws in the chosen theme from the start.
     let themes = cx.new(|cx| ThemeBook::new(data_dir, cx));
     i18n::follow(&themes, cx);
-    let Stores {
-        protocol,
-        session,
-        chats,
-        messages,
-        stickers,
-        status,
-        calls,
-        calendar,
-        mcp,
-        backups,
-    } = Stores::new(data_dir, executable, cx);
-    let pictures =
-        cx.new(|cx| ProfilePictures::new(protocol.clone(), data_dir.join("avatars"), cx));
-    let notifier = cx.new(|cx| Notifier::new(&protocol, data_dir.join("notifications.conf"), cx));
-    let updater = cx.new(|cx| Updater::new(executable, data_dir.join("updates"), cx));
-    let channels =
-        cx.new(|cx| ChannelBook::new(protocol.clone(), &data_dir.join("channels.db"), cx));
-    let communities =
-        cx.new(|cx| CommunityBook::new(protocol.clone(), &data_dir.join("communities.db"), cx));
-    let desk = cx.new(|cx| {
-        CallDesk::new(
-            protocol.clone(),
-            calls.clone(),
-            data_dir.join("calls.conf"),
-            cx,
-        )
-    });
-    Features {
+    let accounts = cx.new(|_| AccountBook::new(Vec::new(), AccountId::FIRST));
+    Shared {
         hotkeys: keys::hotkeys(),
-        session,
-        chats,
-        messages,
-        pictures,
-        protocol,
-        notifier,
-        stickers,
-        updater,
-        status,
-        calls,
-        calendar,
-        channels,
-        communities,
-        desk,
+        updater: cx.new(|cx| Updater::new(executable, data_dir.join("updates"), cx)),
         themes,
-        mcp,
-        backups,
+        mcp: stores::agents_server(data_dir, executable, cx),
+        backups: cx.new(|cx| Backups::new(data_dir, cx)),
+        accounts,
     }
 }
 

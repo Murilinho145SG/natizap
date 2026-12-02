@@ -1,0 +1,146 @@
+//! The accounts natizap runs at once: each one's features, built from its
+//! own folder, and what all of them share.
+
+use std::path::Path;
+use std::rc::Rc;
+
+use gpui::{App, AppContext as _, Entity};
+use natizap_accounts::{AccountBook, AccountCard, AccountDir, Known};
+use natizap_backup::Backups;
+use natizap_calls::CallDesk;
+use natizap_channels::ChannelBook;
+use natizap_groups::CommunityBook;
+use natizap_mcp::McpServer;
+use natizap_notifications::Notifier;
+use natizap_profiles::ProfilePictures;
+use natizap_session::SessionState;
+use natizap_themes::ThemeBook;
+use natizap_ui::HotkeyGroup;
+use natizap_update::Updater;
+
+use crate::root::Features;
+use crate::stores::Stores;
+
+/// What every account's window shows alike: natizap's own settings and
+/// services, kept in its data folder rather than in an account's.
+#[derive(Clone)]
+pub(crate) struct Shared {
+    /// Every keyboard shortcut, as bound and as the shortcuts sheet lists
+    /// them.
+    pub(crate) hotkeys: Rc<[HotkeyGroup]>,
+    pub(crate) updater: Entity<Updater>,
+    pub(crate) themes: Entity<ThemeBook>,
+    /// Serves AI agents the first account.
+    pub(crate) mcp: Entity<McpServer>,
+    pub(crate) backups: Entity<Backups>,
+    pub(crate) accounts: Entity<AccountBook>,
+}
+
+/// One account natizap runs: its folder and its features.
+#[derive(Clone)]
+pub(crate) struct Account {
+    pub(crate) dir: AccountDir,
+    pub(crate) features: Features,
+    /// What it was last known as, as kept in its folder.
+    known: Known,
+}
+
+impl Account {
+    /// Opens the account kept in `dir`, links it to its phone and builds
+    /// its features; the speech model is read from `models`.
+    pub(crate) fn open(dir: AccountDir, models: &Path, shared: &Shared, cx: &mut App) -> Self {
+        let path = &dir.path;
+        let Stores {
+            protocol,
+            session,
+            chats,
+            messages,
+            stickers,
+            status,
+            calls,
+            calendar,
+        } = Stores::new(path, models, cx);
+        let pictures =
+            cx.new(|cx| ProfilePictures::new(protocol.clone(), path.join("avatars"), cx));
+        let notifier = cx.new(|cx| Notifier::new(&protocol, path.join("notifications.conf"), cx));
+        let channels =
+            cx.new(|cx| ChannelBook::new(protocol.clone(), &path.join("channels.db"), cx));
+        let communities =
+            cx.new(|cx| CommunityBook::new(protocol.clone(), &path.join("communities.db"), cx));
+        let desk = cx
+            .new(|cx| CallDesk::new(protocol.clone(), calls.clone(), path.join("calls.conf"), cx));
+        let features = Features {
+            shared: shared.clone(),
+            session,
+            chats,
+            messages,
+            pictures,
+            protocol,
+            notifier,
+            stickers,
+            status,
+            calls,
+            calendar,
+            channels,
+            communities,
+            desk,
+        };
+        let known = dir.known();
+        Self {
+            dir,
+            features,
+            known,
+        }
+    }
+
+    /// The account as the rail and the settings show it.
+    pub(crate) fn card(&mut self, cx: &mut App) -> AccountCard {
+        let features = &self.features;
+        let me = features.protocol.read(cx).me();
+        let picture = me.as_ref().and_then(|me| {
+            features
+                .pictures
+                .update(cx, |pictures, cx| pictures.picture(&me.phone, cx))
+        });
+        let chats = features.chats.read(cx);
+        let unread = chats
+            .rows()
+            .iter()
+            .filter(|row| !row.muted && (row.unread > 0 || row.marked_unread))
+            .count();
+        let known = match &me {
+            Some(me) => {
+                let known = Known {
+                    name: me.name.clone(),
+                    phone: Some(
+                        me.phone
+                            .phone_number()
+                            .unwrap_or_else(|| me.phone.as_str().to_owned()),
+                    ),
+                };
+                if known != self.known {
+                    if let Err(error) = self.dir.remember(&known) {
+                        tracing::warn!(%error, "could not remember what the account is called");
+                    }
+                    self.known = known.clone();
+                }
+                known
+            }
+            // Offline: named as when last connected.
+            None => self.known.clone(),
+        };
+        AccountCard {
+            id: self.dir.id,
+            name: known.name.map(Into::into),
+            phone: known.phone.map(Into::into),
+            picture,
+            unread: u32::try_from(unread).unwrap_or(u32::MAX),
+            unlinked: matches!(
+                features.session.read(cx).state(),
+                SessionState::AwaitingPairing(_)
+                    | SessionState::PairingExpired
+                    | SessionState::LoggedOut
+            ),
+        }
+    }
+}
