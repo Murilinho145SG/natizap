@@ -86,11 +86,15 @@ impl Shell {
     }
 
     fn close_reply(&mut self, cx: &mut App) {
-        if let Some(reply) = self.reply.take() {
+        let Some(Replying { window, _heard }) = self.reply.take() else {
+            return;
+        };
+        // GPUI tells the window's closing to its observers at once, the
+        // shell among them: closed now, from inside the shell's own
+        // update, that would update it again and panic.
+        cx.defer(move |cx| {
             // Already closed by the user, when this fails.
-            let _ = reply
-                .window
-                .update(cx, |_, window, _| window.remove_window());
-        }
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        });
     }
 }
