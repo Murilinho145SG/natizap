@@ -9,7 +9,9 @@ use natizap_accounts::{AccountBook, AccountCard, AccountDir, Known};
 use natizap_backup::Backups;
 use natizap_calls::CallDesk;
 use natizap_channels::ChannelBook;
+use natizap_chats::ChatList;
 use natizap_groups::CommunityBook;
+use natizap_lock::AppLock;
 use natizap_mcp::McpServer;
 use natizap_messages::ReminderDue;
 use natizap_notifications::Notifier;
@@ -38,6 +40,8 @@ pub(crate) struct Shared {
     pub(crate) accounts: Entity<AccountBook>,
     /// The dictionaries every account's composer is checked with.
     pub(crate) spelling: Entity<Spelling>,
+    /// The password natizap and the locked chats are kept behind.
+    pub(crate) lock: Entity<AppLock>,
 }
 
 /// One account natizap runs: its folder and its features.
@@ -75,6 +79,7 @@ impl Account {
             });
         })
         .detach();
+        guard_locked_chats(&shared.lock, &chats, &notifier, cx);
         let channels =
             cx.new(|cx| ChannelBook::new(protocol.clone(), &path.join("channels.db"), cx));
         let communities =
@@ -155,4 +160,33 @@ impl Account {
             ),
         }
     }
+}
+
+/// Keeps `notifier` from saying who wrote or what in locked chats, and in
+/// any while natizap is locked, window or not; and unlocks the chats once
+/// no password guards them.
+fn guard_locked_chats(
+    lock: &Entity<AppLock>,
+    chats: &Entity<ChatList>,
+    notifier: &Entity<Notifier>,
+    cx: &mut App,
+) {
+    let guard = {
+        let (lock, chats, notifier) = (lock.clone(), chats.clone(), notifier.clone());
+        move |cx: &mut App| {
+            let (set, locked) = (lock.read(cx).is_set(), lock.read(cx).is_locked());
+            let list = chats.read(cx);
+            if !set && !list.locked().is_empty() {
+                list.unlock_all();
+            }
+            let hidden = list.locked_addresses();
+            notifier.update(cx, |notifier, _| {
+                notifier.set_hidden(hidden);
+                notifier.set_private(locked);
+            });
+        }
+    };
+    let on_lock = guard.clone();
+    cx.observe(lock, move |_, cx| on_lock(cx)).detach();
+    cx.observe(chats, move |_, cx| guard(cx)).detach();
 }

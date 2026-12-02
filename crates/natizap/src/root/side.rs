@@ -130,4 +130,27 @@ impl Root {
         self.chat_list
             .update(cx, |list, cx| list.show(Some(&id), cx));
     }
+
+    /// The conversation on screen and the one read beside it.
+    pub(super) fn build_conversations(
+        shared: &crate::accounts::Shared,
+        messages: &Entity<MessageLog>,
+        pictures: &Entity<ProfilePictures>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Entity<ConversationView>; 2] {
+        [Pane::Main, Pane::Side].map(|pane| {
+            cx.new(|cx| {
+                let spelling = shared.spelling.clone();
+                ConversationView::new(
+                    messages.clone(),
+                    pane,
+                    pictures.clone(),
+                    spelling,
+                    window,
+                    cx,
+                )
+            })
+        })
+    }
 }

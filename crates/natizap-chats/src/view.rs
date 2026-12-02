@@ -2,8 +2,8 @@ use chrono::Local;
 use gpui::prelude::*;
 use gpui::{
     AnyView, App, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight, MouseButton,
-    MouseDownEvent, SharedString, Stateful, UniformListScrollHandle, Window, div, px, relative,
-    rgb, svg, uniform_list,
+    MouseDownEvent, SharedString, UniformListScrollHandle, Window, div, px, relative, rgb, svg,
+    uniform_list,
 };
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{
@@ -19,11 +19,14 @@ use natizap_protocol::{ChatAction, ChatId};
 use crate::filters::{Filter, chips, none_shown, search_field};
 use crate::list::{ChatList, ChatRow};
 
+mod folders;
 mod menu;
 mod row;
 mod searching;
 mod stepping;
 
+pub use folders::LockedChatsRequested;
+use folders::{ARCHIVE_ABOUT, Folder, LOCKED_ABOUT, folder_header};
 pub use menu::ChatForgotten;
 use menu::ChatPopup;
 use row::{Line, chat_row};
@@ -42,8 +45,10 @@ pub struct ChatListView {
     syncing: bool,
     search: Entity<TextInput>,
     filter: Filter,
-    /// The archived chats are shown instead of the rest.
-    in_archive: bool,
+    /// Which chats show: the rest, the archive or the locked chats.
+    folder: Folder,
+    /// Whether natizap has an app lock, which chats can be locked behind.
+    lock_available: bool,
     /// How far the list is scrolled, for its scrollbar.
     scroll: UniformListScrollHandle,
     /// The chats matching a search, above the messages holding it.
@@ -107,7 +112,8 @@ impl ChatListView {
             syncing: false,
             search,
             filter: Filter::All,
-            in_archive: false,
+            folder: Folder::Chats,
+            lock_available: false,
             scroll: UniformListScrollHandle::new(),
             search_scroll: UniformListScrollHandle::new(),
             query: String::new(),
@@ -175,11 +181,7 @@ impl Render for ChatListView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let list = self.list.read(cx);
-        let source = if self.in_archive {
-            list.archived()
-        } else {
-            list.rows()
-        };
+        let source = self.folder.rows(list);
         let query = self.search.read(cx).text().to_owned();
         let rows = self.shown_rows(cx);
         let unread = list
@@ -187,7 +189,6 @@ impl Render for ChatListView {
             .iter()
             .filter(|row| row.unread > 0 || row.marked_unread)
             .count();
-        let archived = list.archived().len();
         let narrowing = !query.trim().is_empty() || self.filter != Filter::All;
 
         let nothing_yet = source.is_empty();
@@ -195,12 +196,12 @@ impl Render for ChatListView {
             searching
         } else if rows.is_empty() && nothing_yet && self.syncing {
             placeholder_rows(theme).into_any_element()
-        } else if rows.is_empty() && !narrowing && !self.in_archive {
+        } else if rows.is_empty() && !narrowing && self.folder == Folder::Chats {
             empty_state(theme, cx).into_any_element()
         } else if rows.is_empty() {
             none_shown(self.filter, theme, cx).into_any_element()
         } else {
-            let catching_up = self.filter == Filter::Unread && !self.in_archive;
+            let catching_up = self.filter == Filter::Unread && self.folder == Folder::Chats;
             div()
                 .relative()
                 .flex_1()
@@ -222,20 +223,20 @@ impl Render for ChatListView {
             .flex_col()
             .bg(rgb(theme.panel))
             .text_color(rgb(theme.text))
-            .child(if self.in_archive {
-                archive_header(cx)
-            } else {
-                div().flex().items_center().px_5().pt_4().pb_2().child(
+            .child(match self.folder {
+                Folder::Archive => folder_header("Archived", ARCHIVE_ABOUT, cx),
+                Folder::Locked => folder_header("Locked chats", LOCKED_ABOUT, cx),
+                Folder::Chats => div().flex().items_center().px_5().pt_4().pb_2().child(
                     div()
                         .flex_1()
                         .font_family(DISPLAY_FONT)
                         .text_size(px(24.0))
                         .font_weight(FontWeight::BOLD)
                         .child(cx.tr("Chats")),
-                )
+                ),
             })
             .child(search_field(&self.search, theme))
-            .when(!self.in_archive, |panel| {
+            .when(self.folder == Folder::Chats, |panel| {
                 panel.child(div().pt_2p5().child(chips(
                     self.filter,
                     unread,
@@ -250,15 +251,16 @@ impl Render for ChatListView {
                 )))
             })
             .child(div().h_2())
-            .when(!self.in_archive && !narrowing && archived > 0, |panel| {
-                panel
-                    .child(archive_row(archived, theme, cx).on_click(cx.listener(
-                        |view, _, _, cx| {
-                            view.in_archive = true;
-                            cx.notify();
-                        },
-                    )))
-                    .child(div().mx_5().my_1().child(separator(theme)))
+            .when(self.folder == Folder::Chats && !narrowing, |panel| {
+                let entries: Vec<Div> = self
+                    .locked_entry(theme, cx)
+                    .into_iter()
+                    .chain(self.archive_entry(theme, cx))
+                    .collect();
+                let any = !entries.is_empty();
+                panel.children(entries).when(any, |panel| {
+                    panel.child(div().mx_5().my_1().child(separator(theme)))
+                })
             })
             .child(body)
             .children(self.popup(cx))
@@ -379,51 +381,6 @@ impl ChatListView {
     }
 }
 
-/// The archived chats' heading, with the way back to the rest.
-fn archive_header(cx: &mut Context<ChatListView>) -> Div {
-    let theme = *cx.theme();
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .px_3()
-        .pt_4()
-        .pb_3()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    Button::new("leave-archive")
-                        .icon(Icon::Back)
-                        .variant(ButtonVariant::Ghost)
-                        .round()
-                        .tooltip(cx.tr("Back"))
-                        .on_click(cx.listener(|view, _, _, cx| {
-                            view.in_archive = false;
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .text_size(px(17.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(cx.tr("Archived")),
-                ),
-        )
-        .child(
-            div()
-                .px_2()
-                .text_size(px(13.0))
-                .text_color(rgb(theme.muted))
-                .child(cx.tr(
-                    "These chats stay archived when new messages arrive. To change this, \
-                     open WhatsApp on your phone: Settings > Chats.",
-                )),
-        )
-}
-
 /// Chat-shaped placeholders while the first sync fills the list.
 fn placeholder_rows(theme: Theme) -> Div {
     div()
@@ -492,34 +449,4 @@ fn empty_state(theme: Theme, cx: &App) -> Div {
                 .text_color(rgb(theme.muted))
                 .child(cx.tr("Messages you send or receive on your phone will show up here.")),
         )
-}
-
-fn archive_row(count: usize, theme: Theme, cx: &App) -> Stateful<Div> {
-    div()
-        .id("archived")
-        .mx_2()
-        .px_3()
-        .h(px(44.0))
-        .flex()
-        .items_center()
-        .gap_3()
-        .rounded_xl()
-        .cursor_pointer()
-        .hover(|row| row.bg(rgb(theme.raised)))
-        .text_color(rgb(theme.muted))
-        .child(
-            div().w(px(AVATAR_SIZE)).flex().justify_center().child(
-                svg()
-                    .path(Icon::Archive.path())
-                    .size(px(18.0))
-                    .text_color(rgb(theme.muted)),
-            ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_color(rgb(theme.text))
-                .child(cx.tr("Archived")),
-        )
-        .child(div().text_size(px(12.5)).child(count.to_string()))
 }

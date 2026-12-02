@@ -172,6 +172,7 @@ fn first_line(text: &str) -> &str {
 struct Snapshot {
     rows: Arc<[ChatRow]>,
     archived: Arc<[ChatRow]>,
+    locked: Arc<[ChatRow]>,
     names: Arc<HashMap<ChatId, PersonName>>,
 }
 
@@ -266,13 +267,14 @@ impl ChatList {
         &self.snapshot.rows
     }
 
-    /// What every chat is called, archived ones included, by every address
-    /// it goes by.
+    /// What every chat is called, archived and locked ones included, by
+    /// every address it goes by.
     #[must_use]
     pub fn titles(&self) -> HashMap<ChatId, SharedString> {
         self.rows()
             .iter()
             .chain(self.archived().iter())
+            .chain(self.locked().iter())
             .flat_map(|row| {
                 row.addresses
                     .iter()
@@ -289,10 +291,43 @@ impl ChatList {
         &self.snapshot.names
     }
 
-    /// Archived chats, in display order.
+    /// Archived chats, in display order; locked ones are left out.
     #[must_use]
     pub fn archived(&self) -> &Arc<[ChatRow]> {
         &self.snapshot.archived
+    }
+
+    /// Chats locked on this computer, in display order: left out of
+    /// [`ChatList::rows`] and [`ChatList::archived`], and shown only once
+    /// the app lock's password is typed.
+    #[must_use]
+    pub fn locked(&self) -> &Arc<[ChatRow]> {
+        &self.snapshot.locked
+    }
+
+    /// Every address the locked chats go by, to keep what they hold out
+    /// of sight elsewhere.
+    #[must_use]
+    pub fn locked_addresses(&self) -> HashSet<ChatId> {
+        self.snapshot
+            .locked
+            .iter()
+            .flat_map(|row| row.addresses.iter().chain([&row.id]).cloned())
+            .collect()
+    }
+
+    /// Locks `row`'s chat on this computer, or unlocks it. Only here: the
+    /// account's other devices keep their own.
+    pub fn set_locked(&self, row: &ChatRow, locked: bool) {
+        self.send(Input::Change(ChatChange::Locked(row.id.clone(), locked)));
+    }
+
+    /// Unlocks every locked chat, for when the app lock goes and nothing
+    /// guards them any more.
+    pub fn unlock_all(&self) {
+        for row in self.locked().iter() {
+            self.set_locked(row, false);
+        }
     }
 
     /// Marks `id` as the chat on screen, reading it; messages arriving there
@@ -535,6 +570,7 @@ fn snapshot(book: &ChatBook, names: &Arc<HashMap<ChatId, PersonName>>) -> Snapsh
     Snapshot {
         rows: rows(book.listed()),
         archived: rows(book.archived()),
+        locked: rows(book.locked()),
         names: names.clone(),
     }
 }

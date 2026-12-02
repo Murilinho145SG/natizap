@@ -28,6 +28,10 @@ pub(crate) enum Mute {
 
 /// A chat as the list knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent flags of a chat, each a column of the store"
+)]
 pub(crate) struct Chat {
     /// The chat's address.
     pub(crate) id: ChatId,
@@ -51,6 +55,8 @@ pub(crate) struct Chat {
     pub(crate) disappearing: Option<u32>,
     /// Among the favorites the phone keeps.
     pub(crate) favorite: bool,
+    /// Locked on this computer: out of the list, behind the app lock.
+    pub(crate) locked: bool,
 }
 
 impl Chat {
@@ -66,6 +72,7 @@ impl Chat {
             mute: None,
             archived: false,
             favorite: false,
+            locked: false,
             disappearing: None,
         }
     }
@@ -103,6 +110,7 @@ impl Chat {
         self.mute = self.mute.or(other.mute);
         self.archived &= other.archived;
         self.favorite |= other.favorite;
+        self.locked |= other.locked;
     }
 }
 
@@ -182,6 +190,8 @@ pub(crate) enum ChatChange {
     Deleted(ChatId),
     /// The favorites, the whole list: every other chat is none.
     Favorites(Vec<ChatId>),
+    /// Locked on this computer, or unlocked.
+    Locked(ChatId, bool),
 }
 
 /// What changed since the last [`ChatBook::take_dirty`], for persistence.
@@ -288,6 +298,7 @@ impl ChatBook {
             }
             ChatChange::Archived(id, archived) => self.update(&id, |chat| chat.archived = archived),
             ChatChange::Favorites(ids) => self.set_favorites(&ids),
+            ChatChange::Locked(id, locked) => self.update(&id, |chat| chat.locked = locked),
             ChatChange::Read(id, read) => self.update(&id, |chat| {
                 if read {
                     chat.unread = 0;
@@ -299,24 +310,27 @@ impl ChatBook {
     }
 
     /// The chat list as shown: pinned chats first, most recently pinned on
-    /// top, then the rest by latest activity. Archived chats are left out.
+    /// top, then the rest by latest activity. Archived and locked chats are
+    /// left out.
     #[must_use]
     pub(crate) fn listed(&self) -> Vec<&Chat> {
-        self.ordered(false)
+        self.ordered(|chat| !chat.archived && !chat.locked)
     }
 
-    /// The archived chats, in the list's order.
+    /// The archived chats, in the list's order; locked ones are left out.
     #[must_use]
     pub(crate) fn archived(&self) -> Vec<&Chat> {
-        self.ordered(true)
+        self.ordered(|chat| chat.archived && !chat.locked)
     }
 
-    fn ordered(&self, archived: bool) -> Vec<&Chat> {
-        let mut chats: Vec<&Chat> = self
-            .chats
-            .values()
-            .filter(|chat| chat.archived == archived)
-            .collect();
+    /// The locked chats, archived or not, in the list's order.
+    #[must_use]
+    pub(crate) fn locked(&self) -> Vec<&Chat> {
+        self.ordered(|chat| chat.locked)
+    }
+
+    fn ordered(&self, shown: impl Fn(&Chat) -> bool) -> Vec<&Chat> {
+        let mut chats: Vec<&Chat> = self.chats.values().filter(|chat| shown(chat)).collect();
         chats.sort_by(|a, b| {
             // Pinned chats keep their places whatever arrives: chats pinned
             // in the same second, as a restored phone pins them, stay in
@@ -582,7 +596,7 @@ mod tests {
         ]));
         book.apply(ChatChange::Favorites(vec![id("b@s.whatsapp.net")]));
         let favorites: Vec<&str> = book
-            .ordered(false)
+            .listed()
             .into_iter()
             .filter(|chat| chat.favorite)
             .map(|chat| chat.id.as_str())
@@ -601,6 +615,25 @@ mod tests {
 
         assert_eq!(book.listed().len(), 0);
         assert_eq!(book.archived().len(), 1);
+    }
+
+    #[test]
+    fn locked_chats_leave_the_list_and_the_archive_until_unlocked() {
+        let mut book = ChatBook::default();
+        for (chat, at) in [("a@s.whatsapp.net", 1), ("b@s.whatsapp.net", 2)] {
+            book.apply(ChatChange::Message(id(chat), message("hi", at, false)));
+        }
+        book.apply(ChatChange::Archived(id("b@s.whatsapp.net"), true));
+        book.apply(ChatChange::Locked(id("a@s.whatsapp.net"), true));
+        book.apply(ChatChange::Locked(id("b@s.whatsapp.net"), true));
+
+        assert_eq!(book.listed().len(), 0);
+        assert_eq!(book.archived().len(), 0);
+        assert_eq!(book.locked().len(), 2);
+
+        book.apply(ChatChange::Locked(id("b@s.whatsapp.net"), false));
+        assert_eq!(book.archived().len(), 1);
+        assert_eq!(book.locked().len(), 1);
     }
 
     #[test]

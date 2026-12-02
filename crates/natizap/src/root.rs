@@ -32,6 +32,7 @@ use natizap_ui::{CommandPalette, SettingsWindow, window_frame};
 use crate::accounts::Shared;
 use crate::history::History;
 use calls::CallViews;
+use locking::LockViews;
 use opening::Opening;
 pub(crate) use places::Place;
 use places::PlaceViews;
@@ -48,6 +49,7 @@ mod home;
 mod keys;
 mod layout;
 mod list_menu;
+mod locking;
 mod notify;
 mod opening;
 mod places;
@@ -143,6 +145,8 @@ pub(crate) struct Root {
     agents: Entity<AgentActivity>,
     /// The splash, while natizap opens.
     opening: Option<Opening>,
+    /// The lock screen, and the password asked for the locked chats.
+    locking: LockViews,
 }
 
 impl Root {
@@ -179,19 +183,8 @@ impl Root {
         cx.observe(pictures, |_, _, cx| cx.notify()).detach();
         let chat_list = cx.new(|cx| ChatListView::new(chats.clone(), pictures.clone(), cx));
         Self::follow_syncing(&session, &chat_list, cx);
-        let [conversation, side] = [Pane::Main, Pane::Side].map(|pane| {
-            cx.new(|cx| {
-                let spelling = shared.spelling.clone();
-                ConversationView::new(
-                    messages.clone(),
-                    pane,
-                    pictures.clone(),
-                    spelling,
-                    window,
-                    cx,
-                )
-            })
-        });
+        let [conversation, side] =
+            Self::build_conversations(&shared, messages, pictures, window, cx);
         Self::open_from_list(&chat_list, cx);
         Self::play_videos(&conversation, window, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
@@ -219,6 +212,7 @@ impl Root {
         Self::follow_calls(&calls, &chats, cx);
         let call_views = Self::follow_desk(&desk, pictures, &conversation, cx);
         let agents = Self::follow_agents(&shared.mcp, &chat_list, &conversation, cx);
+        let locking = Self::follow_lock(&shared.lock, &chat_list, window, cx);
 
         Self {
             shared,
@@ -257,6 +251,7 @@ impl Root {
             notifier,
             agents,
             opening: Some(Opening::start(cx)),
+            locking,
         }
     }
 
@@ -518,7 +513,10 @@ impl Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        if let Some(call) = self.full_screen_call(window, cx) {
+        let locked = self.locked_content();
+        if locked.is_none()
+            && let Some(call) = self.full_screen_call(window, cx)
+        {
             return call;
         }
         // The call sits in the title bar, in its middle, rather than in a
@@ -530,8 +528,11 @@ impl Render for Root {
             .child(
                 wordmark(self.session.read(cx).state(), theme, cx)
                     .flex_none()
-                    .child(div().ml_4().child(self.shared.updater.clone()))
-                    .child(div().ml_3().child(self.agents.clone())),
+                    .when(locked.is_none(), |title| {
+                        title
+                            .child(div().ml_4().child(self.shared.updater.clone()))
+                            .child(div().ml_3().child(self.agents.clone()))
+                    }),
             )
             .child(
                 div()
@@ -548,7 +549,10 @@ impl Render for Root {
         let content = div()
             .size_full()
             .relative()
-            .child(self.content(window.viewport_size().width, cx))
+            .child(match locked {
+                Some(locked) => locked,
+                None => self.content(window.viewport_size().width, cx),
+            })
             .children(opening)
             .into_any_element();
         // Shortcuts are heard along the focused element's ancestors: with
@@ -573,6 +577,7 @@ impl Render for Root {
             .children(shortcuts)
             .children(palette)
             .children(self.switcher.clone())
+            .children(self.locked_chats_layer())
             .into_any_element()
     }
 }

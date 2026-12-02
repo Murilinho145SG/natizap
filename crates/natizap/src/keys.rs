@@ -41,7 +41,7 @@ actions!(
 /// Every shortcut, grouped as the shortcuts sheet lists them. `secondary`
 /// is Cmd on macOS and Ctrl elsewhere.
 pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
-    let app = vec![
+    let mut app = vec![
         Hotkey::new(Shortcut::new("secondary-,"), "Settings", OpenSettings),
         Hotkey::new(
             Shortcut::new("secondary-/"),
@@ -64,6 +64,7 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         .unlisted(),
         Hotkey::new(Shortcut::new("secondary-r"), "Restart", Restart).unlisted(),
     ];
+    app.extend(natizap_lock::hotkeys());
     // Alt and the place's number on the rail, top to bottom; Ctrl and a
     // number already picks a chat in the list.
     let places = vec![

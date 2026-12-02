@@ -43,6 +43,7 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 natizap-launcher.workspace = true
+natizap-lock.workspace = true
 
 [lints]
 workspace = true

@@ -94,6 +94,8 @@ serde_json = "1"
 sha2 = "0.10"
 # Reads the text in photos, so they are found by it; its models load as
 # ONNX.
+# The app lock's password, kept only as a slow hash.
+argon2 = "0.6"
 # Translate messages on this computer: OPUS-MT's Marian models run on
 # the CPU, and the language a message is in told apart.
 candle-core = "0.11"
@@ -143,6 +145,7 @@ natizap-spelling = { path = "crates/natizap-spelling" }
 natizap-ui = { path = "crates/natizap-ui" }
 natizap-session = { path = "crates/natizap-session" }
 natizap-status = { path = "crates/natizap-status" }
+natizap-lock = { path = "crates/natizap-lock" }
 natizap-translate = { path = "crates/natizap-translate" }
 natizap-themes = { path = "crates/natizap-themes" }
 natizap-stickers = { path = "crates/natizap-stickers" }
@@ -177,6 +180,14 @@ khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42
 # patches/README.md. Drop when whatsapp-rust ships the fix.
 [patch."https://github.com/oxidezap/whatsapp-rust"]
 wacore-appstate = { path = "patches/wacore-appstate" }
+
+# Checking the app lock's password takes a moment optimized and seconds
+# not, which would make unlocking a debug build feel broken.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 # Translating a message takes a moment optimized and minutes not.
 [profile.dev.package."candle-core"]

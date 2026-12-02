@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, Context, Pixels, Point, WeakEntity, Window};
 use natizap_protocol::{ChatAction, ChatId};
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, Tr as _, fill};
 
-use super::{ChatListView, ChatOpenedBeside};
+use super::{ChatListView, ChatOpenedBeside, Folder};
 use crate::actions::MAX_PINNED;
 use crate::list::ChatRow;
 
@@ -61,6 +61,7 @@ impl ChatListView {
             list.rows()
                 .iter()
                 .chain(list.archived().iter())
+                .chain(list.locked().iter())
                 .find(|row| row.id == *chat)
                 .cloned()
         };
@@ -78,7 +79,10 @@ impl ChatListView {
     fn menu(&self, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
         let can_pin = self.list.read(cx).can_pin();
         let unread = row.unread > 0 || row.marked_unread;
-        let archived = self.in_archive;
+        let (archived, locked) = (
+            self.folder == Folder::Archive,
+            self.folder == Folder::Locked,
+        );
         let view = cx.weak_entity();
         let act = |action: ChatAction| {
             let (view, row) = (view.clone(), row.clone());
@@ -105,8 +109,22 @@ impl ChatListView {
                         cx.emit(ChatOpenedBeside(row.clone()));
                     });
                 }
-            })
-            .action(
+            });
+        let lock = |locking: bool| {
+            let (view, row) = (view.clone(), row.clone());
+            move |_: &mut Window, cx: &mut App| {
+                let _ = view.update(cx, |this, cx| {
+                    this.close_popup(cx);
+                    this.list.read(cx).set_locked(&row, locking);
+                });
+            }
+        };
+        // A locked chat is only unlocked from its folder: archiving it
+        // there would move it nowhere one can see.
+        if locked {
+            menu = menu.action(Icon::Lock, cx.tr("Unlock chat"), lock(false));
+        } else {
+            menu = menu.action(
                 Icon::Archive,
                 cx.tr(if archived {
                     "Unarchive chat"
@@ -115,6 +133,10 @@ impl ChatListView {
                 }),
                 act(ChatAction::Archive(!archived)),
             );
+            if self.lock_available {
+                menu = menu.action(Icon::Lock, cx.tr("Lock chat"), lock(true));
+            }
+        }
         let (muting, muted) = (view.clone(), row.muted);
         let chat = row.id.clone();
         menu = menu.action(
@@ -131,8 +153,9 @@ impl ChatListView {
                 });
             },
         );
-        // Archived chats cannot be pinned, as on the phone.
-        if !archived {
+        // Archived chats cannot be pinned, as on the phone; locked ones
+        // are not in the list to be pinned in.
+        if !archived && !locked {
             menu = if row.pinned {
                 menu.action(Icon::Pin, cx.tr("Unpin chat"), act(ChatAction::Pin(false)))
             } else if can_pin {

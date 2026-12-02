@@ -70,7 +70,7 @@ settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ri
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed and dictation written down with, the models photos are read with for search and the ones messages are translated with (each downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed and dictation written down with, the models photos are read with for search and the ones messages are translated with (each downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
 added to them, `media/` for downloaded
@@ -80,7 +80,7 @@ drawn in the theme in use and `updates/` for downloaded update packages).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
 `account.conf` naming it while it is offline. Themes, the speech,
-reading and translation models, the dictionaries, updates, agents and backups stay natizap's own, in the
+reading and translation models, the dictionaries, updates, agents, the lock and backups stay natizap's own, in the
 data folder.
 
 Local stores are migrated, never dropped and rebuilt: WhatsApp sends the
@@ -128,8 +128,8 @@ Settings button opens `natizap-ui`'s `SettingsWindow`, a sidebar of
 categories whose pages each feature brings: the themes' `ThemeSettings`,
 the notifications' `NotificationSettings`, the messages'
 `ChatSettings`, the calls' `CallSettings`, the accounts'
-`AccountSettings`, the agents' `AgentSettings` and the backups'
-`BackupSettings`, and
+`AccountSettings`, the agents' `AgentSettings`, the backups'
+`BackupSettings` and the lock's `LockSettings`, and
 your avatar opens the contacts' `OwnProfile` in place of the chat list,
 which emits `OwnProfileClosed` to go back. Its Status button shows the
 status' `StatusPane` there instead; the pane's `StatusOpened` and the chat
@@ -220,8 +220,8 @@ notifying. The binary builds every account's features (an `Account`,
 from `natizap-accounts`' `AccountDir`) and shares the rest among them
 (`Shared`: the shortcuts, the `ThemeBook`, the `Updater`, the
 `McpServer`, which serves the first account, the `Backups`, the
-`Spelling` every conversation's composer is checked with, and the
-accounts' `AccountBook`). The window shows one account: the rail lists
+`Spelling` every conversation's composer is checked with, the
+`AppLock` and the accounts' `AccountBook`). The window shows one account: the rail lists
 the others with their unread chats, and the book's `AccountAsked` makes
 the `Shell` show another (a fresh `Root` on its features), add one to
 be linked, or unlink one and delete its folder at the next start. A
@@ -234,6 +234,20 @@ its page in the settings is `BackupSettings`. A restore is unpacked
 while natizap runs and put in place at the next start by
 `natizap_backup::finish_restore`, before any store opens; the link's
 keys (`session.db`) are never backed up nor replaced.
+
+The lock's `AppLock` keeps natizap behind a password: locked at start
+and after the window has been away as long as the user chose, or at
+once with Ctrl+Alt+L. While it is locked the binary draws only its
+`LockScreen` (a call still rings over it) and tells every account's
+`Notifier` to post nothing but "New message" (`Notifier::set_private`).
+A chat locked from its menu (`ChatList::set_locked`, on this computer
+only) leaves the list for the Locked chats folder; opening it emits
+`LockedChatsRequested`, which the binary answers with a `LockScreen`
+asking the password before `ChatListView::show_locked`. The binary keeps
+the locked chats out of message search and of notifications
+(`Notifier::set_hidden`), closes them when natizap locks, and unlocks
+them all once no password is set. It is a privacy screen, not
+encryption: the stores stay as they were.
 
 `natizap headless` runs natizap without a window, for a server: the
 binary builds only each account's `Stores` (the link and the stores it
@@ -313,6 +327,7 @@ organizing rule of the codebase.
 | `natizap-groups`   | feature | Communities and their groups, opened or joined.           |
 | `natizap-backup`   | feature | Encrypted backups of the local data, scheduled, and restoring one. |
 | `natizap-accounts` | feature | Several accounts at once: their folders, switching, adding, removing. |
+| `natizap-lock`     | feature | The app lock: a password before natizap and the locked chats show. |
 
 Keep this table current when a crate is added, renamed or removed.
 

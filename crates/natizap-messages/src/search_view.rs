@@ -1,7 +1,7 @@
 //! The messages of every chat holding what is typed in the chat list's
 //! search field, newest first, each a way to the message.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::time::Duration;
 
@@ -42,6 +42,8 @@ pub struct SearchHitOpened {
 pub struct MessageSearch {
     log: Entity<MessageLog>,
     titles: HashMap<ChatId, SharedString>,
+    /// Chats kept out of the hits, by every address they go by.
+    hidden: HashSet<ChatId>,
     query: String,
     case: Case,
     /// The kind of message looked among.
@@ -70,6 +72,7 @@ impl MessageSearch {
         Self {
             log,
             titles: HashMap::new(),
+            hidden: HashSet::new(),
             query: String::new(),
             case: Case::Insensitive,
             kind: Kind::Any,
@@ -83,6 +86,13 @@ impl MessageSearch {
     /// Names the chats the hits are in, by every address they go by.
     pub fn set_titles(&mut self, titles: HashMap<ChatId, SharedString>, cx: &mut Context<Self>) {
         self.titles = titles;
+        cx.notify();
+    }
+
+    /// Keeps the chats going by `hidden` out of the hits: locked ones,
+    /// whose messages show only behind the password.
+    pub fn set_hidden(&mut self, hidden: HashSet<ChatId>, cx: &mut Context<Self>) {
+        self.hidden = hidden;
         cx.notify();
     }
 
@@ -164,7 +174,12 @@ impl MessageSearch {
 impl Render for MessageSearch {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let status = match (self.searched, self.hits.len()) {
+        let shown: Vec<&Message> = self
+            .hits
+            .iter()
+            .filter(|message| !self.hidden.contains(&message.chat))
+            .collect();
+        let status = match (self.searched, shown.len()) {
             (false, _) => cx.tr("Searching…").to_owned(),
             (true, 0) => cx.tr("No messages").to_owned(),
             (true, count) if count >= MOST_HITS => {
@@ -172,9 +187,8 @@ impl Render for MessageSearch {
             }
             (true, count) => format!("{count}"),
         };
-        let rows: Vec<HitRow> = self
-            .hits
-            .iter()
+        let rows: Vec<HitRow> = shown
+            .into_iter()
             .map(|message| {
                 HitRow::of(
                     message,

@@ -6,6 +6,7 @@ use natizap_ui::Catalog;
 pub const PT_BR: Catalog = &[
     ("{chat} · {count} messages", "{chat} · {count} mensagens"),
     ("New message", "Nova mensagem"),
+    ("{count} new messages", "{count} novas mensagens"),
     ("Mark as read", "Marcar como lida"),
     ("Someone", "Alguém"),
     (

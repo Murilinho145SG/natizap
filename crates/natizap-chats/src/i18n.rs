@@ -49,6 +49,15 @@ pub const PT_BR: Catalog = &[
     ("Open beside", "Abrir ao lado"),
     ("Archive chat", "Arquivar conversa"),
     ("Unarchive chat", "Desarquivar conversa"),
+    ("Lock chat", "Trancar conversa"),
+    ("Unlock chat", "Destrancar conversa"),
+    ("Locked chats", "Conversas trancadas"),
+    (
+        "Locked on this computer: they stay out of the list, and their notifications \
+         say only that a message arrived.",
+        "Trancadas neste computador: ficam fora da lista, e as notificações delas \
+         dizem apenas que chegou uma mensagem.",
+    ),
     ("Mute notifications", "Silenciar notificações"),
     ("Unmute notifications", "Reativar notificações"),
     ("Pin chat", "Fixar conversa"),

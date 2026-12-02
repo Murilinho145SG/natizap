@@ -23,6 +23,6 @@ pub use list::{ChatList, ChatRow};
 pub use picker::{ChatPicker, ChatsPicked, PickerDismissed};
 pub use switcher::{ChatSwitcher, NewChat, PersonChosen, SwitchChat};
 pub use view::{
-    ChatAt, ChatForgotten, ChatListView, ChatOpenedBeside, ChatSelected, ChatStep, NextChat,
-    NextUnreadChat, PreviousChat, QueryChanged, StatusRequested,
+    ChatAt, ChatForgotten, ChatListView, ChatOpenedBeside, ChatSelected, ChatStep,
+    LockedChatsRequested, NextChat, NextUnreadChat, PreviousChat, QueryChanged, StatusRequested,
 };

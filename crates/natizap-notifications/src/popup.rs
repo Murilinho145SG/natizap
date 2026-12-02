@@ -1,6 +1,6 @@
 //! What a system notification says about the messages that arrived.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use gpui::{SharedString, SystemNotification, SystemNotificationAction};
@@ -13,6 +13,10 @@ use crate::heard::Arrival;
 /// opens no chat in particular.
 pub(crate) const AWAY_TAG: &str = "natizap:away";
 
+/// The tag of a notification that names no chat, for a locked one or
+/// while natizap is locked; it opens no chat either.
+pub(crate) const HIDDEN_TAG: &str = "natizap:hidden";
+
 /// The id of the button marking a chat's messages read.
 pub(crate) const MARK_READ: &str = "read";
 
@@ -23,6 +27,11 @@ pub(crate) struct Directory {
     pub(crate) titles: HashMap<ChatId, SharedString>,
     /// Everyone's names, by every address they are known under.
     pub(crate) names: Arc<HashMap<ChatId, PersonName>>,
+    /// Every address of the locked chats, whose notifications say only
+    /// that a message arrived.
+    pub(crate) hidden: HashSet<ChatId>,
+    /// natizap is locked: no notification says who or what.
+    pub(crate) private: bool,
 }
 
 impl Directory {
@@ -36,6 +45,9 @@ impl Directory {
         previews: bool,
         tr: &dyn Fn(&'static str) -> &'static str,
     ) -> Vec<SystemNotification> {
+        let (hidden, arrivals): (Vec<&Arrival>, Vec<&Arrival>) = arrivals
+            .iter()
+            .partition(|arrival| self.is_hidden(&arrival.chat));
         let mut chats: Vec<(&Arrival, usize)> = Vec::new();
         for arrival in arrivals {
             match chats
@@ -52,7 +64,17 @@ impl Directory {
         chats
             .into_iter()
             .map(|(arrival, count)| self.popup(arrival, count, previews, tr))
+            .chain((!hidden.is_empty()).then(|| nameless(hidden.len(), tr)))
             .collect()
+    }
+
+    /// Whether a notification about the chat at `addresses` must not say
+    /// who or what.
+    fn is_hidden(&self, addresses: &[ChatId]) -> bool {
+        self.private
+            || addresses
+                .iter()
+                .any(|address| self.hidden.contains(address))
     }
 
     fn popup(
@@ -101,6 +123,14 @@ impl Directory {
         previews: bool,
         tr: &dyn Fn(&'static str) -> &'static str,
     ) -> SystemNotification {
+        if self.is_hidden(std::slice::from_ref(chat)) {
+            return SystemNotification {
+                tag: HIDDEN_TAG.into(),
+                title: "natizap".into(),
+                body: tr("A message you asked to be reminded of").into(),
+                actions: Vec::new(),
+            };
+        }
         let title = self
             .titles
             .get(chat)
@@ -140,6 +170,22 @@ impl Directory {
     }
 }
 
+/// The notification about `count` messages in locked chats, or while
+/// natizap is locked: that they arrived, and nothing more.
+fn nameless(count: usize, tr: &dyn Fn(&'static str) -> &'static str) -> SystemNotification {
+    let body = if count == 1 {
+        tr("New message").to_owned()
+    } else {
+        fill(tr("{count} new messages"), &[("count", &count.to_string())])
+    };
+    SystemNotification {
+        tag: HIDDEN_TAG.into(),
+        title: "natizap".into(),
+        body: body.into(),
+        actions: Vec::new(),
+    }
+}
+
 /// The notification about messages that queued up while natizap was
 /// offline: one for all of them, instead of a flood. `tr` reads its text
 /// in the interface's language.
@@ -162,7 +208,7 @@ fn escaped(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::sync::Arc;
 
     use natizap_protocol::{ChatId, PersonName};
@@ -177,6 +223,8 @@ mod tests {
 
     fn directory() -> Directory {
         Directory {
+            hidden: HashSet::new(),
+            private: false,
             titles: HashMap::from([
                 (ChatId::new(PERSON), "Ana Souza".into()),
                 (ChatId::new(GROUP), "Clube do Livro".into()),
@@ -244,6 +292,27 @@ mod tests {
         code.summary = "if a < b && b > c".into();
         let popups = directory().popups(&[&code], true, &english);
         assert_eq!(popups[0].body.as_ref(), "if a &lt; b &amp;&amp; b &gt; c");
+    }
+
+    #[test]
+    fn a_locked_chat_or_a_locked_natizap_names_no_one() {
+        let mut directory = directory();
+        directory.hidden = HashSet::from([ChatId::new(GROUP)]);
+        let (person, group) = (arrival(&[PERSON]), arrival(&[GROUP]));
+        let popups = directory.popups(&[&person, &group, &group], true, &english);
+        assert_eq!(popups.len(), 2);
+        assert_eq!(popups[0].title.as_ref(), "Ana Souza");
+        assert_eq!(popups[1].title.as_ref(), "natizap");
+        assert_eq!(popups[1].body.as_ref(), "2 new messages");
+        assert_eq!(popups[1].tag.as_ref(), super::HIDDEN_TAG);
+        assert_eq!(popups[1].actions, Vec::new());
+
+        directory.private = true;
+        let popups = directory.popups(&[&person], true, &english);
+        assert_eq!(popups[0].title.as_ref(), "natizap");
+        assert_eq!(popups[0].body.as_ref(), "New message");
+        let reminder = directory.reminder(&ChatId::new(PERSON), "Call", true, &english);
+        assert_eq!(reminder.title.as_ref(), "natizap");
     }
 
     #[test]

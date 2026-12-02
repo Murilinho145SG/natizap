@@ -333,6 +333,11 @@ impl Shell {
             return;
         }
         self.window = None;
+        // Closed to the tray is away, for the lock as for a window in the
+        // background.
+        self.shared
+            .lock
+            .update(cx, |lock, cx| lock.set_window_active(false, cx));
         if let Some(features) = self.features(self.active) {
             features.notifier.update(cx, |notifier, _| {
                 notifier.set_focused(false);

@@ -203,6 +203,18 @@ impl Notifier {
         self.directory.names = names;
     }
 
+    /// Every address of every locked chat: their notifications say only
+    /// that a message arrived, not who sent it nor what it says.
+    pub fn set_hidden(&mut self, addresses: HashSet<ChatId>) {
+        self.directory.hidden = addresses;
+    }
+
+    /// Whether natizap is locked: while it is, no notification says who
+    /// wrote or what.
+    pub fn set_private(&mut self, private: bool) {
+        self.directory.private = private;
+    }
+
     /// Tells the user of a message in `chat` they asked to be reminded of,
     /// `summary` saying what it is: always, the window in use or not and
     /// the chat muted or not, since the user asked for it, and chiming

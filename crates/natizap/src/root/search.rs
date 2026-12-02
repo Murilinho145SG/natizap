@@ -32,7 +32,11 @@ impl Root {
         let naming = search.clone();
         cx.observe(chats, move |_, chats, cx| {
             let titles = chats.read(cx).titles();
-            naming.update(cx, |search, cx| search.set_titles(titles, cx));
+            let hidden = chats.read(cx).locked_addresses();
+            naming.update(cx, |search, cx| {
+                search.set_titles(titles, cx);
+                search.set_hidden(hidden, cx);
+            });
         })
         .detach();
 

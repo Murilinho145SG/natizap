@@ -78,12 +78,11 @@ impl ChatListView {
     /// rest, narrowed by the chip and the search.
     pub(super) fn shown_rows(&self, cx: &App) -> Vec<ChatRow> {
         let list = self.list.read(cx);
-        let source = if self.in_archive {
-            list.archived()
-        } else {
-            list.rows()
-        };
-        narrowed(source, self.filter, self.search.read(cx).text())
+        narrowed(
+            self.folder.rows(list),
+            self.filter,
+            self.search.read(cx).text(),
+        )
     }
 }
 
