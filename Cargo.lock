@@ -5237,6 +5237,7 @@ dependencies = [
  "natizap-spelling",
  "natizap-translate",
  "natizap-ui",
+ "resvg",
  "rusqlite",
  "thiserror 2.0.21",
  "tracing",

@@ -8,6 +8,10 @@ actions!(
     [
         /// Opens the search bar of the open conversation.
         FindInChat,
+        /// Takes back the last change to a photo being edited.
+        UndoEdit,
+        /// Makes again the change to a photo last taken back.
+        RedoEdit,
         /// Replies to the message before the one replied to, or to the
         /// latest.
         ReplyEarlier,
@@ -65,6 +69,16 @@ pub fn hotkeys() -> Vec<Hotkey> {
             Shortcut::new("secondary-shift-backspace"),
             "Delete the chosen message",
             DeleteChosen,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-z"),
+            "Undo a change to a photo",
+            UndoEdit,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-z"),
+            "Redo a change to a photo",
+            RedoEdit,
         ),
     ]
 }

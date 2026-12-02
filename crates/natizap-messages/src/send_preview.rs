@@ -16,7 +16,10 @@ use natizap_ui::{FilesPasted, Submitted, TextInput};
 
 use natizap_outbox::kind_of;
 
+mod editor;
 mod render;
+
+use editor::{EditCancelled, EditDone, ImageEditor};
 
 /// The most files sent at once, as on the phone.
 pub(crate) const MOST_FILES: usize = 30;
@@ -67,6 +70,8 @@ pub(crate) struct SendPreview {
     as_document: bool,
     /// The user chose to let the one photo or video be opened only once.
     view_once: bool,
+    /// The selected photo, being edited.
+    editing: Option<Entity<ImageEditor>>,
 }
 
 impl EventEmitter<PreviewSent> for SendPreview {}
@@ -95,6 +100,7 @@ impl SendPreview {
             caption: input,
             as_document,
             view_once: false,
+            editing: None,
         };
         preview.add(paths, cx);
         if let Some(first) = preview.files.first_mut() {
@@ -104,9 +110,51 @@ impl SendPreview {
         preview
     }
 
-    /// The caption field, which takes the keyboard while the preview shows.
+    /// The caption field, which takes the keyboard while the preview shows,
+    /// or the editor while a photo is edited.
     pub(crate) fn focus_handle(&self, cx: &gpui::App) -> FocusHandle {
-        self.caption.focus_handle(cx)
+        match &self.editing {
+            Some(editor) => editor.focus_handle(cx),
+            None => self.caption.focus_handle(cx),
+        }
+    }
+
+    /// Opens the selected photo in the editor.
+    fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self.files.get(self.selected) else {
+            return;
+        };
+        if file.kind != ContentKind::Photo {
+            return;
+        }
+        let path = file.path.clone();
+        self.keep_caption(cx);
+        let editor = cx.new(|cx| ImageEditor::new(path, cx));
+        cx.subscribe_in(&editor, window, |this, _, done: &EditDone, window, cx| {
+            if let Some(file) = this.files.get_mut(this.selected) {
+                file.path.clone_from(&done.0);
+                file.size = std::fs::metadata(&done.0)
+                    .ok()
+                    .map(|metadata| metadata.len());
+            }
+            this.close_editor(window, cx);
+        })
+        .detach();
+        cx.subscribe_in(&editor, window, |this, _, _: &EditCancelled, window, cx| {
+            this.close_editor(window, cx);
+        })
+        .detach();
+        let focus = editor.focus_handle(cx);
+        window.focus(&focus, cx);
+        self.editing = Some(editor);
+        cx.notify();
+    }
+
+    fn close_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editing = None;
+        let focus = self.caption.focus_handle(cx);
+        window.focus(&focus, cx);
+        cx.notify();
     }
 
     /// Adds `paths`, skipping files already here and any past

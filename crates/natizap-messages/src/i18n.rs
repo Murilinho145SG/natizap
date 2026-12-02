@@ -399,6 +399,28 @@ pub const PT_BR: Catalog = &[
     ),
     ("Opens only once: on", "Abre só uma vez: ligado"),
     ("Let it be opened only once", "Permitir abrir só uma vez"),
+    ("Edit photo", "Editar foto"),
+    (
+        "Could not edit this photo",
+        "Não foi possível editar esta foto",
+    ),
+    ("Redo", "Refazer"),
+    ("Saving…", "Salvando…"),
+    ("Done", "Concluir"),
+    ("Crop", "Cortar"),
+    ("Draw", "Desenhar"),
+    ("Write", "Escrever"),
+    ("Hide part", "Esconder parte"),
+    ("Rotate", "Girar"),
+    ("Mirror", "Espelhar"),
+    (
+        "Drag over what should not be seen",
+        "Arraste sobre o que não deve aparecer",
+    ),
+    ("Free", "Livre"),
+    ("Write something", "Escreva algo"),
+    ("Undo a change to a photo", "Desfazer uma mudança na foto"),
+    ("Redo a change to a photo", "Refazer uma mudança na foto"),
 ];
 
 #[cfg(test)]

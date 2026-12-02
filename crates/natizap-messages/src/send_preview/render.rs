@@ -24,6 +24,9 @@ const THUMB: f32 = 56.0;
 impl Render for SendPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        if let Some(editor) = &self.editing {
+            return div().size_full().child(editor.clone());
+        }
         let Some(file) = self.files.get(self.selected).cloned() else {
             return div();
         };
@@ -203,6 +206,15 @@ fn top_bar(file: &Staged, cx: &mut Context<SendPreview>) -> Div {
                         .child(file_size(size))
                 })),
         )
+        .when(file.kind == ContentKind::Photo, |bar| {
+            bar.child(
+                Button::new("edit-photo")
+                    .icon(Icon::Edit)
+                    .label(cx.tr("Edit").to_owned())
+                    .variant(ButtonVariant::Secondary)
+                    .on_click(cx.listener(|this, _, window, cx| this.edit(window, cx))),
+            )
+        })
 }
 
 /// The selected file, as large as fits: photos and video stills as
