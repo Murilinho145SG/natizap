@@ -8,10 +8,11 @@
 //! stay silent ([`Notifier::set_silent`]) and what chats and people are
 //! called ([`Notifier::set_titles`], [`Notifier::set_names`]).
 //! [`NotificationSettings`] is the settings page that changes its
-//! [`Preferences`]. [`Focus`] is Do Not Disturb, shared by every account's
+//! [`Preferences`] and its [`AlertWords`]. [`Focus`] is Do Not Disturb, shared by every account's
 //! notifier, with its settings page [`FocusSettings`] and its title bar
 //! [`FocusBadge`].
 
+mod alert_words;
 mod focus;
 mod heard;
 mod i18n;
@@ -38,6 +39,7 @@ use natizap_ui::Tr as _;
 use crate::heard::{Arrival, Quiet, arrivals};
 use crate::popup::Directory;
 
+pub use alert_words::AlertWords;
 pub use focus::{Allowed, Clock, Focus, FocusBadge, FocusSettings, Lasting, Schedule};
 pub use i18n::PT_BR;
 pub use keys::{ToggleDoNotDisturb, hotkeys};
@@ -73,6 +75,8 @@ pub struct NotificationOpened {
 /// [`NotificationOpened`] and [`NotificationMarkedRead`].
 pub struct Notifier {
     preferences: Preferences,
+    /// Words that make a message notify even in a muted chat.
+    alert_words: AlertWords,
     /// Where the preferences are kept.
     path: PathBuf,
     quiet: Quiet,
@@ -130,8 +134,8 @@ impl Notifier {
             let text = cx
                 .background_spawn(async move { std::fs::read_to_string(reading) })
                 .await;
-            let preferences = match text {
-                Ok(text) => Preferences::parse(&text),
+            let (preferences, alert_words) = match text {
+                Ok(text) => (Preferences::parse(&text), AlertWords::parse(&text)),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
                 Err(error) => {
                     tracing::warn!(%error, "could not read the notification settings");
@@ -140,12 +144,15 @@ impl Notifier {
             };
             let _ = this.update(cx, |notifier, cx| {
                 notifier.preferences = preferences;
+                notifier.quiet.alerts_through_focus = alert_words.through_focus();
+                notifier.alert_words = alert_words;
                 cx.notify();
             });
         });
         let number = responses::register(cx.weak_entity(), cx);
         Self {
             preferences: Preferences::default(),
+            alert_words: AlertWords::default(),
             path,
             quiet: Quiet::default(),
             directory: Directory::default(),
@@ -173,8 +180,31 @@ impl Notifier {
             return;
         }
         self.preferences = preferences;
+        self.keep(cx);
+    }
+
+    /// The words that make a message notify even in a muted or archived
+    /// chat.
+    #[must_use]
+    pub fn alert_words(&self) -> &AlertWords {
+        &self.alert_words
+    }
+
+    /// Changes the alert words, and keeps the change on disk.
+    pub fn set_alert_words(&mut self, words: AlertWords, cx: &mut Context<Self>) {
+        if self.alert_words == words {
+            return;
+        }
+        self.quiet.alerts_through_focus = words.through_focus();
+        self.alert_words = words;
+        self.keep(cx);
+    }
+
+    /// Tells observers the settings changed, and writes them to disk.
+    fn keep(&self, cx: &mut Context<Self>) {
         cx.notify();
-        let (path, text) = (self.path.clone(), preferences.format());
+        let path = self.path.clone();
+        let text = self.preferences.format() + &self.alert_words.format();
         cx.background_spawn(async move {
             if let Err(error) = std::fs::write(&path, text) {
                 tracing::warn!(%error, "could not keep the notification settings");
@@ -255,12 +285,25 @@ impl Notifier {
     }
 
     fn hear(&mut self, arrivals: &[Arrival], cx: &mut Context<Self>) {
+        // A locked chat's alert words do not make it speak up.
+        let arrivals: Vec<Arrival> = arrivals
+            .iter()
+            .cloned()
+            .map(|mut arrival| {
+                if !self.directory.is_locked(&arrival.chat) {
+                    arrival.alert = self.alert_words.found(&arrival.summary).map(str::to_owned);
+                }
+                arrival
+            })
+            .collect();
+        let arrivals = arrivals.as_slice();
         // Why a message did or did not chime is otherwise invisible.
         for arrival in arrivals {
             tracing::debug!(
                 chat = ?arrival.chat,
                 group = arrival.group,
                 offline = arrival.offline,
+                alert = ?arrival.alert,
                 focused = self.quiet.focused,
                 silent = self.quiet.is_silent(arrival),
                 open = self.quiet.is_open(arrival),

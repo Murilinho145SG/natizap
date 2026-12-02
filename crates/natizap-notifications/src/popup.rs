@@ -51,39 +51,47 @@ impl Directory {
         let (hidden, arrivals): (Vec<&Arrival>, Vec<&Arrival>) = arrivals
             .iter()
             .partition(|arrival| self.is_hidden(&arrival.chat));
-        let mut chats: Vec<(&Arrival, usize)> = Vec::new();
+        // Each chat's newest message, how many came, and the first alert
+        // word any of them holds.
+        let mut chats: Vec<(&Arrival, usize, Option<&str>)> = Vec::new();
         for arrival in arrivals {
             match chats
                 .iter_mut()
-                .find(|(seen, _)| seen.chat.first() == arrival.chat.first())
+                .find(|(seen, _, _)| seen.chat.first() == arrival.chat.first())
             {
-                Some((newest, count)) => {
+                Some((newest, count, alert)) => {
                     *newest = arrival;
                     *count += 1;
+                    *alert = alert.or(arrival.alert.as_deref());
                 }
-                None => chats.push((arrival, 1)),
+                None => chats.push((arrival, 1, arrival.alert.as_deref())),
             }
         }
         chats
             .into_iter()
-            .map(|(arrival, count)| self.popup(arrival, count, previews, tr))
+            .map(|(arrival, count, alert)| self.popup(arrival, count, alert, previews, tr))
             .chain((!hidden.is_empty()).then(|| nameless(hidden.len(), tr)))
             .collect()
+    }
+
+    /// Whether the chat at `addresses` is locked.
+    pub(crate) fn is_locked(&self, addresses: &[ChatId]) -> bool {
+        addresses
+            .iter()
+            .any(|address| self.hidden.contains(address))
     }
 
     /// Whether a notification about the chat at `addresses` must not say
     /// who or what.
     fn is_hidden(&self, addresses: &[ChatId]) -> bool {
-        self.private
-            || addresses
-                .iter()
-                .any(|address| self.hidden.contains(address))
+        self.private || self.is_locked(addresses)
     }
 
     fn popup(
         &self,
         arrival: &Arrival,
         count: usize,
+        alert: Option<&str>,
         previews: bool,
         tr: &dyn Fn(&'static str) -> &'static str,
     ) -> SystemNotification {
@@ -95,6 +103,14 @@ impl Directory {
             )
         } else {
             chat
+        };
+        // Says which word, so the user knows why a muted chat spoke up.
+        let title = match alert {
+            Some(word) => fill(
+                tr("Alert: {word} · {chat}"),
+                &[("word", word), ("chat", &title)],
+            ),
+            None => title,
         };
         let body = if !previews {
             tr("New message").to_owned()
@@ -366,5 +382,23 @@ mod tests {
             .collect();
         assert_eq!(labels, ["Reply", "Mark as read"]);
         assert_eq!(super::away(&english).actions, Vec::new());
+    }
+
+    #[test]
+    fn names_the_alert_word_but_not_while_natizap_is_locked() {
+        let plain = arrival(&[GROUP]);
+        let mut alerted = arrival(&[GROUP]);
+        alerted.alert = Some("urgente".into());
+        let popups = directory().popups(&[&alerted, &plain], true, &english);
+        assert_eq!(
+            popups[0].title.as_ref(),
+            "Alert: urgente · Clube do Livro · 2 messages"
+        );
+        let locked = Directory {
+            private: true,
+            ..directory()
+        };
+        let popups = locked.popups(&[&alerted], true, &english);
+        assert_eq!(popups[0].title.as_ref(), "natizap");
     }
 }

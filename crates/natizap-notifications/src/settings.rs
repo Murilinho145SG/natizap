@@ -1,12 +1,15 @@
 //! The notification settings page: whether chats and groups chime, with
-//! which tone, and whether other chats chime while natizap is in use.
+//! which tone, whether other chats chime while natizap is in use, and
+//! the alert words.
+
+mod alert_words;
 
 use gpui::prelude::*;
 use gpui::{
     App, Context, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
 };
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Icon, Switch, Tr as _, separator};
+use natizap_ui::{Icon, Submitted, Switch, TextInput, Tr as _, separator};
 
 use crate::{Alert, Notifier, Preferences, Tone};
 
@@ -15,13 +18,29 @@ use crate::{Alert, Notifier, Preferences, Tone};
 #[derive(Debug)]
 pub struct NotificationSettings {
     notifier: Entity<Notifier>,
+    /// Where an alert word is typed.
+    new_word: Entity<TextInput>,
+    /// A word was just added: the field empties when next drawn, where
+    /// there is a window to do it with.
+    added: bool,
 }
 
 impl NotificationSettings {
     /// Shows and changes `notifier`'s preferences.
     pub fn new(notifier: Entity<Notifier>, cx: &mut Context<Self>) -> Self {
         cx.observe(&notifier, |_, _, cx| cx.notify()).detach();
-        Self { notifier }
+        let new_word = cx.new(|cx| TextInput::new("Add a word or phrase", cx));
+        cx.subscribe(&new_word, |this, _, Submitted(word), cx| {
+            this.change_words(|words| _ = words.add(word), cx);
+            this.added = true;
+            cx.notify();
+        })
+        .detach();
+        Self {
+            notifier,
+            new_word,
+            added: false,
+        }
     }
 
     /// Applies `change` to the preferences.
@@ -215,9 +234,14 @@ impl Kind {
 }
 
 impl Render for NotificationSettings {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.added) {
+            self.new_word
+                .update(cx, |field, cx| field.clear(window, cx));
+        }
         let theme = *cx.theme();
         let preferences = self.notifier.read(cx).preferences();
+        let words = self.notifier.read(cx).alert_words().clone();
         div()
             .flex()
             .flex_col()
@@ -238,5 +262,7 @@ impl Render for NotificationSettings {
                     cx,
                 ))
             })
+            .child(div().px_5().py_1().child(separator(theme)))
+            .child(Self::alert_words(&words, &self.new_word, cx))
     }
 }

@@ -37,6 +37,14 @@ pub const PT_BR: Catalog = &[
         "Mostrar o conteúdo da mensagem na notificação, não só quem a enviou.",
     ),
     ("Reminder · {chat}", "Lembrete · {chat}"),
+    ("Alert: {word} · {chat}", "Alerta: {word} · {chat}"),
+    ("Alert words", "Palavras de alerta"),
+    (
+        "A message with one of these words or phrases chimes and notifies even in a muted or archived chat. Case and accents do not matter.",
+        "Uma mensagem com uma destas palavras ou frases toca e notifica mesmo numa conversa silenciada ou arquivada. Maiúsculas e acentos não importam.",
+    ),
+    ("Add a word or phrase", "Adicionar uma palavra ou frase"),
+    ("Get through Do Not Disturb", "Passar pelo Não perturbe"),
     (
         "A message you asked to be reminded of",
         "Uma mensagem que você pediu para lembrar",

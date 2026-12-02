@@ -24,6 +24,9 @@ pub(crate) struct Arrival {
     pub(crate) summary: String,
     /// Queued while this device was offline, rather than sent just now.
     pub(crate) offline: bool,
+    /// The alert word it holds, as the user wrote it: it then notifies
+    /// even in a muted or archived chat.
+    pub(crate) alert: Option<String>,
 }
 
 /// The messages in `event` that may deserve a chime: shown messages other
@@ -59,6 +62,7 @@ fn arrival(inbound: &InboundMessage) -> Option<Arrival> {
         push_name: inbound.info.push_name.to_string(),
         summary: content.summary(),
         offline: inbound.info.is_offline,
+        alert: None,
     })
 }
 
@@ -72,21 +76,25 @@ pub(crate) struct Quiet {
     pub(crate) silent: HashSet<ChatId>,
     /// While Do Not Disturb holds, the chats that get through it.
     pub(crate) hush: Option<HashSet<ChatId>>,
+    /// Messages with an alert word get through Do Not Disturb too.
+    pub(crate) alerts_through_focus: bool,
 }
 
 impl Quiet {
     /// The tone `arrival` chimes with, if any: never in a silent chat or
     /// the chat the user is looking at, and in other chats while natizap
-    /// is in use only when `preferences` say so.
+    /// is in use only when `preferences` say so. A message with an alert
+    /// word chimes whether its kind's sound is on or not.
     pub(crate) fn tone_for(&self, arrival: &Arrival, preferences: Preferences) -> Option<Tone> {
         let alert = if arrival.group {
             preferences.groups
         } else {
             preferences.messages
         };
-        let silenced = !alert.sound
+        let alerted = arrival.alert.is_some();
+        let silenced = !(alert.sound || alerted)
             || self.is_silent(arrival)
-            || self.focused && (self.is_open(arrival) || !preferences.other_chats);
+            || self.focused && (self.is_open(arrival) || !(preferences.other_chats || alerted));
         (!silenced).then_some(alert.tone)
     }
 
@@ -97,12 +105,16 @@ impl Quiet {
     }
 
     /// Whether `arrival`'s chat is muted or archived, or kept quiet by Do
-    /// Not Disturb.
+    /// Not Disturb. A message with an alert word gets through muting and
+    /// archiving, and through Do Not Disturb only when the user asked.
     pub(crate) fn is_silent(&self, arrival: &Arrival) -> bool {
         let hushed = self
             .hush
             .as_ref()
             .is_some_and(|allowed| !arrival.chat.iter().any(|id| allowed.contains(id)));
+        if arrival.alert.is_some() {
+            return hushed && !self.alerts_through_focus;
+        }
         hushed || arrival.chat.iter().any(|id| self.silent.contains(id))
     }
 
@@ -132,6 +144,7 @@ pub(crate) mod tests {
             push_name: String::new(),
             summary: "Hi".into(),
             offline: false,
+            alert: None,
         }
     }
 
@@ -145,6 +158,7 @@ pub(crate) mod tests {
                 .map(ChatId::new)
                 .collect::<HashSet<_>>(),
             hush: None,
+            alerts_through_focus: false,
         }
     }
 
@@ -253,5 +267,48 @@ pub(crate) mod tests {
         };
         assert!(!quiet(false, &[], &[GROUP]).shows(&arrival(&[GROUP]), Preferences::default()));
         assert!(!quiet(false, &[], &[]).shows(&arrival(&[PERSON]), off));
+    }
+
+    fn alerted(ids: &[&str]) -> Arrival {
+        Arrival {
+            alert: Some("urgente".into()),
+            ..arrival(ids)
+        }
+    }
+
+    #[test]
+    fn alert_words_get_through_muting_and_a_sound_turned_off() {
+        let quiet = quiet(false, &[], &[GROUP]);
+        let off = Preferences {
+            groups: Alert {
+                sound: false,
+                ..Alert::default()
+            },
+            ..Preferences::default()
+        };
+        assert!(quiet.tone_for(&alerted(&[GROUP]), off).is_some());
+        assert!(quiet.shows(&alerted(&[GROUP]), Preferences::default()));
+        assert!(!quiet.shows(&arrival(&[GROUP]), Preferences::default()));
+    }
+
+    #[test]
+    fn alert_words_get_through_do_not_disturb_only_when_asked() {
+        let mut quiet = Quiet {
+            hush: Some(HashSet::new()),
+            ..quiet(false, &[], &[])
+        };
+        assert!(!quiet.shows(&alerted(&[PERSON]), Preferences::default()));
+        quiet.alerts_through_focus = true;
+        assert!(quiet.shows(&alerted(&[PERSON]), Preferences::default()));
+        assert!(!quiet.shows(&arrival(&[PERSON]), Preferences::default()));
+    }
+
+    #[test]
+    fn alert_words_stay_quiet_in_the_chat_on_screen() {
+        assert!(
+            quiet(true, &[GROUP], &[GROUP])
+                .tone_for(&alerted(&[GROUP]), Preferences::default())
+                .is_none()
+        );
     }
 }
