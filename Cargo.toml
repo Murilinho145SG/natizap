@@ -86,7 +86,6 @@ smallvec = "1"
 # natizap's allocator on Linux, tuned in .cargo/config.toml: glibc's kept
 # hundreds of megabytes freed long ago.
 tikv-jemallocator = { version = "0.6", default-features = false, features = ["background_threads_runtime_support", "unprefixed_malloc_on_supported_platforms"] }
-phonenumber = "0.3"
 # Must share libsqlite3-sys with whatsapp-rust's SQLite store, through
 # diesel. Bundled: SQLite is built in rather than looked for on the system,
 # where Windows has none to link and the Linux packages depend on none.

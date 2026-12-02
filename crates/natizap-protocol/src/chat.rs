@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use phonenumber::Mode;
+mod phone;
 
 /// A chat's address: the WhatsApp JID of the person, group or broadcast list,
 /// without a device suffix.
@@ -39,18 +39,7 @@ impl ChatId {
     #[must_use]
     pub fn phone_number(&self) -> Option<String> {
         let user = self.0.strip_suffix("@s.whatsapp.net")?;
-        let number = format!("+{user}");
-        let Ok(parsed) = phonenumber::parse(None, &number) else {
-            return Some(number);
-        };
-        let national = parsed.national().value().to_string();
-        Some(if phonenumber::is_valid(&parsed) {
-            parsed.format().mode(Mode::International).to_string()
-        } else if let Some(old_mobile) = old_brazilian_mobile(parsed.code().value(), &national) {
-            old_mobile
-        } else {
-            number
-        })
+        Some(phone::format(user).unwrap_or_else(|| format!("+{user}")))
     }
 
     /// Whether this is a conversation with people. Status updates and
@@ -59,26 +48,6 @@ impl ChatId {
     pub fn is_conversation(&self) -> bool {
         !(self.0.ends_with("@broadcast") || self.0.ends_with("@newsletter"))
     }
-}
-
-/// WhatsApp keeps many Brazilian mobiles in their form from before the
-/// extra 9 (`+55 41 9900-0198`), which libphonenumber no longer accepts or
-/// formats; the phone still writes them this way.
-fn old_brazilian_mobile(country: u16, national: &str) -> Option<String> {
-    let mobile = country == 55
-        && national.len() == 10
-        && national
-            .as_bytes()
-            .get(2)
-            .is_some_and(|digit| (b'6'..=b'9').contains(digit));
-    mobile.then(|| {
-        format!(
-            "+55 {} {}-{}",
-            &national[..2],
-            &national[2..6],
-            &national[6..]
-        )
-    })
 }
 
 /// What someone is called: the name saved in the phone's address book,
