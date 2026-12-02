@@ -41,7 +41,10 @@ mod reminders;
 pub use reminders::ReminderDue;
 use reminders::Reminders;
 mod transcribe;
+mod translate;
 pub(crate) use transcribe::Transcript;
+use translate::Translating;
+pub(crate) use translate::Translation;
 mod scheduled;
 use scheduled::Schedule;
 mod sending;
@@ -205,6 +208,8 @@ pub struct MessageLog {
     transcripts: Arc<HashMap<String, Transcript>>,
     /// Photos read, so a search finds them by their words.
     photos: Photos,
+    /// Messages translated, and the models translating them.
+    translating: Translating,
     _tasks: [Task<()>; 8],
 }
 
@@ -302,20 +307,7 @@ impl MessageLog {
                 }
             }
         });
-        // Attachments fail while the connection is down, and natizap shows
-        // chats before it is up: they are tried again once it is.
-        let connects = protocol.read(cx).subscribe(&[EventKind::Connected]);
-        let retry = cx.spawn(async move |this, cx| {
-            while connects.recv().await.is_ok() {
-                let reconnected = this.update(cx, |log, cx| {
-                    log.retry_failed();
-                    log.schedule_online(cx);
-                });
-                if reconnected.is_err() {
-                    break;
-                }
-            }
-        });
+        let retry = Self::retry_when_connected(&protocol, cx);
         let apply = cx.spawn(async move |this, cx| {
             while let Ok(output) = outputs.recv().await {
                 if this.update(cx, |log, cx| log.receive(output, cx)).is_err() {
@@ -350,6 +342,7 @@ impl MessageLog {
             speech: SpeechModel::in_dir(models_dir),
             transcripts: Arc::default(),
             photos: Photos::new(TextModels::in_dir(models_dir)),
+            translating: Translating::new(models_dir),
             _tasks: [
                 forward,
                 sync,
@@ -363,6 +356,23 @@ impl MessageLog {
         };
         log.resume_reading_photos(cx);
         log
+    }
+
+    /// Attachments fail while the connection is down, and natizap shows
+    /// chats before it is up: they are tried again once it is.
+    fn retry_when_connected(protocol: &Entity<Protocol>, cx: &mut Context<Self>) -> Task<()> {
+        let connects = protocol.read(cx).subscribe(&[EventKind::Connected]);
+        cx.spawn(async move |this, cx| {
+            while connects.recv().await.is_ok() {
+                let reconnected = this.update(cx, |log, cx| {
+                    log.retry_failed();
+                    log.schedule_online(cx);
+                });
+                if reconnected.is_err() {
+                    break;
+                }
+            }
+        })
     }
 
     /// Forgets the messages filed under `addresses`, as the user cleared

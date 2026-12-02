@@ -188,6 +188,8 @@ icons! {
     Video => "video.svg",
     /// The camera turned off in a call.
     VideoOff => "video-off.svg",
+    /// Translates a message.
+    Translate => "translate.svg",
     /// Sound: marks voice notes.
     Waveform => "waveform.svg",
 }

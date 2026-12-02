@@ -19,15 +19,15 @@ use crate::call_bubble::call_body;
 use crate::day::day_pill;
 use crate::extra_view::{render_buttons, render_extra};
 use crate::items::{Body, Bubble, Item, MediaView, QuotePreview};
-use crate::log::Transcript;
+use crate::log::{Transcript, Translation};
 use crate::media_view::render_media;
 use crate::message::Delivery;
 use crate::poll_view::Faces;
 use crate::quote::{name_and_phone, quoted};
 use crate::rich_text::{TextFocus, rich_text};
 use crate::selection::selectable;
-use crate::view::transcript_line;
 use crate::view::{ConversationView, ProfileRequested};
+use crate::view::{transcript_line, translation_line};
 use crate::voice::VoiceUi;
 
 mod actions;
@@ -49,6 +49,8 @@ pub(crate) struct Attachments {
     pub(crate) transcripts: Arc<HashMap<String, Transcript>>,
     /// The messages with a reminder waiting, by id.
     pub(crate) reminded: Arc<HashSet<String>>,
+    /// The messages translated, by id.
+    pub(crate) translations: Arc<HashMap<String, Translation>>,
 }
 
 impl Attachments {
@@ -436,6 +438,13 @@ fn shape(
                 .child(body.min_w_0().max_w_full())
                 .child(meta.ml_auto().pb(px(1.0))),
         )
+        .children(translation_line(
+            &bubble.id,
+            shown.translations.get(&*bubble.id),
+            view,
+            theme,
+            cx,
+        ))
         .children(buttons_under(bubble, view, theme))
 }
 

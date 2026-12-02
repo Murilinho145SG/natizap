@@ -65,6 +65,7 @@ impl ConversationView {
             theme,
             transcripts: Arc::clone(log.transcripts()),
             reminded: Arc::clone(log.reminded()),
+            translations: Arc::clone(log.translations()),
         }
     }
 

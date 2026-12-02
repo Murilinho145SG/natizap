@@ -83,6 +83,27 @@ pub const PT_BR: Catalog = &[
         "Could not transcribe this note",
         "Não foi possível transcrever este áudio",
     ),
+    ("Translate", "Traduzir"),
+    ("Show original", "Ver original"),
+    ("Translate on this computer?", "Traduzir neste computador?"),
+    (
+        "natizap downloads {size} MB of translation models once. Messages are \
+         then translated here: they never leave your computer.",
+        "O natizap baixa {size} MB de modelos de tradução uma vez. As mensagens \
+         passam a ser traduzidas aqui: elas nunca saem do seu computador.",
+    ),
+    (
+        "Downloading the translation models…",
+        "Baixando os modelos de tradução…",
+    ),
+    ("Translating…", "Traduzindo…"),
+    ("Already in your language", "Já está no seu idioma"),
+    (
+        "Could not translate this message",
+        "Não foi possível traduzir esta mensagem",
+    ),
+    ("Translated", "Traduzido"),
+    ("Translated from {language}", "Traduzido do {language}"),
     (
         "Transcribe voice notes on this computer?",
         "Transcrever mensagens de voz neste computador?",

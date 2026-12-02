@@ -62,6 +62,7 @@ mod spelling;
 mod stickers;
 mod text;
 mod transcribing;
+mod translating;
 mod tray;
 mod typing;
 mod undo;
@@ -90,6 +91,7 @@ use spelling::Spellcheck;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
 pub(crate) use transcribing::transcript_line;
+pub(crate) use translating::translation_line;
 use tray::Tray;
 use unread::UnreadBand;
 

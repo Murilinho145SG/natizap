@@ -70,7 +70,7 @@ settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ri
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed and dictation written down with, and the models photos are read with for search (each downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed and dictation written down with, the models photos are read with for search and the ones messages are translated with (each downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
 added to them, `media/` for downloaded
@@ -79,8 +79,8 @@ attachments, `media/thumbs/` for the small copies media grids draw,
 drawn in the theme in use and `updates/` for downloaded update packages).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
-`account.conf` naming it while it is offline. Themes, the speech and
-reading models, the dictionaries, updates, agents and backups stay natizap's own, in the
+`account.conf` naming it while it is offline. Themes, the speech,
+reading and translation models, the dictionaries, updates, agents and backups stay natizap's own, in the
 data folder.
 
 Local stores are migrated, never dropped and rebuilt: WhatsApp sends the
@@ -301,6 +301,7 @@ organizing rule of the codebase.
 | `natizap-speech`   | shared  | Speech to text on this computer: whisper.cpp and its model. |
 | `natizap-spelling` | shared  | Spelling checked on this computer: Hunspell dictionaries, pt-BR and en. |
 | `natizap-ocr`      | shared  | Text read from photos on this computer, so search finds them: ocrs. |
+| `natizap-translate` | shared | Messages translated on this computer: OPUS-MT models run by candle. |
 | `natizap-ui`       | shared  | Theme, fonts, icons, window frame and the component library. |
 | `natizap-themes`   | feature | Native and user-made themes, the one in use, and their editor. |
 | `natizap-tray`     | feature | The tray icon that reopens or quits natizap.             |
