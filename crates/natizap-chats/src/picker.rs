@@ -48,7 +48,7 @@ impl ChatPicker {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new(cx.tr("Search"), cx));
+        let search = cx.new(|cx| TextInput::new("Search", cx));
         // Typing narrows the list.
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         cx.observe(&pictures, |_, _, cx| cx.notify()).detach();

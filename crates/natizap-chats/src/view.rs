@@ -101,7 +101,7 @@ impl ChatListView {
     ) -> Self {
         cx.observe(&list, |_, _, cx| cx.notify()).detach();
         cx.observe(&pictures, |_, _, cx| cx.notify()).detach();
-        let search = cx.new(|cx| TextInput::new(cx.tr("Search"), cx));
+        let search = cx.new(|cx| TextInput::new("Search", cx));
         // Typing narrows the list, and searches the messages.
         cx.observe(&search, |view, _, cx| {
             view.query_changed(cx);

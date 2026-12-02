@@ -27,7 +27,7 @@ impl ChannelsPane {
     /// Shows `book`'s channels in `window`.
     pub fn new(book: Entity<ChannelBook>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&book, |_, _, cx| cx.notify()).detach();
-        let following = cx.new(|cx| TextInput::new(cx.tr("Follow a channel: paste its link"), cx));
+        let following = cx.new(|cx| TextInput::new("Follow a channel: paste its link", cx));
         cx.subscribe_in(&following, window, Self::follow).detach();
         // The latest list, each time the place opens.
         book.update(cx, ChannelBook::refresh);

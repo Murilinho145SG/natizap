@@ -55,7 +55,7 @@ impl ConversationView {
             window.focus(&find.input.focus_handle(cx), cx);
             return;
         }
-        let input = cx.new(|cx| TextInput::new(cx.tr("Search in this chat"), cx));
+        let input = cx.new(|cx| TextInput::new("Search in this chat", cx));
         cx.observe(&input, |this, _, cx| this.search_again(cx))
             .detach();
         cx.subscribe(&input, |this, _, _: &Submitted, cx| {

@@ -83,7 +83,7 @@ impl ChatSwitcher {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new(cx.tr("Search chats, contacts or a number"), cx));
+        let search = cx.new(|cx| TextInput::new("Search chats, contacts or a number", cx));
         // Typing narrows the matches and lights the best one again.
         cx.observe(&search, |this, _, cx| {
             this.lit = 0;

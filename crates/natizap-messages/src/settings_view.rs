@@ -30,8 +30,8 @@ impl ChatSettings {
     /// Shows `log`'s chat settings.
     pub fn new(log: Entity<MessageLog>, cx: &mut Context<Self>) -> Self {
         cx.observe(&log, |_, _, cx| cx.notify()).detach();
-        let word = cx.new(|cx| TextInput::new(cx.tr("word"), cx));
-        let text = cx.new(|cx| TextInput::new(cx.tr("What it sends"), cx));
+        let word = cx.new(|cx| TextInput::new("word", cx));
+        let text = cx.new(|cx| TextInput::new("What it sends", cx));
         Self { log, word, text }
     }
 

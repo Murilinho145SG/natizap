@@ -46,7 +46,7 @@ impl EventEmitter<ComposerClosed> for StatusComposer {}
 impl StatusComposer {
     /// Posts through `book`, starting on a text status.
     pub fn new(book: Entity<StatusBook>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let words = cx.new(|cx| TextInput::new(cx.tr("Type a status"), cx).wrapping());
+        let words = cx.new(|cx| TextInput::new("Type a status", cx).wrapping());
         window.focus(&words.focus_handle(cx), cx);
         cx.observe(&words, |_, _, cx| cx.notify()).detach();
         Self {

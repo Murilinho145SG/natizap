@@ -207,7 +207,7 @@ impl OwnProfile {
     fn start_editing(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.value(field).unwrap_or_default();
         let input = cx.new(|cx| {
-            let input = TextInput::new(cx.tr(field.label()), cx);
+            let input = TextInput::new(field.label(), cx);
             match field {
                 Field::Name => input,
                 Field::About => input.wrapping(),

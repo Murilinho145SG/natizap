@@ -159,7 +159,7 @@ impl MediaBrowser {
         tab: Tab,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::new(cx.tr("Search"), cx));
+        let search = cx.new(|cx| TextInput::new("Search", cx));
         cx.observe(&search, |this, _, cx| this.arrange(cx)).detach();
         let reading = cx.spawn(async move |this, cx| {
             let library = library.await;

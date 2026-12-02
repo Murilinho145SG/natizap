@@ -14,6 +14,7 @@ use gpui::{
 };
 
 use crate::copied_files::copied_paths;
+use crate::i18n::Tr as _;
 use crate::input_element::TextElement;
 use crate::input_keys::{
     Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Down, End, Home, KEY_CONTEXT,
@@ -34,7 +35,11 @@ pub struct Submitted(pub String);
 pub struct TextInput {
     pub(crate) focus_handle: FocusHandle,
     pub(crate) content: SharedString,
+    /// The placeholder as written, in English.
     pub(crate) placeholder: SharedString,
+    /// The placeholder in the interface's language, read again on each
+    /// render so it follows a change of language at once.
+    pub(crate) placeholder_shown: SharedString,
     pub(crate) selected_range: Range<usize>,
     pub(crate) selection_reversed: bool,
     pub(crate) marked_range: Option<Range<usize>>,
@@ -72,11 +77,14 @@ impl Focusable for TextInput {
 
 impl TextInput {
     /// An empty field showing `placeholder` until something is typed.
+    /// `placeholder` is English and read in the interface's language.
     pub fn new(placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+        let placeholder = placeholder.into();
         Self {
             focus_handle: cx.focus_handle(),
             content: SharedString::default(),
-            placeholder: placeholder.into(),
+            placeholder: placeholder.clone(),
+            placeholder_shown: placeholder,
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -543,6 +551,10 @@ impl TextInput {
 
 impl Render for TextInput {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shown = cx.tr_text(&self.placeholder);
+        if shown != self.placeholder_shown.as_ref() {
+            self.placeholder_shown = SharedString::from(shown.to_owned());
+        }
         div()
             .flex()
             .w_full()

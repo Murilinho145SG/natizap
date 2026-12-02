@@ -50,7 +50,7 @@ impl Focusable for CommandPalette {
 impl CommandPalette {
     /// A palette over `groups`' shortcuts, taking the keyboard.
     pub fn new(groups: Rc<[HotkeyGroup]>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| TextInput::new(cx.tr("Type a command"), cx));
+        let search = cx.new(|cx| TextInput::new("Type a command", cx));
         cx.observe(&search, |this, _, cx| {
             this.lit = 0;
             this.scroll.scroll_to_item(0, ScrollStrategy::Top);

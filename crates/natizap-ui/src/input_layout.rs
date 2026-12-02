@@ -262,7 +262,7 @@ fn shape(
 ) -> (SharedString, Vec<Paragraph>) {
     let style = window.text_style();
     let (text, color): (SharedString, _) = if input.content.is_empty() {
-        (input.placeholder.clone(), rgb(theme.muted).into())
+        (input.placeholder_shown.clone(), rgb(theme.muted).into())
     } else {
         (input.content.clone(), style.color)
     };

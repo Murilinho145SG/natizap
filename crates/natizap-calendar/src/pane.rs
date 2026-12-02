@@ -41,7 +41,7 @@ impl CalendarPane {
     /// Shows `calendar` in `window`.
     pub fn new(calendar: Entity<Calendar>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&calendar, |_, _, cx| cx.notify()).detach();
-        let adding = cx.new(|cx| TextInput::new(cx.tr("Add an event: “Dentist Friday 2pm”"), cx));
+        let adding = cx.new(|cx| TextInput::new("Add an event: “Dentist Friday 2pm”", cx));
         // The day it would land on shows as it is typed.
         cx.observe(&adding, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(&adding, window, Self::submit).detach();

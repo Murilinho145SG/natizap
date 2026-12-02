@@ -137,7 +137,7 @@ impl StatusViewer {
                 (false, others[from..].to_vec())
             }
         };
-        let reply = cx.new(|cx| TextInput::new(cx.tr("Reply…"), cx));
+        let reply = cx.new(|cx| TextInput::new("Reply…", cx));
         cx.subscribe_in(&reply, window, |viewer, _, Submitted(text), window, cx| {
             let text = text.trim().to_owned();
             if !text.is_empty() {
