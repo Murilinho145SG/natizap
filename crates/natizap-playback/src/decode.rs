@@ -65,14 +65,19 @@ impl Shared {
 
 /// Plays `path` until the command channel closes, reporting failures in the
 /// shared status.
-pub(crate) fn run(path: &Path, shared: &Shared, commands: &Receiver<Command>) {
-    if let Err(error) = play(path, shared, commands) {
+pub(crate) fn run(path: &Path, sound: bool, shared: &Shared, commands: &Receiver<Command>) {
+    if let Err(error) = play(path, sound, shared, commands) {
         tracing::warn!(%error, path = %path.display(), "playback failed");
         shared.status().error = Some(error.to_string());
     }
 }
 
-fn play(path: &Path, shared: &Shared, commands: &Receiver<Command>) -> Result<(), PlaybackError> {
+fn play(
+    path: &Path,
+    sound: bool,
+    shared: &Shared,
+    commands: &Receiver<Command>,
+) -> Result<(), PlaybackError> {
     ffmpeg::init()?;
     let mut input = ffmpeg::format::input(path)?;
     let mut video = input
@@ -80,7 +85,7 @@ fn play(path: &Path, shared: &Shared, commands: &Receiver<Command>) -> Result<()
         .best(Type::Video)
         .map(|stream| VideoTrack::open(&stream))
         .transpose()?;
-    let mut audio = match input.streams().best(Type::Audio) {
+    let mut audio = match input.streams().best(Type::Audio).filter(|_| sound) {
         Some(stream) => Some(AudioTrack::open(&stream, Arc::clone(&shared.clock))?),
         None => None,
     };

@@ -8,8 +8,10 @@
 //! [`probe`] reads how long a file plays and how big its pictures are,
 //! [`Recorder`] records voice notes, [`Clip`] plays short sounds held in
 //! memory, [`CallAudio`] carries a call's sound to and from the sound
-//! card, and [`Camera`] and [`decode_video`] its video.
+//! card, and [`Camera`] and [`decode_video`] its video; [`gif_to_mp4`]
+//! makes a GIF into the video WhatsApp sends GIFs as.
 
+mod animation;
 mod audio;
 mod call_audio;
 mod camera;
@@ -37,6 +39,7 @@ use std::path::Path;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+pub use animation::{GifError, GifVideo, gif_to_mp4};
 pub use call_audio::{CallAudio, CallAudioError, CallFormat, CallPorts};
 pub use camera::Camera;
 pub use clip::{Clip, ClipError};
@@ -95,6 +98,17 @@ impl Playback {
     /// Starts playing `path` from the beginning.
     #[must_use]
     pub fn start(path: &Path) -> Self {
+        Self::launch(path, true)
+    }
+
+    /// Starts playing `path`'s pictures alone, as a GIF plays: its sound,
+    /// if it has any, is never decoded and the sound card is left alone.
+    #[must_use]
+    pub fn start_silent(path: &Path) -> Self {
+        Self::launch(path, false)
+    }
+
+    fn launch(path: &Path, sound: bool) -> Self {
         let shared = Arc::new(Shared::default());
         let (commands, received) = mpsc::channel();
         let (decoding, path) = (Arc::clone(&shared), path.to_owned());
@@ -102,7 +116,7 @@ impl Playback {
         // pool with UI or protocol work. Dropping `commands` ends it.
         if let Err(error) = std::thread::Builder::new()
             .name("natizap-playback".into())
-            .spawn(move || decode::run(&path, &decoding, &received))
+            .spawn(move || decode::run(&path, sound, &decoding, &received))
         {
             shared.status().error = Some(error.to_string());
         }

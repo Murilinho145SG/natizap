@@ -1,4 +1,4 @@
-//! H.264 for a call's camera: `OpenH264`'s encoder, set as WhatsApp's own
+//! H.264 for a call's camera, and for GIFs made into videos: `OpenH264`'s encoder, set as WhatsApp's own
 //! clients send: Constrained Baseline at about fifteen pictures a second,
 //! a keyframe every two seconds and whenever the other end asks.
 
@@ -21,6 +21,8 @@ pub(crate) enum Source {
     Camera,
     /// A screen: text that must stay sharp, up to 720p.
     Screen,
+    /// A GIF made into a video: small and short, sharp enough at 480p.
+    Animation,
 }
 
 impl Source {
@@ -29,6 +31,7 @@ impl Source {
         match self {
             Self::Camera => 700_000,
             Self::Screen => 1_500_000,
+            Self::Animation => 900_000,
         }
     }
 
@@ -37,6 +40,7 @@ impl Source {
         match self {
             Self::Camera => 640,
             Self::Screen => 1280,
+            Self::Animation => 480,
         }
     }
 }
@@ -56,7 +60,7 @@ impl H264Encoder {
             .bitrate(BitRate::from_bps(source.bitrate()))
             .max_frame_rate(rate)
             .usage_type(match source {
-                Source::Camera => UsageType::CameraVideoRealTime,
+                Source::Camera | Source::Animation => UsageType::CameraVideoRealTime,
                 Source::Screen => UsageType::ScreenContentRealTime,
             })
             .rate_control_mode(RateControlMode::Bitrate)
