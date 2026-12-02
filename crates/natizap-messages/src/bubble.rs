@@ -9,7 +9,7 @@ use natizap_protocol::{ContentKind, Extra, Forwarding};
 use natizap_ui::motion::ease_out;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, avatar};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -47,6 +47,8 @@ pub(crate) struct Attachments {
     pub(crate) theme: Theme,
     /// What voice notes say, by message id.
     pub(crate) transcripts: Arc<HashMap<String, Transcript>>,
+    /// The messages with a reminder waiting, by id.
+    pub(crate) reminded: Arc<HashSet<String>>,
 }
 
 impl Attachments {
@@ -243,8 +245,9 @@ fn buttons_under(
     }
 }
 
-/// The bubble's time, with its edited mark, star and ticks.
-fn meta(bubble: &Bubble, theme: Theme, cx: &App) -> Div {
+/// The bubble's time, with its edited mark, star, reminder and ticks.
+fn meta(bubble: &Bubble, shown: &Attachments, cx: &App) -> Div {
+    let theme = shown.theme;
     div()
         .flex()
         .items_center()
@@ -260,6 +263,14 @@ fn meta(bubble: &Bubble, theme: Theme, cx: &App) -> Div {
             meta.child(
                 svg()
                     .path(Icon::Star.path())
+                    .size(px(12.0))
+                    .text_color(rgb(theme.muted)),
+            )
+        })
+        .when(shown.reminded.contains(bubble.id.as_ref()), |meta| {
+            meta.child(
+                svg()
+                    .path(Icon::Bell.path())
                     .size(px(12.0))
                     .text_color(rgb(theme.muted)),
             )
@@ -336,7 +347,7 @@ fn shape(
     cx: &App,
 ) -> Div {
     let theme = shown.theme;
-    let meta = meta(bubble, theme, cx);
+    let meta = meta(bubble, shown, cx);
     // A voice note carries no text, so its time and ticks sit inside the
     // player instead of on a line of their own, as on the phone.
     let voice_note = bubble.media.as_ref().filter(|media| {

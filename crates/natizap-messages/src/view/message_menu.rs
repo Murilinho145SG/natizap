@@ -23,6 +23,8 @@ pub(super) enum MessagePopup {
     Deleting(SharedString),
     /// Asking how long to pin for.
     Pinning(SharedString),
+    /// Asking when to be reminded.
+    Reminding(SharedString),
 }
 
 impl ConversationView {
@@ -75,8 +77,9 @@ impl ConversationView {
                         selection.touches(&bubble.id, self.log.read(cx).items(self.pane))
                     })
                     .and_then(|_| self.selected_text(cx));
+                let reminder = self.log.read(cx).reminder_at(&bubble.id);
                 Some(
-                    Self::menu(&bubble, pinned, selected, start, cx)
+                    Self::menu(&bubble, pinned, reminder, selected, start, cx)
                         .at(*position)
                         .into_any_element(),
                 )
@@ -89,16 +92,22 @@ impl ConversationView {
                 let bubble = self.bubble(id, cx)?;
                 Some(Self::pin_dialog(&bubble, cx).into_any_element())
             }
+            MessagePopup::Reminding(id) => {
+                let bubble = self.bubble(id, cx)?;
+                Some(Self::remind_dialog(&bubble, cx).into_any_element())
+            }
         }
     }
 
     /// Reply, copy, react and delete, as on the phone, after what `start`
     /// already offers. Copy only shows for messages with text, and only
     /// delete for deleted ones; `selected`, the part of the text selected,
-    /// can be copied on its own.
+    /// can be copied on its own. `reminder` is when the message is to be
+    /// reminded of, if it is.
     fn menu(
         bubble: &Bubble,
         pinned: bool,
+        reminder: Option<i64>,
         selected: Option<String>,
         start: Menu,
         cx: &mut Context<Self>,
@@ -171,6 +180,7 @@ impl ConversationView {
             }
             if taken {
                 menu = Self::with_live_actions(menu, bubble, pinned, &view, cx);
+                menu = Self::with_reminder(menu, bubble, reminder, &view, cx);
             }
             if taken && bubble.from_me {
                 let (showing, shown) = (view.clone(), bubble.clone());

@@ -15,7 +15,7 @@ use crate::library::Library;
 use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
 use crate::overview::{self, ChatOverview};
-use crate::store::{MessageStore, QuickReply, Scheduled};
+use crate::store::{MessageStore, QuickReply, Reminder, Scheduled};
 use crate::sync::Sync;
 use crate::text_search::{Case, Kind};
 
@@ -33,6 +33,9 @@ mod quick;
 pub use pane::Pane;
 use pane::Thread;
 mod records;
+mod reminders;
+pub use reminders::ReminderDue;
+use reminders::Reminders;
 mod transcribe;
 pub(crate) use transcribe::Transcript;
 mod scheduled;
@@ -116,6 +119,10 @@ enum Aside {
     QuickReply(String, Option<String>),
     /// What a voice note says, by its message id.
     Transcript(String, String),
+    /// A message to be reminded of, kept until it rings.
+    Remind(Reminder),
+    /// A reminder rung or given up, by its message's id.
+    Unremind(String),
 }
 
 impl From<MessageChange> for Input {
@@ -182,6 +189,8 @@ pub struct MessageLog {
     typing: Typing,
     /// Messages waiting to go out later.
     schedule: Schedule,
+    /// Messages the user asked to be reminded of.
+    reminders: Reminders,
     /// Texts saved under a short word.
     quick_replies: Vec<QuickReply>,
     /// A message waiting a moment before it goes, to be taken back.
@@ -196,6 +205,7 @@ pub struct MessageLog {
 impl EventEmitter<MessageSent> for MessageLog {}
 impl EventEmitter<SoundReady> for MessageLog {}
 impl EventEmitter<ForwardRequested> for MessageLog {}
+impl EventEmitter<ReminderDue> for MessageLog {}
 
 /// The open chat's pinned message, as the bar over the messages shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -327,6 +337,7 @@ impl MessageLog {
             settings_path,
             typing: Typing::default(),
             schedule: Schedule::default(),
+            reminders: Reminders::default(),
             quick_replies: Vec::new(),
             held: None,
             speech: SpeechModel::in_dir(speech_dir),

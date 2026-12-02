@@ -1,5 +1,6 @@
 //! Sending messages later: each waits in the message store, survives a
 //! restart, and goes out once its time has come and natizap is connected.
+//! The same clock rings the reminders.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -25,16 +26,23 @@ pub(super) struct Schedule {
 }
 
 impl MessageLog {
-    /// Reads the messages kept from before, then sends each as its time
-    /// comes, for as long as the log lives.
+    /// Reads the messages and reminders kept from before, then sends or
+    /// rings each as its time comes, for as long as the log lives.
     pub(super) fn run_schedule(path: PathBuf, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
-            let kept = cx
-                .background_spawn(async move { read(&path, MessageStore::all_scheduled) })
+            let (kept, reminders) = cx
+                .background_spawn(async move {
+                    (
+                        read(&path, MessageStore::all_scheduled),
+                        read(&path, MessageStore::all_reminders),
+                    )
+                })
                 .await;
             if this
                 .update(cx, |log, cx| {
                     log.schedule.waiting = kept;
+                    log.reminders.load(reminders);
+                    log.ring_due(cx);
                     cx.notify();
                 })
                 .is_err()
@@ -43,7 +51,11 @@ impl MessageLog {
             }
             loop {
                 cx.background_executor().timer(LOOK_EVERY).await;
-                if this.update(cx, MessageLog::send_due).is_err() {
+                let rung = this.update(cx, |log, cx| {
+                    log.send_due(cx);
+                    log.ring_due(cx);
+                });
+                if rung.is_err() {
                     break;
                 }
             }

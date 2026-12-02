@@ -11,6 +11,7 @@ use natizap_calls::CallDesk;
 use natizap_channels::ChannelBook;
 use natizap_groups::CommunityBook;
 use natizap_mcp::McpServer;
+use natizap_messages::ReminderDue;
 use natizap_notifications::Notifier;
 use natizap_profiles::ProfilePictures;
 use natizap_session::SessionState;
@@ -63,6 +64,14 @@ impl Account {
         let pictures =
             cx.new(|cx| ProfilePictures::new(protocol.clone(), path.join("avatars"), cx));
         let notifier = cx.new(|cx| Notifier::new(&protocol, path.join("notifications.conf"), cx));
+        // A reminder rings with the window closed too.
+        let reminding = notifier.clone();
+        cx.subscribe(&messages, move |_, due: &ReminderDue, cx| {
+            reminding.update(cx, |notifier, cx| {
+                notifier.remind(&due.chat, &due.summary, cx);
+            });
+        })
+        .detach();
         let channels =
             cx.new(|cx| ChannelBook::new(protocol.clone(), &path.join("channels.db"), cx));
         let communities =

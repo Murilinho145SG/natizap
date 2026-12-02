@@ -160,6 +160,13 @@ const MIGRATIONS: &[&str] = &[
      INSERT INTO messages_fts (messages_fts) VALUES ('rebuild');",
     // What voice notes say, as the speech model heard them.
     "CREATE TABLE transcripts (message_id TEXT PRIMARY KEY, text TEXT NOT NULL);",
+    // Messages the user asked to be reminded of, kept until it rings.
+    "CREATE TABLE reminders (
+        message_id TEXT PRIMARY KEY,
+        chat TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        at INTEGER NOT NULL
+    );",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -458,7 +465,8 @@ impl MessageStore {
     pub(crate) fn clear(&mut self) -> rusqlite::Result<()> {
         self.connection.execute_batch(
             "DELETE FROM messages; DELETE FROM reactions; DELETE FROM votes;
-                 DELETE FROM drafts; DELETE FROM scheduled; DELETE FROM receipts;",
+                 DELETE FROM drafts; DELETE FROM scheduled; DELETE FROM receipts;
+                 DELETE FROM reminders;",
         )
     }
 }
@@ -631,6 +639,8 @@ mod quick;
 mod transcripts;
 pub(crate) use quick::QuickReply;
 mod receipts;
+mod reminders;
+pub(crate) use reminders::Reminder;
 mod scheduled;
 pub(crate) use scheduled::Scheduled;
 mod forget;

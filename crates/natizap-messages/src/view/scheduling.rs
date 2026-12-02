@@ -126,7 +126,7 @@ impl ConversationView {
 /// The times offered to send later, from `now`: in an hour, tonight at
 /// eight while that is more than an hour away, and tomorrow at nine; each
 /// named in English, to translate where drawn.
-fn later_choices(now: DateTime<Local>) -> Vec<(&'static str, i64)> {
+pub(super) fn later_choices(now: DateTime<Local>) -> Vec<(&'static str, i64)> {
     let at = |day: DateTime<Local>, hour: u32| {
         NaiveTime::from_hms_opt(hour, 0, 0)
             .and_then(|time| {
@@ -146,9 +146,13 @@ fn later_choices(now: DateTime<Local>) -> Vec<(&'static str, i64)> {
     choices
 }
 
-/// When a scheduled message goes: the time today, else the day and time,
+/// When a scheduled message goes or a reminder rings: the time today, else the day and time,
 /// its English text read through `tr`.
-fn when(at: i64, now: DateTime<Local>, tr: impl Fn(&'static str) -> &'static str) -> String {
+pub(super) fn when(
+    at: i64,
+    now: DateTime<Local>,
+    tr: impl Fn(&'static str) -> &'static str,
+) -> String {
     let Some(time) = Local.timestamp_opt(at, 0).single() else {
         return String::new();
     };

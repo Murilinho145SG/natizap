@@ -113,7 +113,9 @@ archived, and it chimes for messages anywhere else. While the window is in the
 background it also posts system notifications; clicking one emits
 `NotificationOpened`, which the binary answers by opening that chat. Its
 Mark as read button emits `NotificationMarkedRead`, which the binary
-answers through `ChatList`. The
+answers through `ChatList`. A message's menu sets a reminder of it,
+kept in `messages.db`; `MessageLog` emits `ReminderDue` when it comes,
+which the binary hands to the same account's `Notifier::remind`. The
 chat list emits `QueryChanged` as its search field is typed in; the binary
 hands it the messages' `MessageSearch` through
 `ChatListView::set_message_results`, passes the query on, and answers its

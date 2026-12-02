@@ -111,6 +111,13 @@ pub const PT_BR: Catalog = &[
     ("Pin", "Fixar"),
     ("Unpin", "Desafixar"),
     ("Star", "Favoritar"),
+    ("Remind me", "Lembrar-me"),
+    ("Cancel reminder ({when})", "Cancelar lembrete ({when})"),
+    ("Remind me of this message", "Lembrar desta mensagem"),
+    (
+        "natizap tells you, even with the window closed.",
+        "O natizap avisa, mesmo com a janela fechada.",
+    ),
     ("Unstar", "Desfavoritar"),
     ("Add to favorites", "Adicionar às favoritas"),
     ("Remove from favorites", "Remover das favoritas"),

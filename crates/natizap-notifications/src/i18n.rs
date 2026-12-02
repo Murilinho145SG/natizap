@@ -33,6 +33,11 @@ pub const PT_BR: Catalog = &[
         "Show what the message says in the notification, not just who sent it.",
         "Mostrar o conteúdo da mensagem na notificação, não só quem a enviou.",
     ),
+    ("Reminder · {chat}", "Lembrete · {chat}"),
+    (
+        "A message you asked to be reminded of",
+        "Uma mensagem que você pediu para lembrar",
+    ),
 ];
 
 #[cfg(test)]

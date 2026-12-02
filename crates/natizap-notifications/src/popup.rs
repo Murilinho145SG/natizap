@@ -92,6 +92,34 @@ impl Directory {
         }
     }
 
+    /// The notification of a message in `chat` the user asked to be
+    /// reminded of, saying `summary` of it when `previews` are on.
+    pub(crate) fn reminder(
+        &self,
+        chat: &ChatId,
+        summary: &str,
+        previews: bool,
+        tr: &dyn Fn(&'static str) -> &'static str,
+    ) -> SystemNotification {
+        let title = self
+            .titles
+            .get(chat)
+            .map(ToString::to_string)
+            .or_else(|| chat.phone_number())
+            .unwrap_or_else(|| tr("Someone").to_owned());
+        let body = if previews {
+            summary
+        } else {
+            tr("A message you asked to be reminded of")
+        };
+        SystemNotification {
+            tag: chat.as_str().to_owned().into(),
+            title: escaped(&fill(tr("Reminder · {chat}"), &[("chat", &title)])).into(),
+            body: escaped(body).into(),
+            actions: Vec::new(),
+        }
+    }
+
     fn chat_title(&self, arrival: &Arrival, tr: &dyn Fn(&'static str) -> &'static str) -> String {
         arrival
             .chat
@@ -170,6 +198,20 @@ mod tests {
         assert_eq!(popups[0].title.as_ref(), "Ana Souza");
         assert_eq!(popups[0].body.as_ref(), "Hi");
         assert_eq!(popups[0].tag.as_ref(), PERSON);
+    }
+
+    #[test]
+    fn a_reminder_names_its_chat_and_keeps_the_message_private_when_asked() {
+        let chat = ChatId::new(PERSON);
+        let reminder = directory().reminder(&chat, "Call the plumber", true, &english);
+        assert_eq!(reminder.title.as_ref(), "Reminder · Ana Souza");
+        assert_eq!(reminder.body.as_ref(), "Call the plumber");
+        assert_eq!(reminder.tag.as_ref(), PERSON);
+        let hidden = directory().reminder(&chat, "Call the plumber", false, &english);
+        assert_eq!(
+            hidden.body.as_ref(),
+            "A message you asked to be reminded of"
+        );
     }
 
     #[test]

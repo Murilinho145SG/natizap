@@ -320,8 +320,8 @@ fn log_error(result: rusqlite::Result<()>, context: &str) {
     }
 }
 
-/// Keeps what waits beside the messages: drafts, messages to send later
-/// and quick replies.
+/// Keeps what waits beside the messages: drafts, messages to send later,
+/// quick replies, transcripts and reminders.
 fn keep_aside(store: &MessageStore, aside: &Aside) {
     let kept = match aside {
         Aside::Draft(chat, text) => store.keep_draft(chat, text.as_deref()),
@@ -329,6 +329,8 @@ fn keep_aside(store: &MessageStore, aside: &Aside) {
         Aside::Unschedule(id) => store.unschedule(id),
         Aside::QuickReply(word, text) => store.keep_quick_reply(word, text.as_deref()),
         Aside::Transcript(id, text) => store.keep_transcript(id, text),
+        Aside::Remind(reminder) => store.remind(reminder),
+        Aside::Unremind(id) => store.forget_reminder(id),
     };
-    log_error(kept, "could not keep a draft or a scheduled message");
+    log_error(kept, "could not keep what waits beside the messages");
 }

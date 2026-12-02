@@ -203,6 +203,27 @@ impl Notifier {
         self.directory.names = names;
     }
 
+    /// Tells the user of a message in `chat` they asked to be reminded of,
+    /// `summary` saying what it is: always, the window in use or not and
+    /// the chat muted or not, since the user asked for it, and chiming
+    /// as that kind of chat does.
+    pub fn remind(&mut self, chat: &ChatId, summary: &str, cx: &mut Context<Self>) {
+        let popup = self
+            .directory
+            .reminder(chat, summary, self.preferences.previews, &|text| {
+                cx.tr(text)
+            });
+        cx.show_system_notification(responses::tagged(self.number, popup));
+        let alert = if chat.is_group() {
+            self.preferences.groups
+        } else {
+            self.preferences.messages
+        };
+        if alert.sound {
+            self.play(alert.tone);
+        }
+    }
+
     fn hear(&mut self, arrivals: &[Arrival], cx: &mut Context<Self>) {
         // Why a message did or did not chime is otherwise invisible.
         for arrival in arrivals {

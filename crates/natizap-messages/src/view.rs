@@ -51,6 +51,7 @@ mod plans;
 mod quick;
 mod reacting;
 mod recorder;
+mod reminding;
 mod replying;
 mod saving;
 mod scheduling;
