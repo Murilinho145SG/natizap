@@ -1,4 +1,5 @@
-//! Picking chats to send something to, e.g. a forwarded message.
+//! Picking chats to send something to, e.g. a forwarded message, or
+//! people to put in a group.
 
 use gpui::Focusable as _;
 use gpui::prelude::*;
@@ -17,19 +18,32 @@ use crate::list::{ChatList, ChatRow};
 const MOST_CHOSEN: usize = 5;
 const ROW_HEIGHT: f32 = 56.0;
 
-/// The user chose these chats and pressed send.
+/// The user chose these chats and pressed send: for people, by their
+/// phone-number address when the list knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatsPicked(pub Vec<ChatId>);
+
+/// What the picker chooses.
+#[derive(Debug, Clone)]
+enum Choosing {
+    /// Up to [`MOST_CHOSEN`] chats of any kind, sent to.
+    Chats,
+    /// Any number of people, not groups, confirmed with a button saying
+    /// `confirm`.
+    People { confirm: SharedString },
+}
 
 /// The user backed out without choosing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PickerDismissed;
 
-/// A searchable list of chats to choose up to five of, over the dimmed
-/// window. Emits [`ChatsPicked`] or [`PickerDismissed`].
+/// A searchable list of chats to choose up to five of, or of people to
+/// choose any number of, over the dimmed window. Emits [`ChatsPicked`] or
+/// [`PickerDismissed`].
 #[derive(Debug)]
 pub struct ChatPicker {
     title: SharedString,
+    choosing: Choosing,
     list: Entity<ChatList>,
     pictures: Entity<ProfilePictures>,
     search: Entity<TextInput>,
@@ -48,13 +62,41 @@ impl ChatPicker {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::build(title.into(), Choosing::Chats, list, pictures, window, cx)
+    }
+
+    /// A picker headed `title` over the people among `list`'s chats, as
+    /// many as wanted, confirmed with a button saying `confirm`.
+    pub fn people(
+        title: impl Into<SharedString>,
+        confirm: impl Into<SharedString>,
+        list: Entity<ChatList>,
+        pictures: Entity<ProfilePictures>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let choosing = Choosing::People {
+            confirm: confirm.into(),
+        };
+        Self::build(title.into(), choosing, list, pictures, window, cx)
+    }
+
+    fn build(
+        title: SharedString,
+        choosing: Choosing,
+        list: Entity<ChatList>,
+        pictures: Entity<ProfilePictures>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let search = cx.new(|cx| TextInput::new("Search", cx));
         // Typing narrows the list.
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         cx.observe(&pictures, |_, _, cx| cx.notify()).detach();
         window.focus(&search.focus_handle(cx), cx);
         Self {
-            title: title.into(),
+            title,
+            choosing,
             list,
             pictures,
             search,
@@ -70,14 +112,58 @@ impl ChatPicker {
             .rows()
             .iter()
             .filter(|row| row.matches(query))
+            .filter(|row| match self.choosing {
+                Choosing::Chats => true,
+                Choosing::People { .. } => {
+                    !row.id.is_group()
+                        && row.id.is_conversation()
+                        && row
+                            .addresses
+                            .iter()
+                            .any(|address| address.phone_number().is_some())
+                }
+            })
             .cloned()
             .collect()
+    }
+
+    /// The most that may be chosen at once.
+    fn most(&self) -> Option<usize> {
+        match self.choosing {
+            Choosing::Chats => Some(MOST_CHOSEN),
+            Choosing::People { .. } => None,
+        }
+    }
+
+    /// What the chosen chats are handed over as: people by their number.
+    fn picked(&mut self, cx: &Context<Self>) -> ChatsPicked {
+        let chosen = std::mem::take(&mut self.chosen);
+        if matches!(self.choosing, Choosing::Chats) {
+            return ChatsPicked(chosen);
+        }
+        let rows = self.list.read(cx).rows();
+        ChatsPicked(
+            chosen
+                .into_iter()
+                .map(|chat| {
+                    rows.iter()
+                        .find(|row| row.id == chat)
+                        .and_then(|row| {
+                            row.addresses
+                                .iter()
+                                .find(|address| address.phone_number().is_some())
+                                .cloned()
+                        })
+                        .unwrap_or(chat)
+                })
+                .collect(),
+        )
     }
 
     fn toggle(&mut self, chat: &ChatId, cx: &mut Context<Self>) {
         if let Some(index) = self.chosen.iter().position(|chosen| chosen == chat) {
             self.chosen.remove(index);
-        } else if self.chosen.len() < MOST_CHOSEN {
+        } else if self.most().is_none_or(|most| self.chosen.len() < most) {
             self.chosen.push(chat.clone());
         }
         cx.notify();
@@ -193,6 +279,28 @@ impl ChatPicker {
     fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let chosen = self.chosen.len();
+        let counted = match (self.most(), chosen) {
+            (Some(most), 0) => fill(
+                cx.tr("Choose up to {most} chats"),
+                &[("most", &most.to_string())],
+            ),
+            (Some(most), _) => fill(
+                cx.tr("{count} of {most} chosen"),
+                &[("count", &chosen.to_string()), ("most", &most.to_string())],
+            ),
+            (None, 0) => cx.tr("Choose people").to_owned(),
+            (None, _) => fill(cx.tr("{count} chosen"), &[("count", &chosen.to_string())]),
+        };
+        let confirm = match &self.choosing {
+            Choosing::Chats => Button::new("picker-send")
+                .icon(Icon::Send)
+                .size(ButtonSize::Large)
+                .round()
+                .tooltip(cx.tr("Send")),
+            Choosing::People { confirm } => Button::new("picker-confirm")
+                .icon(Icon::Check)
+                .label(confirm.clone()),
+        };
         div()
             .flex_none()
             .flex()
@@ -207,32 +315,13 @@ impl ChatPicker {
                     .flex_1()
                     .text_size(px(13.0))
                     .text_color(rgb(theme.muted))
-                    .child(if chosen == 0 {
-                        fill(
-                            cx.tr("Choose up to {most} chats"),
-                            &[("most", &MOST_CHOSEN.to_string())],
-                        )
-                    } else {
-                        fill(
-                            cx.tr("{count} of {most} chosen"),
-                            &[
-                                ("count", &chosen.to_string()),
-                                ("most", &MOST_CHOSEN.to_string()),
-                            ],
-                        )
-                    }),
+                    .child(counted),
             )
             .when(chosen > 0, |footer| {
-                footer.child(
-                    Button::new("picker-send")
-                        .icon(Icon::Send)
-                        .size(ButtonSize::Large)
-                        .round()
-                        .tooltip(cx.tr("Send"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            cx.emit(ChatsPicked(std::mem::take(&mut this.chosen)));
-                        })),
-                )
+                footer.child(confirm.on_click(cx.listener(|this, _, _, cx| {
+                    let picked = this.picked(cx);
+                    cx.emit(picked);
+                })))
             })
     }
 }

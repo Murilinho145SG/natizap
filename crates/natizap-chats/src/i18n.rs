@@ -107,6 +107,8 @@ pub const PT_BR: Catalog = &[
     // The picker.
     ("Choose up to {most} chats", "Escolha até {most} conversas"),
     ("{count} of {most} chosen", "{count} de {most} escolhidas"),
+    ("Choose people", "Escolha pessoas"),
+    ("{count} chosen", "{count} escolhidas"),
     ("Send", "Enviar"),
     // The switcher.
     (
