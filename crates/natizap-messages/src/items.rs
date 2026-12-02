@@ -464,9 +464,11 @@ fn chips(reactions: &[Reaction]) -> Vec<ReactionChip> {
 
 mod album;
 mod quote;
+mod sent;
 
 use quote::quote_preview;
 pub(crate) use quote::{QuotePreview, Summary, summary};
+pub(crate) use sent::with_sent;
 
 /// Whether `message` is a call, and how it went: the missed calls the
 /// phone's history marks carry no more than that they were missed.

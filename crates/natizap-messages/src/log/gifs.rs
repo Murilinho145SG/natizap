@@ -54,7 +54,7 @@ impl MessageLog {
             ..media.clone()
         });
         message.media_file.clone_from(&file);
-        self.send_input(Input::from(MessageChange::Sending(message)));
+        self.file_sending(message, cx);
         cx.emit(MessageSent {
             chat: chat.clone(),
             kind: ContentKind::Video,

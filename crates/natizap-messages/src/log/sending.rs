@@ -12,6 +12,7 @@ use natizap_protocol::{
 
 use super::Pane;
 use super::{ForwardRequested, Forwarded, Input, MessageLog, MessageSent};
+use crate::items::with_sent;
 use crate::message::{Delivery, Message, MessageChange};
 
 impl MessageLog {
@@ -60,7 +61,7 @@ impl MessageLog {
         let (local_id, sent_at) = (self.next_local_id(), Local::now().timestamp());
         let mut message = outgoing_message(&chat, &local_id, sent_at, reply.as_ref());
         message.text = Some(text.clone());
-        self.send_input(Input::from(MessageChange::Sending(message)));
+        self.file_sending(message, cx);
         cx.emit(MessageSent {
             chat: chat.clone(),
             kind: ContentKind::Text,
@@ -73,6 +74,27 @@ impl MessageLog {
             .read(cx)
             .send_text(&chat, text, reply, mentions, cx);
         self.settle(chat, local_id, sending, cx)
+    }
+
+    /// Files `message`, just sent from this computer, and shows it at once
+    /// in the chats on screen it belongs to. The worker would show it only
+    /// once it has stored it and read the chat again, which waits behind
+    /// whatever else it is doing; what it reads replaces these rows.
+    pub(super) fn file_sending(&mut self, message: Message, cx: &mut Context<Self>) {
+        let mut shown = false;
+        for thread in self
+            .threads
+            .iter_mut()
+            .flatten()
+            .filter(|thread| thread.open.addresses.contains(&message.chat))
+        {
+            thread.items = with_sent(&thread.items, &message, &thread.open.title).into();
+            shown = true;
+        }
+        if shown {
+            cx.notify();
+        }
+        self.send_input(Input::from(MessageChange::Sending(message)));
     }
 
     /// Answers `offered`, a business's message in the open chat, by tapping
@@ -90,7 +112,7 @@ impl MessageLog {
         };
         let mut message = outgoing_message(&chat, &local_id, sent_at, Some(&offered));
         message.text = Some(label.clone());
-        self.send_input(Input::from(MessageChange::Sending(message)));
+        self.file_sending(message, cx);
         cx.emit(MessageSent {
             chat: chat.clone(),
             kind: ContentKind::Text,
@@ -125,7 +147,7 @@ impl MessageLog {
             text: message.text.clone().unwrap_or_default(),
             sent_at,
         });
-        self.send_input(Input::from(MessageChange::Sending(message)));
+        self.file_sending(message, cx);
         let sending = self.protocol.read(cx).send_extra(&chat, extra, cx);
         self.settle(chat, local_id, sending, cx).detach();
     }
@@ -205,7 +227,7 @@ impl MessageLog {
                     message.text.clone_from(&forwarded.forward.text);
                     message.media.clone_from(&forwarded.forward.media);
                     message.media_file.clone_from(&forwarded.file);
-                    self.send_input(Input::from(MessageChange::Sending(message)));
+                    self.file_sending(message, cx);
                     cx.emit(MessageSent {
                         chat: chat.clone(),
                         kind: forwarded.forward.kind,
@@ -263,7 +285,7 @@ impl MessageLog {
         message.kind = ContentKind::Sticker;
         message.media = Some(sticker.media.clone());
         message.media_file.clone_from(&file);
-        self.send_input(Input::from(MessageChange::Sending(message)));
+        self.file_sending(message, cx);
         cx.emit(MessageSent {
             chat: chat.clone(),
             kind: ContentKind::Sticker,

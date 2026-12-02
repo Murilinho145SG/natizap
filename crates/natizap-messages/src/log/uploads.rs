@@ -143,7 +143,7 @@ impl MessageLog {
         message.media = Some(describe(&outgoing));
         message.media_file = Some(kept);
         message.view_once = outgoing.view_once.then_some(ViewOnce::Sent);
-        self.send_input(Input::from(MessageChange::Sending(message)));
+        self.file_sending(message, cx);
         cx.emit(MessageSent {
             chat: chat.clone(),
             kind: outgoing.kind,
