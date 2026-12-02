@@ -12,6 +12,7 @@ use gpui::{
 use natizap_protocol::{ContentKind, Sticker};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon, Menu, Tr as _, dialog};
+use natizap_ui::{PictureSize, pictures};
 
 use super::ConversationView;
 use crate::items::{Bubble, MediaView};
@@ -82,13 +83,17 @@ impl ConversationView {
             .or_else(|| self.log.read(cx).saved_file(&media.fetch));
         let shown: AnyElement = match file {
             // Named, so an animated sticker plays.
-            Some(file) => img(file)
-                .id(SharedString::from(format!(
-                    "large-{}",
-                    media.fetch.message_id
-                )))
+            Some(file) => pictures(PictureSize::Sticker)
                 .size(px(LARGE))
-                .object_fit(ObjectFit::Contain)
+                .child(
+                    img(file)
+                        .id(SharedString::from(format!(
+                            "large-{}",
+                            media.fetch.message_id
+                        )))
+                        .size_full()
+                        .object_fit(ObjectFit::Contain),
+                )
                 .into_any_element(),
             None => div()
                 .size(px(LARGE))

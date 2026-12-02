@@ -8,6 +8,7 @@ use gpui::{
 };
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Icon, Tooltip, Tr as _};
+use natizap_ui::{PictureSize, pictures};
 
 use crate::shelf::{Favorite, StickerShelf};
 
@@ -90,13 +91,17 @@ impl Render for StickerPicker {
 fn cell(index: usize, favorite: Favorite, cx: &mut Context<StickerPicker>) -> Stateful<Div> {
     let theme = *cx.theme();
     let shown = favorite.file.clone().map(|file| {
-        img(file)
-            .id(SharedString::from(format!(
-                "favorite-{}",
-                favorite.sticker.hash
-            )))
+        pictures(PictureSize::Sticker)
             .size_full()
-            .object_fit(ObjectFit::Contain)
+            .child(
+                img(file)
+                    .id(SharedString::from(format!(
+                        "favorite-{}",
+                        favorite.sticker.hash
+                    )))
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            )
             .into_any_element()
     });
     let sendable = favorite.sendable();

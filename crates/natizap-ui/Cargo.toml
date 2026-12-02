@@ -12,6 +12,7 @@ chrono.workspace = true
 anyhow.workspace = true
 gpui.workspace = true
 image.workspace = true
+smallvec.workspace = true
 tracing.workspace = true
 unicode-segmentation.workspace = true
 

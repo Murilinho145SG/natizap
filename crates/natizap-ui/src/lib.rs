@@ -25,6 +25,7 @@ mod input_keys;
 mod input_layout;
 mod input_marks;
 pub mod motion;
+mod pictures;
 mod shortcut;
 mod text_boundary;
 pub mod theme;
@@ -62,6 +63,7 @@ pub use i18n::{Catalog, Language, Tr, fill, set_language};
 pub use input::{FilesPasted, Submitted, TextInput};
 pub use input_keys::bind_text_input_keys;
 pub use input_marks::ContextClicked;
+pub use pictures::{PictureSize, pictures};
 pub use shortcut::Shortcut;
 
 /// The actions a [`TextInput`] answers to, for a view that must catch one

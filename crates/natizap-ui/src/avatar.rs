@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use gpui::prelude::*;
 use gpui::{Div, FontWeight, ObjectFit, Pixels, div, img, px, rgb};
 
+use crate::pictures::{PictureSize, pictures};
 use crate::theme::{AVATAR_TINTS, DISPLAY_FONT, Theme};
 
 #[must_use]
@@ -38,10 +39,12 @@ pub fn avatar(seed: &str, title: &str, picture: Option<PathBuf>, size: Pixels) -
             // Rounded on the image itself: a parent's overflow clips to its
             // rectangle, not its rounded corners.
             .child(
-                img(picture)
-                    .size_full()
-                    .rounded_full()
-                    .object_fit(ObjectFit::Cover),
+                pictures(PictureSize::Avatar).size_full().child(
+                    img(picture)
+                        .size_full()
+                        .rounded_full()
+                        .object_fit(ObjectFit::Cover),
+                ),
             );
     }
     let initial = title

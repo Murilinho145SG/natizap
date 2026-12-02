@@ -17,6 +17,7 @@ use natizap_ui::i18n::month_name;
 use natizap_ui::motion::{fade_in, slide_in};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu, fill};
+use natizap_ui::{PictureSize, pictures};
 
 use super::ConversationView;
 use crate::carousel::{Carousel, Moved, Toward};
@@ -403,10 +404,12 @@ impl ConversationView {
             .justify_center();
         let frame = match source {
             Some(source) => frame.child(
-                img(source)
-                    .size_full()
-                    .rounded(px(8.0))
-                    .object_fit(ObjectFit::Contain),
+                pictures(PictureSize::Full).size_full().child(
+                    img(source)
+                        .size_full()
+                        .rounded(px(8.0))
+                        .object_fit(ObjectFit::Contain),
+                ),
             ),
             None => frame.child(
                 svg()

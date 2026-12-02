@@ -18,6 +18,7 @@ use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{
     Button, ButtonVariant, Icon, Tr as _, avatar, dialog, fill, separator, skeleton, verified_seal,
 };
+use natizap_ui::{PictureSize, pictures};
 
 /// Size of the picture at the top of the panel.
 const PICTURE: f32 = 200.0;
@@ -258,10 +259,12 @@ impl Render for ProfilePanel {
                     let entity = cx.weak_entity();
                     dialog(
                         window,
-                        img(picture)
-                            .size(side)
-                            .rounded(px(12.0))
-                            .object_fit(ObjectFit::Cover),
+                        pictures(PictureSize::Full).size(side).child(
+                            img(picture)
+                                .size_full()
+                                .rounded(px(12.0))
+                                .object_fit(ObjectFit::Cover),
+                        ),
                         move |_, cx| {
                             let _ = entity.update(cx, |panel, cx| {
                                 panel.enlarged = false;

@@ -8,6 +8,7 @@ use gpui::{
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, progress};
+use natizap_ui::{PictureSize, pictures};
 
 use crate::items::{MediaView, file_size};
 use crate::view::ConversationView;
@@ -200,10 +201,10 @@ fn picture(media: &MediaView, theme: Theme) -> Div {
                 .then(|| download_badge(media, theme)),
         )
         .children(source.map(|source| {
-            let fit = if media.fetch.kind == ContentKind::Sticker {
-                ObjectFit::Contain
+            let (fit, size) = if media.fetch.kind == ContentKind::Sticker {
+                (ObjectFit::Contain, PictureSize::Sticker)
             } else {
-                ObjectFit::Cover
+                (ObjectFit::Cover, PictureSize::Inline)
             };
             // Rounded on the image itself: the frame's overflow clips to
             // its rectangle, not its rounded corners.
@@ -211,15 +212,17 @@ fn picture(media: &MediaView, theme: Theme) -> Div {
             // sized in relative units takes the picture's own shape.
             // Named, so an animated sticker or GIF remembers which frame it
             // is on from one draw to the next and plays.
-            img(source)
-                .id(SharedString::from(format!(
-                    "picture-{}",
-                    media.fetch.message_id
-                )))
-                .size_full()
-                .aspect_ratio(width / height)
-                .rounded(px(11.0))
-                .object_fit(fit)
+            pictures(size).size_full().child(
+                img(source)
+                    .id(SharedString::from(format!(
+                        "picture-{}",
+                        media.fetch.message_id
+                    )))
+                    .size_full()
+                    .aspect_ratio(width / height)
+                    .rounded(px(11.0))
+                    .object_fit(fit),
+            )
         }))
 }
 

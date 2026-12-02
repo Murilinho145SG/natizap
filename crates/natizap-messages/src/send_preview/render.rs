@@ -12,6 +12,7 @@ use natizap_protocol::ContentKind;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, fill};
+use natizap_ui::{PictureSize, pictures};
 
 use super::{MOST_FILES, PreviewClosed, SendPreview, Staged};
 use crate::items::file_size;
@@ -205,10 +206,12 @@ fn big_preview(file: &Staged, cx: &App) -> Div {
             .items_center()
             .justify_center()
             .child(
-                img(picture)
-                    .size_full()
-                    .rounded(px(8.0))
-                    .object_fit(ObjectFit::Contain),
+                pictures(PictureSize::Full).size_full().child(
+                    img(picture)
+                        .size_full()
+                        .rounded(px(8.0))
+                        .object_fit(ObjectFit::Contain),
+                ),
             )
             .when(file.kind == ContentKind::Video, |preview| {
                 preview.child(

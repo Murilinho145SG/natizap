@@ -7,6 +7,7 @@ use gpui::{
     Context, CursorStyle, Div, ImageSource, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
     Pixels, Point, ScrollEvent, Size, div, img, point, px,
 };
+use natizap_ui::{PictureSize, pictures};
 
 use super::{SIDE, TOP_BAR, strip};
 use crate::items::MediaView;
@@ -132,14 +133,16 @@ pub(super) fn photo(
             }),
         )
         .child(
-            img(source)
-                .absolute()
-                .left(px(origin.x))
-                .top(px(origin.y))
-                .w(px(size.x))
-                .h(px(size.y))
-                .rounded(px(8.0))
-                .object_fit(ObjectFit::Contain),
+            pictures(PictureSize::Full).absolute().size_full().child(
+                img(source)
+                    .absolute()
+                    .left(px(origin.x))
+                    .top(px(origin.y))
+                    .w(px(size.x))
+                    .h(px(size.y))
+                    .rounded(px(8.0))
+                    .object_fit(ObjectFit::Contain),
+            ),
         )
 }
 

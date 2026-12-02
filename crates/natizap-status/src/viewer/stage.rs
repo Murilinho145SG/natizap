@@ -11,6 +11,7 @@ use gpui::{
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::{ActiveTheme as _, STATUS_BACKGROUNDS, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon};
+use natizap_ui::{PictureSize, pictures};
 
 use super::{StatusClosed, StatusViewer, TAP};
 use crate::post::Post;
@@ -139,9 +140,9 @@ impl StatusViewer {
                         }),
                 };
                 match source {
-                    Some(source) => img(source)
+                    Some(source) => pictures(PictureSize::Full)
                         .size_full()
-                        .object_fit(ObjectFit::Contain)
+                        .child(img(source).size_full().object_fit(ObjectFit::Contain))
                         .into_any_element(),
                     None => svg()
                         .path(Icon::Camera.path())

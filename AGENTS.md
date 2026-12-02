@@ -404,6 +404,10 @@ Keep this table current when a crate is added, renamed or removed.
   does not blur behind windows.
 - Type: Figtree (`UI_FONT`) for interface text; Bricolage Grotesque
   (`DISPLAY_FONT`) only for the wordmark, headings and avatar initials.
+- Pictures drawn with `img` sit inside `natizap-ui`'s `pictures`, with
+  the `PictureSize` they are drawn at: it decodes them no bigger than
+  that and lets them go once off screen. Left to GPUI, every picture is
+  decoded whole and kept for the rest of the run.
 - Emoji come from the bundled `Natizap Emoji` font, the fallback of
   `base_font()` set at the window root; never draw emoji as images or pick
   font weights to dodge monochrome glyphs. Rebuild the font with

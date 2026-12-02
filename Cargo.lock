@@ -5514,6 +5514,7 @@ dependencies = [
  "chrono",
  "gpui",
  "image",
+ "smallvec",
  "tracing",
  "unicode-segmentation",
 ]

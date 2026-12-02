@@ -8,6 +8,7 @@ use gpui::{
 use crate::Icon;
 use crate::components::tooltip::Tooltip;
 use crate::i18n::Tr as _;
+use crate::pictures::{PictureSize, pictures};
 use crate::theme::Theme;
 
 /// Width of the invisible band around the window that resizes it, also used
@@ -52,16 +53,19 @@ pub fn window_frame(
     theme: Theme,
 ) -> impl IntoElement {
     let decorations = window.window_decorations();
-    let body = div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .bg(rgb(theme.deep))
-        .cursor(CursorStyle::Arrow)
-        .on_mouse_move(|_, _, cx| cx.stop_propagation())
-        .child(title_bar(window, cx, title, decorations, theme))
-        .child(div().flex_1().min_h_0().child(content));
+    // Pictures nothing sizes otherwise are decoded as a chat's photos are.
+    let body = pictures(PictureSize::Inline).size_full().child(
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .bg(rgb(theme.deep))
+            .cursor(CursorStyle::Arrow)
+            .on_mouse_move(|_, _, cx| cx.stop_propagation())
+            .child(title_bar(window, cx, title, decorations, theme))
+            .child(div().flex_1().min_h_0().child(content)),
+    );
 
     let Decorations::Client { tiling } = decorations else {
         window.set_client_inset(px(0.0));
