@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use cpal::StreamConfig;
 
+use super::tap::Tap;
 use super::{CallFormat, Meter};
 use crate::resample::Resampler;
 use crate::voice_processing::VoiceProcessing;
@@ -130,6 +131,7 @@ pub(super) struct Speaker {
     playing: bool,
     voice: VoiceProcessing,
     meter: Arc<Meter>,
+    tap: Arc<Tap>,
 }
 
 impl Speaker {
@@ -145,7 +147,7 @@ impl Speaker {
         said: async_channel::Receiver<Vec<i16>>,
         voice: VoiceProcessing,
         meter: Arc<Meter>,
-        volume: Arc<Volume>,
+        (volume, tap): (Arc<Volume>, Arc<Tap>),
     ) -> Self {
         let rate = config.sample_rate as f32;
         Self {
@@ -160,6 +162,7 @@ impl Speaker {
             playing: false,
             voice,
             meter,
+            tap,
         }
     }
 
@@ -169,6 +172,7 @@ impl Speaker {
             if frame.iter().any(|sample| sample.unsigned_abs() > VOICED) {
                 Meter::add(&self.meter.voiced, 1);
             }
+            self.tap.hear(&frame);
             self.converted.clear();
             let gain = self.volume.get();
             let samples: Vec<f32> = frame
@@ -269,7 +273,7 @@ mod tests {
             frames,
             VoiceProcessing::new(FORMAT.rate),
             Arc::default(),
-            Arc::default(),
+            (Arc::default(), Arc::default()),
         );
         let mut output = vec![1.0; 320];
         said.try_send(vec![i16::MAX / 2; 960]).ok();
@@ -292,7 +296,7 @@ mod tests {
             frames,
             VoiceProcessing::new(FORMAT.rate),
             Arc::default(),
-            Arc::default(),
+            (Arc::default(), Arc::default()),
         );
         for _ in 0..20 {
             said.try_send(vec![0; 960]).ok();
@@ -313,7 +317,7 @@ mod tests {
                 frames,
                 VoiceProcessing::new(FORMAT.rate),
                 Arc::default(),
-                volume,
+                (volume, Arc::default()),
             );
             let mut output = vec![0.0; 320];
             for _ in 0..3 {

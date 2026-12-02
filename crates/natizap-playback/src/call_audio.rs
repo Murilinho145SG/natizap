@@ -18,8 +18,10 @@ use crate::resample::Resampler;
 use crate::voice_processing::VoiceProcessing;
 
 mod sides;
+mod tap;
 
 use sides::{Microphone, Speaker, Volume, to_i16};
+use tap::Tap;
 
 /// How much sound the card takes at a time in a call: what it holds is
 /// heard as delay.
@@ -103,6 +105,7 @@ pub struct CallAudio {
     voice: VoiceProcessing,
     meter: Arc<Meter>,
     volume: Arc<Volume>,
+    tap: Arc<Tap>,
 }
 
 impl Drop for CallAudio {
@@ -143,7 +146,14 @@ impl CallAudio {
         let meter = Arc::new(Meter::default());
         let voice = VoiceProcessing::new(format.rate);
         let volume = Arc::new(Volume::default());
-        let (input, output) = streams(format, devices, (&heard, &said), &voice, (&meter, &volume))?;
+        let tap = Arc::new(Tap::default());
+        let (input, output) = streams(
+            format,
+            devices,
+            (&heard, &said),
+            &voice,
+            (&meter, &volume, &tap),
+        )?;
         let calls = Self {
             _microphone: input,
             _speaker: output,
@@ -153,6 +163,7 @@ impl CallAudio {
             voice,
             meter: Arc::clone(&meter),
             volume,
+            tap,
         };
         let (opus, packets) = async_channel::bounded(SPEAKER_BACKLOG);
         let decoded = speaker.clone();
@@ -187,6 +198,27 @@ impl CallAudio {
         self.volume.set(gain);
     }
 
+    /// The sound of the call: its rate and frames.
+    #[must_use]
+    pub fn format(&self) -> CallFormat {
+        self.format
+    }
+
+    /// The other end's frames as they reach the speaker, mono at the
+    /// call's rate, before the user's own loudness for them: for live
+    /// captions. Up to `backlog` frames wait; past that, new ones are
+    /// lost rather than holding the speaker back. A listener already
+    /// there stops hearing them.
+    #[must_use]
+    pub fn overhear(&self, backlog: usize) -> async_channel::Receiver<Vec<i16>> {
+        self.tap.open(backlog)
+    }
+
+    /// Stops [`overhear`](Self::overhear)ing: the listener's end closes.
+    pub fn stop_overhearing(&self) {
+        self.tap.close();
+    }
+
     /// Moves the call to `devices`' microphone and speaker; the call goes on
     /// as it was.
     ///
@@ -204,7 +236,7 @@ impl CallAudio {
             devices,
             (&self.heard, &self.said),
             &self.voice,
-            (&self.meter, &self.volume),
+            (&self.meter, &self.volume, &self.tap),
         )?;
         self._microphone = input;
         self._speaker = output;
@@ -221,7 +253,7 @@ fn streams(
         &async_channel::Receiver<Vec<i16>>,
     ),
     voice: &VoiceProcessing,
-    (meter, volume): (&Arc<Meter>, &Arc<Volume>),
+    (meter, volume, tap): (&Arc<Meter>, &Arc<Volume>, &Arc<Tap>),
 ) -> Result<(Stream, Stream), CallAudioError> {
     let input =
         devices::microphone(devices.microphone.as_deref()).ok_or(CallAudioError::NoMicrophone)?;
@@ -239,7 +271,7 @@ fn streams(
             format,
             said.clone(),
             voice.clone(),
-            (Arc::clone(meter), Arc::clone(volume)),
+            (Arc::clone(meter), Arc::clone(volume), Arc::clone(tap)),
         )?,
     ))
 }
@@ -275,7 +307,7 @@ fn play(
     format: CallFormat,
     said: async_channel::Receiver<Vec<i16>>,
     voice: VoiceProcessing,
-    (meter, volume): (Arc<Meter>, Arc<Volume>),
+    (meter, volume, tap): (Arc<Meter>, Arc<Volume>, Arc<Tap>),
 ) -> Result<Stream, CallAudioError> {
     let config = closest_f32(
         &device.default_output_config().map_err(device_error)?,
@@ -288,7 +320,7 @@ fn play(
         channels = config.channels,
         "call speaker open"
     );
-    let mut speaker = Speaker::new(config, format, said, voice, meter, volume);
+    let mut speaker = Speaker::new(config, format, said, voice, meter, (volume, tap));
     let stream = device
         .build_output_stream(
             config,
