@@ -41,6 +41,8 @@ pub struct TextInput {
     pub(crate) wraps: bool,
     /// Stretches of the text shown in the link color, as byte ranges.
     pub(crate) highlights: Vec<Range<usize>>,
+    /// Misspelled words, underlined, as byte ranges.
+    pub(crate) misspelled: Vec<Range<usize>>,
     /// The text as last painted, for mapping the pointer and the IME.
     pub(crate) layout: Option<TextLayout>,
     /// How far the text is scrolled to keep the caret in view.
@@ -80,6 +82,7 @@ impl TextInput {
             marked_range: None,
             wraps: false,
             highlights: Vec::new(),
+            misspelled: Vec::new(),
             layout: None,
             scroll: Point::default(),
             is_selecting: false,
@@ -122,16 +125,6 @@ impl TextInput {
     ) {
         let range = self.range_to_utf16(&range);
         self.replace_text_in_range(Some(range), text, window, cx);
-    }
-
-    /// Shows the byte ranges `highlights` of the text in the theme's link
-    /// color, e.g. people mentioned. The owner keeps them in step with the
-    /// text as it changes.
-    pub fn set_highlights(&mut self, highlights: Vec<Range<usize>>, cx: &mut Context<Self>) {
-        if self.highlights != highlights {
-            self.highlights = highlights;
-            cx.notify();
-        }
     }
 
     /// Drops the selection, leaving the caret where it was. For text
@@ -497,7 +490,7 @@ impl TextInput {
         }
     }
 
-    fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
+    pub(crate) fn index_for_mouse_position(&self, position: Point<Pixels>) -> usize {
         match self.layout.as_ref() {
             Some(layout) if !self.content.is_empty() => layout.index_for_position(position),
             _ => 0,
@@ -579,6 +572,7 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::submit))
             .on_action(cx.listener(Self::newline))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_click))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))

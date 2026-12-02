@@ -11,9 +11,10 @@ use gpui::{
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply};
+use natizap_spelling::Spelling;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{FilesPasted, Submitted, TextInput};
+use natizap_ui::{ContextClicked, FilesPasted, Submitted, TextInput};
 
 use crate::authors::Tint;
 
@@ -56,6 +57,7 @@ mod replying;
 mod saving;
 mod scheduling;
 mod scrolling;
+mod spelling;
 mod stickers;
 mod text;
 mod transcribing;
@@ -82,6 +84,7 @@ use marking::Marking;
 use message_menu::MessagePopup;
 pub use plans::{PlanDismissed, PlanOffer, PlanTaken};
 use scrolling::Places;
+use spelling::Spellcheck;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
 pub(crate) use transcribing::transcript_line;
@@ -137,6 +140,7 @@ pub struct ConversationView {
     attach_at: Option<Point<Pixels>>,
     /// Where the send button's menu of times to send later is open.
     later_at: Option<Point<Pixels>>,
+    spelling: Spellcheck,
     /// The message whose info shows.
     info: Option<MessageInfo>,
     /// Which listed quick reply Enter uses.
@@ -256,6 +260,7 @@ impl ConversationView {
         log: Entity<MessageLog>,
         pane: Pane,
         pictures: Entity<ProfilePictures>,
+        spelling: Entity<Spelling>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -269,7 +274,16 @@ impl ConversationView {
         // and an `@` offers the group's members.
         cx.observe(&composer, |this, _, cx| {
             this.follow_mention(cx);
+            this.check_spelling(cx);
             cx.notify();
+        })
+        .detach();
+        // Checked again as the dictionaries load or learn a word, and as
+        // the setting turns it on or off.
+        cx.observe(&spelling, |this, _, cx| this.check_spelling(cx))
+            .detach();
+        cx.subscribe(&composer, |this, _, clicked: &ContextClicked, cx| {
+            this.offer_corrections(clicked, cx);
         })
         .detach();
         cx.subscribe_in(&composer, window, |this, _, _: &Submitted, window, cx| {
@@ -286,6 +300,7 @@ impl ConversationView {
         .detach();
         cx.observe_in(&log, window, |this, log, window, cx| {
             this.follow(&log, window, cx);
+            this.check_spelling(cx);
             this.settle_carousel(cx);
         })
         .detach();
@@ -318,6 +333,7 @@ impl ConversationView {
             reaction_picker: None,
             attach_at: None,
             later_at: None,
+            spelling: Spellcheck::new(spelling),
             info: None,
             quick_lit: 0,
             transcribe_asked: None,
@@ -587,6 +603,7 @@ impl Render for ConversationView {
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
             .children(self.later_menu(cx))
+            .children(self.corrections_menu(cx))
             .children(self.poll_dialog(window, cx))
             .children(self.votes_dialog(window, cx))
             .children(self.browsing.clone())

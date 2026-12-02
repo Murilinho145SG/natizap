@@ -148,7 +148,9 @@ impl Render for ChatSettings {
         let names = self.log.read(cx).typing_look() == TypingLook::NamesAndFaces;
         let dots = self.log.read(cx).backdrop() == Backdrop::Dots;
         let undo = self.log.read(cx).undo_send();
+        let spelling = self.log.read(cx).spell_check();
         let (typing, backdrop, holding) = (self.log.clone(), self.log.clone(), self.log.clone());
+        let checking = self.log.clone();
         div()
             .flex()
             .flex_col()
@@ -163,6 +165,14 @@ impl Render for ChatSettings {
                         TypingLook::FacesOnly
                     };
                     typing.update(cx, |log, cx| log.set_typing_look(look, cx));
+                }),
+                theme,
+            ))
+            .child(setting(
+                cx.tr("Check spelling"),
+                cx.tr("Underline misspelled words, in Portuguese and English"),
+                Switch::new("spell-check", spelling).on_toggle(move |on, _, cx| {
+                    checking.update(cx, |log, cx| log.set_spell_check(on, cx));
                 }),
                 theme,
             ))

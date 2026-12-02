@@ -116,6 +116,18 @@ impl MessageLog {
         self.keep_prefs(cx);
     }
 
+    /// Whether misspelled words are underlined in the composer.
+    #[must_use]
+    pub fn spell_check(&self) -> bool {
+        self.prefs.spell_check
+    }
+
+    /// Underlines misspelled words from now on, or not, and keeps it.
+    pub fn set_spell_check(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.prefs.spell_check = on;
+        self.keep_prefs(cx);
+    }
+
     /// The language voice notes are transcribed in.
     #[must_use]
     pub(crate) fn speech_language(&self) -> SpeechLanguage {

@@ -9,7 +9,6 @@ use natizap_messages::{
 };
 use natizap_player::PlayerView;
 use natizap_profiles::ProfilePictures;
-use natizap_stickers::StickerShelf;
 
 use super::Root;
 
@@ -45,22 +44,18 @@ impl Root {
         .detach();
     }
 
-    /// The conversation beside the main one, wired as that one is:
-    /// videos, drafts, stickers, contacts, profiles, its menu and its
-    /// close button; and the chats the list asks to open there.
+    /// Wires the conversation beside the main one as that one is: videos,
+    /// drafts, contacts, profiles, its menu and its close button; and the
+    /// chats the list asks to open there.
     pub(super) fn side_conversation(
-        stickers: &Entity<StickerShelf>,
+        side: &Entity<ConversationView>,
         chat_list: &Entity<ChatListView>,
         chats: &Entity<ChatList>,
         messages: &Entity<MessageLog>,
         pictures: &Entity<ProfilePictures>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Entity<ConversationView> {
-        let side = cx.new(|cx| {
-            ConversationView::new(messages.clone(), Pane::Side, pictures.clone(), window, cx)
-        });
-        let side = &side;
+    ) {
         cx.subscribe(chat_list, |root, _, ChatOpenedBeside(row), cx| {
             root.open_beside(row, cx);
         })
@@ -83,9 +78,7 @@ impl Root {
         Self::open_profiles(side, cx);
         Self::open_numbers(side, cx);
         Self::share_drafts(side, chat_list, cx);
-        Self::share_stickers(stickers, side, Pane::Side, messages, cx);
         Self::share_contacts(side, Pane::Side, messages, chats, pictures, window, cx);
-        side.clone()
     }
 
     /// Reads `row`'s chat beside the one on screen; with none on screen,

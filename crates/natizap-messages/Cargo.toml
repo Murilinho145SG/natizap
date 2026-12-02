@@ -19,6 +19,7 @@ natizap-playback.workspace = true
 natizap-profiles.workspace = true
 natizap-protocol.workspace = true
 natizap-speech.workspace = true
+natizap-spelling.workspace = true
 natizap-ui.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true

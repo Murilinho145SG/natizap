@@ -28,6 +28,7 @@ use gpui::{
 use natizap_accounts::{AccountBook, AccountId};
 use natizap_backup::Backups;
 use natizap_calls::CallDesk;
+use natizap_spelling::Spelling;
 use natizap_themes::ThemeBook;
 use natizap_ui::{
     Assets, Gallery, bind_hotkeys, bind_text_input_keys, load_fonts, titlebar_options,
@@ -234,6 +235,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
         mcp: stores::agents_server(data_dir, executable, cx),
         backups: cx.new(|cx| Backups::new(data_dir, cx)),
         accounts,
+        spelling: cx.new(|cx| Spelling::new(data_dir, cx)),
     }
 }
 

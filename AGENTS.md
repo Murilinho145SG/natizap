@@ -71,14 +71,17 @@ day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
 latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed with (downloaded
-once, when the user agrees), `media/` for downloaded
+once, when the user agrees), `dictionaries/` for the spelling
+dictionaries the system lacks and `spelling.txt` for the words the user
+added to them, `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
 drawn in the theme in use and `updates/` for downloaded update packages).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
 `account.conf` naming it while it is offline. Themes, the speech model,
-updates, agents and backups stay natizap's own, in the data folder.
+the dictionaries, updates, agents and backups stay natizap's own, in the
+data folder.
 
 Local stores are migrated, never dropped and rebuilt: WhatsApp sends the
 history only once, right after linking, so lost data cannot be synced
@@ -216,7 +219,8 @@ natizap runs several WhatsApp accounts at once, all connected and
 notifying. The binary builds every account's features (an `Account`,
 from `natizap-accounts`' `AccountDir`) and shares the rest among them
 (`Shared`: the shortcuts, the `ThemeBook`, the `Updater`, the
-`McpServer`, which serves the first account, the `Backups` and the
+`McpServer`, which serves the first account, the `Backups`, the
+`Spelling` every conversation's composer is checked with, and the
 accounts' `AccountBook`). The window shows one account: the rail lists
 the others with their unread chats, and the book's `AccountAsked` makes
 the `Shell` show another (a fresh `Root` on its features), add one to
@@ -295,6 +299,7 @@ organizing rule of the codebase.
 | `natizap-player`   | feature | The video player the media carousel plays videos on.     |
 | `natizap-profiles` | shared  | Profile pictures: fetched on sight, cached on disk.        |
 | `natizap-speech`   | shared  | Speech to text on this computer: whisper.cpp and its model. |
+| `natizap-spelling` | shared  | Spelling checked on this computer: Hunspell dictionaries, pt-BR and en. |
 | `natizap-ui`       | shared  | Theme, fonts, icons, window frame and the component library. |
 | `natizap-themes`   | feature | Native and user-made themes, the one in use, and their editor. |
 | `natizap-tray`     | feature | The tray icon that reopens or quits natizap.             |

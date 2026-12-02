@@ -306,7 +306,8 @@ fn shape(
 }
 
 /// `text` cut where its look changes: highlighted stretches take the link
-/// color, and text being composed with the IME is underlined.
+/// color, misspelled words a wavy underline, and text being composed with
+/// the IME a straight one.
 fn runs(input: &TextInput, text: &str, run: &TextRun, theme: Theme) -> Vec<TextRun> {
     let fits = |range: &&std::ops::Range<usize>| {
         range.start < range.end
@@ -314,17 +315,25 @@ fn runs(input: &TextInput, text: &str, run: &TextRun, theme: Theme) -> Vec<TextR
             && text.is_char_boundary(range.start)
             && text.is_char_boundary(range.end)
     };
-    // Highlights are set after an edit lands, so for a moment they may not
-    // fit the text; nor do they color the placeholder.
-    let highlights: Vec<&std::ops::Range<usize>> = if input.content.is_empty() {
-        Vec::new()
+    // Marks are set after an edit lands, so for a moment they may not fit
+    // the text; nor do they mark the placeholder.
+    let (highlights, misspelled): (Vec<_>, Vec<_>) = if input.content.is_empty() {
+        (Vec::new(), Vec::new())
     } else {
-        input.highlights.iter().filter(fits).collect()
+        (
+            input.highlights.iter().filter(fits).collect(),
+            input.misspelled.iter().filter(fits).collect(),
+        )
     };
     let marked = input.marked_range.as_ref().filter(fits);
     let mut cuts: Vec<usize> = std::iter::once(0)
         .chain(std::iter::once(text.len()))
-        .chain(highlights.iter().flat_map(|range| [range.start, range.end]))
+        .chain(
+            highlights
+                .iter()
+                .chain(&misspelled)
+                .flat_map(|range| [range.start, range.end]),
+        )
         .chain(
             marked
                 .into_iter()
@@ -342,16 +351,25 @@ fn runs(input: &TextInput, text: &str, run: &TextRun, theme: Theme) -> Vec<TextR
             } else {
                 run.color
             };
+            let underline = if marked.is_some_and(within) {
+                Some(UnderlineStyle {
+                    color: Some(color),
+                    thickness: px(1.0),
+                    wavy: false,
+                })
+            } else if misspelled.iter().any(|range| within(range)) {
+                Some(UnderlineStyle {
+                    color: Some(rgb(theme.alert).into()),
+                    thickness: px(1.0),
+                    wavy: true,
+                })
+            } else {
+                None
+            };
             TextRun {
                 len: end - start,
                 color,
-                underline: marked
-                    .filter(|range| within(range))
-                    .map(|_| UnderlineStyle {
-                        color: Some(color),
-                        thickness: px(1.0),
-                        wavy: false,
-                    }),
+                underline,
                 ..run.clone()
             }
         })

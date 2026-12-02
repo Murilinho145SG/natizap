@@ -92,6 +92,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Checks a downloaded update against the release's checksums.
 sha2 = "0.10"
+spellbook = "0.4"
 # Unpack the Linux archive an update to an unpacked natizap comes in;
 # flate2 is already in the tree.
 flate2 = "1"
@@ -127,6 +128,7 @@ natizap-tray = { path = "crates/natizap-tray" }
 natizap-player = { path = "crates/natizap-player" }
 natizap-protocol = { path = "crates/natizap-protocol" }
 natizap-speech = { path = "crates/natizap-speech" }
+natizap-spelling = { path = "crates/natizap-spelling" }
 natizap-ui = { path = "crates/natizap-ui" }
 natizap-session = { path = "crates/natizap-session" }
 natizap-status = { path = "crates/natizap-status" }

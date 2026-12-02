@@ -75,6 +75,8 @@ pub(super) struct ChatPrefs {
     pub(super) undo_send: bool,
     /// The language voice notes are transcribed in.
     pub(super) speech: SpeechLanguage,
+    /// Misspelled words are underlined in the composer.
+    pub(super) spell_check: bool,
 }
 
 impl ChatPrefs {
@@ -105,17 +107,20 @@ impl ChatPrefs {
                         .find(|language| language.key() == value)
                 })
                 .unwrap_or_default(),
+            // On unless turned off, files written before it existed too.
+            spell_check: value("spelling").is_none_or(|value| value != "off"),
         }
     }
 
     /// The file's text.
     pub(super) fn format(self) -> String {
         format!(
-            "typing={}\nbackdrop={}\nundo={}\nspeech={}\n",
+            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\n",
             self.typing.key(),
             self.backdrop.key(),
             if self.undo_send { "on" } else { "off" },
-            self.speech.key()
+            self.speech.key(),
+            if self.spell_check { "on" } else { "off" },
         )
     }
 }
@@ -131,6 +136,7 @@ mod tests {
             backdrop: Backdrop::Dots,
             undo_send: true,
             speech: SpeechLanguage::Portuguese,
+            spell_check: false,
         };
         assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
         // Files written before the backdrop existed.
@@ -141,6 +147,7 @@ mod tests {
                 backdrop: Backdrop::Plain,
                 undo_send: false,
                 speech: SpeechLanguage::Auto,
+                spell_check: true,
             }
         );
     }

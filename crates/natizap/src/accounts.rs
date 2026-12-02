@@ -15,6 +15,7 @@ use natizap_messages::ReminderDue;
 use natizap_notifications::Notifier;
 use natizap_profiles::ProfilePictures;
 use natizap_session::SessionState;
+use natizap_spelling::Spelling;
 use natizap_themes::ThemeBook;
 use natizap_ui::HotkeyGroup;
 use natizap_update::Updater;
@@ -35,6 +36,8 @@ pub(crate) struct Shared {
     pub(crate) mcp: Entity<McpServer>,
     pub(crate) backups: Entity<Backups>,
     pub(crate) accounts: Entity<AccountBook>,
+    /// The dictionaries every account's composer is checked with.
+    pub(crate) spelling: Entity<Spelling>,
 }
 
 /// One account natizap runs: its folder and its features.

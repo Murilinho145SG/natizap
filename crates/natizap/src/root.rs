@@ -179,8 +179,18 @@ impl Root {
         cx.observe(pictures, |_, _, cx| cx.notify()).detach();
         let chat_list = cx.new(|cx| ChatListView::new(chats.clone(), pictures.clone(), cx));
         Self::follow_syncing(&session, &chat_list, cx);
-        let conversation = cx.new(|cx| {
-            ConversationView::new(messages.clone(), Pane::Main, pictures.clone(), window, cx)
+        let [conversation, side] = [Pane::Main, Pane::Side].map(|pane| {
+            cx.new(|cx| {
+                let spelling = shared.spelling.clone();
+                ConversationView::new(
+                    messages.clone(),
+                    pane,
+                    pictures.clone(),
+                    spelling,
+                    window,
+                    cx,
+                )
+            })
         });
         Self::open_from_list(&chat_list, cx);
         Self::play_videos(&conversation, window, cx);
@@ -200,9 +210,8 @@ impl Root {
         );
         Self::feed_notifier(&notifier, &chats, messages, window, cx);
         Self::share_stickers(&stickers, &conversation, Pane::Main, messages, cx);
-        let side = Self::side_conversation(
-            &stickers, &chat_list, &chats, messages, pictures, window, cx,
-        );
+        Self::share_stickers(&stickers, &side, Pane::Side, messages, cx);
+        Self::side_conversation(&side, &chat_list, &chats, messages, pictures, window, cx);
         Self::follow_calendar(&calendar, &chats, [&conversation, &side], cx);
         Self::follow_communities(&communities, &chats, cx);
         Self::search_messages(&chat_list, &chats, messages, &conversation, cx);

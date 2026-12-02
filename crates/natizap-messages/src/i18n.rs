@@ -272,6 +272,14 @@ pub const PT_BR: Catalog = &[
         "Mostrar quem está digitando ao lado da foto",
     ),
     ("Undo send", "Desfazer envio"),
+    ("Check spelling", "Verificar ortografia"),
+    (
+        "Underline misspelled words, in Portuguese and English",
+        "Sublinhar palavras com erro, em português e inglês",
+    ),
+    ("Finding corrections…", "Procurando correções…"),
+    ("No corrections", "Nenhuma correção"),
+    ("Add to dictionary", "Adicionar ao dicionário"),
     (
         "Wait 5 seconds before a message goes, to take it back",
         "Esperar 5 segundos antes de enviar, para poder desfazer",

@@ -31,6 +31,7 @@ natizap-player.workspace = true
 natizap-profiles.workspace = true
 natizap-protocol.workspace = true
 natizap-session.workspace = true
+natizap-spelling.workspace = true
 natizap-status.workspace = true
 natizap-themes.workspace = true
 natizap-stickers.workspace = true
