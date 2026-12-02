@@ -38,6 +38,7 @@ mod composer;
 mod drafts;
 mod drop;
 mod editing;
+mod exporting;
 mod find;
 mod going;
 mod header;

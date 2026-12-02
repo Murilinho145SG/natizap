@@ -5,8 +5,10 @@ use std::path::PathBuf;
 
 use gpui::{App, AppContext as _, Task};
 use natizap_protocol::{ChatId, ContentKind};
+use natizap_ui::theme::Theme;
 
-use super::MessageLog;
+use super::{MessageLog, OpenChat};
+use crate::export::{Export, Words};
 use crate::message::Message;
 use crate::store::MessageStore;
 use crate::text_search::{Case, Kind};
@@ -94,6 +96,35 @@ impl MessageLog {
                 .into_iter()
                 .map(MessageRecord::from)
                 .collect()
+        })
+    }
+
+    /// Writes every message of `chat` into a new folder in `into`, in
+    /// `words` and `theme`. Returns the page written.
+    pub(crate) fn export(
+        &self,
+        chat: &OpenChat,
+        into: PathBuf,
+        words: Words,
+        theme: Theme,
+        cx: &App,
+    ) -> Task<std::io::Result<PathBuf>> {
+        let path = self.store_path.clone();
+        let addresses = chat.addresses.clone();
+        let export = Export {
+            title: chat.title.to_string(),
+            group: chat.id.is_group(),
+            names: std::sync::Arc::clone(&self.names),
+            words,
+            theme,
+        };
+        cx.background_spawn(async move {
+            // SQLite reads its limit as a signed number.
+            let every = usize::MAX >> 1;
+            let messages = MessageStore::open(&path)
+                .and_then(|store| store.history(&addresses, None, every))
+                .map_err(std::io::Error::other)?;
+            export.write(&messages, &into)
         })
     }
 }

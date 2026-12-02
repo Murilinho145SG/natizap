@@ -234,6 +234,11 @@ impl ConversationView {
                         |_, cx| cx.emit(MuteRequested(true))
                     }),
                 )
+                .action(
+                    Icon::Download,
+                    cx.tr("Export chat"),
+                    act(ConversationView::export_chat),
+                )
                 .separator()
                 .action(
                     Icon::Close,
