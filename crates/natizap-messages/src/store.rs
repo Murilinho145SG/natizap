@@ -173,6 +173,10 @@ const MIGRATIONS: &[&str] = &[
     // Photos, videos and voice messages that open only once, and where
     // each stands (`ViewOnce::code`).
     "ALTER TABLE messages ADD COLUMN view_once INTEGER;",
+    // Videos that play as GIFs, and the GIFs the user keeps among
+    // favorites, on this computer alone, newest first.
+    "ALTER TABLE messages ADD COLUMN media_gif INTEGER;
+     CREATE TABLE gif_favorites (message_id TEXT PRIMARY KEY, at INTEGER NOT NULL);",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -535,10 +539,11 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
              media_key, media_sha256, media_enc_sha256, media_file, media_waveform,
              media_hd_thumbnail_path, media_hd_thumbnail_sha256,
              media_hd_thumbnail_enc_sha256, sender_phone, extra, forwarding, media_pages,
-             link_url, link_title, link_description, link_thumbnail, secret, view_once)
+             link_url, link_title, link_description, link_thumbnail, secret, view_once,
+             media_gif)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
              ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28,
-             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40)
+             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41)
              ON CONFLICT (chat, id) DO UPDATE SET
                  media_mime = coalesce(media_mime, excluded.media_mime),
                  media_name = coalesce(media_name, excluded.media_name),
@@ -564,7 +569,8 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
                  link_description = coalesce(link_description, excluded.link_description),
                  link_thumbnail = coalesce(link_thumbnail, excluded.link_thumbnail),
                  secret = coalesce(secret, excluded.secret),
-                 view_once = coalesce(view_once, excluded.view_once)",
+                 view_once = coalesce(view_once, excluded.view_once),
+                 media_gif = coalesce(media_gif, excluded.media_gif)",
     )?
     .execute(params![
         message.chat.as_str(),
@@ -617,6 +623,7 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
         link.and_then(|link| link.thumbnail.as_ref()),
         message.secret,
         message.view_once.map(ViewOnce::code),
+        media.map(|media| media.gif).filter(|gif| *gif),
     ])?;
 
     Ok(())
@@ -638,6 +645,7 @@ pub(crate) use reminders::Reminder;
 mod scheduled;
 pub(crate) use scheduled::Scheduled;
 mod forget;
+mod gifs;
 mod library;
 mod rows;
 mod search;

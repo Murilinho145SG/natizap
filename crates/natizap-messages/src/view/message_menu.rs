@@ -70,8 +70,9 @@ impl ConversationView {
                     .read(cx)
                     .pinned(self.pane)
                     .is_some_and(|pinned| pinned.id == bubble.id);
-                // A sticker's own action comes first.
+                // A sticker's or a GIF's own action comes first.
                 let start = self.with_favorite_sticker(Menu::new(), &bubble, cx);
+                let start = self.with_favorite_gif(start, &bubble, cx);
                 // The selection, when it takes in some of this message.
                 let selected = self
                     .selection

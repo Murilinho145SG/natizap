@@ -106,6 +106,7 @@ impl MessageLog {
                         seconds: Some(recording.seconds),
                         waveform: Some(recording.waveform),
                         view_once: false,
+                        gif: false,
                     };
                     Ok::<_, String>((outgoing, recorded))
                 })
@@ -188,6 +189,7 @@ fn describe(outgoing: &Outgoing) -> Media {
         seconds: outgoing.seconds,
         thumbnail: outgoing.thumbnail.clone(),
         waveform: outgoing.waveform.clone(),
+        gif: outgoing.gif,
         ..Media::default()
     }
 }

@@ -5277,6 +5277,7 @@ dependencies = [
  "natizap-playback",
  "natizap-protocol",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

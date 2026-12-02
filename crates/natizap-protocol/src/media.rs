@@ -38,6 +38,8 @@ pub struct Media {
     pub waveform: Option<Vec<u8>>,
     /// How many pages a document has.
     pub pages: Option<u32>,
+    /// A video that plays as a GIF: silent, looping, started on sight.
+    pub gif: bool,
     /// Where the encrypted file lives on WhatsApp's servers.
     pub direct_path: String,
     /// Key to decrypt the file.
@@ -143,6 +145,7 @@ impl Media {
                 seconds: m.seconds,
                 thumbnail: m.jpeg_thumbnail.clone(),
                 hd_thumbnail: HdThumbnail::of(m),
+                gif: m.gif_playback.unwrap_or(false),
                 ..locator!(m)
             })
         } else if let Some(m) = message.audio_message.as_option() {

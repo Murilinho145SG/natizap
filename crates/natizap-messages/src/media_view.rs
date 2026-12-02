@@ -10,6 +10,7 @@ use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, progress};
 use natizap_ui::{PictureSize, pictures};
 
+use crate::gifs::InlineGif;
 use crate::items::{MediaView, file_size};
 use crate::view::ConversationView;
 
@@ -67,30 +68,8 @@ fn attachment(
             })
             .into_any_element(),
         ContentKind::Sticker => sticker(media, view, theme),
-        ContentKind::Video => picture(media, theme)
-            .relative()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(round_icon(Icon::Play, 48.0, theme)),
-            )
-            .children(media.detail.clone().map(|duration| {
-                div()
-                    .absolute()
-                    .bottom_1()
-                    .left_2()
-                    .text_size(px(12.0))
-                    .text_color(rgb(theme.text))
-                    .child(duration)
-            }))
-            .id("media")
-            .map(pressable)
-            .on_click(open(media, view))
-            .into_any_element(),
+        ContentKind::Video if media.fetch.media.gif => gif(media, view, theme, cx),
+        ContentKind::Video => video(media, view, theme),
         kind => {
             let row = div()
                 .flex()
@@ -156,6 +135,106 @@ fn attachment(
                 .into_any_element()
         }
     }
+}
+
+/// A video: its still with a play button and its length; a click opens
+/// it large.
+fn video(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -> AnyElement {
+    picture(media, theme)
+        .relative()
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(round_icon(Icon::Play, 48.0, theme)),
+        )
+        .children(media.detail.clone().map(|duration| {
+            div()
+                .absolute()
+                .bottom_1()
+                .left_2()
+                .text_size(px(12.0))
+                .text_color(rgb(theme.text))
+                .child(duration)
+        }))
+        .id("media")
+        .map(pressable)
+        .on_click(open(media, view))
+        .into_any_element()
+}
+
+/// A GIF: playing once downloaded, silent and looping, as on the phone;
+/// its still with a GIF button before. A click opens it large.
+fn gif(
+    media: &MediaView,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> AnyElement {
+    let playing = media
+        .file
+        .clone()
+        .filter(|file| file.exists())
+        .zip(view.upgrade().map(|view| view.read(cx).gif_retired()));
+    let waiting = playing.is_none();
+    picture(media, theme)
+        .relative()
+        .children(playing.map(|(file, retired)| {
+            div().absolute().inset_0().child(
+                InlineGif::new(
+                    SharedString::from(format!("gif-{}", media.fetch.message_id)),
+                    file,
+                    retired,
+                )
+                .rounded(px(11.0)),
+            )
+        }))
+        .when(waiting, |frame| {
+            frame.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .size(px(48.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .bg(rgb(theme.deep))
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(theme.text))
+                            .child("GIF"),
+                    ),
+            )
+        })
+        .when(!waiting, |frame| frame.child(gif_badge(theme)))
+        .id("media")
+        .map(pressable)
+        .on_click(open(media, view))
+        .into_any_element()
+}
+
+/// The small "GIF" label in a corner of a GIF.
+pub(crate) fn gif_badge(theme: Theme) -> Div {
+    div()
+        .absolute()
+        .left_2()
+        .bottom_1p5()
+        .px_1()
+        .rounded(px(4.0))
+        .bg(rgb(theme.deep))
+        .text_size(px(10.0))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(theme.text))
+        .child("GIF")
 }
 
 /// The downloaded image, else a video's still, else the inline preview,

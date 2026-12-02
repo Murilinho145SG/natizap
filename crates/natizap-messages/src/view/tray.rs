@@ -1,5 +1,5 @@
-//! The composer's tray: emoji and stickers in one panel, as on the phone,
-//! with a tab for each. It floats above the messages from the composer's
+//! The composer's tray: emoji, stickers and GIFs in one panel, as on the
+//! phone, with a tab for each. It floats above the messages from the composer's
 //! emoji button.
 
 use gpui::prelude::*;
@@ -20,6 +20,7 @@ pub(super) enum TrayTab {
     #[default]
     Emoji,
     Stickers,
+    Gifs,
 }
 
 impl TrayTab {
@@ -27,6 +28,7 @@ impl TrayTab {
         match self {
             Self::Emoji => "Emoji",
             Self::Stickers => "Stickers",
+            Self::Gifs => "GIFs",
         }
     }
 
@@ -34,6 +36,7 @@ impl TrayTab {
         match self {
             Self::Emoji => Icon::Emoji,
             Self::Stickers => Icon::Sticker,
+            Self::Gifs => Icon::Gif,
         }
     }
 }
@@ -77,29 +80,31 @@ impl ConversationView {
         if !self.tray.open {
             return None;
         }
-        // Without the stickers the app hands over there is only one tab.
-        let tab = if self.sticker_picker.is_some() {
-            self.tray.tab
-        } else {
-            TrayTab::Emoji
+        // Without the stickers the app hands over, their tab is left out.
+        let tab = match (self.tray.tab, &self.sticker_picker) {
+            (TrayTab::Stickers, None) => TrayTab::Emoji,
+            (tab, _) => tab,
         };
         let content: AnyElement = match (tab, &self.sticker_picker) {
             (TrayTab::Stickers, Some(stickers)) => stickers.clone().into_any_element(),
+            (TrayTab::Gifs, _) => self.gif_tab(cx),
             _ => self.emoji_picker.clone().into_any_element(),
         };
-        let tabs = self.sticker_picker.is_some().then(move || {
-            div()
-                .h(px(TABS))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap_1()
-                .border_t_1()
-                .border_color(theme.edge)
-                .child(Self::tab_button(TrayTab::Emoji, tab, cx))
-                .child(Self::tab_button(TrayTab::Stickers, tab, cx))
-        });
+        let stickers = self.sticker_picker.is_some();
+        let tabs = div()
+            .h(px(TABS))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap_1()
+            .border_t_1()
+            .border_color(theme.edge)
+            .child(Self::tab_button(TrayTab::Emoji, tab, cx))
+            .when(stickers, |tabs| {
+                tabs.child(Self::tab_button(TrayTab::Stickers, tab, cx))
+            })
+            .child(Self::tab_button(TrayTab::Gifs, tab, cx));
         Some(deferred(
             div()
                 .absolute()
@@ -115,7 +120,7 @@ impl ConversationView {
                         .flex_col()
                         .map(|tray| frame(tray, theme))
                         .child(div().flex_1().min_h_0().child(content))
-                        .children(tabs),
+                        .child(tabs),
                     8.0,
                 )),
         ))
@@ -140,6 +145,10 @@ impl ConversationView {
             .tooltip(Tooltip::text(cx.tr(tab.label())))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.tray.tab = tab;
+                // New GIFs may have come since it was last open.
+                if tab == TrayTab::Gifs {
+                    this.load_gifs(cx);
+                }
                 cx.notify();
             }))
             .child(

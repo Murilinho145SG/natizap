@@ -24,6 +24,7 @@ fn media_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
         thumbnail: row.get("media_thumbnail")?,
         waveform: row.get("media_waveform")?,
         pages: row.get("media_pages")?,
+        gif: row.get::<_, Option<bool>>("media_gif")?.unwrap_or(false),
         hd_thumbnail: hd_thumbnail_from_row(row)?,
         direct_path,
         media_key: row

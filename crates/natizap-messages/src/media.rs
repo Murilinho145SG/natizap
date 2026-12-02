@@ -80,7 +80,8 @@ impl Fetch {
 const SMALL_VIDEO: u64 = 16 * 1024 * 1024;
 
 /// Photos and stickers are fetched as soon as they are on screen, as the
-/// phone does, and so are small videos that came without any preview;
+/// phone does, and so are GIFs and small videos that came without any
+/// preview;
 /// everything else waits for a click. Files whose link expired are not
 /// tried: they would fail, and each failure makes the client ask WhatsApp
 /// for a new media connection, which it rate-limits for the account.
@@ -92,12 +93,21 @@ pub(crate) fn fetch_on_sight(messages: &[Message]) -> Vec<Fetch> {
         .filter(|message| !message.media.as_ref().is_some_and(Media::link_expired))
         .filter(|message| match message.kind {
             ContentKind::Photo | ContentKind::Sticker => true,
-            ContentKind::Video => is_small_and_unseen(message),
+            ContentKind::Video => is_small_and_unseen(message) || is_small_gif(message),
             _ => false,
         })
         .filter(|message| on_disk(message.media_file.as_deref()).is_none())
         .filter_map(Fetch::of)
         .collect()
+}
+
+/// A GIF small enough to fetch on sight, as the phone does, so it plays
+/// as soon as it shows.
+fn is_small_gif(message: &Message) -> bool {
+    message
+        .media
+        .as_ref()
+        .is_some_and(|media| media.gif && media.size.is_some_and(|size| size <= SMALL_VIDEO))
 }
 
 /// A small video with nothing to show for it: no still taken, no preview
@@ -207,6 +217,27 @@ mod tests {
                 sender: None,
             },
         }
+    }
+
+    #[test]
+    fn fetches_gifs_on_sight_but_not_large_videos() {
+        let video = |id: &str, gif: bool| {
+            let mut message = crate::testing::text_message(id, 1, false, "");
+            message.kind = ContentKind::Video;
+            message.media = Some(Media {
+                gif,
+                size: Some(2 * 1024 * 1024),
+                thumbnail: Some(vec![1]),
+                direct_path: format!("/v/{id}"),
+                ..Media::default()
+            });
+            message
+        };
+        let fetched: Vec<String> = fetch_on_sight(&[video("gif", true), video("clip", false)])
+            .into_iter()
+            .map(|fetch| fetch.message_id)
+            .collect();
+        assert_eq!(fetched, ["gif"]);
     }
 
     #[test]

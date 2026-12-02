@@ -13,6 +13,7 @@ mod day;
 mod emoji;
 mod export;
 mod extra_view;
+mod gifs;
 mod i18n;
 mod items;
 mod keys;

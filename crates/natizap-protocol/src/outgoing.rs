@@ -35,6 +35,8 @@ pub struct Outgoing {
     pub waveform: Option<Vec<u8>>,
     /// A photo, video or voice message the other side may open only once.
     pub view_once: bool,
+    /// A video to play as a GIF: silent, looping, started on sight.
+    pub gif: bool,
 }
 
 /// A file WhatsApp accepted.
@@ -106,6 +108,62 @@ pub(crate) async fn send(
     })
 }
 
+/// Sends the file `media` describes to `to` again, as a `kind` message of
+/// this account's own, not marked as forwarded. The file is not uploaded
+/// again while WhatsApp's servers still hold it; once its link expired it
+/// goes up again from `file`, this computer's copy, so the answer says
+/// where it now lives.
+pub(crate) async fn send_again(
+    client: Arc<Client>,
+    to: Jid,
+    kind: ContentKind,
+    media: Media,
+    file: Option<std::path::PathBuf>,
+) -> Result<SentMedia, ActionError> {
+    if !media.link_expired() {
+        let message = media_message(kind, &media, None, None);
+        return client
+            .send_message(to, message)
+            .await
+            .map(|sent| SentMedia {
+                id: sent.message_id.into_string(),
+                media,
+            })
+            .map_err(|error| ActionError::Rejected(error.to_string()));
+    }
+    // Files kept for long point at copies WhatsApp's servers no longer
+    // hold: the phone shows them from its own copy, anyone else could not
+    // download them.
+    let file = file.ok_or_else(|| ActionError::Rejected(GONE.to_owned()))?;
+    let bytes = tokio::fs::read(&file)
+        .await
+        .map_err(|_| ActionError::Rejected(GONE.to_owned()))?;
+    let outgoing = Outgoing {
+        kind,
+        bytes,
+        mime: media.mime.clone().unwrap_or_else(|| {
+            match kind {
+                ContentKind::Sticker => "image/webp",
+                _ => "video/mp4",
+            }
+            .to_owned()
+        }),
+        file_name: None,
+        caption: None,
+        thumbnail: media.thumbnail.clone(),
+        width: media.width,
+        height: media.height,
+        seconds: media.seconds,
+        waveform: None,
+        view_once: false,
+        gif: media.gif,
+    };
+    send(client, to, outgoing, None).await
+}
+
+/// Why a file whose link expired cannot be sent without its copy here.
+const GONE: &str = "the file is no longer on WhatsApp's servers and its copy is not here";
+
 /// Uploads `outgoing`'s file, encrypted, to WhatsApp's servers: what a
 /// message pointing at it needs.
 pub(crate) async fn upload(
@@ -137,6 +195,7 @@ pub(crate) async fn upload(
         hd_thumbnail: None,
         waveform: outgoing.waveform.clone(),
         pages: None,
+        gif: outgoing.gif,
         direct_path: upload.direct_path.clone(),
         media_key: upload.media_key.to_vec(),
         file_sha256: upload.file_sha256.to_vec(),
@@ -228,6 +287,7 @@ pub(crate) fn media_message(
                 proto.media_key_timestamp = timestamp;
                 proto.jpeg_thumbnail = m.thumbnail;
                 proto.streaming_sidecar = sidecar;
+                proto.gif_playback = m.gif.then_some(true);
                 proto
             });
         }

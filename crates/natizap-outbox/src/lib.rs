@@ -7,7 +7,7 @@ use std::path::Path;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageFormat};
-use natizap_playback::{probe, still_jpeg};
+use natizap_playback::{gif_to_mp4, probe, still_jpeg};
 use natizap_protocol::{ContentKind, Outgoing};
 
 /// Longest side of the preview sent along with photos and videos.
@@ -42,7 +42,9 @@ pub fn kind_of(path: &Path) -> (ContentKind, &'static str) {
         "jpg" | "jpeg" => (ContentKind::Photo, "image/jpeg"),
         "png" => (ContentKind::Photo, "image/png"),
         "webp" => (ContentKind::Photo, "image/webp"),
-        "mp4" | "m4v" => (ContentKind::Video, "video/mp4"),
+        // A GIF is made into a looping video, which is how WhatsApp sends
+        // GIFs.
+        "mp4" | "m4v" | "gif" => (ContentKind::Video, "video/mp4"),
         "mp3" => (ContentKind::Audio, "audio/mpeg"),
         "m4a" | "aac" => (ContentKind::Audio, "audio/mp4"),
         "ogg" | "opus" => (ContentKind::Audio, "audio/ogg; codecs=opus"),
@@ -105,7 +107,38 @@ pub fn prepare(
         seconds: None,
         waveform: None,
         view_once: false,
+        gif: false,
     };
+    if kind == ContentKind::Video && is_gif(path) {
+        let gif = std::fs::read(path)?;
+        // FFmpeg writes the video to a file; one name per run and file.
+        let scratch = std::env::temp_dir().join(format!(
+            "natizap-{}-{}.mp4",
+            std::process::id(),
+            file_name.as_deref().unwrap_or("gif")
+        ));
+        match gif_to_mp4(&gif, &scratch) {
+            Ok(video) => {
+                outgoing.bytes = video.mp4;
+                outgoing.width = Some(video.width);
+                outgoing.height = Some(video.height);
+                outgoing.seconds = Some(video.seconds);
+                let first = DynamicImage::ImageRgba8(video.first);
+                outgoing.thumbnail = Some(jpeg(&first.thumbnail(PREVIEW_SIDE, PREVIEW_SIDE), 70)?);
+                outgoing.gif = true;
+                return Ok(outgoing);
+            }
+            // Still sent, as the file it is, which anyone can save.
+            Err(error) => {
+                tracing::warn!(%error, "could not make the GIF into a video");
+                outgoing.kind = ContentKind::Document;
+                "image/gif".clone_into(&mut outgoing.mime);
+                outgoing.bytes = gif;
+                outgoing.file_name = file_name;
+                return Ok(outgoing);
+            }
+        }
+    }
     match kind {
         ContentKind::Photo => {
             let bytes = std::fs::read(path)?;
@@ -145,6 +178,13 @@ pub fn prepare(
     Ok(outgoing)
 }
 
+/// Whether `path` names a GIF, by its extension.
+fn is_gif(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("gif"))
+}
+
 fn jpeg(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>, image::ImageError> {
     let mut encoded = Cursor::new(Vec::new());
     JpegEncoder::new_with_quality(&mut encoded, quality).encode_image(&picture.to_rgb8())?;
@@ -164,6 +204,7 @@ mod tests {
         assert_eq!(kind("screen.png"), ContentKind::Photo);
         assert_eq!(kind("clip.mp4"), ContentKind::Video);
         assert_eq!(kind("clip.mkv"), ContentKind::Document);
+        assert_eq!(kind("dance.GIF"), ContentKind::Video);
         assert_eq!(kind("song.mp3"), ContentKind::Audio);
         assert_eq!(kind("notes.pdf"), ContentKind::Document);
         assert_eq!(kind("no-extension"), ContentKind::Document);
@@ -184,6 +225,35 @@ mod tests {
         let preview = image::load_from_memory(&outgoing.thumbnail.ok_or("no preview")?)?;
         assert_eq!((preview.width(), preview.height()), (96, 48));
         assert_eq!(outgoing.caption.as_deref(), Some("look"));
+        Ok(())
+    }
+
+    #[test]
+    fn sends_a_gif_as_a_looping_video() -> TestResult {
+        use image::codecs::gif::GifEncoder;
+        use image::{Delay, Frame, Rgba, RgbaImage};
+
+        let dir = std::env::temp_dir().join("natizap-outbox");
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join("wave.gif");
+        let mut bytes = Vec::new();
+        GifEncoder::new(&mut bytes).encode_frames((0..4u8).map(|index| {
+            Frame::from_parts(
+                RgbaImage::from_pixel(64, 48, Rgba([index * 60, 30, 90, 255])),
+                0,
+                0,
+                Delay::from_numer_denom_ms(250, 1),
+            )
+        }))?;
+        std::fs::write(&path, bytes)?;
+
+        let outgoing = prepare(&path, None, false)?;
+        assert_eq!(outgoing.kind, ContentKind::Video);
+        assert!(outgoing.gif);
+        assert_eq!(outgoing.mime, "video/mp4");
+        assert_eq!(&outgoing.bytes[4..8], b"ftyp");
+        assert_eq!((outgoing.width, outgoing.height), (Some(64), Some(48)));
+        assert!(outgoing.thumbnail.is_some());
         Ok(())
     }
 

@@ -322,6 +322,25 @@ impl Protocol {
             .run(cx, move |client| stickers::send(client, to, sticker, file))
     }
 
+    /// Sends the GIF `media` to `chat`. One whose link expired goes up
+    /// again from `file`, so the answer says where it now lives.
+    pub fn send_gif(
+        &self,
+        chat: &ChatId,
+        media: Media,
+        file: Option<PathBuf>,
+        cx: &App,
+    ) -> Task<Result<SentMedia, ActionError>> {
+        let to = match actions::jid(chat) {
+            Ok(to) => to,
+            Err(error) => return Task::ready(Err(error)),
+        };
+        let media = Media { gif: true, ..media };
+        self.connection.run(cx, move |client| {
+            outgoing::send_again(client, to, ContentKind::Video, media, file)
+        })
+    }
+
     /// Mutes `chat` until unmuted, or unmutes it, on all of this account's
     /// devices.
     pub fn mute(&self, chat: &ChatId, muted: bool, cx: &App) -> Task<Result<(), ActionError>> {

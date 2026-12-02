@@ -42,6 +42,7 @@ mod drop;
 mod editing;
 mod exporting;
 mod find;
+mod gif_tab;
 mod going;
 mod header;
 mod info;
@@ -196,6 +197,8 @@ pub struct ConversationView {
     refocus: bool,
     /// Mentions being written in the composer.
     mentions: mentions::Mentions,
+    /// The tray's GIF tab, and the pictures GIFs drawn in the chat let go.
+    gif_tray: gif_tab::GifTray,
 }
 
 /// The user clicked the conversation's header to see the chat's profile.
@@ -314,6 +317,8 @@ impl ConversationView {
             this.keep_ticking(cx);
         })
         .detach();
+        // Which GIFs are favorites, for the menus of the GIFs in chats.
+        cx.defer_in(window, |this, _, cx| this.load_gifs(cx));
         Self {
             log,
             pane,
@@ -364,6 +369,7 @@ impl ConversationView {
             browsing: None,
             refocus: false,
             mentions: mentions::Mentions::default(),
+            gif_tray: gif_tab::GifTray::new(cx),
             reaction_emojis,
         }
     }
@@ -526,6 +532,7 @@ impl ConversationView {
 impl Render for ConversationView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        self.gif_tray.retired.free(window);
         if self.editing.take_given_up() {
             self.composer
                 .update(cx, |composer, cx| composer.clear(window, cx));

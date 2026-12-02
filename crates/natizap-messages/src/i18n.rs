@@ -189,6 +189,16 @@ pub const PT_BR: Catalog = &[
     ("Emoji", "Emoji"),
     ("Emoji and stickers", "Emoji e figurinhas"),
     ("Stickers", "Figurinhas"),
+    // GIFs.
+    ("GIFs", "GIFs"),
+    ("Search GIFs", "Pesquisar GIFs"),
+    (
+        "No GIFs yet. The GIFs sent and received in your chats show here.",
+        "Nenhum GIF ainda. Os GIFs enviados e recebidos nas suas conversas aparecem aqui.",
+    ),
+    ("No GIFs match.", "Nenhum GIF encontrado."),
+    ("Add to GIF favorites", "Adicionar aos GIFs favoritos"),
+    ("Remove from GIF favorites", "Remover dos GIFs favoritos"),
     ("Document", "Documento"),
     ("Photos & videos", "Fotos e vídeos"),
     ("Audio", "Áudio"),
