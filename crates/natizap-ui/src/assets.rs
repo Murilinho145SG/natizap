@@ -217,6 +217,8 @@ icons! {
     VideoOff => "video-off.svg",
     /// A photo, video or voice message that opens only once.
     ViewOnce => "view-once.svg",
+    /// Live captions in a call.
+    Captions => "captions.svg",
     /// Translates a message.
     Translate => "translate.svg",
     /// Sound: marks voice notes.
