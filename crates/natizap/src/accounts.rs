@@ -14,7 +14,7 @@ use natizap_groups::CommunityBook;
 use natizap_lock::AppLock;
 use natizap_mcp::McpServer;
 use natizap_messages::ReminderDue;
-use natizap_notifications::Notifier;
+use natizap_notifications::{Focus, Notifier};
 use natizap_profiles::ProfilePictures;
 use natizap_session::SessionState;
 use natizap_spelling::Spelling;
@@ -42,6 +42,8 @@ pub(crate) struct Shared {
     pub(crate) spelling: Entity<Spelling>,
     /// The password natizap and the locked chats are kept behind.
     pub(crate) lock: Entity<AppLock>,
+    /// Do Not Disturb, for every account alike.
+    pub(crate) focus: Entity<Focus>,
 }
 
 /// One account natizap runs: its folder and its features.
@@ -86,6 +88,7 @@ impl Account {
             cx.new(|cx| CommunityBook::new(protocol.clone(), &path.join("communities.db"), cx));
         let desk = cx
             .new(|cx| CallDesk::new(protocol.clone(), calls.clone(), path.join("calls.conf"), cx));
+        hush_while_focused(&shared.focus, &chats, &notifier, &desk, cx);
         let features = Features {
             shared: shared.clone(),
             session,
@@ -189,4 +192,31 @@ fn guard_locked_chats(
     let on_lock = guard.clone();
     cx.observe(lock, move |_, cx| on_lock(cx)).detach();
     cx.observe(chats, move |_, cx| guard(cx)).detach();
+}
+
+/// Keeps `notifier` and `desk` quiet while Do Not Disturb holds, but for
+/// the chats let through, by every address they go by; window or not.
+fn hush_while_focused(
+    focus: &Entity<Focus>,
+    chats: &Entity<ChatList>,
+    notifier: &Entity<Notifier>,
+    desk: &Entity<CallDesk>,
+    cx: &mut App,
+) {
+    let hush = {
+        let (focus, chats, notifier, desk) =
+            (focus.clone(), chats.clone(), notifier.clone(), desk.clone());
+        move |cx: &mut App| {
+            let allowed = focus
+                .read(cx)
+                .hush()
+                .map(|allowed| chats.read(cx).addresses_of(&allowed));
+            notifier.update(cx, |notifier, _| notifier.set_hushed(allowed.clone()));
+            desk.update(cx, |desk, cx| desk.set_hushed(allowed, cx));
+        }
+    };
+    hush(cx);
+    let on_focus = hush.clone();
+    cx.observe(focus, move |_, cx| on_focus(cx)).detach();
+    cx.observe(chats, move |_, cx| hush(cx)).detach();
 }

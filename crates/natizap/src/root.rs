@@ -19,7 +19,7 @@ use natizap_messages::{
     ChatClosed, ChatRequested, ContactsRequested, ConversationView, ForwardRequested, MessageLog,
     MuteRequested, Pane,
 };
-use natizap_notifications::Notifier;
+use natizap_notifications::{FocusBadge, Notifier};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{Card, ChatId, Extra, PersonName, Protocol};
 use natizap_session::{PairingView, Session, SessionState};
@@ -45,6 +45,7 @@ mod calendar;
 mod calls;
 mod channels;
 mod communities;
+mod focus;
 mod home;
 mod keys;
 mod layout;
@@ -143,6 +144,8 @@ pub(crate) struct Root {
     notifier: Entity<Notifier>,
     /// What agents are doing, live, in the title bar.
     agents: Entity<AgentActivity>,
+    /// Whether Do Not Disturb holds, in the title bar.
+    focus_badge: Entity<FocusBadge>,
     /// The splash, while natizap opens.
     opening: Option<Opening>,
     /// The lock screen, and the password asked for the locked chats.
@@ -212,6 +215,7 @@ impl Root {
         Self::follow_calls(&calls, &chats, cx);
         let call_views = Self::follow_desk(&desk, pictures, &conversation, cx);
         let agents = Self::follow_agents(&shared.mcp, &chat_list, &conversation, cx);
+        let focus_badge = Self::follow_focus(&shared.focus, &chats, &chat_list, cx);
         let locking = Self::follow_lock(&shared.lock, &chat_list, window, cx);
 
         Self {
@@ -250,6 +254,7 @@ impl Root {
             status_composer: None,
             notifier,
             agents,
+            focus_badge,
             opening: Some(Opening::start(cx)),
             locking,
         }
@@ -532,6 +537,7 @@ impl Render for Root {
                         title
                             .child(div().ml_4().child(self.shared.updater.clone()))
                             .child(div().ml_3().child(self.agents.clone()))
+                            .child(div().ml_3().child(self.focus_badge.clone()))
                     }),
             )
             .child(

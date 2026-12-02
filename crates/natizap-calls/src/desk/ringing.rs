@@ -1,14 +1,36 @@
 //! Calls ringing here: they come and go, each with a system notification,
-//! and the ringtone or the ringback plays while something rings.
+//! and the ringtone or the ringback plays while something rings. During Do
+//! Not Disturb a call from a chat not let through shows only in the
+//! window, without a sound.
+
+use std::collections::HashSet;
 
 use gpui::{Context, SystemNotification};
-use natizap_protocol::{Ring, RingChange};
+use natizap_protocol::{ChatId, Ring, RingChange};
 use natizap_ui::{Tr as _, fill};
 
 use super::{CallDesk, CallRang, Phase};
 use crate::ringtone::Ringing;
 
 impl CallDesk {
+    /// While Do Not Disturb holds, every address of the chats whose calls
+    /// still ring and are announced; `None` while it does not.
+    pub fn set_hushed(&mut self, allowed: Option<HashSet<ChatId>>, cx: &mut Context<Self>) {
+        self.hush = allowed;
+        self.update_ringer(cx);
+    }
+
+    /// Whether `ring` rings out loud: always, but for Do Not Disturb.
+    fn aloud(&self, ring: &Ring) -> bool {
+        self.hush.as_ref().is_none_or(|allowed| {
+            allowed.contains(&ring.caller)
+                || ring
+                    .group
+                    .as_ref()
+                    .is_some_and(|group| allowed.contains(group))
+        })
+    }
+
     pub(super) fn ring(&mut self, change: RingChange, cx: &mut Context<Self>) {
         match change {
             RingChange::Rang(ring) => {
@@ -39,15 +61,17 @@ impl CallDesk {
                         .to_owned(),
                     ),
                 };
-                cx.show_system_notification(SystemNotification {
-                    tag: ring.caller.as_str().to_owned().into(),
-                    title,
-                    body: body.into(),
-                    actions: Vec::new(),
-                });
-                cx.emit(CallRang {
-                    caller: ring.caller.clone(),
-                });
+                if self.aloud(&ring) {
+                    cx.show_system_notification(SystemNotification {
+                        tag: ring.caller.as_str().to_owned().into(),
+                        title,
+                        body: body.into(),
+                        actions: Vec::new(),
+                    });
+                    cx.emit(CallRang {
+                        caller: ring.caller.clone(),
+                    });
+                }
                 self.rings.push(ring);
             }
             RingChange::Stopped(id) => {
@@ -71,7 +95,9 @@ impl CallDesk {
     /// phone rings; is quiet otherwise.
     pub(super) fn update_ringer(&mut self, cx: &Context<Self>) {
         let wanted = match self.call.as_ref().map(|call| &call.phase) {
-            None if !self.rings.is_empty() => Some(Ringing::Incoming(self.choices.ringtone)),
+            None if self.rings.iter().any(|ring| self.aloud(ring)) => {
+                Some(Ringing::Incoming(self.choices.ringtone))
+            }
             Some(Phase::Ringing) => Some(Ringing::Ringback),
             _ => None,
         };

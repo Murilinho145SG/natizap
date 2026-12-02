@@ -141,7 +141,9 @@ impl RenderOnce for Menu {
         let on_dismiss = self.on_dismiss;
         div()
             .id("menu")
-            .w(px(224.0))
+            // Grows past its usual width for a long item, as translations
+            // often are, rather than letting it spill out.
+            .min_w(px(224.0))
             .py_1()
             .flex()
             .flex_col()

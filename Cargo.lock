@@ -5319,6 +5319,7 @@ dependencies = [
 name = "natizap-notifications"
 version = "0.7.0"
 dependencies = [
+ "chrono",
  "gpui",
  "natizap-playback",
  "natizap-protocol",

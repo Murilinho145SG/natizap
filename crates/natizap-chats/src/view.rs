@@ -11,7 +11,7 @@ use natizap_ui::{
     status_ring,
 };
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatAction, ChatId};
@@ -27,8 +27,8 @@ mod stepping;
 
 pub use folders::LockedChatsRequested;
 use folders::{ARCHIVE_ABOUT, Folder, LOCKED_ABOUT, folder_header};
-pub use menu::ChatForgotten;
 use menu::ChatPopup;
+pub use menu::{ChatForgotten, LetThroughToggled};
 use row::{Line, chat_row};
 pub use searching::QueryChanged;
 pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat};
@@ -49,6 +49,8 @@ pub struct ChatListView {
     folder: Folder,
     /// Whether natizap has an app lock, which chats can be locked behind.
     lock_available: bool,
+    /// Every address of the chats let through Do Not Disturb.
+    let_through: HashSet<ChatId>,
     /// How far the list is scrolled, for its scrollbar.
     scroll: UniformListScrollHandle,
     /// The chats matching a search, above the messages holding it.
@@ -81,6 +83,7 @@ pub struct ChatOpenedBeside(pub ChatRow);
 impl EventEmitter<ChatOpenedBeside> for ChatListView {}
 impl EventEmitter<QueryChanged> for ChatListView {}
 impl EventEmitter<ChatForgotten> for ChatListView {}
+impl EventEmitter<LetThroughToggled> for ChatListView {}
 
 /// The user clicked the ringed avatar of someone with a status.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +117,7 @@ impl ChatListView {
             filter: Filter::All,
             folder: Folder::Chats,
             lock_available: false,
+            let_through: HashSet::new(),
             scroll: UniformListScrollHandle::new(),
             search_scroll: UniformListScrollHandle::new(),
             query: String::new(),

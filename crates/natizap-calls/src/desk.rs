@@ -2,6 +2,7 @@
 //! declining and hanging up, the call's sound, its ringing, and its place
 //! in the history once it ends.
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use gpui::{AppContext as _, Context, Entity, EventEmitter, RenderImage, SharedString, Task};
@@ -214,6 +215,9 @@ pub struct CallDesk {
     arrangement: Arrangement,
     /// Keeps a loudness the user set, once it rests.
     keeping: Option<Task<()>>,
+    /// While Do Not Disturb holds, every address of the chats whose calls
+    /// still ring.
+    hush: Option<HashSet<ChatId>>,
     _tasks: [Task<()>; 2],
 }
 
@@ -266,6 +270,7 @@ impl CallDesk {
             call: None,
             serial: 0,
             ringer: None,
+            hush: None,
             choices: Choices::default(),
             settings,
             preview: None,

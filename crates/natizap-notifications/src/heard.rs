@@ -70,6 +70,8 @@ pub(crate) struct Quiet {
     /// Every address of the chats muted or archived: an archived chat
     /// stays out of sight, as the phone keeps it.
     pub(crate) silent: HashSet<ChatId>,
+    /// While Do Not Disturb holds, the chats that get through it.
+    pub(crate) hush: Option<HashSet<ChatId>>,
 }
 
 impl Quiet {
@@ -94,8 +96,14 @@ impl Quiet {
         preferences.popups && !self.focused && !self.is_silent(arrival)
     }
 
+    /// Whether `arrival`'s chat is muted or archived, or kept quiet by Do
+    /// Not Disturb.
     pub(crate) fn is_silent(&self, arrival: &Arrival) -> bool {
-        arrival.chat.iter().any(|id| self.silent.contains(id))
+        let hushed = self
+            .hush
+            .as_ref()
+            .is_some_and(|allowed| !arrival.chat.iter().any(|id| allowed.contains(id)));
+        hushed || arrival.chat.iter().any(|id| self.silent.contains(id))
     }
 
     pub(crate) fn is_open(&self, arrival: &Arrival) -> bool {
@@ -136,6 +144,7 @@ pub(crate) mod tests {
                 .copied()
                 .map(ChatId::new)
                 .collect::<HashSet<_>>(),
+            hush: None,
         }
     }
 
@@ -171,6 +180,18 @@ pub(crate) mod tests {
     #[test]
     fn never_chimes_for_a_muted_chat() {
         assert!(!chimes(&quiet(false, &[], &[GROUP]), &[GROUP]));
+    }
+
+    #[test]
+    fn do_not_disturb_lets_through_only_the_chats_allowed() {
+        let quiet = Quiet {
+            hush: Some([ChatId::new(PERSON)].into()),
+            ..quiet(false, &[], &[])
+        };
+        assert!(chimes(&quiet, &["1234@lid", PERSON]));
+        assert!(quiet.shows(&arrival(&[PERSON]), Preferences::default()));
+        assert!(!chimes(&quiet, &[OTHER]));
+        assert!(!quiet.shows(&arrival(&[GROUP]), Preferences::default()));
     }
 
     #[test]

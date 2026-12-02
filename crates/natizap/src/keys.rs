@@ -65,6 +65,7 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         Hotkey::new(Shortcut::new("secondary-r"), "Restart", Restart).unlisted(),
     ];
     app.extend(natizap_lock::hotkeys());
+    app.extend(natizap_notifications::hotkeys());
     // Alt and the place's number on the rail, top to bottom; Ctrl and a
     // number already picks a chat in the list.
     let places = vec![

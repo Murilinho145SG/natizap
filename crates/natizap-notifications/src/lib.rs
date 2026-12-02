@@ -8,10 +8,14 @@
 //! stay silent ([`Notifier::set_silent`]) and what chats and people are
 //! called ([`Notifier::set_titles`], [`Notifier::set_names`]).
 //! [`NotificationSettings`] is the settings page that changes its
-//! [`Preferences`].
+//! [`Preferences`]. [`Focus`] is Do Not Disturb, shared by every account's
+//! notifier, with its settings page [`FocusSettings`] and its title bar
+//! [`FocusBadge`].
 
+mod focus;
 mod heard;
 mod i18n;
+mod keys;
 mod popup;
 mod preferences;
 mod responses;
@@ -33,7 +37,9 @@ use natizap_ui::Tr as _;
 use crate::heard::{Arrival, Quiet, arrivals};
 use crate::popup::Directory;
 
+pub use focus::{Allowed, Clock, Focus, FocusBadge, FocusSettings, Lasting, Schedule};
 pub use i18n::PT_BR;
+pub use keys::{ToggleDoNotDisturb, hotkeys};
 pub use preferences::{Alert, Preferences};
 pub use settings::NotificationSettings;
 pub use tone::Tone;
@@ -191,6 +197,12 @@ impl Notifier {
     /// as the phone keeps archived chats out of sight.
     pub fn set_silent(&mut self, addresses: HashSet<ChatId>) {
         self.quiet.silent = addresses;
+    }
+
+    /// While Do Not Disturb holds, every address of every chat that gets
+    /// through it; `None` while it does not.
+    pub fn set_hushed(&mut self, allowed: Option<HashSet<ChatId>>) {
+        self.quiet.hush = allowed;
     }
 
     /// Each chat's title, by every address it is known under.

@@ -1,10 +1,11 @@
 //! What a right click on a chat offers without opening it, and the
 //! questions its lasting actions ask first.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Context, Pixels, Point, WeakEntity, Window};
+use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, WeakEntity, Window};
 use natizap_protocol::{ChatAction, ChatId};
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, Tr as _, fill};
 
@@ -42,7 +43,28 @@ pub struct ChatForgotten {
     pub deleted: bool,
 }
 
+/// The user let a chat through Do Not Disturb from its menu, or stopped
+/// letting it through.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LetThroughToggled {
+    /// The chat.
+    pub chat: ChatId,
+    /// What it is called.
+    pub title: SharedString,
+    /// Whether it gets through now.
+    pub let_through: bool,
+}
+
 impl ChatListView {
+    /// Every address of the chats let through Do Not Disturb, so their
+    /// menus offer to stop.
+    pub fn set_let_through(&mut self, chats: HashSet<ChatId>, cx: &mut Context<Self>) {
+        if self.let_through != chats {
+            self.let_through = chats;
+            cx.notify();
+        }
+    }
+
     pub(super) fn open_menu(&mut self, chat: ChatId, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.popup = Some(ChatPopup::Menu(chat, at));
         cx.notify();
@@ -137,22 +159,7 @@ impl ChatListView {
                 menu = menu.action(Icon::Lock, cx.tr("Lock chat"), lock(true));
             }
         }
-        let (muting, muted) = (view.clone(), row.muted);
-        let chat = row.id.clone();
-        menu = menu.action(
-            Icon::Muted,
-            cx.tr(if muted {
-                "Unmute notifications"
-            } else {
-                "Mute notifications"
-            }),
-            move |_, cx| {
-                let _ = muting.update(cx, |this, cx| {
-                    this.close_popup(cx);
-                    this.list.read(cx).set_muted(&chat, !muted, cx);
-                });
-            },
-        );
+        menu = self.quiet_items(menu, row, cx);
         // Archived chats cannot be pinned, as on the phone; locked ones
         // are not in the list to be pinned in.
         if !archived && !locked {
@@ -182,6 +189,47 @@ impl ChatListView {
             )
         };
         self.lasting(menu.separator(), row, cx)
+    }
+
+    /// Muting the chat, and letting it through Do Not Disturb, or no
+    /// longer.
+    fn quiet_items(&self, menu: Menu, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
+        let view = cx.weak_entity();
+        let (muting, muted, chat) = (view.clone(), row.muted, row.id.clone());
+        let menu = menu.action(
+            Icon::Muted,
+            cx.tr(if muted {
+                "Unmute notifications"
+            } else {
+                "Mute notifications"
+            }),
+            move |_, cx| {
+                let _ = muting.update(cx, |this, cx| {
+                    this.close_popup(cx);
+                    this.list.read(cx).set_muted(&chat, !muted, cx);
+                });
+            },
+        );
+        let through = self.let_through.contains(&row.id);
+        let (chat, title) = (row.id.clone(), row.title.clone());
+        menu.action(
+            Icon::Moon,
+            cx.tr(if through {
+                "Stop letting through Do not disturb"
+            } else {
+                "Let through Do not disturb"
+            }),
+            move |_, cx| {
+                let _ = view.update(cx, |this, cx| {
+                    this.close_popup(cx);
+                    cx.emit(LetThroughToggled {
+                        chat: chat.clone(),
+                        title: title.clone(),
+                        let_through: !through,
+                    });
+                });
+            },
+        )
     }
 
     /// Blocking, clearing and deleting, which ask first; unblocking does

@@ -10,6 +10,7 @@ use natizap_contacts::{OwnProfile, OwnProfileClosed};
 use natizap_lock::LockSettings;
 use natizap_mcp::AgentSettings;
 use natizap_messages::ChatSettings;
+use natizap_notifications::FocusSettings;
 use natizap_notifications::NotificationSettings;
 use natizap_themes::ThemeSettings;
 use natizap_ui::theme::ActiveTheme as _;
@@ -119,7 +120,7 @@ impl Root {
     /// category at a time.
     pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
         let accounts = self.shared.accounts.clone();
-        let lock = self.shared.lock.clone();
+        let (lock, focus) = (self.shared.lock.clone(), self.shared.focus.clone());
         let (notifier, messages, themes, desk, mcp, backups) = (
             self.notifier.clone(),
             self.messages.clone(),
@@ -163,6 +164,11 @@ impl Root {
                 Icon::Backup,
                 "Backups",
                 cx.new(|cx| BackupSettings::new(backups, cx)),
+            ),
+            SettingsPage::new(
+                Icon::Moon,
+                "Do not disturb",
+                cx.new(|cx| FocusSettings::new(focus, cx)),
             ),
             SettingsPage::new(
                 Icon::Lock,

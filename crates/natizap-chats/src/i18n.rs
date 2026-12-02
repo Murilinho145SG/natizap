@@ -50,6 +50,14 @@ pub const PT_BR: Catalog = &[
     ("Archive chat", "Arquivar conversa"),
     ("Unarchive chat", "Desarquivar conversa"),
     ("Lock chat", "Trancar conversa"),
+    (
+        "Let through Do not disturb",
+        "Deixar passar no Não perturbe",
+    ),
+    (
+        "Stop letting through Do not disturb",
+        "Parar de deixar passar no Não perturbe",
+    ),
     ("Unlock chat", "Destrancar conversa"),
     ("Locked chats", "Conversas trancadas"),
     (

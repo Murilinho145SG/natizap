@@ -316,6 +316,24 @@ impl ChatList {
             .collect()
     }
 
+    /// Every address the chats going by any of `chats` go by, `chats`
+    /// among them: a chat named by one address is told by another.
+    #[must_use]
+    pub fn addresses_of(&self, chats: &HashSet<ChatId>) -> HashSet<ChatId> {
+        let snapshot = &self.snapshot;
+        snapshot
+            .rows
+            .iter()
+            .chain(snapshot.archived.iter())
+            .chain(snapshot.locked.iter())
+            .filter(|row| {
+                chats.contains(&row.id) || row.addresses.iter().any(|id| chats.contains(id))
+            })
+            .flat_map(|row| row.addresses.iter().chain([&row.id]).cloned())
+            .chain(chats.iter().cloned())
+            .collect()
+    }
+
     /// Locks `row`'s chat on this computer, or unlocks it. Only here: the
     /// account's other devices keep their own.
     pub fn set_locked(&self, row: &ChatRow, locked: bool) {

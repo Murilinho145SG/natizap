@@ -29,6 +29,7 @@ use natizap_accounts::{AccountBook, AccountId};
 use natizap_backup::Backups;
 use natizap_calls::CallDesk;
 use natizap_lock::AppLock;
+use natizap_notifications::Focus;
 use natizap_spelling::Spelling;
 use natizap_themes::ThemeBook;
 use natizap_ui::{
@@ -238,6 +239,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
         accounts,
         spelling: cx.new(|cx| Spelling::new(data_dir, cx)),
         lock: cx.new(|cx| AppLock::new(data_dir.join("lock.conf"), cx)),
+        focus: cx.new(|cx| Focus::new(data_dir.join("focus.conf"), cx)),
     }
 }
 

@@ -66,7 +66,7 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list, `messages.db` for messages, `notifications.conf` for notification
-settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and language and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
+settings, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and language and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
@@ -80,7 +80,7 @@ drawn in the theme in use and `updates/` for downloaded update packages).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
 `account.conf` naming it while it is offline. Themes, the speech,
-reading and translation models, the dictionaries, updates, agents, the lock and backups stay natizap's own, in the
+reading and translation models, the dictionaries, updates, agents, the lock, Do Not Disturb and backups stay natizap's own, in the
 data folder.
 
 Local stores are migrated, never dropped and rebuilt: WhatsApp sends the
@@ -126,7 +126,7 @@ hands it the messages' `MessageSearch` through
 binary draws the navigation rail (`natizap-ui`'s `Rail`) itself: its
 Settings button opens `natizap-ui`'s `SettingsWindow`, a sidebar of
 categories whose pages each feature brings: the themes' `ThemeSettings`,
-the notifications' `NotificationSettings`, the messages'
+the notifications' `NotificationSettings` and `FocusSettings`, the messages'
 `ChatSettings`, the calls' `CallSettings`, the accounts'
 `AccountSettings`, the agents' `AgentSettings`, the backups'
 `BackupSettings` and the lock's `LockSettings`, and
@@ -221,7 +221,7 @@ from `natizap-accounts`' `AccountDir`) and shares the rest among them
 (`Shared`: the shortcuts, the `ThemeBook`, the `Updater`, the
 `McpServer`, which serves the first account, the `Backups`, the
 `Spelling` every conversation's composer is checked with, the
-`AppLock` and the accounts' `AccountBook`). The window shows one account: the rail lists
+`AppLock`, the notifications' `Focus` and the accounts' `AccountBook`). The window shows one account: the rail lists
 the others with their unread chats, and the book's `AccountAsked` makes
 the `Shell` show another (a fresh `Root` on its features), add one to
 be linked, or unlink one and delete its folder at the next start. A
@@ -248,6 +248,16 @@ the locked chats out of message search and of notifications
 (`Notifier::set_hidden`), closes them when natizap locks, and unlocks
 them all once no password is set. It is a privacy screen, not
 encryption: the stores stay as they were.
+
+The notifications' `Focus` is Do Not Disturb: turned on by hand for a
+while (Ctrl+Alt+D, or its settings page) or by a weekly schedule. While
+it holds, the binary hands every account's `Notifier` and `CallDesk` the
+chats let through, by every address they go by (`Notifier::set_hushed`,
+`CallDesk::set_hushed`): the rest neither chime nor notify, and their
+calls show in the window without ringing. A chat's menu lets it through
+(`LetThroughToggled`, answered with `Focus::allow`), and the binary tells
+the chat list which are (`ChatListView::set_let_through`). Its
+`FocusBadge` in the title bar says until when, and a click ends it.
 
 `natizap headless` runs natizap without a window, for a server: the
 binary builds only each account's `Stores` (the link and the stores it
@@ -307,7 +317,7 @@ organizing rule of the codebase.
 | `natizap-chats`    | feature | Chat list synced from WhatsApp, cached in SQLite, and its view. |
 | `natizap-contacts` | feature | Profiles of people and businesses, and your own, editable. |
 | `natizap-messages` | feature | Message store, the open conversation and sending.         |
-| `natizap-notifications` | feature | Chimes for messages arriving outside the chat on screen. |
+| `natizap-notifications` | feature | Chimes for messages arriving outside the chat on screen, and Do Not Disturb. |
 | `natizap-outbox`   | shared  | Turns a picked file into a message or status to send.     |
 | `natizap-playback` | shared | Media engine: static FFmpeg decoding, cpal sound, clock. |
 | `natizap-player`   | feature | The video player the media carousel plays videos on.     |
