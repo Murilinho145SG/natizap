@@ -219,17 +219,7 @@ impl MessageLog {
                     return;
                 }
                 match saved {
-                    Ok(direct_path) => {
-                        let waiting = log.fetching.remove(&message_id).unwrap_or_default();
-                        log.send_input(Input::from(MessageChange::MediaSaved {
-                            message_id: message_id.clone(),
-                            file: path.clone(),
-                            direct_path,
-                        }));
-                        for then in waiting {
-                            Self::finish(kind, message_id.clone(), path.clone(), then, cx);
-                        }
-                    }
+                    Ok(direct_path) => log.saved(kind, &message_id, &path, direct_path, cx),
                     // Stays in `fetching` so a failing file is not retried on
                     // every refresh, until the connection comes back; what
                     // waited on it is dropped.
@@ -247,6 +237,28 @@ impl MessageLog {
             });
         })
         .detach();
+    }
+
+    /// Files message `message_id`'s attachment, downloaded to `path`, and
+    /// does what waited on it.
+    fn saved(
+        &mut self,
+        kind: ContentKind,
+        message_id: &str,
+        path: &Path,
+        direct_path: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let waiting = self.fetching.remove(message_id).unwrap_or_default();
+        self.send_input(Input::from(MessageChange::MediaSaved {
+            message_id: message_id.to_owned(),
+            file: path.to_owned(),
+            direct_path,
+        }));
+        self.media_arrived(kind, message_id, path.to_owned());
+        for then in waiting {
+            Self::finish(kind, message_id.to_owned(), path.to_owned(), then, cx);
+        }
     }
 
     /// How far along each attachment downloading is, 0 to 1, by message

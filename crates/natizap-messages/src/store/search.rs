@@ -7,7 +7,7 @@ use rusqlite::types::Value;
 
 use super::{MessageStore, message_from_row};
 use crate::message::Message;
-use crate::text_search::{Case, Kind};
+use crate::text_search::{Case, Kind, folded};
 
 /// The fewest characters the trigram index can look up; shorter queries
 /// read the chat's messages one by one.
@@ -74,17 +74,7 @@ impl MessageStore {
             );
             ("messages", format!("({tests})"))
         };
-        let scope = match chats {
-            Some(chats) => {
-                values.extend(
-                    chats
-                        .iter()
-                        .map(|chat| Value::from(chat.as_str().to_owned())),
-                );
-                format!("messages.chat IN ({})", vec!["?"; chats.len()].join(", "))
-            }
-            None => "messages.chat NOT LIKE '%@broadcast'".to_owned(),
-        };
+        let scope = scope(chats, &mut values);
         // A case-sensitive search drops some of what the index finds, so
         // it asks for more to fill `limit`.
         let asked = match case {
@@ -102,7 +92,7 @@ impl MessageStore {
             ))?
             .query_map(params_from_iter(values), message_from_row)?
             .collect::<rusqlite::Result<_>>()?;
-        Ok(found
+        let mut found: Vec<Message> = found
             .into_iter()
             .filter(|message| {
                 let name = message
@@ -115,6 +105,55 @@ impl MessageStore {
                     .any(|text| case.finds(text, query))
             })
             .take(limit)
-            .collect())
+            .collect();
+        for photo in self.photo_matches(chats, query, kind, limit)? {
+            if !found.iter().any(|message| message.id == photo.id) {
+                found.push(photo);
+            }
+        }
+        found.sort_by_key(|message| std::cmp::Reverse(message.sent_at));
+        found.truncate(limit);
+        Ok(found)
+    }
+
+    /// The photos whose text, as read, holds `query`, newest first. Read
+    /// text has no reliable capitals nor accents, so neither counts.
+    fn photo_matches(
+        &self,
+        chats: Option<&[ChatId]>,
+        query: &str,
+        kind: Kind,
+        limit: usize,
+    ) -> rusqlite::Result<Vec<Message>> {
+        let mut values = vec![Value::from(folded(query))];
+        let scope = scope(chats, &mut values);
+        values.push(Value::from(i64::try_from(limit).unwrap_or(i64::MAX)));
+        self.connection
+            .prepare(&format!(
+                "SELECT messages.* FROM photo_text
+                 JOIN messages ON messages.id = photo_text.message_id
+                 WHERE instr(photo_text.folded, ?) > 0 AND {scope} AND {kind}
+                   AND messages.deleted = 0
+                 ORDER BY messages.sent_at DESC LIMIT ?",
+                kind = kind.sql()
+            ))?
+            .query_map(params_from_iter(values), message_from_row)?
+            .collect()
+    }
+}
+
+/// The SQL test keeping messages in `chats` when given, else in every chat
+/// but status updates; its values go on `values`.
+fn scope(chats: Option<&[ChatId]>, values: &mut Vec<Value>) -> String {
+    match chats {
+        Some(chats) => {
+            values.extend(
+                chats
+                    .iter()
+                    .map(|chat| Value::from(chat.as_str().to_owned())),
+            );
+            format!("messages.chat IN ({})", vec!["?"; chats.len()].join(", "))
+        }
+        None => "messages.chat NOT LIKE '%@broadcast'".to_owned(),
     }
 }

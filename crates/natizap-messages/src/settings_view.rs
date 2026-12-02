@@ -4,11 +4,12 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, rgb};
+use natizap_ocr::MODELS_MEGABYTES;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput};
+use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput, fill};
 
-use crate::log::{Backdrop, MessageLog, SpeechLanguage, TypingLook};
+use crate::log::{Backdrop, MessageLog, PhotoReading, SpeechLanguage, TypingLook};
 
 /// Shows and changes how `log`'s conversation shows who is typing.
 pub struct ChatSettings {
@@ -35,6 +36,37 @@ impl ChatSettings {
     }
 
     /// Buttons choosing the language voice notes are transcribed in.
+    /// Reading photos, so a search finds them by their words, and how far
+    /// along it is.
+    fn photo_text(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let log = self.log.read(cx);
+        let (on, reading) = (log.reads_photos(), log.photo_reading());
+        let detail: SharedString = match reading {
+            PhotoReading::Off => fill(
+                cx.tr("Read the words in photos on this computer, after a {size} MB download"),
+                &[("size", &MODELS_MEGABYTES.to_string())],
+            )
+            .into(),
+            PhotoReading::Fetching => cx.tr("Downloading the reading models…").into(),
+            PhotoReading::Reading(left) => fill(
+                cx.tr("{count} photos left to read"),
+                &[("count", &left.to_string())],
+            )
+            .into(),
+            PhotoReading::Done => cx.tr("Every downloaded photo is read").into(),
+            PhotoReading::Failed => cx.tr("The reading models could not be downloaded").into(),
+        };
+        let reader = self.log.clone();
+        setting(
+            cx.tr("Find photos by their text"),
+            detail,
+            Switch::new("photo-text", on).on_toggle(move |on, _, cx| {
+                reader.update(cx, |log, cx| log.set_reads_photos(on, cx));
+            }),
+            theme,
+        )
+    }
+
     fn speech_languages(&self, cx: &mut Context<Self>) -> Div {
         let chosen = self.log.read(cx).speech_language();
         div()
@@ -192,6 +224,8 @@ impl Render for ChatSettings {
                 self.speech_languages(cx),
                 theme,
             ))
+            .child(heading(cx.tr("Search"), theme))
+            .child(self.photo_text(theme, cx))
             .child(heading(cx.tr("Quick replies"), theme))
             .child(self.quick_replies(cx))
             .child(heading(cx.tr("Background"), theme))
@@ -220,7 +254,7 @@ fn heading(title: &'static str, theme: Theme) -> Div {
 /// One setting's row: what it is, a line on what it does, and `control`.
 fn setting(
     title: &'static str,
-    detail: &'static str,
+    detail: impl Into<SharedString>,
     control: impl IntoElement,
     theme: Theme,
 ) -> Div {
@@ -242,7 +276,7 @@ fn setting(
                     div()
                         .text_size(px(12.5))
                         .text_color(rgb(theme.muted))
-                        .child(detail),
+                        .child(detail.into()),
                 ),
         )
         .child(control)

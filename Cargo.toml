@@ -92,6 +92,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Checks a downloaded update against the release's checksums.
 sha2 = "0.10"
+# Reads the text in photos, so they are found by it; its models load as
+# ONNX.
+ocrs = { version = "0.14", default-features = false, features = ["onnx"] }
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
 spellbook = "0.4"
 # Unpack the Linux archive an update to an unpacked natizap comes in;
 # flate2 is already in the tree.
@@ -119,6 +123,7 @@ natizap-chats = { path = "crates/natizap-chats" }
 natizap-contacts = { path = "crates/natizap-contacts" }
 natizap-messages = { path = "crates/natizap-messages" }
 natizap-notifications = { path = "crates/natizap-notifications" }
+natizap-ocr = { path = "crates/natizap-ocr" }
 natizap-outbox = { path = "crates/natizap-outbox" }
 natizap-playback = { path = "crates/natizap-playback" }
 natizap-profiles = { path = "crates/natizap-profiles" }
@@ -165,6 +170,44 @@ khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42
 # patches/README.md. Drop when whatsapp-rust ships the fix.
 [patch."https://github.com/oxidezap/whatsapp-rust"]
 wacore-appstate = { path = "patches/wacore-appstate" }
+
+# Reading a photo takes seconds optimized and minutes not, which a debug
+# build would otherwise make of the photo search.
+[profile.dev.package.ocrs]
+opt-level = 3
+
+[profile.dev.package.rten]
+opt-level = 3
+
+[profile.dev.package."rten-base"]
+opt-level = 3
+
+[profile.dev.package."rten-gemm"]
+opt-level = 3
+
+[profile.dev.package."rten-imageproc"]
+opt-level = 3
+
+[profile.dev.package."rten-onnx"]
+opt-level = 3
+
+[profile.dev.package."rten-parallel"]
+opt-level = 3
+
+[profile.dev.package."rten-sequence"]
+opt-level = 3
+
+[profile.dev.package."rten-shape-inference"]
+opt-level = 3
+
+[profile.dev.package."rten-simd"]
+opt-level = 3
+
+[profile.dev.package."rten-tensor"]
+opt-level = 3
+
+[profile.dev.package."rten-vecmath"]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

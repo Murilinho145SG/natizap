@@ -11,7 +11,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, FontWeight, HighlightStyle, SharedString, StyledText, Task,
     UniformListScrollHandle, Window, div, px, rgb, uniform_list,
 };
-use natizap_protocol::{ChatId, Marked};
+use natizap_protocol::{ChatId, ContentKind, Marked};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Tr as _, fill, scrollbar};
 
@@ -280,7 +280,13 @@ impl HitRow {
             Some(name) if !case.finds(&text, query) => name,
             _ => text.as_str(),
         };
-        let flat = shown.replace('\n', " ");
+        // A photo found by the words read in it, its caption not holding
+        // them, says so.
+        let flat = if message.kind == ContentKind::Photo && !case.finds(shown, query) {
+            cx.tr("Found in the photo's text").to_owned()
+        } else {
+            shown.replace('\n', " ")
+        };
         // Starts a little before the first match, so the match shows.
         let first = occurrences(&flat, query, case)
             .first()

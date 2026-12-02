@@ -15,6 +15,7 @@ emojis.workspace = true
 gpui.workspace = true
 image.workspace = true
 natizap-outbox.workspace = true
+natizap-ocr.workspace = true
 natizap-playback.workspace = true
 natizap-profiles.workspace = true
 natizap-protocol.workspace = true

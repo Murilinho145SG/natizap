@@ -77,6 +77,8 @@ pub(super) struct ChatPrefs {
     pub(super) speech: SpeechLanguage,
     /// Misspelled words are underlined in the composer.
     pub(super) spell_check: bool,
+    /// Photos are read, so a search finds them by their words.
+    pub(super) photo_text: bool,
 }
 
 impl ChatPrefs {
@@ -109,18 +111,20 @@ impl ChatPrefs {
                 .unwrap_or_default(),
             // On unless turned off, files written before it existed too.
             spell_check: value("spelling").is_none_or(|value| value != "off"),
+            photo_text: value("photo_text").is_some_and(|value| value == "on"),
         }
     }
 
     /// The file's text.
     pub(super) fn format(self) -> String {
         format!(
-            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\n",
+            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\nphoto_text={}\n",
             self.typing.key(),
             self.backdrop.key(),
             if self.undo_send { "on" } else { "off" },
             self.speech.key(),
             if self.spell_check { "on" } else { "off" },
+            if self.photo_text { "on" } else { "off" },
         )
     }
 }
@@ -137,6 +141,7 @@ mod tests {
             undo_send: true,
             speech: SpeechLanguage::Portuguese,
             spell_check: false,
+            photo_text: true,
         };
         assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
         // Files written before the backdrop existed.
@@ -148,6 +153,7 @@ mod tests {
                 undo_send: false,
                 speech: SpeechLanguage::Auto,
                 spell_check: true,
+                photo_text: false,
             }
         );
     }

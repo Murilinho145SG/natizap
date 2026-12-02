@@ -167,6 +167,9 @@ const MIGRATIONS: &[&str] = &[
         summary TEXT NOT NULL,
         at INTEGER NOT NULL
     );",
+    // The words read in photos, folded to small letters without accents,
+    // which is how they are looked up.
+    "CREATE TABLE photo_text (message_id TEXT PRIMARY KEY, folded TEXT NOT NULL);",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -466,7 +469,7 @@ impl MessageStore {
         self.connection.execute_batch(
             "DELETE FROM messages; DELETE FROM reactions; DELETE FROM votes;
                  DELETE FROM drafts; DELETE FROM scheduled; DELETE FROM receipts;
-                 DELETE FROM reminders;",
+                 DELETE FROM reminders; DELETE FROM photo_text;",
         )
     }
 }
@@ -635,6 +638,7 @@ mod votes;
 pub(crate) use votes::Vote;
 mod backlog;
 mod drafts;
+mod photo_text;
 mod quick;
 mod transcripts;
 pub(crate) use quick::QuickReply;

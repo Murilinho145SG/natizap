@@ -53,6 +53,24 @@ impl Kind {
     }
 }
 
+/// `text` in small letters without accents: what the photos' text is kept
+/// and looked up as, since the models reading it know no accents.
+pub(crate) fn folded(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
 /// Where `query` is in `text`, as byte ranges of `text`, left to right
 /// and not overlapping.
 pub(crate) fn occurrences(text: &str, query: &str, case: Case) -> Vec<Range<usize>> {

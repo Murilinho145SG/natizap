@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, SharedString, Task};
+use natizap_ocr::TextModels;
 use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::whatsapp_rust::types::events::EventKind;
 use natizap_protocol::{
@@ -28,6 +29,9 @@ mod held;
 mod members;
 use held::Held;
 mod pane;
+mod photos;
+pub(crate) use photos::PhotoReading;
+use photos::Photos;
 mod prefs;
 mod quick;
 pub use pane::Pane;
@@ -199,6 +203,8 @@ pub struct MessageLog {
     speech: SpeechModel,
     /// What voice notes say, by message id.
     transcripts: Arc<HashMap<String, Transcript>>,
+    /// Photos read, so a search finds them by their words.
+    photos: Photos,
     _tasks: [Task<()>; 8],
 }
 
@@ -241,13 +247,14 @@ pub(crate) struct SoundReady {
 impl MessageLog {
     /// Follows `protocol`'s message events, storing messages at `store_path`
     /// and downloaded attachments in `media_dir`; the speech model voice
-    /// notes are transcribed with goes in `speech_dir`.
+    /// notes are transcribed with, and the models photos are read with, go
+    /// in `models_dir`.
     pub fn new(
         protocol: Entity<Protocol>,
         store_path: PathBuf,
         media_dir: PathBuf,
         settings_path: PathBuf,
-        speech_dir: &Path,
+        models_dir: &Path,
         cx: &mut Context<Self>,
     ) -> Self {
         let (inputs_tx, inputs) = async_channel::unbounded();
@@ -320,7 +327,7 @@ impl MessageLog {
         let scheduler = Self::run_schedule(store_path.clone(), cx);
         let quick = Self::load_quick_replies(store_path.clone(), cx);
         let transcribed = Self::load_transcripts(store_path.clone(), cx);
-        Self {
+        let mut log = Self {
             protocol,
             inputs: inputs_tx,
             threads: Default::default(),
@@ -340,8 +347,9 @@ impl MessageLog {
             reminders: Reminders::default(),
             quick_replies: Vec::new(),
             held: None,
-            speech: SpeechModel::in_dir(speech_dir),
+            speech: SpeechModel::in_dir(models_dir),
             transcripts: Arc::default(),
+            photos: Photos::new(TextModels::in_dir(models_dir)),
             _tasks: [
                 forward,
                 sync,
@@ -352,7 +360,9 @@ impl MessageLog {
                 quick,
                 transcribed,
             ],
-        }
+        };
+        log.resume_reading_photos(cx);
+        log
     }
 
     /// Forgets the messages filed under `addresses`, as the user cleared

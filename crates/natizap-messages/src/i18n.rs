@@ -280,6 +280,25 @@ pub const PT_BR: Catalog = &[
     ("Finding corrections…", "Procurando correções…"),
     ("No corrections", "Nenhuma correção"),
     ("Add to dictionary", "Adicionar ao dicionário"),
+    ("Find photos by their text", "Encontrar fotos pelo texto"),
+    ("Found in the photo's text", "Encontrado no texto da foto"),
+    (
+        "Read the words in photos on this computer, after a {size} MB download",
+        "Ler as palavras das fotos neste computador, após baixar {size} MB",
+    ),
+    (
+        "Downloading the reading models…",
+        "Baixando os modelos de leitura…",
+    ),
+    ("{count} photos left to read", "Faltam ler {count} fotos"),
+    (
+        "Every downloaded photo is read",
+        "Todas as fotos baixadas foram lidas",
+    ),
+    (
+        "The reading models could not be downloaded",
+        "Não foi possível baixar os modelos de leitura",
+    ),
     ("Dictate", "Ditar"),
     ("Write down what you said", "Escrever o que você disse"),
     (

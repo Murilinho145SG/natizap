@@ -140,7 +140,7 @@ impl MessageLog {
         self.keep_prefs(cx);
     }
 
-    fn keep_prefs(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn keep_prefs(&mut self, cx: &mut Context<Self>) {
         let (path, text) = (self.settings_path.clone(), self.prefs.format());
         cx.background_spawn(async move {
             if let Err(error) = std::fs::write(&path, text) {
