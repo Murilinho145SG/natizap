@@ -24,6 +24,7 @@ natizap-channels.workspace = true
 natizap-chats.workspace = true
 natizap-contacts.workspace = true
 natizap-groups.workspace = true
+natizap-lock.workspace = true
 natizap-mcp.workspace = true
 natizap-messages.workspace = true
 natizap-notifications.workspace = true
@@ -43,7 +44,6 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 natizap-launcher.workspace = true
-natizap-lock.workspace = true
 tikv-jemallocator.workspace = true
 
 [lints]
