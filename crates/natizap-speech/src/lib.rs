@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 
 use sha2::{Digest as _, Sha256};
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use whisper_rs::{
+    FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState,
+};
 
 /// Where the model comes from: whisper.cpp's multilingual base model,
 /// small enough to download and quick on a CPU, good with Portuguese.
@@ -110,21 +112,58 @@ impl SpeechModel {
         samples: &[f32],
         language: Option<&str>,
     ) -> Result<String, SpeechError> {
+        self.load()?.transcribe(samples, language)
+    }
+
+    /// The model read into memory, to write down one stretch of speech
+    /// after another without reading it from disk each time, as live
+    /// dictation does.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the model is missing or broken.
+    pub fn load(&self) -> Result<Listener, SpeechError> {
         static QUIET: Once = Once::new();
         // whisper.cpp logs to the terminal; its lines go to tracing instead.
         QUIET.call_once(whisper_rs::install_logging_hooks);
         let path = self.path.to_str().ok_or(SpeechError::Path)?;
         let context = WhisperContext::new_with_params(path, WhisperContextParameters::default())?;
-        let mut state = context.create_state()?;
+        let state = context.create_state()?;
+        Ok(Listener { state })
+    }
+}
+
+/// The speech model in memory: see [`SpeechModel::load`].
+pub struct Listener {
+    state: WhisperState,
+}
+
+impl std::fmt::Debug for Listener {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Listener").finish_non_exhaustive()
+    }
+}
+
+impl Listener {
+    /// What is said in `samples`, as [`SpeechModel::transcribe`] tells.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the model fails.
+    pub fn transcribe(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+    ) -> Result<String, SpeechError> {
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(Some(language.unwrap_or("auto")));
         params.set_print_progress(false);
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_print_special(false);
-        state.full(params, samples)?;
+        self.state.full(params, samples)?;
         let mut text = String::new();
-        for segment in state.as_iter() {
+        for segment in self.state.as_iter() {
             text.push_str(&segment.to_str_lossy()?);
         }
         Ok(text.trim().to_owned())

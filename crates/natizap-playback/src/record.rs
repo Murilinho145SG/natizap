@@ -108,32 +108,43 @@ impl Recorder {
         self.started.elapsed()
     }
 
+    /// What was heard so far, the microphone still listening: e.g. for
+    /// dictation to write it down as it is said.
+    #[must_use]
+    pub fn heard(&self) -> Heard {
+        let interleaved = self
+            .samples
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        self.handed(interleaved)
+    }
+
     /// Stops recording and hands back what was heard, to [`save`] off the
     /// UI thread.
     #[must_use]
     pub fn stop(self) -> Heard {
         let interleaved =
             std::mem::take(&mut *self.samples.lock().unwrap_or_else(PoisonError::into_inner));
-        // Voice notes are mono: average the channels.
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a sound card has a handful of channels"
-        )]
-        let samples = interleaved
-            .chunks(self.channels)
-            .map(|frame| frame.iter().sum::<f32>() / self.channels as f32)
-            .collect();
+        self.handed(interleaved)
+    }
+
+    /// `interleaved` as handed over: mixed down later, off the UI thread.
+    fn handed(&self, interleaved: Vec<f32>) -> Heard {
         Heard {
-            samples,
+            interleaved,
+            channels: self.channels,
             rate: self.rate,
         }
     }
 }
 
-/// What the microphone heard, mono, at the microphone's rate.
+/// What the microphone heard, at the microphone's rate.
 #[derive(Debug, Clone)]
 pub struct Heard {
-    samples: Vec<f32>,
+    /// The channels interleaved, as the microphone gives them.
+    interleaved: Vec<f32>,
+    channels: usize,
     rate: u32,
 }
 
@@ -142,7 +153,20 @@ impl Heard {
     /// speech model, which listens at its own rate.
     #[must_use]
     pub fn samples_at(&self, rate: u32) -> Vec<f32> {
-        resample(&self.samples, self.rate, rate)
+        resample(&self.mono(), self.rate, rate)
+    }
+
+    /// The channels averaged: voice notes are mono.
+    fn mono(&self) -> Vec<f32> {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a sound card has a handful of channels"
+        )]
+        let channels = self.channels as f32;
+        self.interleaved
+            .chunks(self.channels)
+            .map(|frame| frame.iter().sum::<f32>() / channels)
+            .collect()
     }
 }
 
@@ -154,7 +178,7 @@ impl Heard {
 ///
 /// Fails when nothing was heard or the file cannot be encoded or written.
 pub fn save(heard: &Heard, path: &Path) -> Result<Recording, RecordError> {
-    let samples = resample(&heard.samples, heard.rate, RATE);
+    let samples = heard.samples_at(RATE);
     if samples.is_empty() {
         return Err(RecordError::Empty);
     }
@@ -284,7 +308,8 @@ mod tests {
     #[test]
     fn hands_what_was_heard_at_the_rate_asked() {
         let heard = Heard {
-            samples: vec![0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+            interleaved: vec![0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+            channels: 1,
             rate: 48_000,
         };
         assert_eq!(heard.samples_at(48_000).len(), 8);
@@ -302,7 +327,8 @@ mod tests {
         let path = std::env::temp_dir().join("natizap-record-test.ogg");
         let recording = save(
             &Heard {
-                samples: tone,
+                interleaved: tone,
+                channels: 1,
                 rate: 44_100,
             },
             &path,

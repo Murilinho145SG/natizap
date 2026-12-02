@@ -321,14 +321,18 @@ pub const PT_BR: Catalog = &[
         "Não foi possível baixar os modelos de leitura",
     ),
     ("Dictate", "Ditar"),
-    ("Write down what you said", "Escrever o que você disse"),
+    ("Stop dictating", "Parar de ditar"),
     (
-        "Writing down what you said…",
-        "Escrevendo o que você disse…",
+        "Writing down the last words…",
+        "Escrevendo as últimas palavras…",
     ),
     (
-        "Listening… click the waveform again to write it down",
-        "Ouvindo… clique na onda de novo para escrever",
+        "Listening… click the waveform again to stop",
+        "Ouvindo… clique na onda de novo para parar",
+    ),
+    (
+        "Downloading the speech model… keep talking, nothing is lost",
+        "Baixando o modelo de fala… pode continuar falando, nada se perde",
     ),
     ("Dictate on this computer?", "Ditar neste computador?"),
     (
