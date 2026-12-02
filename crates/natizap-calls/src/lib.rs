@@ -4,6 +4,7 @@
 //! across the main window or in a window of their own.
 
 mod bar;
+mod captions;
 mod choices;
 mod desk;
 mod group;
@@ -34,7 +35,7 @@ pub use desk::{
 };
 pub use group::CallGroup;
 pub use i18n::PT_BR;
-pub use keys::{HangUp, ToggleCamera, ToggleMute, hotkeys};
+pub use keys::{HangUp, ToggleCamera, ToggleCaptions, ToggleMute, hotkeys};
 pub use log::{CallLog, CallsFiled};
 pub use pane::{CallBackRequested, CallChatRequested, CallsPane};
 pub use panel::VideoPanel;

@@ -5126,6 +5126,8 @@ dependencies = [
  "natizap-playback",
  "natizap-profiles",
  "natizap-protocol",
+ "natizap-speech",
+ "natizap-translate",
  "natizap-ui",
  "rusqlite",
  "tracing",

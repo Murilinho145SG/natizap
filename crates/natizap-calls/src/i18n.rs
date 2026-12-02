@@ -117,6 +117,57 @@ pub const PT_BR: Catalog = &[
         "O som de uma chamada recebida. Escolher um toque o reproduz.",
     ),
     ("Looking for devices…", "Procurando dispositivos…"),
+    // Live captions.
+    ("Turn captions on or off", "Ativar ou desativar as legendas"),
+    ("Turn captions on", "Ativar legendas"),
+    ("Turn captions off", "Desativar legendas"),
+    (
+        "Translate captions into your language",
+        "Traduzir as legendas para o seu idioma",
+    ),
+    (
+        "Show captions as said",
+        "Mostrar as legendas como foram ditas",
+    ),
+    (
+        "Captions could not start",
+        "Não foi possível ativar as legendas",
+    ),
+    (
+        "Downloading the speech model…",
+        "Baixando o modelo de fala…",
+    ),
+    (
+        "Downloading the translation models…",
+        "Baixando os modelos de tradução…",
+    ),
+    (
+        "Captions are not translated",
+        "As legendas não estão sendo traduzidas",
+    ),
+    ("Listening…", "Ouvindo…"),
+    (
+        "Show captions on this computer?",
+        "Mostrar legendas neste computador?",
+    ),
+    (
+        "natizap downloads a {size} MB speech model once. What the other end says is \
+         then written down here: their voice never leaves your computer.",
+        "O natizap baixa uma vez um modelo de fala de {size} MB. O que a outra pessoa \
+         diz passa a ser escrito aqui: a voz dela nunca sai do seu computador.",
+    ),
+    ("Download and show captions", "Baixar e mostrar legendas"),
+    (
+        "Translate captions on this computer?",
+        "Traduzir as legendas neste computador?",
+    ),
+    (
+        "natizap downloads {size} MB of translation models once. Captions are then \
+         translated here: they never leave your computer.",
+        "O natizap baixa uma vez {size} MB de modelos de tradução. As legendas passam a \
+         ser traduzidas aqui: elas nunca saem do seu computador.",
+    ),
+    ("Download and translate", "Baixar e traduzir"),
 ];
 
 #[cfg(test)]

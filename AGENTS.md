@@ -70,7 +70,7 @@ settings, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats l
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed and dictation written down with, the models photos are read with for search and the ones messages are translated with (each downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed, dictation written down and calls captioned with, the models photos are read with for search and the ones messages are translated with (each downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
 added to them, `media/` for downloaded
@@ -166,7 +166,12 @@ the panel's `CallPoppedOut` open a `CallWindow`, the call in a window of
 its own. While `CallDesk::full_screen` holds, the binary makes the
 window fill the screen with the stage alone; Escape gives it back. The
 binary also draws the desk's `SharePicker`, the dialog asking what to
-share where the desktop has none of its own. The binary hands the
+share where the desktop has none of its own. The stage and the panel
+show the desk's live captions: the other end's sound, overheard on its
+way to the speaker (`CallAudio::overhear`), written down on a thread of
+the calls' own with the shared speech model and, if asked, translated
+with the shared translation models, both loaded only while captions are
+on. The binary hands the
 conversation the stickers' `StickerPicker` to show from its composer, sends what it emits as
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to

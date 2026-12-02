@@ -6,17 +6,19 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    Bounds, Context, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent, Pixels, Point,
-    Size, Window, div, point, px, rgb, size,
+    App, Bounds, Context, Div, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent,
+    Pixels, Point, Size, Window, div, point, px, rgb, size,
 };
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar};
 
 use crate::bar::{CallPoppedOut, camera_button, mute_button, screen_button};
+use crate::captions::{captions_button, captions_dialog, captions_strip, translate_button};
 use crate::desk::{CallDesk, CallLayout, CallShown, CameraState, Phase, Sharing, VideoShown};
 use crate::keys::HANG_UP;
 use crate::look::ringed;
@@ -237,7 +239,8 @@ impl Render for VideoPanel {
                         ))
                     }))
                     .children(peer_badge(&call, cx).map(|badge| badge.absolute().top_2().left_2()))
-                    .child(Self::controls(&call, cx))
+                    .children(self.captions(size.width, theme, cx))
+                    .child(self.controls(&call, cx))
                     .child(Self::corner(cx)),
             );
         let menu = self.person_menu.map(|at| {
@@ -259,11 +262,24 @@ impl Render for VideoPanel {
             ))
             .child(panel)
             .children(menu)
+            .children(captions_dialog(&self.desk, cx))
             .into_any_element()
     }
 }
 
 impl VideoPanel {
+    /// The captions over the panel's foot, `width` wide, while on.
+    fn captions(&self, width: Pixels, theme: Theme, cx: &App) -> Option<Div> {
+        captions_strip(
+            &self.desk.read(cx).captions_shown(Instant::now()),
+            px(48.0),
+            width - px(24.0),
+            px(13.0),
+            theme,
+            cx,
+        )
+    }
+
     /// The bottom left corner the panel is resized by.
     fn corner(cx: &mut Context<Self>) -> impl IntoElement + use<> {
         div()
@@ -285,7 +301,12 @@ impl VideoPanel {
     /// The call's controls along the panel's foot, shown while the pointer
     /// is over it. Their clicks stay theirs: a click elsewhere on the panel
     /// docks the call.
-    fn controls(call: &CallShown, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn controls(&self, call: &CallShown, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let desk = self.desk.read(cx);
+        let (captions, possible) = (
+            desk.captions_shown(Instant::now()),
+            desk.captions_possible(),
+        );
         div()
             .absolute()
             .bottom_2()
@@ -317,6 +338,21 @@ impl VideoPanel {
                 cx,
                 ButtonSize::Small,
                 cx.listener(|panel, _, _, cx| panel.desk.update(cx, CallDesk::toggle_screen)),
+            ))
+            .children(captions_button(
+                &captions,
+                possible,
+                cx,
+                ButtonSize::Small,
+                cx.listener(|panel, _, _, cx| panel.desk.update(cx, CallDesk::toggle_captions)),
+            ))
+            .children(translate_button(
+                &captions,
+                cx,
+                ButtonSize::Small,
+                cx.listener(|panel, _, _, cx| {
+                    panel.desk.update(cx, CallDesk::toggle_caption_translation);
+                }),
             ))
             .child(
                 Button::new("call-panel-dock")
@@ -398,7 +434,7 @@ impl VideoPanel {
 /// end's.
 fn own_picture(
     video: &VideoShown,
-    painted: gpui::Div,
+    painted: Div,
     theme: Theme,
     width: Pixels,
     height: Pixels,

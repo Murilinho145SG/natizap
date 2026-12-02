@@ -20,6 +20,7 @@ use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu, Tr as _, avatar};
 
 use crate::bar::{CallPoppedOut, camera_button, mute_button, phase_line, screen_button};
+use crate::captions::{captions_button, captions_dialog, captions_strip, translate_button};
 use crate::desk::{CallDesk, CallLayout, CallShown, Phase};
 use crate::keys::HANG_UP;
 use crate::look::ringed;
@@ -33,6 +34,8 @@ mod video;
 const LEAST_HEIGHT: f32 = 200.0;
 /// What a docked call leaves of the chat below it, at least.
 const LEAST_CHAT: f32 = 160.0;
+/// How far above the stage's foot captions show: over the controls.
+const CAPTIONS_ABOVE: f32 = 96.0;
 
 /// Where a stage shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,7 +177,12 @@ impl CallStage {
     }
 
     /// The call's controls, in a row.
-    fn controls(call: &CallShown, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn controls(&self, call: &CallShown, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let desk = self.desk.read(cx);
+        let (captions, possible) = (
+            desk.captions_shown(Instant::now()),
+            desk.captions_possible(),
+        );
         // On a dark pill, so they read over any picture.
         div()
             .flex()
@@ -201,6 +209,21 @@ impl CallStage {
                 cx,
                 ButtonSize::Large,
                 cx.listener(|this, _, _, cx| this.desk.update(cx, CallDesk::toggle_screen)),
+            ))
+            .children(captions_button(
+                &captions,
+                possible,
+                cx,
+                ButtonSize::Large,
+                cx.listener(|this, _, _, cx| this.desk.update(cx, CallDesk::toggle_captions)),
+            ))
+            .children(translate_button(
+                &captions,
+                cx,
+                ButtonSize::Large,
+                cx.listener(|this, _, _, cx| {
+                    this.desk.update(cx, CallDesk::toggle_caption_translation);
+                }),
             ))
             .child(
                 Button::new("call-stage-hang-up")
@@ -399,7 +422,7 @@ impl Render for CallStage {
                 .child(
                     div()
                         .pb_6()
-                        .when(!ended, |row| row.child(Self::controls(&call, cx))),
+                        .when(!ended, |row| row.child(self.controls(&call, cx))),
                 )
                 .into_any_element()
         };
@@ -412,6 +435,17 @@ impl Render for CallStage {
                 Rc::clone(&self.area),
             ))
             .child(stage)
+            .children(
+                captions_strip(
+                    &self.desk.read(cx).captions_shown(Instant::now()),
+                    px(CAPTIONS_ABOVE),
+                    px(640.0),
+                    px(17.0),
+                    theme,
+                    cx,
+                )
+                .filter(|_| !ended),
+            )
             .when(!ended, |stage| stage.child(self.arrangement(full, cx)))
             .children(self.layout_menu(layout, cx))
             .children(self.person_menu.map(|at| {
@@ -432,6 +466,7 @@ impl Render for CallStage {
                 matches!(self.held, Some(Hold::Tile(Grab { moved: Some(_), .. }))),
                 |stage| stage.child(div().absolute().inset_0().cursor_grabbing()),
             )
+            .children(captions_dialog(&self.desk, cx))
             .into_any_element()
     }
 }

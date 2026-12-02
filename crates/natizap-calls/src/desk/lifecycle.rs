@@ -139,6 +139,7 @@ impl CallDesk {
             video,
             video_request: None,
             audio: None,
+            captions: None,
             at,
             ticking: None,
             quality: QualityWatch::default(),
@@ -266,6 +267,7 @@ impl CallDesk {
             Phase::Live { since } => u32::try_from(since.elapsed().as_secs()).ok(),
             _ => None,
         };
+        call.captions = None;
         call.audio = None;
         // The camera goes off with the call.
         let video = call.video.take().is_some();

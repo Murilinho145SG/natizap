@@ -11,8 +11,11 @@ use natizap_protocol::{
     CallEnd, ChatId, LiveCall, Protocol, Ring, Rings, VOICE_FRAME, VOICE_RATE, VideoRequest, Voice,
 };
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use natizap_speech::SpeechModel;
+use natizap_translate::TranslationModels;
 
 use crate::choices::Choices;
 use crate::log::CallLog;
@@ -20,6 +23,7 @@ use crate::quality::{Quality, QualityWatch};
 use crate::ringtone::{Ringing, Ringtone};
 use crate::volume::{Listening, Loudness, PeerMicrophone};
 
+mod captioning;
 mod hearing;
 mod layout;
 mod lifecycle;
@@ -27,6 +31,8 @@ mod ringing;
 mod sharing;
 mod video;
 
+use captioning::Captioning;
+pub(crate) use captioning::{CaptionQuestion, CaptionsShown};
 use layout::Arrangement;
 pub use layout::CallLayout;
 pub use sharing::{ShareChoice, ShareChoices, Sharing};
@@ -151,6 +157,8 @@ struct Call {
     video_request: Option<VideoRequest>,
     /// The microphone and speaker, open while the call is.
     audio: Option<CallAudio>,
+    /// Live captions, while on.
+    captions: Option<Captioning>,
     /// When it was placed or rang, in Unix seconds.
     at: i64,
     /// Ticks the call's clock while it is live.
@@ -218,6 +226,12 @@ pub struct CallDesk {
     /// While Do Not Disturb holds, every address of the chats whose calls
     /// still ring.
     hush: Option<HashSet<ChatId>>,
+    /// The speech model captions are written down with.
+    speech: SpeechModel,
+    /// The models captions are translated with.
+    translation: TranslationModels,
+    /// A download for captions the user is asked to agree to.
+    caption_question: Option<CaptionQuestion>,
     _tasks: [Task<()>; 2],
 }
 
@@ -235,11 +249,13 @@ impl EventEmitter<CallRang> for CallDesk {}
 impl CallDesk {
     /// Takes calls through `protocol`, filing the ones made or answered
     /// here in `log`, ringing with the ringtone chosen in the file at
-    /// `settings`.
+    /// `settings`; live captions use the speech and translation models
+    /// kept in `models`.
     pub fn new(
         protocol: Entity<Protocol>,
         log: Entity<CallLog>,
         settings: PathBuf,
+        models: &Path,
         cx: &mut Context<Self>,
     ) -> Self {
         let events = protocol.read(cx).subscribe(Rings::EVENTS);
@@ -277,6 +293,9 @@ impl CallDesk {
             farewell: None,
             arrangement: Arrangement::default(),
             keeping: None,
+            speech: SpeechModel::in_dir(models),
+            translation: TranslationModels::in_dir(&models.join("translation")),
+            caption_question: None,
             _tasks: [hearing, loading],
         }
     }

@@ -111,7 +111,7 @@ impl CallStage {
                     .right_0()
                     .flex()
                     .justify_center()
-                    .child(Self::controls(call, cx)),
+                    .child(self.controls(call, cx)),
             )
             .into_any_element()
     }

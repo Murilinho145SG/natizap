@@ -86,8 +86,15 @@ impl Account {
             cx.new(|cx| ChannelBook::new(protocol.clone(), &path.join("channels.db"), cx));
         let communities =
             cx.new(|cx| CommunityBook::new(protocol.clone(), &path.join("communities.db"), cx));
-        let desk = cx
-            .new(|cx| CallDesk::new(protocol.clone(), calls.clone(), path.join("calls.conf"), cx));
+        let desk = cx.new(|cx| {
+            CallDesk::new(
+                protocol.clone(),
+                calls.clone(),
+                path.join("calls.conf"),
+                models,
+                cx,
+            )
+        });
         hush_while_focused(&shared.focus, &chats, &notifier, &desk, cx);
         let features = Features {
             shared: shared.clone(),

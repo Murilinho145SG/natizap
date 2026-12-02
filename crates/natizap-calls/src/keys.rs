@@ -16,13 +16,16 @@ actions!(
         /// Turns the camera on or off.
         ToggleCamera,
         /// Ends the call under way.
-        HangUp
+        HangUp,
+        /// Turns live captions on or off.
+        ToggleCaptions
     ]
 );
 
 pub(crate) const MUTE: Shortcut = Shortcut::new("secondary-shift-m");
 pub(crate) const CAMERA: Shortcut = Shortcut::new("secondary-shift-o");
 pub(crate) const HANG_UP: Shortcut = Shortcut::new("secondary-shift-h");
+pub(crate) const CAPTIONS: Shortcut = Shortcut::new("secondary-shift-l");
 
 /// The call controls' shortcuts, for the app to bind and list.
 #[must_use]
@@ -31,6 +34,7 @@ pub fn hotkeys() -> Vec<Hotkey> {
         Hotkey::new(MUTE, "Mute or unmute", ToggleMute),
         Hotkey::new(CAMERA, "Turn the camera on or off", ToggleCamera),
         Hotkey::new(HANG_UP, "Hang up", HangUp),
+        Hotkey::new(CAPTIONS, "Turn captions on or off", ToggleCaptions),
     ]
 }
 
@@ -55,6 +59,14 @@ impl CallDesk {
         cx.on_action(move |_: &ToggleCamera, cx| {
             if let Some(desk) = filming(cx) {
                 desk.update(cx, Self::toggle_camera);
+            }
+        });
+        let captioning = busy.clone();
+        cx.on_action(move |_: &ToggleCaptions, cx| {
+            if let Some(desk) = captioning(cx)
+                && desk.read(cx).captions_possible()
+            {
+                desk.update(cx, Self::toggle_captions);
             }
         });
         cx.on_action(move |_: &HangUp, cx| {
