@@ -219,6 +219,8 @@ icons! {
     ViewOnce => "view-once.svg",
     /// Live captions in a call.
     Captions => "captions.svg",
+    /// What was said in a chat while the user was away, summed up.
+    Summary => "summary.svg",
     /// Translates a message.
     Translate => "translate.svg",
     /// Sound: marks voice notes.
