@@ -4,6 +4,8 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    // Shared places.
+    ("Live location", "Localização em tempo real"),
     // Days, dates and times.
     ("Today", "Hoje"),
     ("Yesterday", "Ontem"),

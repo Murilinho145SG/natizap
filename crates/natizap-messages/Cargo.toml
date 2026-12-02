@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 async-channel.workspace = true
+base64.workspace = true
 chrono.workspace = true
 dirs.workspace = true
 emojis.workspace = true
@@ -27,6 +28,7 @@ resvg.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+ureq.workspace = true
 
 [lints]
 workspace = true

@@ -194,6 +194,13 @@ pub(crate) async fn send_extra(
                 "messages with buttons come only from businesses".into(),
             ));
         }
+        // A computer has no reliable way to tell where it is, so natizap
+        // only shows the places others share.
+        Extra::Place(_) => {
+            return Err(ActionError::Rejected(
+                "natizap does not share locations".into(),
+            ));
+        }
         // A call in a chat is natizap's record of it, not a message.
         Extra::Call(_) => {
             return Err(ActionError::Rejected(

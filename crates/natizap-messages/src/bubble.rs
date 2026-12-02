@@ -10,7 +10,7 @@ use natizap_ui::motion::ease_out;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, avatar};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -55,6 +55,8 @@ pub(crate) struct Attachments {
     pub(crate) reminded: Arc<HashSet<String>>,
     /// The messages translated, by id.
     pub(crate) translations: Arc<HashMap<String, Translation>>,
+    /// The folder the maps of shared places are kept in.
+    pub(crate) maps: Arc<Path>,
 }
 
 impl Attachments {
@@ -311,15 +313,7 @@ fn body(
             .flex_col()
             .gap_0p5()
             .children(extra.as_ref().and_then(|extra| {
-                render_extra(
-                    &bubble.id,
-                    extra,
-                    bubble.poll.as_ref(),
-                    &shown.faces,
-                    view,
-                    theme,
-                    cx,
-                )
+                render_extra(&bubble.id, extra, bubble.poll.as_ref(), shown, view, cx)
             }))
             .children(media.map(|media| {
                 div()

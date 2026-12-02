@@ -1,13 +1,31 @@
-//! How a message's shared contacts, poll, buttons or call are kept in the
-//! `extra` column: one line per entry, fields split by tabs.
+//! How a message's shared contacts, poll, buttons, call or place are kept
+//! in the `extra` column: one line per entry, fields split by tabs.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use natizap_protocol::{
-    Answer, Button, ButtonAction, Buttons, CallDetails, CallOutcome, Card, Extra, Poll,
+    Answer, Button, ButtonAction, Buttons, CallDetails, CallOutcome, Card, Extra, Place, Poll,
 };
 
 pub(super) fn encode(extra: &Extra) -> String {
     let clean = |field: &str| field.replace(['\t', '\n', '\r'], " ");
     match extra {
+        Extra::Place(place) => format!(
+            "place\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            place.latitude_e7,
+            place.longitude_e7,
+            u8::from(place.live),
+            place
+                .accuracy
+                .map_or_else(String::new, |metres| metres.to_string()),
+            clean(place.name.as_deref().unwrap_or_default()),
+            clean(place.address.as_deref().unwrap_or_default()),
+            clean(place.url.as_deref().unwrap_or_default()),
+            place
+                .thumbnail
+                .as_deref()
+                .map_or_else(String::new, |jpeg| BASE64.encode(jpeg)),
+        ),
         Extra::Call(call) => format!(
             "call\t{}\t{}\t{}",
             u8::from(call.incoming),
@@ -66,7 +84,31 @@ pub(super) fn decode(stored: &str) -> Option<Extra> {
         .lines()
         .map(|line| line.split('\t').collect::<Vec<_>>());
     let first = lines.next()?;
+    let filled = |field: &str| Some(field.to_owned()).filter(|field| !field.is_empty());
     match first.as_slice() {
+        [
+            "place",
+            latitude,
+            longitude,
+            live,
+            accuracy,
+            name,
+            address,
+            url,
+            thumbnail,
+        ] => Some(Extra::Place(Place {
+            latitude_e7: latitude.parse().ok()?,
+            longitude_e7: longitude.parse().ok()?,
+            live: *live == "1",
+            accuracy: accuracy.parse().ok(),
+            name: filled(name),
+            address: filled(address),
+            url: filled(url),
+            thumbnail: BASE64
+                .decode(thumbnail)
+                .ok()
+                .filter(|jpeg| !jpeg.is_empty()),
+        })),
         ["call", incoming, outcome, seconds] => Some(Extra::Call(CallDetails {
             incoming: *incoming == "1",
             outcome: CallOutcome::from_key(outcome)?,
@@ -182,6 +224,28 @@ mod tests {
             }],
         });
         assert_eq!(decode(&encode(&bare)), Some(bare));
+    }
+
+    #[test]
+    fn keeps_a_place_with_its_map_picture() {
+        let place = Extra::Place(Place {
+            latitude_e7: -235_614_140,
+            longitude_e7: -466_558_810,
+            name: Some("MASP".into()),
+            address: Some("Av. Paulista,\t1578".into()),
+            url: None,
+            live: true,
+            accuracy: Some(12),
+            thumbnail: Some(vec![0xff, 0xd8, 0, 9]),
+        });
+        let Some(Extra::Place(read)) = decode(&encode(&place)) else {
+            panic!("a place must read back");
+        };
+        assert_eq!(read.address.as_deref(), Some("Av. Paulista, 1578"));
+        assert_eq!(read.thumbnail, Some(vec![0xff, 0xd8, 0, 9]));
+        assert_eq!(read.latitude_e7, -235_614_140);
+        assert!(read.live);
+        assert_eq!(read.url, None);
     }
 
     #[test]

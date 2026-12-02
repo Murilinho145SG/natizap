@@ -173,6 +173,8 @@ pub struct MessageLog {
     threads: [Option<Thread>; Pane::COUNT],
     sent_count: u64,
     media_dir: PathBuf,
+    /// Where the maps of shared places are kept.
+    maps_dir: Arc<Path>,
     store_path: PathBuf,
     /// Attachments being downloaded, by message id, with what to do with
     /// each once it lands.
@@ -325,6 +327,7 @@ impl MessageLog {
             inputs: inputs_tx,
             threads: Default::default(),
             sent_count: 0,
+            maps_dir: media_dir.join("maps").into(),
             media_dir,
             store_path,
             fetching: HashMap::new(),
@@ -495,5 +498,12 @@ impl MessageLog {
                 .detach();
             }
         }
+    }
+}
+
+impl MessageLog {
+    /// The folder the maps of shared places are kept in.
+    pub(crate) fn maps_dir(&self) -> &Arc<Path> {
+        &self.maps_dir
     }
 }

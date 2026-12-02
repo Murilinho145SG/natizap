@@ -18,6 +18,7 @@ mod items;
 mod keys;
 mod library;
 mod log;
+mod map;
 mod media;
 mod media_browser;
 mod media_view;

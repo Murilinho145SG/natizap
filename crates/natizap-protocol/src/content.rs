@@ -6,6 +6,7 @@ use crate::call_log::CallOutcome;
 use crate::ChatId;
 use crate::buttons::{self, Buttons};
 use crate::media::Media;
+use crate::place::Place;
 
 /// What a message carries, as far as the interface needs to know.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,6 +147,8 @@ pub enum Extra {
     Buttons(Buttons),
     /// How a call in the chat went.
     Call(CallDetails),
+    /// A location, fixed or live.
+    Place(Place),
 }
 
 /// How a call went, as its chat shows it.
@@ -238,6 +241,9 @@ impl Extra {
     fn of(message: &wa::Message) -> Option<Self> {
         if let Some((_, buttons)) = buttons::of(message) {
             return Some(Self::Buttons(buttons));
+        }
+        if let Some((place, _)) = Place::of(message) {
+            return Some(Self::Place(place));
         }
         if let Some(contact) = message.contact_message.as_option() {
             return Some(Self::Cards(vec![Card::of(contact)]));
@@ -332,7 +338,8 @@ impl Content {
             .or_else(|| message.get_caption())
             .map(str::to_owned)
             .or_else(|| buttons::of(message).and_then(|(text, _)| text))
-            .or_else(|| buttons::reply_text(message));
+            .or_else(|| buttons::reply_text(message))
+            .or_else(|| Place::of(message).and_then(|(_, caption)| caption));
         // A message with buttons may carry its picture in its header.
         let header = buttons::header(message);
         let attached = header.as_ref().unwrap_or(message);

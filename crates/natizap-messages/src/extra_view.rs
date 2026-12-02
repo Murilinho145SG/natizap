@@ -1,4 +1,5 @@
-//! Shared contacts, polls and a business's buttons inside a bubble.
+//! Shared contacts, places, polls and a business's buttons inside a
+//! bubble.
 
 use gpui::prelude::*;
 use gpui::{
@@ -9,8 +10,10 @@ use natizap_protocol::{ButtonAction, Buttons, Card, ChatId, Extra, Reply};
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, avatar, separator};
 
+use crate::bubble::Attachments;
+use crate::map::map_card;
 use crate::poll::PollState;
-use crate::poll_view::{Faces, poll_view};
+use crate::poll_view::poll_view;
 
 use crate::view::{ChatRequested, ConversationView};
 
@@ -21,11 +24,11 @@ pub(crate) fn render_extra(
     id: &str,
     extra: &Extra,
     poll: Option<&PollState>,
-    faces: &Faces,
+    shown: &Attachments,
     view: &WeakEntity<ConversationView>,
-    theme: Theme,
     cx: &App,
 ) -> Option<AnyElement> {
+    let theme = shown.theme;
     Some(match extra {
         Extra::Cards(cards) => div()
             .min_w(px(240.0))
@@ -38,8 +41,9 @@ pub(crate) fn render_extra(
                     .map(|(index, card)| contact(id, index, card, view, theme, cx)),
             )
             .into_any_element(),
+        Extra::Place(place) => map_card(id, place, &shown.maps, theme).into_any_element(),
         Extra::Poll(question) => {
-            poll_view(id, question, poll, faces, view, theme, cx).into_any_element()
+            poll_view(id, question, poll, &shown.faces, view, theme, cx).into_any_element()
         }
         // Buttons sit under the text, and a call's bubble draws it whole.
         Extra::Buttons(_) | Extra::Call(_) => return None,
