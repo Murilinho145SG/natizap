@@ -43,8 +43,7 @@ impl Camera {
         device: Option<&str>,
         inset: Inset,
     ) -> Result<(Self, async_channel::Receiver<Vec<u8>>), VideoError> {
-        let path = device.unwrap_or_else(|| default_camera()).to_owned();
-        Self::open((input_format(), path), inset)
+        Self::open(input(device), inset)
     }
 
     /// Opens the device `input` names: an FFmpeg input format and what
@@ -90,6 +89,13 @@ impl Camera {
     }
 }
 
+/// What opens `device`, or the default camera: the platform's camera
+/// input in FFmpeg and the device's name there.
+pub(crate) fn input(device: Option<&str>) -> (&'static str, String) {
+    let path = device.unwrap_or_else(|| default_camera()).to_owned();
+    (input_format(), path)
+}
+
 /// The platform's camera input in FFmpeg.
 fn input_format() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -102,14 +108,16 @@ fn input_format() -> &'static str {
 }
 
 /// The open camera and the decoder of its pictures.
-struct Capture {
+pub(crate) struct Capture {
     input: ffmpeg::format::context::Input,
     stream: usize,
     decoder: ffmpeg::decoder::Video,
 }
 
 impl Capture {
-    fn open((name, path): (&str, String)) -> Result<Self, VideoError> {
+    /// Opens the device `input` names, asking for 640 by 480 pictures at
+    /// [`FRAME_RATE`]. Blocks while the camera opens.
+    pub(crate) fn open((name, path): (&str, String)) -> Result<Self, VideoError> {
         let failed = |error: ffmpeg::Error| VideoError::Camera(error.to_string());
         ffmpeg::init().map_err(failed)?;
         ffmpeg::device::register_all();
@@ -139,19 +147,33 @@ impl Capture {
         })
     }
 
-    fn run(mut self, mut pipeline: Pipeline, stop: &AtomicBool) {
+    fn run(self, mut pipeline: Pipeline, stop: &AtomicBool) {
+        self.each(stop, |decoded| {
+            if pipeline.closed() {
+                return false;
+            }
+            if pipeline.due() {
+                pipeline.take(decoded);
+            }
+            true
+        });
+    }
+
+    /// Hands every picture the camera gives to `take`, until `stop` is set
+    /// or `take` answers `false`. Blocks while the camera runs.
+    pub(crate) fn each(mut self, stop: &AtomicBool, mut take: impl FnMut(&frame::Video) -> bool) {
         let mut decoded = frame::Video::empty();
         let stream = self.stream;
         for (from, packet) in self.input.packets() {
-            if stop.load(Ordering::Relaxed) || pipeline.closed() {
+            if stop.load(Ordering::Relaxed) {
                 return;
             }
             if from.index() != stream || self.decoder.send_packet(&packet).is_err() {
                 continue;
             }
             while self.decoder.receive_frame(&mut decoded).is_ok() {
-                if pipeline.due() {
-                    pipeline.take(&decoded);
+                if !take(&decoded) {
+                    return;
                 }
             }
         }

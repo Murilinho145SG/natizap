@@ -9,7 +9,8 @@
 //! [`Recorder`] records voice notes, [`Clip`] plays short sounds held in
 //! memory, [`CallAudio`] carries a call's sound to and from the sound
 //! card, and [`Camera`] and [`decode_video`] its video; [`gif_to_mp4`]
-//! makes a GIF into the video WhatsApp sends GIFs as.
+//! makes a GIF into the video WhatsApp sends GIFs as, and [`NoteRecorder`]
+//! records video notes.
 
 mod animation;
 mod audio;
@@ -23,6 +24,8 @@ mod feed;
 mod h264;
 mod inset;
 mod listen;
+mod mp4;
+mod note;
 mod opus;
 mod pipeline;
 mod poster;
@@ -47,6 +50,7 @@ pub use devices::{CallDevices, Device, cameras, microphones, speakers};
 pub use feed::VideoFeed;
 pub use inset::Inset;
 pub use listen::samples as sound_samples;
+pub use note::{NOTE_LONGEST, NoteError, NoteRecorder, NoteTake, VideoNote, save_note};
 pub use poster::{MediaFileError, save_poster, still_jpeg};
 pub use probe::{Probe, probe};
 pub use record::{Heard, RecordError, Recorder, Recording, save as save_recording};

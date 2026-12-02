@@ -280,7 +280,7 @@ impl Scalers {
 
 /// `bgra`, rows `width` pixels wide, flipped left to right: people expect
 /// to see themselves as in a mirror.
-fn mirrored(mut bgra: Vec<u8>, width: u32) -> Vec<u8> {
+pub(crate) fn mirrored(mut bgra: Vec<u8>, width: u32) -> Vec<u8> {
     for row in bgra.chunks_mut(width as usize * 4) {
         let pixels = row.as_chunks_mut::<4>().0;
         pixels.reverse();

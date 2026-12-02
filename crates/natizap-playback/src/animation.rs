@@ -7,7 +7,6 @@ use std::path::Path;
 use ffmpeg::format::Pixel;
 use ffmpeg::software::scaling;
 use ffmpeg::util::frame;
-use ffmpeg::{Rational, codec};
 use ffmpeg_next as ffmpeg;
 use image::codecs::gif::GifDecoder;
 use image::{AnimationDecoder as _, RgbaImage};
@@ -114,8 +113,10 @@ pub fn gif_to_mp4(gif: &[u8], scratch: &Path) -> Result<GifVideo, GifError> {
             break;
         }
     }
-    let written = mux(&units, out_width, out_height, scratch);
-    let mp4 = written.and_then(|()| Ok(std::fs::read(scratch)?));
+    let written = crate::mp4::write(&units, (out_width, out_height), None, scratch);
+    let mp4 = written
+        .map_err(GifError::from)
+        .and_then(|()| Ok(std::fs::read(scratch)?));
     let _ = std::fs::remove_file(scratch);
     Ok(GifVideo {
         mp4: mp4?,
@@ -168,57 +169,6 @@ fn rgba_frame(picture: &RgbaImage) -> frame::Video {
         data[y * stride..y * stride + row].copy_from_slice(source);
     }
     frame
-}
-
-/// Writes `units`, Annex-B access units at the encoder's frame rate, into
-/// an MP4 at `path`. The muxer reads the parameter sets from the first
-/// unit, a keyframe, and stores the units as MP4 wants them.
-fn mux(units: &[Vec<u8>], width: u32, height: u32, path: &Path) -> Result<(), GifError> {
-    let mut output = ffmpeg::format::output(&path)?;
-    let mut context = codec::Context::new_with_codec(
-        ffmpeg::decoder::find(codec::Id::H264).ok_or(ffmpeg::Error::DecoderNotFound)?,
-    )
-    .encoder()
-    .video()?;
-    context.set_width(width);
-    context.set_height(height);
-    context.set_format(Pixel::YUV420P);
-    let rate = Rational::new(1, i32::try_from(FRAME_RATE).unwrap_or(15));
-    context.set_time_base(rate);
-    {
-        let mut stream = output.add_stream(None::<ffmpeg::Codec>)?;
-        stream.set_parameters(&context);
-        stream.set_time_base(rate);
-    }
-    let mut options = ffmpeg::Dictionary::new();
-    // The index first, so a phone can start playing before all arrived.
-    options.set("movflags", "+faststart");
-    output.write_header_with(options)?;
-    let stored = output.stream(0).map_or(rate, |stream| stream.time_base());
-    for (index, unit) in units.iter().enumerate() {
-        if unit.is_empty() {
-            continue;
-        }
-        let at = i64::try_from(index).unwrap_or(i64::MAX);
-        let mut packet = ffmpeg::Packet::copy(unit);
-        packet.set_stream(0);
-        packet.set_pts(Some(at));
-        packet.set_dts(Some(at));
-        packet.set_duration(1);
-        if is_keyframe(unit) {
-            packet.set_flags(codec::packet::Flags::KEY);
-        }
-        packet.rescale_ts(rate, stored);
-        packet.write_interleaved(&mut output)?;
-    }
-    output.write_trailer()?;
-    Ok(())
-}
-
-/// Whether the Annex-B access unit `unit` holds an IDR picture.
-fn is_keyframe(unit: &[u8]) -> bool {
-    unit.windows(4)
-        .any(|window| window[..3] == [0, 0, 1] && window[3] & 0x1f == 5)
 }
 
 #[cfg(test)]
