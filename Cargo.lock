@@ -5163,7 +5163,6 @@ version = "0.8.1"
 dependencies = [
  "chrono",
  "gpui",
- "image",
  "natizap-profiles",
  "natizap-protocol",
  "natizap-ui",
@@ -5310,6 +5309,7 @@ name = "natizap-profiles"
 version = "0.8.1"
 dependencies = [
  "gpui",
+ "image",
  "natizap-protocol",
  "tracing",
 ]

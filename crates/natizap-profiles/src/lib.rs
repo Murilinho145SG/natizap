@@ -4,8 +4,12 @@
 //! for it, keeps it on disk so the next start shows it at once, and fetches
 //! it again when its owner changes it. The chat list and the conversation
 //! both draw these, so they live here rather than in either feature.
+//! [`square_jpeg`] makes a chosen photo into one, to upload.
 
 mod files;
+mod square;
+
+pub use square::square_jpeg;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;

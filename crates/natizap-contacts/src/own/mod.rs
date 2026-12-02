@@ -3,7 +3,6 @@
 //! screen does.
 
 mod field;
-mod picture;
 mod render;
 
 use std::path::PathBuf;
@@ -313,7 +312,7 @@ impl OwnProfile {
             let made = cx
                 .background_spawn(async move {
                     let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-                    picture::square_jpeg(&bytes).map_err(|error| error.to_string())
+                    natizap_profiles::square_jpeg(&bytes).map_err(|error| error.to_string())
                 })
                 .await;
             let jpeg = match made {

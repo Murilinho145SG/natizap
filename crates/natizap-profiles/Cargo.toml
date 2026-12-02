@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 gpui.workspace = true
+image.workspace = true
 natizap-protocol.workspace = true
 tracing.workspace = true
 

@@ -1,5 +1,5 @@
 //! Turning a chosen photo into the square JPEG WhatsApp takes as a
-//! profile picture.
+//! profile picture, a person's or a group's.
 
 use std::io::Cursor;
 
@@ -15,7 +15,7 @@ const SIDE: u32 = 640;
 /// # Errors
 ///
 /// Fails when `bytes` is not a picture `image` can read.
-pub(crate) fn square_jpeg(bytes: &[u8]) -> image::ImageResult<Vec<u8>> {
+pub fn square_jpeg(bytes: &[u8]) -> image::ImageResult<Vec<u8>> {
     let picture = image::load_from_memory(bytes)?;
     let side = picture.width().min(picture.height());
     let square = picture.crop_imm(
