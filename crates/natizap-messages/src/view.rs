@@ -50,6 +50,8 @@ mod list;
 mod marking;
 mod mentions;
 mod message_menu;
+mod note_recorder;
+mod notes;
 mod plans;
 mod quick;
 mod reacting;
@@ -199,6 +201,8 @@ pub struct ConversationView {
     mentions: mentions::Mentions,
     /// The tray's GIF tab, and the pictures GIFs drawn in the chat let go.
     gif_tray: gif_tab::GifTray,
+    notes: notes::Notes,
+    noting: note_recorder::Noting,
 }
 
 /// The user clicked the conversation's header to see the chat's profile.
@@ -370,6 +374,8 @@ impl ConversationView {
             refocus: false,
             mentions: mentions::Mentions::default(),
             gif_tray: gif_tab::GifTray::new(cx),
+            notes: notes::Notes::default(),
+            noting: note_recorder::Noting::default(),
             reaction_emojis,
         }
     }
@@ -409,6 +415,8 @@ impl ConversationView {
             self.browsing = None;
             self.find = None;
             self.voices.stop();
+            self.stop_note(cx);
+            self.discard_note(cx);
             // A newly opened chat is where the user is about to type.
             let focus: FocusHandle = self.composer.focus_handle(cx);
             window.focus(&focus, cx);

@@ -177,6 +177,8 @@ const MIGRATIONS: &[&str] = &[
     // favorites, on this computer alone, newest first.
     "ALTER TABLE messages ADD COLUMN media_gif INTEGER;
      CREATE TABLE gif_favorites (message_id TEXT PRIMARY KEY, at INTEGER NOT NULL);",
+    // Video notes: short round videos, played inside a circle.
+    "ALTER TABLE messages ADD COLUMN media_round INTEGER;",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -540,10 +542,10 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
              media_hd_thumbnail_path, media_hd_thumbnail_sha256,
              media_hd_thumbnail_enc_sha256, sender_phone, extra, forwarding, media_pages,
              link_url, link_title, link_description, link_thumbnail, secret, view_once,
-             media_gif)
+             media_gif, media_round)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
              ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28,
-             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41)
+             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42)
              ON CONFLICT (chat, id) DO UPDATE SET
                  media_mime = coalesce(media_mime, excluded.media_mime),
                  media_name = coalesce(media_name, excluded.media_name),
@@ -570,7 +572,7 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
                  link_thumbnail = coalesce(link_thumbnail, excluded.link_thumbnail),
                  secret = coalesce(secret, excluded.secret),
                  view_once = coalesce(view_once, excluded.view_once),
-                 media_gif = coalesce(media_gif, excluded.media_gif)",
+                 media_gif = coalesce(media_gif, excluded.media_gif), media_round = coalesce(media_round, excluded.media_round)",
     )?
     .execute(params![
         message.chat.as_str(),
@@ -624,6 +626,7 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
         message.secret,
         message.view_once.map(ViewOnce::code),
         media.map(|media| media.gif).filter(|gif| *gif),
+        media.map(|media| media.round).filter(|round| *round),
     ])?;
 
     Ok(())

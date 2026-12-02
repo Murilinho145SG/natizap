@@ -27,7 +27,8 @@ const TICK: Duration = Duration::from_millis(40);
 pub(crate) struct Retired(Rc<RefCell<Vec<Arc<RenderImage>>>>);
 
 impl Retired {
-    fn keep(&self, picture: Arc<RenderImage>) {
+    /// Keeps `picture`, no longer shown, until a window frees it.
+    pub(crate) fn keep(&self, picture: Arc<RenderImage>) {
         self.0.borrow_mut().push(picture);
     }
 

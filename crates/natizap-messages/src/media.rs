@@ -93,7 +93,9 @@ pub(crate) fn fetch_on_sight(messages: &[Message]) -> Vec<Fetch> {
         .filter(|message| !message.media.as_ref().is_some_and(Media::link_expired))
         .filter(|message| match message.kind {
             ContentKind::Photo | ContentKind::Sticker => true,
-            ContentKind::Video => is_small_and_unseen(message) || is_small_gif(message),
+            ContentKind::Video => {
+                is_small_and_unseen(message) || is_small_gif(message) || is_small_note(message)
+            }
             _ => false,
         })
         .filter(|message| on_disk(message.media_file.as_deref()).is_none())
@@ -108,6 +110,14 @@ fn is_small_gif(message: &Message) -> bool {
         .media
         .as_ref()
         .is_some_and(|media| media.gif && media.size.is_some_and(|size| size <= SMALL_VIDEO))
+}
+
+/// A video note small enough to fetch on sight, so it plays at a click.
+fn is_small_note(message: &Message) -> bool {
+    message
+        .media
+        .as_ref()
+        .is_some_and(|media| media.round && media.size.is_some_and(|size| size <= SMALL_VIDEO))
 }
 
 /// A small video with nothing to show for it: no still taken, no preview

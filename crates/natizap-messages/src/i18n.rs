@@ -217,6 +217,19 @@ pub const PT_BR: Catalog = &[
     ("Undo", "Desfazer"),
     ("Record a voice message", "Gravar mensagem de voz"),
     ("Recording", "Gravando"),
+    ("Record a video message", "Gravar mensagem de vídeo"),
+    ("Recording a video message", "Gravando mensagem de vídeo"),
+    ("Opening the camera…", "Abrindo a câmera…"),
+    (
+        "The camera could not be opened. Check that natizap may use it in your system's \
+         privacy settings.",
+        "Não foi possível abrir a câmera. Confira se o natizap pode usá-la nas \
+         configurações de privacidade do sistema.",
+    ),
+    (
+        "The video message could not be recorded.",
+        "Não foi possível gravar a mensagem de vídeo.",
+    ),
     ("Discard", "Descartar"),
     (
         "No microphone was found.",

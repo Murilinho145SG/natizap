@@ -352,11 +352,11 @@ fn shape(
         Ok(voice) => return voice,
         Err(meta) => meta,
     };
-    if let Some(sticker) = bubble
-        .media
-        .as_ref()
-        .filter(|media| media.fetch.kind == ContentKind::Sticker)
-    {
+    // Stickers and video notes go without a bubble, as on the phone.
+    if let Some(sticker) = bubble.media.as_ref().filter(|media| {
+        media.fetch.kind == ContentKind::Sticker
+            || (media.fetch.kind == ContentKind::Video && media.fetch.media.round)
+    }) {
         return sticker_bubble(
             bubble,
             sticker,

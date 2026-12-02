@@ -79,6 +79,12 @@ impl ConversationView {
                 )
                 .into(),
         };
+        self.show_problem(problem, cx);
+    }
+
+    /// Shows `problem` a while above the composer: why the microphone or
+    /// the camera would not record.
+    pub(super) fn show_problem(&mut self, problem: SharedString, cx: &mut Context<Self>) {
         self.mic_problem = Some(problem.clone());
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PROBLEM_SHOWN).await;
@@ -93,7 +99,8 @@ impl ConversationView {
         cx.notify();
     }
 
-    /// Why the microphone would not record, while it is shown.
+    /// Why the microphone or the camera would not record, while it is
+    /// shown.
     pub(super) fn mic_problem(&self, cx: &mut Context<Self>) -> Option<Div> {
         let theme = *cx.theme();
         let problem = self.mic_problem.clone()?;

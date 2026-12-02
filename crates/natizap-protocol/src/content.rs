@@ -307,6 +307,7 @@ pub(crate) fn context_info(message: &wa::Message) -> Option<&wa::ContextInfo> {
             .map(|m| &m.context_info),
         message.image_message.as_option().map(|m| &m.context_info),
         message.video_message.as_option().map(|m| &m.context_info),
+        message.ptv_message.as_option().map(|m| &m.context_info),
         message.audio_message.as_option().map(|m| &m.context_info),
         message
             .document_message
@@ -345,7 +346,7 @@ impl Content {
         let attached = header.as_ref().unwrap_or(message);
         let kind = if attached.image_message.is_set() {
             ContentKind::Photo
-        } else if attached.video_message.is_set() {
+        } else if attached.video_message.is_set() || attached.ptv_message.is_set() {
             ContentKind::Video
         } else if let Some(audio) = attached.audio_message.as_option() {
             if audio.ptt.unwrap_or(false) {
@@ -411,6 +412,20 @@ mod tests {
         assert_eq!(vcard_field(vcard, "FN").as_deref(), Some("Ana Souza"));
         let plain = "BEGIN:VCARD\nTEL;TYPE=CELL:+1 (555) 010-9999\nEND:VCARD";
         assert_eq!(vcard_phone(plain).as_deref(), Some("15550109999"));
+    }
+
+    #[test]
+    fn sends_a_video_note_as_one_and_reads_it_back_round() {
+        let note = Media {
+            round: true,
+            direct_path: "/v/note".into(),
+            ..Media::default()
+        };
+        let sent = crate::outgoing::media_message(ContentKind::Video, &note, None, None);
+        assert!(sent.ptv_message.is_set() && !sent.video_message.is_set());
+        let read = Content::of(&sent);
+        assert_eq!(read.as_ref().map(|c| c.kind), Some(ContentKind::Video));
+        assert!(read.and_then(|c| c.media).is_some_and(|media| media.round));
     }
 
     #[test]

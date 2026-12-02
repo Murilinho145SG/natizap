@@ -40,6 +40,9 @@ pub struct Media {
     pub pages: Option<u32>,
     /// A video that plays as a GIF: silent, looping, started on sight.
     pub gif: bool,
+    /// A video note: a short round video, recorded with the camera, that
+    /// plays inside a circle.
+    pub round: bool,
     /// Where the encrypted file lives on WhatsApp's servers.
     pub direct_path: String,
     /// Key to decrypt the file.
@@ -138,7 +141,12 @@ impl Media {
                 thumbnail: m.jpeg_thumbnail.clone(),
                 ..locator!(m)
             })
-        } else if let Some(m) = message.video_message.as_option() {
+        } else if let Some((m, round)) = message
+            .video_message
+            .as_option()
+            .map(|m| (m, false))
+            .or_else(|| message.ptv_message.as_option().map(|m| (m, true)))
+        {
             Some(Self {
                 width: m.width,
                 height: m.height,
@@ -146,6 +154,7 @@ impl Media {
                 thumbnail: m.jpeg_thumbnail.clone(),
                 hd_thumbnail: HdThumbnail::of(m),
                 gif: m.gif_playback.unwrap_or(false),
+                round,
                 ..locator!(m)
             })
         } else if let Some(m) = message.audio_message.as_option() {

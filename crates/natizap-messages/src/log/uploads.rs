@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use gpui::{AppContext as _, Context};
-use natizap_playback::{Heard, save_recording};
+use natizap_playback::{Heard, NoteTake, save_recording};
 use natizap_protocol::{ChatId, ContentKind, Media, MediaOrigin, Outgoing, Reply};
 
 use super::Pane;
@@ -12,7 +12,7 @@ use super::{Input, MessageLog, MessageSent};
 use crate::media::Fetch;
 use crate::message::{MessageChange, ViewOnce};
 use crate::send_preview::SendAs;
-use natizap_outbox::prepare;
+use natizap_outbox::{prepare, video_note};
 
 impl MessageLog {
     /// Sends each file to the open chat as a message of its own, with its
@@ -107,6 +107,7 @@ impl MessageLog {
                         waveform: Some(recording.waveform),
                         view_once: false,
                         gif: false,
+                        round: false,
                     };
                     Ok::<_, String>((outgoing, recorded))
                 })
@@ -118,6 +119,42 @@ impl MessageLog {
                     });
                 }
                 Err(error) => tracing::warn!(%error, "could not send a voice note"),
+            }
+        })
+        .detach();
+    }
+
+    /// Sends the video note `take` to the open chat, replying to `reply`.
+    /// It is encoded off the UI thread.
+    pub(crate) fn send_note(
+        &mut self,
+        pane: Pane,
+        take: NoteTake,
+        reply: Option<Reply>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
+            return;
+        };
+        let media_dir = self.media_dir.clone();
+        let id = local_id.clone();
+        cx.spawn(async move |this, cx| {
+            let prepared = cx
+                .background_spawn(async move {
+                    std::fs::create_dir_all(&media_dir).map_err(|error| error.to_string())?;
+                    let recorded = media_dir.join(format!("{id}.mp4"));
+                    let outgoing =
+                        video_note(&take, &recorded).map_err(|error| error.to_string())?;
+                    Ok::<_, String>((outgoing, recorded))
+                })
+                .await;
+            match prepared {
+                Ok((outgoing, kept)) => {
+                    let _ = this.update(cx, |log, cx| {
+                        log.send_prepared(chat, local_id, sent_at, reply, outgoing, kept, cx);
+                    });
+                }
+                Err(error) => tracing::warn!(%error, "could not send a video note"),
             }
         })
         .detach();
@@ -190,6 +227,7 @@ fn describe(outgoing: &Outgoing) -> Media {
         thumbnail: outgoing.thumbnail.clone(),
         waveform: outgoing.waveform.clone(),
         gif: outgoing.gif,
+        round: outgoing.round,
         ..Media::default()
     }
 }

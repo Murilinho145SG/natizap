@@ -1,13 +1,14 @@
-//! Turning a file the user picked into something to send, as a message or
-//! a status update: what kind of message it makes, and the preview, size
-//! and length WhatsApp shows before it downloads.
+//! Turning a file the user picked, or a video note just recorded, into
+//! something to send, as a message or a status update: what kind of
+//! message it makes, and the preview, size and length WhatsApp shows
+//! before it downloads.
 
 use std::io::Cursor;
 use std::path::Path;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageFormat};
-use natizap_playback::{gif_to_mp4, probe, still_jpeg};
+use natizap_playback::{NoteError, NoteTake, gif_to_mp4, probe, save_note, still_jpeg};
 use natizap_protocol::{ContentKind, Outgoing};
 
 /// Longest side of the preview sent along with photos and videos.
@@ -27,6 +28,9 @@ pub enum PrepareError {
     /// A photo could not be decoded or re-encoded.
     #[error("could not read the picture: {0}")]
     Picture(#[from] image::ImageError),
+    /// A video note could not be saved.
+    #[error(transparent)]
+    Note(#[from] NoteError),
 }
 
 /// What kind of message a file makes, and its MIME type, by extension: as
@@ -108,6 +112,7 @@ pub fn prepare(
         waveform: None,
         view_once: false,
         gif: false,
+        round: false,
     };
     if kind == ContentKind::Video && is_gif(path) {
         let gif = std::fs::read(path)?;
@@ -183,6 +188,33 @@ fn is_gif(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("gif"))
+}
+
+/// Saves the video note `take` at `path` and makes it ready to send.
+///
+/// Blocks while it encodes and writes; run it off the UI thread.
+///
+/// # Errors
+///
+/// Fails when nothing was recorded or the file cannot be written or read.
+pub fn video_note(take: &NoteTake, path: &Path) -> Result<Outgoing, PrepareError> {
+    let note = save_note(take, path)?;
+    let first = DynamicImage::ImageRgba8(note.first);
+    Ok(Outgoing {
+        kind: ContentKind::Video,
+        bytes: std::fs::read(path)?,
+        mime: "video/mp4".to_owned(),
+        file_name: None,
+        caption: None,
+        thumbnail: Some(jpeg(&first.thumbnail(PREVIEW_SIDE, PREVIEW_SIDE), 70)?),
+        width: Some(note.side),
+        height: Some(note.side),
+        seconds: Some(note.seconds),
+        waveform: None,
+        view_once: false,
+        gif: false,
+        round: true,
+    })
 }
 
 fn jpeg(picture: &DynamicImage, quality: u8) -> Result<Vec<u8>, image::ImageError> {

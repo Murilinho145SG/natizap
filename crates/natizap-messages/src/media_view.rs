@@ -12,6 +12,7 @@ use natizap_ui::{PictureSize, pictures};
 
 use crate::gifs::InlineGif;
 use crate::items::{MediaView, file_size};
+use crate::round_video::video_note;
 use crate::view::ConversationView;
 
 /// Width of a document's card.
@@ -68,6 +69,7 @@ fn attachment(
             })
             .into_any_element(),
         ContentKind::Sticker => sticker(media, view, theme),
+        ContentKind::Video if media.fetch.media.round => video_note(media, view, theme, cx),
         ContentKind::Video if media.fetch.media.gif => gif(media, view, theme, cx),
         ContentKind::Video => video(media, view, theme),
         kind => {

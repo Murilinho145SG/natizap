@@ -282,7 +282,10 @@ impl ConversationView {
             .when(self.recording(), |composer| {
                 composer.child(rise_in("recording-in", self.recording_bar(cx), 8.0))
             })
-            .when(!self.recording(), |composer| {
+            .when(self.noting(), |composer| {
+                composer.child(rise_in("noting-in", self.note_bar(cx), 8.0))
+            })
+            .when(!self.recording() && !self.noting(), |composer| {
                 composer.child(self.writing_bar(window, cx))
             })
     }
@@ -329,6 +332,10 @@ impl ConversationView {
                     .flex_1()
                     .min_w_0(),
             )
+            // A video note is recorded from an empty field, as on the phone.
+            .when(self.composer.read(cx).text().trim().is_empty(), |bar| {
+                bar.child(fade_in("note-in", div().child(Self::note_button(cx))))
+            })
             // Send and record swap places as the field fills and empties;
             // each fades in, so the swap reads as one control changing.
             .child(fade_in(

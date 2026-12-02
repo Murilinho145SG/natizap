@@ -698,3 +698,19 @@ fn finds_a_document_by_its_file_name_and_narrows_by_kind() -> rusqlite::Result<(
     assert_eq!(found(Kind::Links)?, ["link"]);
     Ok(())
 }
+
+#[test]
+fn keeps_a_video_note_round() -> rusqlite::Result<()> {
+    let mut store = MessageStore::in_memory()?;
+    let mut note = message("a@s.whatsapp.net", "note", 10, "");
+    note.kind = ContentKind::Video;
+    note.media = Some(Media {
+        round: true,
+        direct_path: "/v/note".into(),
+        ..Media::default()
+    });
+    store.apply(&[MessageChange::Received(note)])?;
+    let kept = store.latest(&[ChatId::new("a@s.whatsapp.net")], 1)?;
+    assert!(kept[0].media.as_ref().is_some_and(|media| media.round));
+    Ok(())
+}

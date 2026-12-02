@@ -19,6 +19,8 @@ impl ConversationView {
     /// Plays or pauses a voice note or audio file in its bubble.
     pub(crate) fn toggle_voice(&mut self, media: &MediaView, cx: &mut Context<Self>) {
         let id = SharedString::from(media.fetch.message_id.clone());
+        // One sound at a time: a video note playing stops.
+        self.stop_note(cx);
         if self.voices.toggle(&id, media.file.as_deref()) {
             let fetch = media.fetch.clone();
             self.log

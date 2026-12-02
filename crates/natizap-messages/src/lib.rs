@@ -32,6 +32,7 @@ mod presence;
 mod preview;
 mod quote;
 mod rich_text;
+mod round_video;
 mod search_view;
 mod selection;
 mod send_preview;

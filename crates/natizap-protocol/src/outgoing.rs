@@ -37,6 +37,8 @@ pub struct Outgoing {
     pub view_once: bool,
     /// A video to play as a GIF: silent, looping, started on sight.
     pub gif: bool,
+    /// A video note: a short round video, played inside a circle.
+    pub round: bool,
 }
 
 /// A file WhatsApp accepted.
@@ -157,6 +159,7 @@ pub(crate) async fn send_again(
         waveform: None,
         view_once: false,
         gif: media.gif,
+        round: media.round,
     };
     send(client, to, outgoing, None).await
 }
@@ -196,6 +199,7 @@ pub(crate) async fn upload(
         waveform: outgoing.waveform.clone(),
         pages: None,
         gif: outgoing.gif,
+        round: outgoing.round,
         direct_path: upload.direct_path.clone(),
         media_key: upload.media_key.to_vec(),
         file_sha256: upload.file_sha256.to_vec(),
@@ -271,25 +275,15 @@ pub(crate) fn media_message(
             });
         }
         ContentKind::Video => {
-            message.video_message = MessageField::some({
-                let mut proto = wa::message::VideoMessage::default();
-                proto.url = url;
-                proto.mimetype = m.mime;
-                proto.file_sha256 = Some(m.file_sha256);
-                proto.file_length = m.size;
-                proto.seconds = m.seconds;
-                proto.media_key = Some(m.media_key);
-                proto.caption = caption;
-                proto.height = m.height;
-                proto.width = m.width;
-                proto.file_enc_sha256 = Some(m.file_enc_sha256);
-                proto.direct_path = Some(m.direct_path);
-                proto.media_key_timestamp = timestamp;
-                proto.jpeg_thumbnail = m.thumbnail;
-                proto.streaming_sidecar = sidecar;
-                proto.gif_playback = m.gif.then_some(true);
-                proto
-            });
+            let round = m.round;
+            let video = MessageField::some(video_proto(m, caption, (url, timestamp, sidecar)));
+            // A video note goes in a field of its own, as the phone sends
+            // it; the same video in `video_message` plays as a plain one.
+            if round {
+                message.ptv_message = video;
+            } else {
+                message.video_message = video;
+            }
         }
         ContentKind::VoiceMessage | ContentKind::Audio => {
             message.audio_message = MessageField::some({
@@ -346,4 +340,30 @@ pub(crate) fn media_message(
         }
     }
     message
+}
+
+/// The video `m` describes, with `caption`, and what only a fresh upload
+/// knows: its link, when its key was made and its streaming sidecar.
+fn video_proto(
+    m: Media,
+    caption: Option<String>,
+    (url, timestamp, sidecar): (Option<String>, Option<i64>, Option<Vec<u8>>),
+) -> wa::message::VideoMessage {
+    let mut proto = wa::message::VideoMessage::default();
+    proto.url = url;
+    proto.mimetype = m.mime;
+    proto.file_sha256 = Some(m.file_sha256);
+    proto.file_length = m.size;
+    proto.seconds = m.seconds;
+    proto.media_key = Some(m.media_key);
+    proto.caption = caption;
+    proto.height = m.height;
+    proto.width = m.width;
+    proto.file_enc_sha256 = Some(m.file_enc_sha256);
+    proto.direct_path = Some(m.direct_path);
+    proto.media_key_timestamp = timestamp;
+    proto.jpeg_thumbnail = m.thumbnail;
+    proto.streaming_sidecar = sidecar;
+    proto.gif_playback = m.gif.then_some(true);
+    proto
 }
