@@ -17,7 +17,7 @@ use natizap_ui::{AlertDialog, Button, ButtonSize, ButtonVariant, Icon, Tr as _, 
 use super::ConversationView;
 
 /// How often what is being said is written down again.
-const STEP: Duration = Duration::from_millis(600);
+const STEP: Duration = Duration::from_millis(300);
 /// How much more must be heard before it is written down again.
 const GROWTH: usize = SAMPLE_RATE as usize / 4;
 
@@ -108,6 +108,9 @@ impl ConversationView {
             }
         };
         let (speech, language) = self.log.read(cx).dictation_speech();
+        // Telling the language from a second or two of speech goes wrong,
+        // and costs as much again: dictation takes the interface's.
+        let language = language.or_else(|| cx.language().code().split('-').next());
         let fetching = !speech.is_ready();
         let writing = cx.spawn_in(window, async move |this, cx| {
             let loading = cx.background_spawn(async move {
@@ -154,18 +157,24 @@ impl ConversationView {
                 let end = if stopped {
                     None
                 } else {
-                    stretch::pause(&stretch)
+                    stretch::end(&stretch)
                 };
+                // Sketched while it is said, written down carefully once it
+                // ends or the microphone stops.
+                let careful = stopped || end.is_some();
                 let writing = cx.background_spawn(async move {
                     let said = &stretch[..end.unwrap_or(stretch.len())];
-                    let text = if stretch::has_speech(said) {
-                        listener.transcribe(said, language).unwrap_or_else(|error| {
-                            tracing::warn!(%error, "dictation not written down");
-                            String::new()
-                        })
+                    let text = if !stretch::has_speech(said) {
+                        Ok(String::new())
+                    } else if careful {
+                        listener.transcribe(said, language)
                     } else {
-                        String::new()
+                        listener.sketch(said, language)
                     };
+                    let text = text.unwrap_or_else(|error| {
+                        tracing::warn!(%error, "dictation not written down");
+                        String::new()
+                    });
                     (text, listener)
                 });
                 let text;

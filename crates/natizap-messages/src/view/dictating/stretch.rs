@@ -1,19 +1,16 @@
 //! Live dictation writes speech down in stretches: the stretch being said
-//! is written again as it grows, and ends at a pause, so the model always
-//! hears whole phrases and never more than it can take at once.
+//! is sketched again as it grows and written down carefully once it ends.
+//! A stretch ends only when the model could not hear it whole any more:
+//! cut sooner, at what seemed a pause, it lost words.
 
 use natizap_speech::SAMPLE_RATE;
 
 const RATE: usize = SAMPLE_RATE as usize;
-/// A stretch is never ended before this: the model writes whole
-/// sentences better than pieces of them.
-const SHORTEST: usize = 8 * RATE;
-/// A stretch ends by this length, paused or not: the model hears 30
-/// seconds at most.
+/// A stretch ends by this length: the model hears 30 seconds at most.
 const LONGEST: usize = 24 * RATE;
 /// How finely loudness is measured: a tenth of a second.
 const FRAME: usize = RATE / 10;
-/// The newest sound is left out of the pause sought: a word may be
+/// The newest sound is left out of the moment sought: a word may be
 /// starting there.
 const NEWEST: usize = 3 * FRAME;
 /// Quieter than this, a tenth of a second holds no voice.
@@ -25,20 +22,19 @@ pub(super) fn has_speech(samples: &[f32]) -> bool {
     samples.chunks(FRAME).any(|frame| loudness(frame) > SILENCE)
 }
 
-/// Where the stretch `samples` ends, at the quietest moment of its later
-/// half once it is a pause or the stretch is too long; `None` while it
-/// goes on.
-pub(super) fn pause(samples: &[f32]) -> Option<usize> {
-    if samples.len() < SHORTEST {
+/// Where the stretch `samples` ends once it is too long for the model, at
+/// the quietest moment of its later half, so as few words as possible are
+/// cut; `None` while it goes on.
+pub(super) fn end(samples: &[f32]) -> Option<usize> {
+    if samples.len() < LONGEST {
         return None;
     }
     let search = samples.len() / 2..samples.len() - NEWEST;
-    let (at, quietest) = search
+    search
         .step_by(FRAME)
         .map(|at| (at, loudness(&samples[at..(at + FRAME).min(samples.len())])))
-        .min_by(|a, b| a.1.total_cmp(&b.1))?;
-    let paused = quietest < loudness(samples) / 4.0 || quietest < SILENCE;
-    (paused || samples.len() >= LONGEST).then_some(at + FRAME / 2)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(at, _)| at + FRAME / 2)
 }
 
 /// What the model wrote, without the notes it puts in brackets for what
@@ -86,26 +82,20 @@ mod tests {
     }
 
     #[test]
-    fn a_short_stretch_goes_on_even_through_a_pause() {
-        let mut said = voice(30);
-        said.extend(silence(10));
-        said.extend(voice(20));
-        assert_eq!(pause(&said), None);
-    }
-
-    #[test]
-    fn a_stretch_ends_at_its_pause() {
+    fn a_stretch_goes_on_through_its_pauses() {
         let mut said = voice(70);
-        said.extend(silence(6));
-        said.extend(voice(30));
-        let end = pause(&said).unwrap_or_default();
-        assert!((7 * RATE..7 * RATE + RATE * 6 / 10).contains(&end), "{end}");
+        said.extend(silence(10));
+        said.extend(voice(70));
+        assert_eq!(end(&said), None);
     }
 
     #[test]
-    fn speech_without_a_pause_goes_on_until_it_is_too_long() {
-        assert_eq!(pause(&voice(120)), None);
-        assert!(pause(&voice(250)).is_some());
+    fn a_stretch_too_long_ends_at_its_quietest_moment() {
+        let mut said = voice(180);
+        said.extend(silence(4));
+        said.extend(voice(70));
+        let at = end(&said).unwrap_or_default();
+        assert!((18 * RATE..18 * RATE + 4 * FRAME).contains(&at), "{at}");
     }
 
     #[test]

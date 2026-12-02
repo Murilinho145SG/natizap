@@ -145,7 +145,8 @@ impl std::fmt::Debug for Listener {
 }
 
 impl Listener {
-    /// What is said in `samples`, as [`SpeechModel::transcribe`] tells.
+    /// What is said in `samples`, written down carefully, as
+    /// [`SpeechModel::transcribe`] tells.
     ///
     /// # Errors
     ///
@@ -155,8 +156,52 @@ impl Listener {
         samples: &[f32],
         language: Option<&str>,
     ) -> Result<String, SpeechError> {
+        // A few guesses kept at each word: slower, and right more often.
+        let params = FullParams::new(SamplingStrategy::BeamSearch {
+            beam_size: 5,
+            patience: -1.0,
+        });
+        self.run(params, samples, language)
+    }
+
+    /// What is said in `samples`, sketched in a fraction of the time
+    /// [`transcribe`](Self::transcribe) takes and less reliably: for words
+    /// shown while they are said, written down carefully once said.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the model fails.
+    pub fn sketch(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+    ) -> Result<String, SpeechError> {
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        // No second tries at random when unsure: they take seconds, and
+        // the careful pass corrects the sketch anyway.
+        params.set_temperature_inc(0.0);
+        // The model hears 30 seconds whatever it is given; told how long
+        // the sound is, it does a few seconds' worth of work instead.
+        let frames = samples.len() * AUDIO_FRAMES_PER_SECOND / SAMPLE_RATE as usize;
+        params.set_audio_ctx(
+            i32::try_from(frames + AUDIO_FRAMES_SPARE)
+                .unwrap_or(i32::MAX)
+                .min(FULL_AUDIO_FRAMES),
+        );
+        self.run(params, samples, language)
+    }
+
+    fn run<'a>(
+        &mut self,
+        mut params: FullParams<'a, '_>,
+        samples: &[f32],
+        language: Option<&'a str>,
+    ) -> Result<String, SpeechError> {
         params.set_language(Some(language.unwrap_or("auto")));
+        params.set_n_threads(threads());
+        // Left to itself, the model reads on from what it wrote last time,
+        // so one stretch's mistakes, or a sketch's, steer the next.
+        params.set_no_context(true);
         params.set_print_progress(false);
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
@@ -168,4 +213,21 @@ impl Listener {
         }
         Ok(text.trim().to_owned())
     }
+}
+
+/// The model's encoder frames to a second of sound.
+const AUDIO_FRAMES_PER_SECOND: usize = 50;
+/// The frames in its 30-second window.
+const FULL_AUDIO_FRAMES: i32 = 1500;
+/// Frames past the sound's end, so its last word is heard whole.
+const AUDIO_FRAMES_SPARE: usize = 64;
+
+/// How many threads the model runs on: up to eight, past which it gains
+/// little and the rest of the computer loses.
+fn threads() -> i32 {
+    std::thread::available_parallelism()
+        .map_or(4, std::num::NonZero::get)
+        .min(8)
+        .try_into()
+        .unwrap_or(4)
 }
