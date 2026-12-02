@@ -374,6 +374,9 @@ Keep this table current when a crate is added, renamed or removed.
 - Sharing the screen goes through the desktop portal and `PipeWire` on
   Linux, where the desktop asks what to share, and through `xcap` on
   Windows and macOS, where natizap's own dialog asks.
+- On Linux natizap allocates with jemalloc (`tikv-jemallocator`, tuned
+  in `.cargo/config.toml`): glibc's per-thread arenas kept hundreds of
+  megabytes freed long ago.
 - Media plays inside natizap: FFmpeg is compiled from source and linked
   statically (`ffmpeg-next`'s `build` feature), decoding runs on a dedicated
   thread, and sound goes through `cpal`. Never hand media to system players

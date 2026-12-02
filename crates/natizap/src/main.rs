@@ -43,6 +43,13 @@ use crate::instance::{Asked, Claim, Instance, ask_to_show, reach_mcp};
 use crate::keys::{OpenComponents, Restart};
 use crate::shell::Shell;
 
+/// jemalloc in place of glibc's allocator, whose per-thread arenas kept
+/// hundreds of megabytes freed long ago: natizap's many worker threads each
+/// grew one, and glibc hands little of an arena back to the system.
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static ALLOCATOR: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(

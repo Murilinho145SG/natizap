@@ -5,3 +5,6 @@
 # FFmpeg targets the baseline and picks faster code paths at run time.
 FFMPEG_MARCH = ""
 FFMPEG_MTUNE = ""
+# jemalloc, natizap's allocator on Linux: a few arenas, and freed memory
+# handed back to the system within a second by a background thread.
+JEMALLOC_SYS_WITH_MALLOC_CONF = "background_thread:true,narenas:4,dirty_decay_ms:1000,muzzy_decay_ms:0"
