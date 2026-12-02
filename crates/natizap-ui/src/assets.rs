@@ -143,6 +143,8 @@ icons! {
     FullScreen => "fullscreen.svg",
     /// Leaves the whole screen.
     FullScreenExit => "fullscreen-exit.svg",
+    /// A GIF: a short silent video that loops.
+    Gif => "gif.svg",
     /// Shows things side by side, in a grid.
     Grid => "grid.svg",
     /// Maximize the window.
