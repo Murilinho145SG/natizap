@@ -244,7 +244,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
         mcp: stores::agents_server(data_dir, executable, cx),
         backups: cx.new(|cx| Backups::new(data_dir, cx)),
         accounts,
-        spelling: cx.new(|cx| Spelling::new(data_dir, cx)),
+        spelling: cx.new(|_| Spelling::new(data_dir)),
         lock: cx.new(|cx| AppLock::new(data_dir.join("lock.conf"), cx)),
         focus: cx.new(|cx| Focus::new(data_dir.join("focus.conf"), cx)),
     }

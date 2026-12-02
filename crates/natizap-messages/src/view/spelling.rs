@@ -53,15 +53,13 @@ impl ConversationView {
     /// Checks what the composer holds, off the UI thread, and underlines
     /// the words no dictionary knows.
     pub(super) fn check_spelling(&mut self, cx: &mut Context<Self>) {
-        let speller = self
-            .spelling
-            .spelling
-            .read(cx)
-            .speller()
-            .filter(|_| self.log.read(cx).spell_check());
         let composer = self.composer.read(cx);
         let (text, caret) = (composer.text().to_owned(), composer.cursor());
-        let Some(speller) = speller.filter(|_| !text.trim().is_empty()) else {
+        // The dictionaries load the first time there is something to check.
+        let speller = (self.log.read(cx).spell_check() && !text.trim().is_empty())
+            .then(|| self.spelling.spelling.update(cx, Spelling::speller))
+            .flatten();
+        let Some(speller) = speller else {
             self.mark_misspelled(Vec::new(), cx);
             return;
         };
@@ -97,7 +95,7 @@ impl ConversationView {
         else {
             return;
         };
-        let Some(speller) = self.spelling.spelling.read(cx).speller() else {
+        let Some(speller) = self.spelling.spelling.read(cx).loaded() else {
             return;
         };
         let Some(text) = self.composer.read(cx).text().get(word.clone()) else {

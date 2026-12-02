@@ -70,9 +70,12 @@ pub enum SpellingState {
 pub struct Spelling {
     speller: Option<Arc<Speller>>,
     state: SpellingState,
+    /// Where the dictionaries the system lacks are kept.
+    own: PathBuf,
     /// Where the words the user taught it are kept, one per line.
     learned: PathBuf,
-    _loading: Task<()>,
+    /// Loading the dictionaries, once something is to be checked.
+    loading: Option<Task<()>>,
 }
 
 impl std::fmt::Debug for Spelling {
@@ -84,13 +87,39 @@ impl std::fmt::Debug for Spelling {
 }
 
 impl Spelling {
-    /// Loads the dictionaries, downloading into `data_dir` those the system
-    /// lacks, and the words the user taught it, kept in `data_dir`.
-    pub fn new(data_dir: &Path, cx: &mut Context<Self>) -> Self {
-        let own = data_dir.join("dictionaries");
-        let learned = data_dir.join("spelling.txt");
-        let reading = learned.clone();
-        let loading = cx.spawn(async move |this, cx| {
+    /// The dictionaries kept in `data_dir`, beside those of the system, and
+    /// the words the user taught it, kept there too. Nothing is read until
+    /// something is to be checked: the dictionaries take tens of megabytes.
+    #[must_use]
+    pub fn new(data_dir: &Path) -> Self {
+        Self {
+            speller: None,
+            state: SpellingState::Loading,
+            own: data_dir.join("dictionaries"),
+            learned: data_dir.join("spelling.txt"),
+            loading: None,
+        }
+    }
+
+    /// The speller, once the dictionaries are loaded: the first call
+    /// starts loading them, downloading those the system lacks, and
+    /// observers are notified when they are ready.
+    pub fn speller(&mut self, cx: &mut Context<Self>) -> Option<Arc<Speller>> {
+        if self.loading.is_none() {
+            self.loading = Some(self.load(cx));
+        }
+        self.speller.clone()
+    }
+
+    /// The speller, if the dictionaries were loaded already.
+    #[must_use]
+    pub fn loaded(&self) -> Option<Arc<Speller>> {
+        self.speller.clone()
+    }
+
+    fn load(&self, cx: &mut Context<Self>) -> Task<()> {
+        let (own, reading) = (self.own.clone(), self.learned.clone());
+        cx.spawn(async move |this, cx| {
             let found = {
                 let own = own.clone();
                 cx.background_spawn(async move {
@@ -127,19 +156,7 @@ impl Spelling {
                 }
                 cx.notify();
             });
-        });
-        Self {
-            speller: None,
-            state: SpellingState::Loading,
-            learned,
-            _loading: loading,
-        }
-    }
-
-    /// The speller, once the dictionaries are loaded.
-    #[must_use]
-    pub fn speller(&self) -> Option<Arc<Speller>> {
-        self.speller.clone()
+        })
     }
 
     /// Where the dictionaries are.
