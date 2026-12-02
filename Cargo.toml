@@ -37,6 +37,7 @@ whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "3f69
     "voip-relay-native",
 ] }
 
+age = { version = "0.13", default-features = false }
 anyhow = "1"
 # A sticker's identity in WhatsApp's app state is its hash in base64.
 base64 = "0.22"
@@ -107,6 +108,7 @@ unicode-segmentation = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+natizap-backup = { path = "crates/natizap-backup" }
 natizap-calendar = { path = "crates/natizap-calendar" }
 natizap-channels = { path = "crates/natizap-channels" }
 natizap-groups = { path = "crates/natizap-groups" }

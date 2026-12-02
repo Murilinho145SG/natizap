@@ -23,6 +23,7 @@ const CATALOGS: &[Catalog] = &[
     natizap_notifications::PT_BR,
     natizap_calls::PT_BR,
     natizap_mcp::PT_BR,
+    natizap_backup::PT_BR,
     natizap_update::PT_BR,
     natizap_tray::PT_BR,
     natizap_player::PT_BR,

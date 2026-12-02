@@ -3,6 +3,7 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Window, px};
+use natizap_backup::BackupSettings;
 use natizap_calls::CallSettings;
 use natizap_contacts::{OwnProfile, OwnProfileClosed};
 use natizap_mcp::AgentSettings;
@@ -114,12 +115,13 @@ impl Root {
     /// Shows the settings over the chats: every feature's page, one
     /// category at a time.
     pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
-        let (notifier, messages, themes, desk, mcp) = (
+        let (notifier, messages, themes, desk, mcp, backups) = (
             self.notifier.clone(),
             self.messages.clone(),
             self.themes.clone(),
             self.desk.clone(),
             self.mcp.clone(),
+            self.backups.clone(),
         );
         let pages = vec![
             SettingsPage::new(
@@ -146,6 +148,11 @@ impl Root {
                 Icon::Agent,
                 "Agents",
                 cx.new(|cx| AgentSettings::new(mcp, cx)),
+            ),
+            SettingsPage::new(
+                Icon::Backup,
+                "Backups",
+                cx.new(|cx| BackupSettings::new(backups, cx)),
             ),
         ];
         let settings = cx.new(|_| SettingsWindow::new(pages));

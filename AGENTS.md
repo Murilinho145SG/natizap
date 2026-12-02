@@ -70,7 +70,7 @@ settings, `calls.conf` for the call settings (ringtone, devices, volumes, the ri
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `models/` for the speech model voice notes are transcribed with (downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed with (downloaded
 once, when the user agrees), `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/stickers/` for favorite stickers' files, `icons/` for the app icon
@@ -118,7 +118,8 @@ binary draws the navigation rail (`natizap-ui`'s `Rail`) itself: its
 Settings button opens `natizap-ui`'s `SettingsWindow`, a sidebar of
 categories whose pages each feature brings: the themes' `ThemeSettings`,
 the notifications' `NotificationSettings`, the messages'
-`ChatSettings`, the calls' `CallSettings` and the agents' `AgentSettings`, and
+`ChatSettings`, the calls' `CallSettings`, the agents' `AgentSettings` and the backups'
+`BackupSettings`, and
 your avatar opens the contacts' `OwnProfile` in place of the chat list,
 which emits `OwnProfileClosed` to go back. Its Status button shows the
 status' `StatusPane` there instead; the pane's `StatusOpened` and the chat
@@ -204,6 +205,14 @@ and `ConversationView::set_agents_at_work`. It also shows the agents'
 `AgentActivity` in the title bar, a badge that lists what they did lately
 when clicked; its `AgentChatOpened` opens that chat.
 
+The `Stores` also hold the backups' `Backups`, which write the data
+folder, sealed with a key only the user keeps (natizap keeps just its
+public half), into a folder they choose, by a schedule or when asked;
+its page in the settings is `BackupSettings`. A restore is unpacked
+while natizap runs and put in place at the next start by
+`natizap_backup::finish_restore`, before any store opens; the link's
+keys (`session.db`) are never backed up nor replaced.
+
 `natizap headless` runs natizap without a window, for a server: the
 binary builds only its `Stores` (the link, the stores it fills and the
 `McpServer`, connected to one another as in the window), prints each
@@ -276,6 +285,7 @@ organizing rule of the codebase.
 | `natizap-calendar` | feature | Calendar: plans agreed in chats, detected locally by rules, and events. |
 | `natizap-channels` | feature | Channels followed: their posts, reactions, following by link, muting. |
 | `natizap-groups`   | feature | Communities and their groups, opened or joined.           |
+| `natizap-backup`   | feature | Encrypted backups of the local data, scheduled, and restoring one. |
 
 Keep this table current when a crate is added, renamed or removed.
 

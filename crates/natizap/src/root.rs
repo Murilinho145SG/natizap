@@ -6,6 +6,7 @@ use gpui::prelude::*;
 use gpui::{
     Context, Entity, FocusHandle, MouseButton, NavigationDirection, Window, WindowHandle, div, rgb,
 };
+use natizap_backup::Backups;
 use natizap_calendar::Calendar;
 use natizap_calls::{CallDesk, CallLog, CallWindow};
 use natizap_channels::ChannelBook;
@@ -83,6 +84,7 @@ pub(crate) struct Features {
     pub(crate) desk: Entity<CallDesk>,
     pub(crate) themes: Entity<ThemeBook>,
     pub(crate) mcp: Entity<McpServer>,
+    pub(crate) backups: Entity<Backups>,
 }
 
 /// The main window's content: the pairing screen until this device is linked,
@@ -146,6 +148,8 @@ pub(crate) struct Root {
     notifier: Entity<Notifier>,
     /// Serves AI agents; its page shows in the settings.
     mcp: Entity<McpServer>,
+    /// Keeps backups of the local data; its page shows in the settings.
+    backups: Entity<Backups>,
     /// What agents are doing, live, in the title bar.
     agents: Entity<AgentActivity>,
     /// The splash, while natizap opens.
@@ -184,6 +188,7 @@ impl Root {
             desk,
             themes,
             mcp,
+            backups,
         } = features;
         let (messages, pictures) = (&messages, &pictures);
         cx.observe(&chats, |_, _, cx| cx.notify()).detach();
@@ -197,10 +202,8 @@ impl Root {
         Self::open_from_list(&chat_list, cx);
         Self::play_videos(&conversation, window, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
-        Self::open_profiles(&conversation, cx);
-        Self::open_numbers(&conversation, cx);
         Self::share_names(&chats, messages, cx);
-        Self::follow_chat_menu(&conversation, cx);
+        Self::follow_conversation(&conversation, cx);
         Self::follow_list_menu(&chat_list, &chats, messages, cx);
         Self::share_drafts(&conversation, &chat_list, cx);
         Self::share_contacts(
@@ -262,6 +265,7 @@ impl Root {
             status_composer: None,
             notifier,
             mcp,
+            backups,
             agents,
             opening: Some(Opening::start(cx)),
             updater,
@@ -337,6 +341,14 @@ impl Root {
     }
 
     /// Closes the open chat, or mutes it, when its header menu says so.
+    /// Answers what the main conversation asks of the window: a profile,
+    /// a number to open, its menu's actions.
+    fn follow_conversation(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        Self::open_profiles(conversation, cx);
+        Self::open_numbers(conversation, cx);
+        Self::follow_chat_menu(conversation, cx);
+    }
+
     fn follow_chat_menu(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
         cx.subscribe(conversation, |root, _, _: &ChatClosed, cx| {
             root.close_chat(cx);

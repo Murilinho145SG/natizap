@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui::{App, AppContext as _, Entity};
+use natizap_backup::Backups;
 use natizap_calendar::Calendar;
 use natizap_calls::{CallLog, CallsFiled};
 use natizap_chats::ChatList;
@@ -32,6 +33,7 @@ pub(crate) struct Stores {
     pub(crate) calls: Entity<CallLog>,
     pub(crate) calendar: Entity<Calendar>,
     pub(crate) mcp: Entity<McpServer>,
+    pub(crate) backups: Entity<Backups>,
 }
 
 impl Stores {
@@ -74,6 +76,7 @@ impl Stores {
         let reachable =
             std::env::var_os("APPIMAGE").map_or_else(|| executable.to_owned(), PathBuf::from);
         let mcp = cx.new(|_| McpServer::new(data_dir.join("mcp.conf"), reachable));
+        let backups = cx.new(|cx| Backups::new(data_dir, cx));
         let stores = Self {
             protocol,
             session,
@@ -84,6 +87,7 @@ impl Stores {
             calls,
             calendar,
             mcp,
+            backups,
         };
         stores.connect(cx);
         stores.hand_over_backlog(cx);

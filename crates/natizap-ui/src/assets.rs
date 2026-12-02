@@ -50,6 +50,8 @@ icons! {
     Alert => "alert.svg",
     /// Archived chats.
     Archive => "archive.svg",
+    /// Backups of the local data.
+    Backup => "backup.svg",
     /// Something comes down, e.g. into the drop tray.
     ArrowDown => "arrow-down.svg",
     /// Go back to the previous screen.

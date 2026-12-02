@@ -1,0 +1,82 @@
+//! Backups of natizap's local data: WhatsApp sends a linked device its
+//! history once, so what is lost here cannot be synced again.
+//!
+//! [`Backups`] writes the data folder, sealed with a key only the user
+//! keeps, into a folder they choose, by a schedule or when asked, and
+//! restores one; [`BackupSettings`] is its page in the settings. A restore
+//! is unpacked while natizap runs and put in place by [`finish_restore`]
+//! when it starts again, before any store opens.
+
+mod archive;
+mod i18n;
+mod keeper;
+mod key;
+mod paths;
+mod preferences;
+mod settings;
+
+use std::path::{Path, PathBuf};
+
+pub use i18n::PT_BR;
+pub use keeper::Backups;
+pub use settings::BackupSettings;
+
+/// Puts a restore unpacked before natizap last ended in place of the data
+/// in `data_dir`; the link to the phone stays. Call it before any store
+/// opens. Returns whether there was one.
+///
+/// # Errors
+///
+/// When the restore cannot be read or moved into place; the data then
+/// stays as far as it was replaced.
+pub fn finish_restore(data_dir: &Path) -> Result<bool, BackupError> {
+    archive::finish(data_dir)
+}
+
+/// What can go wrong backing up or restoring.
+#[derive(Debug, thiserror::Error)]
+pub enum BackupError {
+    /// A file could not be read or written.
+    #[error("{path}: {source}")]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    /// A database could not be copied or changed.
+    #[error("{path}: {source}")]
+    Database {
+        path: PathBuf,
+        source: rusqlite::Error,
+    },
+    /// The backup could not be sealed.
+    #[error("could not seal the backup: {0}")]
+    Seal(String),
+    /// What was typed is not a backup key.
+    #[error("that is not a backup key")]
+    BadKey,
+    /// The key does not open this backup.
+    #[error("this key does not open this backup")]
+    WrongKey,
+    /// The file is not a natizap backup, or one from a newer version.
+    #[error("this is not a natizap backup this version can read")]
+    NotABackup,
+    /// The backup opened but its content is cut short or corrupt.
+    #[error("the backup is damaged")]
+    Damaged,
+}
+
+impl BackupError {
+    pub(crate) fn io(path: &Path, source: std::io::Error) -> Self {
+        Self::Io {
+            path: path.to_owned(),
+            source,
+        }
+    }
+
+    pub(crate) fn database(path: &Path, source: rusqlite::Error) -> Self {
+        Self::Database {
+            path: path.to_owned(),
+            source,
+        }
+    }
+}

@@ -74,6 +74,12 @@ fn main() -> anyhow::Result<()> {
             return Ok(());
         }
     };
+    // Before any store opens: a restore chosen last run takes their place.
+    match natizap_backup::finish_restore(&data_dir) {
+        Ok(true) => tracing::info!("restored the backup chosen"),
+        Ok(false) => {}
+        Err(error) => tracing::error!(%error, "could not finish restoring a backup"),
+    }
     let asked = instance.listen();
     // Read now: a rebuild replaces the file, and the path the running
     // process reports for it afterwards no longer opens.
@@ -208,6 +214,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         calls,
         calendar,
         mcp,
+        backups,
     } = Stores::new(data_dir, executable, cx);
     let pictures =
         cx.new(|cx| ProfilePictures::new(protocol.clone(), data_dir.join("avatars"), cx));
@@ -243,6 +250,7 @@ fn features(data_dir: &Path, executable: &Path, cx: &mut App) -> Features {
         desk,
         themes,
         mcp,
+        backups,
     }
 }
 
