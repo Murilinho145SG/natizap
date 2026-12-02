@@ -8,9 +8,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Murilinho145SG/natizap/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Murilinho145SG/natizap?color=ff7a1a&label=release"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-ff7a1a"></a>
   <img alt="Platforms: Linux, Windows and macOS" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-1a1d22">
-  <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-1a1d22">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-1a1d22">
+</p>
+
+<p align="center">
+  <b>49 MB</b> of memory at rest &nbsp;·&nbsp; no browser inside &nbsp;·&nbsp;
+  speech, translation and photo search on your own computer
 </p>
 
 ![natizap showing a conversation](docs/screenshot.png)
@@ -20,87 +26,162 @@
 ## Why
 
 WhatsApp Web and the official desktop apps are slow, memory-hungry and
-unreliable; only the phone apps feel good. natizap aims to give the desktop
-the same quality: instant startup, smooth scrolling through long chats, low
-memory use, and an interface that never makes you wait.
+unreliable; only the phone apps feel good. On Windows, WhatsApp is now
+WebView2, a browser in a window, and on Linux there is no app at all.
+natizap gives the desktop what the phone has: instant startup, smooth
+scrolling through long chats, little memory, and an interface that never
+makes you wait.
 
 It links to your phone as a companion device, exactly like WhatsApp Web, and
 speaks the WhatsApp multi-device protocol directly through
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust). Messages stay
 end-to-end encrypted; keys and history live only on your machine.
 
-## What works today
+### At a glance
+
+|                                 | **natizap**                       | WhatsApp for Windows        | WhatsApp Web          |
+| ------------------------------- | --------------------------------- | --------------------------- | --------------------- |
+| Built with                      | Native Rust, drawn on the GPU     | WebView2 (Chromium)         | A browser tab         |
+| Memory at rest                  | **49 MB**                         | about 600 MB¹               | about 800 MB²         |
+| Memory scrolling through chats  | **about 120 MB**                  | 1.2 to 2.2 GB¹ ²            | —                     |
+| Linux                           | Native app and packages           | None                        | In a browser          |
+| Runs on a server, no window     | Yes (`natizap headless`)          | No                          | No                    |
+| AI agents (MCP)                 | Yes, once you let them in         | No                          | No                    |
+| Themes built in                 | 21, and your own                  | Light and dark              | Light and dark        |
+| Source code                     | Open (AGPL-3.0)                   | Closed                      | Closed                |
+
+¹ ² WhatsApp's figures are [Windows Latest's measurements on Windows
+11](https://www.windowslatest.com/2026/11/02/i-uninstalled-windows-11s-worst-app-the-2gb-ram-eating-whatsapp-and-the-website-does-the-job-with-less-while-mac-users-still-get-a-native-app/)
+(and [their first test](https://www.windowslatest.com/2025/11/22/i-tested-the-new-whatsapp-for-windows-11-a-web-wrapper-and-its-a-performance-nightmare/)),
+not ours: a different computer and system, so read them as an order of
+magnitude, not a race. natizap's come from the benchmarks below.
+
+## Benchmarks
+
+Measured on natizap 0.8.0, a release build, on Ubuntu (Wayland) with an
+AMD Ryzen 9 7950X and an NVIDIA GTX 1050 Ti, with a real account's local
+data: 128 chats and about 19,000 messages.
+
+| What                                             | natizap 0.8.0 |
+| ------------------------------------------------ | ------------- |
+| Memory of its own at rest (what System Monitor shows) | **49 MB**     |
+| Memory after opening chats full of photos and statuses | **about 120 MB** |
+| Resident set at rest, shared libraries and GPU driver included | 219 MB |
+| CPU at rest, a minute after opening              | 0.5 %         |
+| Download (installer or package)                  | 30 to 50 MB   |
+
+"Memory of its own" is the private memory, what the system would get
+back if natizap quit, and what Task Manager and System Monitor show. The
+resident set also counts the program's own code and the graphics
+driver's libraries, shared with every other app and dropped by the
+system when it needs the room.
+
+0.8.0 halved what 0.7.0 used. In the same session, opening chats full
+of photos and the status viewer:
+
+| Resident set              | Start  | After the session |
+| ------------------------- | ------ | ----------------- |
+| natizap 0.7.0             | 273 MB | 668 MB            |
+| natizap 0.8.0             | 239 MB | 336 MB            |
+
+The gains come from decoding each picture at the size it is drawn and
+letting it go once off screen, jemalloc in place of glibc's allocator,
+spelling dictionaries read only once you type, and phone numbers
+written without libphonenumber's 15 MB of metadata.
+
+## What it does
+
+### Chats and messages
 
 - **Linking** by QR code, with the chat list and history synced from the phone
   and cached locally, so it opens instantly, even offline.
-- **Chat list**: search by name or number, and through every chat's
-  messages, unread and group filters, archived chats, pins, mutes, unread
-  counts and verified business seals. A right click on a chat archives,
-  mutes, pins, marks it read or unread, blocks, clears or deletes it
-  without opening it.
+- **Several accounts at once**, all connected and notifying; the rail
+  shows the others with their unread chats.
+- **Chat list**: search by name or number and through every chat's messages,
+  unread and group filters, archived chats, pins, mutes, unread counts and
+  verified business seals. A right click archives, mutes, pins, marks read,
+  blocks, clears or deletes a chat without opening it.
 - **Conversations**: WhatsApp formatting, clickable links, email addresses,
   phone numbers and Brazilian tax IDs, code blocks with syntax colors,
   replies that jump to the quoted message, reactions, forwarding, starring,
-  pinning and deleting, text selection and copying, search through the
-  whole chat, and missed calls marked in their chat.
-- **Mentions**: typing `@` in a group lists its members to pick from;
-  mentions show the person's name and open their profile when clicked.
-- **Media**: photos with a full-size viewer, pictures sent together folded
-  into one album, videos in a built-in player, voice notes with their
-  waveform and playback speeds, documents with their first page, stickers,
-  shared contacts and polls, voted on with a click and tallied as votes
-  arrive, and the pictures in businesses' messages.
-- **Stickers**: favorites synced with the phone, sent from the same tray as
-  the emoji, and any sticker in a chat added to them with a click.
-- **Sending**: text, recorded voice notes, contacts and polls, and files,
-  photos and documents dropped, pasted or picked, previewed first with a
-  caption for each, up to 30 at once.
-- **Profiles** of people, businesses (seal, hours, banner, links) and groups
-  (members and admins), with presence: online, last seen and typing, and
-  every photo, video, document and link a chat shared, by month and
-  searchable. Your own name, about line and picture can be changed.
-- **Status**: everyone's updates of the last day, played in a viewer,
-  replied to, and your own posted, text or media.
-- **Voice and video calls**: one-to-one calls placed from a chat and
-  answered or declined from a card that rings, kept in a bar across the
-  window while you keep chatting, docked over the chat, filling its area,
-  floating as a small picture, in a window of their own or full screen.
-  A video call's pictures are tiles: focus any of them, drag the others
-  to any corner, or see them side by side. The camera turns a voice call
-  into a video call at any time, echo is cancelled, and three ringtones
-  are drawn in code.
-- **Screen sharing** in any call, with or without a camera (WhatsApp
-  needs one), the camera shown in the shared screen's corner.
-- **Calls history**: missed and answered calls, each a way to its chat.
-- **Calendar**: when someone proposes a plan in a chat ("amanhã às 15h
-  reunião?") and someone else agrees ("bora"), natizap offers it for the
-  calendar, over that chat and in the Calendar place. It reads Portuguese
-  and English by rules, on your computer: nothing leaves it, and nothing is
-  added until you say so. Events can also be typed as said ("Dentista sexta
-  14h"), and a person's profile shows what is coming up with them.
+  pinning and deleting, text selection, search through the whole chat, and
+  two chats side by side.
+- **Mentions**: typing `@` in a group lists its members; mentions open the
+  person's profile.
+- **Reminders**: any message can come back in an hour, tonight or tomorrow
+  morning, with a notification, even in a muted chat.
+- **Export**: a chat written as a page in the theme's colours with its media,
+  and as the text file WhatsApp's own export makes.
+
+### Media
+
+- Photos with a full-size viewer and albums, videos in a built-in player,
+  voice notes with their waveform and playback speeds, documents with their
+  first page, stickers, shared contacts and polls tallied as votes arrive.
+- **Stickers**: favorites synced with the phone, sent from the emoji tray.
+- **Sending**: text, voice notes, contacts, polls, and up to 30 files, photos
+  and documents dropped, pasted or picked, previewed first with captions.
+- **Status**: everyone's updates of the last day, played in a viewer, replied
+  to, and your own posted, text or media.
+
+### Calls
+
+- **Voice and video calls**, one to one, placed from a chat and answered from
+  a card that rings, kept in a bar across the window while you keep
+  chatting: docked over the chat, filling its area, floating, in a window of
+  their own or full screen. Video tiles can be focused, dragged to any corner
+  or set side by side; echo is cancelled.
+- **Screen sharing** in any call, with or without a camera.
+- **Call history**, each call a way back to its chat.
+
+### On your own computer
+
+Nothing in this list leaves your machine. Each model is downloaded once,
+when you agree.
+
+- **Voice notes transcribed**, and **dictation** into the composer, the words
+  appearing as you speak (whisper.cpp).
+- **Messages translated** into your language (OPUS-MT, run on the CPU).
+- **Photos found by the text in them**, through the message search (ocrs).
+- **Spelling** checked as you type, in Portuguese and English at once.
+- **Calendar**: when a plan is agreed in a chat ("amanhã às 15h reunião?",
+  "bora"), natizap offers to add it, read by rules in Portuguese and English.
+  Nothing is added until you say so.
+
+### Privacy
+
+- **App lock**: a password before natizap opens, again after you have been
+  away (or Ctrl+Alt+L), and **locked chats** kept in a folder of their own,
+  out of search and notifications.
+- **Do Not Disturb**, by hand or on a weekly schedule, with the chats you let
+  through still ringing (Ctrl+Alt+D).
+- **Encrypted backups** of the local data, daily, weekly or when asked, sealed
+  with a key only you keep. WhatsApp sends a linked device its history only
+  once, so this is the copy that cannot be synced again.
+
+### Everywhere else
+
+- **Notifications** while natizap is in the background, with **Reply** and
+  **Mark as read**; a reply opens a small window in the screen's corner, as
+  answering from the phone's notification does.
 - **Themes**: natizap's own Graphite and ports of well-known palettes
-  (Catppuccin, Dracula, GitHub, Nord, …), plus themes of your own made in
-  the settings, with the app icon following the theme in the tray and the
-  dock.
-- **Tray**: closing the window keeps natizap running, connected and
-  notifying.
-- **Channels**: the channels you follow, read as a feed, reacted to,
-  muted, left, and new ones followed by pasting their link.
-- **Communities**: each community with its groups, announcements first;
-  open a group you are in or join one you are not.
-- **Languages**: English and Brazilian Portuguese, chosen on the
-  Appearance page; until you choose, the system's.
-- **Headless**: `natizap headless` runs it on a server with no window,
-  linked, synced, serving agents and updating itself.
-- **Notifications**: system notifications while natizap is in the
-  background, opening the chat when clicked, and a chime for new messages
-  outside the chat on screen, with a choice of tones for chats and groups;
-  muted chats stay silent.
+  (Catppuccin, Dracula, GitHub, Nord, …), plus your own, with the app icon
+  following the theme.
+- **Tray**: closing the window keeps natizap running, connected and notifying.
+- **Channels** and **communities**: follow, read and react; open or join a
+  community's groups.
+- **Keyboard first**: Ctrl+K to switch chats, Ctrl+Shift+P for every command,
+  Ctrl+/ for the shortcuts.
+- **AI agents** over MCP (`natizap mcp`): they list chats, read, search and
+  send, once you let them in, and the chats they work in say so.
+- **Headless**: `natizap headless` runs on a server with no window, linked,
+  synced, serving agents and updating itself.
+- **Languages**: English and Brazilian Portuguese.
 
 ## Not yet
 
-Group calls are on the roadmap.
-natizap targets full parity with the phone apps, calls included.
+Group calls are on the roadmap: natizap targets full parity with the phone
+apps.
 
 ## Caveat
 
