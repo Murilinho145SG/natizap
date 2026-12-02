@@ -18,11 +18,12 @@ mod i18n;
 mod keys;
 mod popup;
 mod preferences;
+mod reply;
 mod responses;
 mod settings;
 mod tone;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -41,6 +42,7 @@ pub use focus::{Allowed, Clock, Focus, FocusBadge, FocusSettings, Lasting, Sched
 pub use i18n::PT_BR;
 pub use keys::{ToggleDoNotDisturb, hotkeys};
 pub use preferences::{Alert, Preferences};
+pub use reply::{QuickReply, QuickReplyDismissed, QuickReplySent, ReplyLine, ReplyRequested};
 pub use settings::NotificationSettings;
 pub use tone::Tone;
 
@@ -82,6 +84,8 @@ pub struct Notifier {
     /// Which notifier this is, among the accounts', for clicks on its
     /// notifications to come back to it.
     number: usize,
+    /// Each notified chat's title and latest lines, for its reply window.
+    recent: HashMap<ChatId, (String, VecDeque<ReplyLine>)>,
     _tasks: [Task<()>; 2],
 }
 
@@ -96,6 +100,7 @@ impl std::fmt::Debug for Notifier {
 
 impl EventEmitter<NotificationOpened> for Notifier {}
 impl EventEmitter<NotificationMarkedRead> for Notifier {}
+impl EventEmitter<ReplyRequested> for Notifier {}
 
 impl Notifier {
     /// Listens for messages arriving through `protocol`, with the
@@ -151,6 +156,7 @@ impl Notifier {
                 .map(|tone| (tone, tone.samples().into()))
                 .collect(),
             number,
+            recent: HashMap::new(),
             _tasks: [hearing, loading],
         }
     }
@@ -274,6 +280,9 @@ impl Notifier {
             .iter()
             .filter(|arrival| self.quiet.shows(arrival, self.preferences))
             .partition(|arrival| arrival.offline);
+        if self.preferences.previews {
+            self.remember(&live, cx);
+        }
         for popup in self
             .directory
             .popups(&live, self.preferences.previews, &|text| cx.tr(text))
@@ -291,6 +300,41 @@ impl Notifier {
                 popup::away(&|text| cx.tr(text)),
             ));
         }
+    }
+
+    /// Keeps the lines `arrivals` showed, for their chats' reply windows.
+    fn remember(&mut self, arrivals: &[&Arrival], cx: &Context<Self>) {
+        for arrival in arrivals {
+            let (Some(chat), Some((title, line))) = (
+                arrival.chat.first(),
+                self.directory.quoted(arrival, &|text| cx.tr(text)),
+            ) else {
+                continue;
+            };
+            let (kept_title, lines) = self.recent.entry(chat.clone()).or_default();
+            *kept_title = title;
+            lines.push_back(line);
+            if lines.len() > reply::KEPT_LINES {
+                lines.pop_front();
+            }
+        }
+    }
+
+    /// Asks for the reply window of `chat`, with the lines its
+    /// notifications showed.
+    pub(crate) fn ask_reply(&mut self, chat: ChatId, cx: &mut Context<Self>) {
+        let (title, lines) = self.recent.remove(&chat).unwrap_or_default();
+        let title = if title.is_empty() {
+            chat.phone_number()
+                .unwrap_or_else(|| chat.as_str().to_owned())
+        } else {
+            title
+        };
+        cx.emit(ReplyRequested {
+            chat,
+            title: title.into(),
+            lines: lines.into(),
+        });
     }
 
     fn chime(&mut self, arrivals: &[Arrival]) {

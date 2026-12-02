@@ -6,7 +6,7 @@
 use gpui::{App, Global, SharedString, SystemNotification, WeakEntity};
 use natizap_protocol::ChatId;
 
-use crate::popup::{AWAY_TAG, HIDDEN_TAG, MARK_READ};
+use crate::popup::{AWAY_TAG, HIDDEN_TAG, MARK_READ, REPLY};
 use crate::{NotificationMarkedRead, NotificationOpened, Notifier};
 
 /// Every notifier, by its number.
@@ -28,9 +28,12 @@ pub(crate) fn register(notifier: WeakEntity<Notifier>, cx: &mut App) -> usize {
                 return;
             };
             let chat = (![AWAY_TAG, HIDDEN_TAG, ""].contains(&tag)).then(|| ChatId::new(tag));
-            let _ = notifier.update(cx, |_, cx| match (response.action_id.as_deref(), chat) {
-                (Some(MARK_READ), Some(chat)) => cx.emit(NotificationMarkedRead { chat }),
-                (_, chat) => cx.emit(NotificationOpened { chat }),
+            let _ = notifier.update(cx, |notifier, cx| {
+                match (response.action_id.as_deref(), chat) {
+                    (Some(MARK_READ), Some(chat)) => cx.emit(NotificationMarkedRead { chat }),
+                    (Some(REPLY), Some(chat)) => notifier.ask_reply(chat, cx),
+                    (_, chat) => cx.emit(NotificationOpened { chat }),
+                }
             });
         });
     }

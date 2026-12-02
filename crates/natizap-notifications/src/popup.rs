@@ -8,6 +8,7 @@ use natizap_protocol::{ChatId, PersonName};
 use natizap_ui::fill;
 
 use crate::heard::Arrival;
+use crate::reply::ReplyLine;
 
 /// The tag of the notification about messages queued while offline, which
 /// opens no chat in particular.
@@ -19,6 +20,8 @@ pub(crate) const HIDDEN_TAG: &str = "natizap:hidden";
 
 /// The id of the button marking a chat's messages read.
 pub(crate) const MARK_READ: &str = "read";
+/// The id of the button answering a chat in natizap's reply window.
+pub(crate) const REPLY: &str = "reply";
 
 /// The names notifications show, as the chat list knows them.
 #[derive(Debug, Default)]
@@ -107,11 +110,34 @@ impl Directory {
                 .map_or_else(SharedString::default, |id| id.as_str().to_owned().into()),
             title: escaped(&title).into(),
             body: escaped(&body).into(),
-            actions: vec![SystemNotificationAction {
-                id: MARK_READ.into(),
-                label: tr("Mark as read").into(),
-            }],
+            actions: vec![
+                SystemNotificationAction {
+                    id: REPLY.into(),
+                    label: tr("Reply").into(),
+                },
+                SystemNotificationAction {
+                    id: MARK_READ.into(),
+                    label: tr("Mark as read").into(),
+                },
+            ],
         }
+    }
+
+    /// `arrival` as the reply window quotes it, under its chat's title;
+    /// `None` for a chat whose notifications say nothing.
+    pub(crate) fn quoted(
+        &self,
+        arrival: &Arrival,
+        tr: &dyn Fn(&'static str) -> &'static str,
+    ) -> Option<(String, ReplyLine)> {
+        if self.is_hidden(&arrival.chat) {
+            return None;
+        }
+        let line = ReplyLine {
+            author: arrival.group.then(|| self.author_name(arrival, tr)),
+            text: arrival.summary.clone(),
+        };
+        Some((self.chat_title(arrival, tr), line))
     }
 
     /// The notification of a message in `chat` the user asked to be
@@ -270,6 +296,21 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_quotes_who_wrote_in_a_group_but_nothing_of_a_locked_chat() {
+        let (title, line) = directory()
+            .quoted(&arrival(&[GROUP]), &english)
+            .unwrap_or_default();
+        assert_eq!(title, "Clube do Livro");
+        assert_eq!(line.author.as_deref(), Some("Ana"));
+        assert_eq!(line.text, "Hi");
+        let locked = Directory {
+            hidden: HashSet::from([ChatId::new(PERSON)]),
+            ..directory()
+        };
+        assert_eq!(locked.quoted(&arrival(&[PERSON]), &english), None);
+    }
+
+    #[test]
     fn hides_the_message_without_previews() {
         let popups = directory().popups(&[&arrival(&[GROUP])], false, &english);
         assert_eq!(popups[0].body.as_ref(), "New message");
@@ -316,14 +357,14 @@ mod tests {
     }
 
     #[test]
-    fn a_chat_notification_offers_to_mark_it_read() {
+    fn a_chat_notification_offers_to_reply_and_mark_it_read() {
         let popups = directory().popups(&[&arrival(&[PERSON])], true, &english);
         let labels: Vec<&str> = popups[0]
             .actions
             .iter()
             .map(|action| action.label.as_ref())
             .collect();
-        assert_eq!(labels, ["Mark as read"]);
+        assert_eq!(labels, ["Reply", "Mark as read"]);
         assert_eq!(super::away(&english).actions, Vec::new());
     }
 }

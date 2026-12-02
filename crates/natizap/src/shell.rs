@@ -3,6 +3,8 @@
 //! keeps each connection and its notifications going, and the window
 //! opens again on the same state. The window shows one account at a time.
 
+mod replying;
+
 use std::collections::HashSet;
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -10,7 +12,8 @@ use std::path::PathBuf;
 use gpui::{App, AppContext as _, Context, Entity, Subscription, WindowHandle, WindowId};
 use natizap_accounts::{AccountAsked, AccountId, add_account, forget_account};
 use natizap_calls::{CallDesk, CallRang};
-use natizap_notifications::{NotificationMarkedRead, NotificationOpened};
+use natizap_chats::ChatList;
+use natizap_notifications::{NotificationMarkedRead, NotificationOpened, ReplyRequested};
 use natizap_protocol::ChatAction;
 use natizap_protocol::ChatId;
 use natizap_themes::ThemeChosen;
@@ -32,6 +35,8 @@ pub(crate) struct Shell {
     window: Option<WindowHandle<Root>>,
     /// The tray icon, once it shows.
     tray: Option<Entity<Tray>>,
+    /// The window answering a notification, while it is open.
+    reply: Option<replying::Replying>,
 }
 
 /// An account and what the shell hears from it, which goes with it.
@@ -73,6 +78,7 @@ impl Shell {
             active: AccountId::FIRST,
             window: None,
             tray: None,
+            reply: None,
         };
         shell.refresh_cards(cx);
         shell
@@ -96,16 +102,13 @@ impl Shell {
             cx.subscribe(
                 &features.notifier,
                 move |_, _, NotificationMarkedRead { chat }, cx| {
-                    let list = reading.read(cx);
-                    let row = list
-                        .rows()
-                        .iter()
-                        .chain(list.archived().iter())
-                        .find(|row| row.addresses.contains(chat))
-                        .cloned();
-                    if let Some(row) = row {
-                        list.act(&row, ChatAction::MarkRead(true), cx);
-                    }
+                    Self::mark_read(&reading, chat, cx);
+                },
+            ),
+            cx.subscribe(
+                &features.notifier,
+                move |shell, _, asked: &ReplyRequested, cx| {
+                    shell.open_reply(id, asked, cx);
                 },
             ),
             // A call rings in natizap's window, showing the account called:
@@ -124,6 +127,20 @@ impl Shell {
         Running {
             account,
             _heard: heard,
+        }
+    }
+
+    /// Reads the chat going by `chat` in `chats`.
+    fn mark_read(chats: &Entity<ChatList>, chat: &ChatId, cx: &mut App) {
+        let list = chats.read(cx);
+        let row = list
+            .rows()
+            .iter()
+            .chain(list.archived().iter())
+            .find(|row| row.id == *chat || row.addresses.contains(chat))
+            .cloned();
+        if let Some(row) = row {
+            list.act(&row, ChatAction::MarkRead(true), cx);
         }
     }
 

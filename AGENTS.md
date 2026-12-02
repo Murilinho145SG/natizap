@@ -116,7 +116,12 @@ archived, and it chimes for messages anywhere else. While the window is in the
 background it also posts system notifications; clicking one emits
 `NotificationOpened`, which the binary answers by opening that chat. Its
 Mark as read button emits `NotificationMarkedRead`, which the binary
-answers through `ChatList`. A message's menu sets a reminder of it,
+answers through `ChatList`; its Reply button emits `ReplyRequested`,
+which the `Shell` answers with a small window of its own in the screen's
+corner, window or not, holding the notifications' `QuickReply`: the
+chat's last lines and a field, whose `QuickReplySent` it sends through
+`MessageLog::send_to` and reads the chat (a desktop notification cannot
+hold a text field everywhere; GNOME shows none). A message's menu sets a reminder of it,
 kept in `messages.db`; `MessageLog` emits `ReminderDue` when it comes,
 which the binary hands to the same account's `Notifier::remind`. The
 chat list emits `QueryChanged` as its search field is typed in; the binary

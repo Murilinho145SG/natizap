@@ -8,6 +8,8 @@ pub const PT_BR: Catalog = &[
     ("New message", "Nova mensagem"),
     ("{count} new messages", "{count} novas mensagens"),
     ("Mark as read", "Marcar como lida"),
+    ("Reply", "Responder"),
+    ("Send", "Enviar"),
     ("Someone", "Alguém"),
     (
         "New messages arrived while you were offline",
