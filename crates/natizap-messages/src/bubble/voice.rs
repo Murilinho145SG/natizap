@@ -7,7 +7,7 @@ use natizap_protocol::ContentKind;
 use super::{Attachments, body, padded};
 use crate::items::Bubble;
 use crate::rich_text::TextFocus;
-use crate::view::{ConversationView, transcript_line};
+use crate::view::{ConversationView, transcribe_button, transcript_block};
 use crate::voice_view::render_voice;
 
 /// A voice note or audio file's bubble: its time and ticks sit inside the
@@ -36,6 +36,7 @@ pub(super) fn voice_shape(
                 &shown.voice,
                 shown.progress(media),
                 meta,
+                None,
                 view,
                 theme,
             )));
@@ -51,16 +52,13 @@ pub(super) fn voice_shape(
     let downloading = shown.progress(media);
     // Only voice notes are said to be transcribed; audio files are often
     // music.
-    let transcript = (media.fetch.kind == ContentKind::VoiceMessage)
-        .then(|| {
-            transcript_line(
-                media,
-                shown.transcripts.get(&media.fetch.message_id),
-                view,
-                theme,
-                cx,
-            )
-        })
+    let voice_note = media.fetch.kind == ContentKind::VoiceMessage;
+    let transcript = shown.transcripts.get(&media.fetch.message_id);
+    let transcribe = voice_note
+        .then(|| transcribe_button(media, transcript, view, theme, cx))
+        .flatten();
+    let written = voice_note
+        .then(|| transcript_block(transcript, theme, cx))
         .flatten();
     Ok(padded(bubble, view, theme, cx)
         .child(render_voice(
@@ -68,8 +66,9 @@ pub(super) fn voice_shape(
             &shown.voice,
             downloading,
             meta,
+            transcribe,
             view,
             theme,
         ))
-        .children(transcript))
+        .children(written))
 }

@@ -1,6 +1,6 @@
 //! How a voice note or audio file looks inside its bubble: an accent play
-//! button in a dark ring, a progress track with a knob that can be dragged,
-//! a speed menu, and the time played beside the length.
+//! button, the note's waveform filling in as it plays (clicked or dragged
+//! to jump), and under it the time, the speed and a way to transcribe.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -8,13 +8,13 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, App, Bounds, Div, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, Point, SharedString, WeakEntity, Window, bounce, canvas, deferred, div,
-    ease_in_out, px, relative, rgb, svg,
+    Animation, AnimationExt as _, AnyElement, App, Bounds, Div, FontWeight, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, SharedString, WeakEntity, Window, bounce,
+    canvas, deferred, div, ease_in_out, px, relative, rgb, svg,
 };
 use natizap_playback::Speed;
+use natizap_ui::Icon;
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, progress};
 
 use crate::items::MediaView;
 use crate::view::ConversationView;
@@ -25,13 +25,15 @@ use crate::voice::VoiceUi;
 type TrackBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 /// The player of `media`'s note, ending in `footer`: the message's time
-/// and ticks. `ui` says which note plays, at what speed, and whose speed
+/// and ticks, after `transcribe`, the way to have it written down, if it
+/// offers one. `ui` says which note plays, at what speed, and whose speed
 /// menu is open.
 pub(crate) fn render_voice(
     media: &MediaView,
     ui: &VoiceUi,
     downloading: Option<f32>,
     footer: impl IntoElement,
+    transcribe: Option<AnyElement>,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
 ) -> Div {
@@ -67,46 +69,51 @@ pub(crate) fn render_voice(
         }
     };
 
+    let loudness = media.fetch.media.waveform.as_deref();
     div()
-        .w(px(340.0))
+        .w(px(320.0))
         .max_w_full()
         .flex()
-        .items_center()
-        .gap_2p5()
-        .child(play_button(state, toggle, theme))
+        .flex_col()
+        .gap_1()
         .child(
             div()
-                .flex_1()
-                .min_w_0()
                 .flex()
-                .flex_col()
-                .gap_0p5()
+                .items_center()
+                .gap_3()
+                .child(play_button(state, toggle, theme))
+                .child(track(&id, loudness, progress, view, theme)),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                // Under the waveform, clear of the button.
+                .pl(px(PLAY_SIZE + 12.0))
+                .text_size(px(12.0))
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(track(&id, progress, view, theme))
-                        .child(speed_menu(&id, ui, view, theme)),
+                        .min_w(px(30.0))
+                        .text_color(rgb(theme.muted))
+                        .child(time),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1p5()
-                        .text_size(px(12.0))
-                        .child(
-                            svg()
-                                .path(Icon::Waveform.path())
-                                .size(px(14.0))
-                                .text_color(rgb(theme.muted)),
-                        )
-                        .child(div().text_color(rgb(theme.text)).child(time))
-                        .child(div().flex_1())
-                        .child(footer),
-                ),
+                .child(speed_menu(&id, ui, view, theme))
+                .children(transcribe)
+                .child(div().flex_1())
+                .child(footer),
         )
 }
+
+/// How big the play button is.
+const PLAY_SIZE: f32 = 36.0;
+
+/// How many bars the waveform is drawn in.
+const BARS: usize = 42;
+
+/// How tall the waveform is, and its lowest bar.
+const WAVE_HEIGHT: f32 = 26.0;
+const LEAST_BAR: f32 = 3.0;
 
 /// What the note's button shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,8 +126,8 @@ enum Button {
     Pause,
 }
 
-/// The accent button in its dark ring: download until the file is here,
-/// pulsing while it comes, then play and pause.
+/// The accent button: download until the file is here, pulsing while it
+/// comes, then play and pause.
 fn play_button(
     state: Button,
     toggle: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
@@ -149,33 +156,25 @@ fn play_button(
         glyph.into_any_element()
     };
     div()
-        .size(px(40.0))
+        .id("voice-toggle")
+        .size(px(PLAY_SIZE))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
         .rounded_full()
-        .bg(rgb(theme.deep).opacity(0.55))
-        .child(
-            div()
-                .id("voice-toggle")
-                .size(px(32.0))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .bg(rgb(theme.accent))
-                .cursor_pointer()
-                .hover(|button| button.opacity(0.9))
-                .on_click(toggle)
-                .child(glyph),
-        )
+        .bg(rgb(theme.accent))
+        .cursor_pointer()
+        .hover(|button| button.opacity(0.9))
+        .on_click(toggle)
+        .child(glyph)
 }
 
-/// The progress track: accent up to the knob. Clicking or dragging along it
-/// jumps there.
+/// The note's waveform, accent as far as it played. Clicking or dragging
+/// along it jumps there.
 fn track(
     id: &SharedString,
+    loudness: Option<&[u8]>,
     fraction: f32,
     view: &WeakEntity<ConversationView>,
     theme: Theme,
@@ -198,14 +197,17 @@ fn track(
         }
     };
 
+    #[expect(clippy::cast_precision_loss, reason = "a bar's place is a small count")]
+    let played = |bar: usize| (bar as f32 + 0.5) / BARS as f32 <= fraction;
     div()
         .id("voice-track")
         .flex_1()
         .min_w_0()
-        .h(px(18.0))
+        .h(px(WAVE_HEIGHT))
         .relative()
         .flex()
         .items_center()
+        .justify_between()
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, pressed)
         .on_mouse_move(dragged)
@@ -214,18 +216,41 @@ fn track(
                 .absolute()
                 .size_full(),
         )
-        .child(progress(fraction, theme))
-        .child(
+        .children(bars(loudness).into_iter().enumerate().map(|(bar, level)| {
             div()
-                .absolute()
-                .top(px(3.0))
-                .left(relative(fraction))
-                .ml(px(-6.0))
-                .size(px(12.0))
+                .w(px(3.0))
+                .h(px(LEAST_BAR + level * (WAVE_HEIGHT - LEAST_BAR)))
                 .rounded_full()
-                .bg(rgb(theme.text))
-                .shadow_sm(),
-        )
+                .bg(if played(bar) {
+                    rgb(theme.accent)
+                } else {
+                    rgb(theme.muted).opacity(0.45)
+                })
+        }))
+}
+
+/// `loudness`, 0 to 100 over the note, gathered into the bars drawn, each
+/// as loud as the loudest part it covers, from 0 to 1. Without it, as for
+/// audio files, every bar lies low: a made-up shape would mislead.
+fn bars(loudness: Option<&[u8]>) -> Vec<f32> {
+    let Some(loudness) = loudness.filter(|levels| !levels.is_empty()) else {
+        return vec![0.0; BARS];
+    };
+    let loudest = f32::from(loudness.iter().copied().max().unwrap_or(0).max(1));
+    (0..BARS)
+        .map(|bar| {
+            let start = bar * loudness.len() / BARS;
+            let end = ((bar + 1) * loudness.len() / BARS).max(start + 1);
+            let level = loudness[start..end.min(loudness.len())]
+                .iter()
+                .copied()
+                .max()
+                .unwrap_or(0);
+            // Scaled to the note's loudest part, so a quiet note still
+            // shows its shape.
+            f32::from(level) / loudest
+        })
+        .collect()
 }
 
 fn seek_to(
@@ -261,29 +286,21 @@ fn speed_menu(
         .child(
             div()
                 .id("voice-speed")
-                .flex()
-                .items_center()
-                .gap_0p5()
-                .pl_2()
-                .pr_1p5()
+                .px_1p5()
                 .py_0p5()
                 .rounded_full()
-                .bg(rgb(theme.deep))
-                .border_1()
-                .border_color(rgb(theme.line))
-                .text_size(px(12.0))
+                .text_size(px(11.5))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(theme.text))
+                // Faster than normal is worth noticing.
+                .text_color(rgb(if ui.speed == Speed::default() {
+                    theme.muted
+                } else {
+                    theme.accent
+                }))
                 .cursor_pointer()
-                .hover(|pill| pill.border_color(rgb(theme.muted)))
+                .hover(|pill| pill.bg(rgb(theme.raised)).text_color(rgb(theme.text)))
                 .on_click(toggle)
-                .child(ui.speed.label())
-                .child(
-                    svg()
-                        .path(Icon::ChevronDown.path())
-                        .size(px(12.0))
-                        .text_color(rgb(theme.muted)),
-                ),
+                .child(ui.speed.label()),
         )
         .when(open, |pill| {
             let close = view.clone();
@@ -372,6 +389,17 @@ mod tests {
     fn writes_sizes_as_the_phone_does() {
         assert_eq!(file_size(87_000), "85 KB");
         assert_eq!(file_size(1_258_291), "1.2 MB");
+    }
+
+    #[test]
+    fn gathers_loudness_into_bars_scaled_to_the_loudest() {
+        let mut levels = vec![10_u8; 64];
+        levels[63] = 50;
+        let bars = bars(Some(&levels));
+        assert_eq!(bars.len(), BARS);
+        assert!((bars[BARS - 1] - 1.0).abs() < f32::EPSILON);
+        assert!((bars[0] - 0.2).abs() < 0.001);
+        assert!(super::bars(None).iter().all(|level| *level == 0.0));
     }
 
     #[test]

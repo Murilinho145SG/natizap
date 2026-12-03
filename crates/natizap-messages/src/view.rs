@@ -96,7 +96,7 @@ use spelling::Spellcheck;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
 pub use tiling::{DraggedPane, MaximizeToggled, Tiling};
-pub(crate) use transcribing::transcript_line;
+pub(crate) use transcribing::{transcribe_button, transcript_block};
 pub(crate) use translating::translation_line;
 use tray::Tray;
 use unread::UnreadBand;
