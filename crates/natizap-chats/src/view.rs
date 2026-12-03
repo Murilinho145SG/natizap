@@ -7,8 +7,7 @@ use gpui::{
 };
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{
-    Button, ButtonVariant, Icon, TextInput, Tr as _, avatar, scrollbar, separator, skeleton,
-    status_ring,
+    Button, ButtonVariant, Icon, TextInput, Tr as _, avatar, scrollbar, skeleton, status_ring,
 };
 
 use std::collections::{HashMap, HashSet};
@@ -260,10 +259,7 @@ impl Render for ChatListView {
                     .into_iter()
                     .chain(self.archive_entry(theme, cx))
                     .collect();
-                let any = !entries.is_empty();
-                panel.children(entries).when(any, |panel| {
-                    panel.child(div().mx_5().my_1().child(separator(theme)))
-                })
+                panel.children(entries)
             })
             .child(body)
             .children(self.popup(cx))
@@ -359,7 +355,8 @@ impl ChatListView {
                         };
                         div().w_full().px_2().child(
                             chat_row(row, face, line, now, theme, cx)
-                                .when(selected, |row| row.bg(rgb(theme.raised)))
+                                // The open chat sits under a lens of glass.
+                                .when(selected, |row| theme.glass_low(row.bg(rgb(theme.raised))))
                                 .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                                     if click.modifiers().secondary(cx) {
                                         cx.emit(ChatOpenedBeside(clicked.clone()));
