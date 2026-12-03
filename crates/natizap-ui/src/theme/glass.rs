@@ -7,6 +7,28 @@ use gpui::{BoxShadow, Hsla, Styled, px, rgb, rgba};
 
 use super::Theme;
 
+/// How much of what passes under glass shows through it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Glass {
+    Thin,
+    Regular,
+    Thick,
+    /// Not see-through at all: the surfaces are opaque.
+    Solid,
+}
+
+impl Glass {
+    /// How opaque the glass's fill is.
+    fn opacity(self) -> f32 {
+        match self {
+            Self::Thin => 0.72,
+            Self::Regular => 0.9,
+            Self::Thick => 0.96,
+            Self::Solid => 1.0,
+        }
+    }
+}
+
 /// How high a piece of glass stands over what is under it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Height {
@@ -24,10 +46,11 @@ impl Theme {
     }
 
     /// The fill of glass floating over what scrolls: the panel's colour,
-    /// a little see-through, so what passes under it shows faintly.
+    /// as see-through as the user's [`Glass`], so what passes under it
+    /// shows faintly.
     #[must_use]
     pub fn glass_fill(&self) -> Hsla {
-        Hsla::from(rgb(self.panel)).opacity(0.9)
+        Hsla::from(rgb(self.panel)).opacity(self.glass.opacity())
     }
 
     /// Styles `element` as glass floating over the window: menus, dialogs,

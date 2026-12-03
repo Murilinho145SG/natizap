@@ -6,6 +6,25 @@ use natizap_ui::Catalog;
 pub const PT_BR: Catalog = &[
     ("Language", "Idioma"),
     ("Theme", "Tema"),
+    ("Glass and motion", "Vidro e movimento"),
+    ("Glass thickness", "Espessura do vidro"),
+    (
+        "How much of what passes under it shows",
+        "Quanto do que passa por baixo aparece",
+    ),
+    ("Thin", "Fino"),
+    ("Regular", "Regular"),
+    ("Thick", "Espesso"),
+    ("Reduce transparency", "Reduzir transparência"),
+    (
+        "Opaque surfaces, nothing showing under them",
+        "Superfícies opacas, sem nada por baixo",
+    ),
+    ("Reduce motion", "Reduzir movimento"),
+    (
+        "Things change at once, without springs or slides",
+        "Troca direta, sem molas nem deslizes",
+    ),
     ("Customize", "Personalizar"),
     ("Delete theme", "Apagar tema"),
     ("Name", "Nome"),

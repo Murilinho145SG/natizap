@@ -2,11 +2,11 @@
 //! one in use ringed, and the editor that makes a theme of one's own.
 
 use gpui::prelude::*;
-use gpui::{Context, Entity, FontWeight, SharedString, Subscription, Window, div, px, rgb};
+use gpui::{Context, Div, Entity, FontWeight, SharedString, Subscription, Window, div, px, rgb};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Language, Tr as _};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Language, Switch, Tr as _};
 
-use crate::book::{Choice, ThemeBook};
+use crate::book::{Choice, ThemeBook, Thickness};
 use crate::editor::{Draft, actions};
 
 /// Chooses, makes and changes themes.
@@ -206,6 +206,8 @@ impl Render for ThemeSettings {
                             }))
                     })),
             )
+            .child(heading(cx.tr("Glass and motion")))
+            .child(self.glass_and_motion(theme, cx))
             .child(heading(cx.tr("Theme")));
         if let Some(draft) = &self.draft {
             let editing = draft.editing().is_some();
@@ -250,4 +252,81 @@ impl Render for ThemeSettings {
                 ),
             )
     }
+}
+
+impl ThemeSettings {
+    /// How thick the glass is, whether it is see-through at all, and
+    /// whether things move.
+    fn glass_and_motion(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let book = self.book.read(cx);
+        let (thickness, opaque, still) = (book.thickness(), book.opaque(), book.still());
+        let (opaque_book, still_book) = (self.book.clone(), self.book.clone());
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(setting(
+                cx.tr("Glass thickness"),
+                cx.tr("How much of what passes under it shows"),
+                div()
+                    .flex()
+                    .gap_1()
+                    .children(Thickness::ALL.into_iter().map(|choice| {
+                        Button::new(SharedString::from(format!("glass-{}", choice.label())))
+                            .label(cx.tr(choice.label()))
+                            .variant(ButtonVariant::Ghost)
+                            .selected(choice == thickness && !opaque)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.book
+                                    .update(cx, |book, cx| book.set_thickness(choice, cx));
+                            }))
+                    })),
+                theme,
+            ))
+            .child(setting(
+                cx.tr("Reduce transparency"),
+                cx.tr("Opaque surfaces, nothing showing under them"),
+                Switch::new("glass-opaque", opaque).on_toggle(move |on, _, cx| {
+                    opaque_book.update(cx, |book, cx| book.set_opaque(on, cx));
+                }),
+                theme,
+            ))
+            .child(setting(
+                cx.tr("Reduce motion"),
+                cx.tr("Things change at once, without springs or slides"),
+                Switch::new("still", still).on_toggle(move |on, _, cx| {
+                    still_book.update(cx, |book, cx| book.set_still(on, cx));
+                }),
+                theme,
+            ))
+    }
+}
+
+/// A setting: its name, a line saying what it does, and its control.
+fn setting(
+    title: &'static str,
+    detail: &'static str,
+    control: impl IntoElement,
+    theme: Theme,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .child(title)
+                .child(
+                    div()
+                        .text_size(px(12.5))
+                        .text_color(rgb(theme.muted))
+                        .child(detail),
+                ),
+        )
+        .child(control)
 }

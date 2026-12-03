@@ -124,7 +124,7 @@ impl Draft {
             }
         }
         let theme = self.theme;
-        book.update(cx, |_, cx| ThemeBook::preview(theme, cx));
+        book.update(cx, |book, cx| book.preview(theme, cx));
     }
 
     /// Keeps the draft as the user's theme and draws with it.

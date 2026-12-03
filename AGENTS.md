@@ -66,7 +66,7 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list, `messages.db` for messages, `notifications.conf` for notification
-settings and the alert words that notify even in muted chats, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme and language and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
+settings and the alert words that notify even in muted chats, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass and motion and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their

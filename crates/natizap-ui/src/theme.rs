@@ -7,6 +7,8 @@ use gpui::{App, Global};
 
 mod dark;
 mod glass;
+
+pub use glass::Glass;
 mod light;
 
 pub use dark::{
@@ -71,6 +73,9 @@ pub struct Theme {
     pub outgoing: u32,
     /// Messages others sent.
     pub incoming: u32,
+    /// How much of what passes under glass shows through it: the user's
+    /// choice, laid over whichever palette is in use.
+    pub glass: Glass,
     /// Darkens a picture under text or icons drawn on it; `0xRRGGBBAA`.
     pub scrim: Translucent,
     /// The rim of glass surfaces; `0xRRGGBBAA`.

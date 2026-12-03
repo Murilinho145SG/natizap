@@ -1,7 +1,7 @@
 //! The light native themes: natizap's own, then ports of well-known
 //! palettes, nudged only where a colour would not read on its surfaces.
 
-use super::{Theme, Translucent};
+use super::{Glass, Theme, Translucent};
 
 /// Light paper with the orange accent, deepened to read on white.
 pub const LIGHT: Theme = Theme {
@@ -18,6 +18,7 @@ pub const LIGHT: Theme = Theme {
     alert: 0xc2_37_2c,
     outgoing: 0xfd_e6_d3,
     incoming: 0xff_ff_ff,
+    glass: Glass::Regular,
     scrim: Translucent(0x00_00_00_66),
     edge: Translucent(0x00_00_00_1a),
     thumb: Translucent(0x00_00_00_26),
@@ -50,6 +51,7 @@ pub const CATPPUCCIN_LATTE: Theme = Theme {
     alert: 0xd2_0f_39,
     outgoing: 0xdf_d4_f4,
     incoming: 0xe6_e9_ef,
+    glass: Glass::Regular,
     scrim: Translucent(0x00_00_00_66),
     edge: Translucent(0x00_00_00_1a),
     thumb: Translucent(0x00_00_00_26),
@@ -82,6 +84,7 @@ pub const GITHUB_LIGHT: Theme = Theme {
     alert: 0xcf_22_2e,
     outgoing: 0xd8_e7_f9,
     incoming: 0xf0_f2_f5,
+    glass: Glass::Regular,
     scrim: Translucent(0x00_00_00_66),
     edge: Translucent(0x00_00_00_1a),
     thumb: Translucent(0x00_00_00_26),
@@ -114,6 +117,7 @@ pub const GRUVBOX_LIGHT: Theme = Theme {
     alert: 0x9d_00_06,
     outgoing: 0xef_d4_a8,
     incoming: 0xf2_e5_bc,
+    glass: Glass::Regular,
     scrim: Translucent(0x00_00_00_66),
     edge: Translucent(0x00_00_00_1a),
     thumb: Translucent(0x00_00_00_26),
@@ -146,6 +150,7 @@ pub const ROSE_PINE_DAWN: Theme = Theme {
     alert: 0xb4_63_7a,
     outgoing: 0xf4_e2_db,
     incoming: 0xf4_ed_e8,
+    glass: Glass::Regular,
     scrim: Translucent(0x00_00_00_66),
     edge: Translucent(0x00_00_00_1a),
     thumb: Translucent(0x00_00_00_26),
@@ -178,6 +183,7 @@ pub const SOLARIZED_LIGHT: Theme = Theme {
     alert: 0xdc_32_2f,
     outgoing: 0xf5_db_c2,
     incoming: 0xee_e8_d5,
+    glass: Glass::Regular,
     scrim: Translucent(0x00_00_00_66),
     edge: Translucent(0x00_00_00_1a),
     thumb: Translucent(0x00_00_00_26),
