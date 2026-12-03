@@ -203,7 +203,11 @@ impl ConversationView {
                 .when(!centered, |list| list.px(px(56.0))),
             )
             .child(edge_fade(Edge::Top, top, theme))
-            .child(edge_fade(Edge::Bottom, px(0.0), theme))
+            // Only messages left below dissolve into the composer: the
+            // latest, at rest above it, stays clear.
+            .when(self.away_from_end, |pane| {
+                pane.child(edge_fade(Edge::Bottom, px(0.0), theme))
+            })
             .child(scrollbar)
             .children(self.day_heading(top, cx))
             .children(self.latest_button(cx));
