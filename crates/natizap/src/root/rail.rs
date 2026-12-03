@@ -19,6 +19,7 @@ use natizap_ui::{
     avatar, rail_avatar,
 };
 
+use super::brand::mark;
 use super::{Place, Root};
 
 /// The places the rail leads to, in its order, with their buttons' ids
@@ -72,7 +73,7 @@ impl Root {
         let theme = *cx.theme();
         let me = self.protocol.read(cx).me();
         let on_profile = self.own_shown;
-        let mut rail = Rail::new();
+        let mut rail = Rail::new().top(mark(self.session.read(cx).state(), theme));
         for (place, id, icon) in PLACES {
             let tooltip = self.place_tooltip(place, cx);
             rail = rail.top(

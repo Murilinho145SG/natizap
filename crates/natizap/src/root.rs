@@ -27,20 +27,24 @@ use natizap_status::{StatusBook, StatusComposer, StatusViewer};
 use natizap_stickers::StickerShelf;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, base_font};
-use natizap_ui::{CommandPalette, SettingsWindow, window_frame};
+use natizap_ui::{
+    CommandPalette, SettingsWindow, bare_window_frame, title_strip, window_buttons_room,
+};
 
 use crate::accounts::Shared;
 use crate::history::History;
+use brand::connection_note;
 use calls::CallViews;
+use layout::under_strip;
 use locking::LockViews;
 use opening::Opening;
 pub(crate) use places::Place;
 use places::PlaceViews;
 use side::open_chat;
-use wordmark::wordmark;
 
 mod accounts;
 mod agents;
+mod brand;
 mod calendar;
 mod calls;
 mod channels;
@@ -61,7 +65,6 @@ mod search;
 mod side;
 mod status;
 mod stickers;
-mod wordmark;
 
 /// The features the main window shows, built by `main` once for the whole
 /// run: they outlive the window, which comes and goes.
@@ -533,20 +536,24 @@ impl Render for Root {
         {
             return call;
         }
-        // The call sits in the title bar, in its middle, rather than in a
-        // second bar of its own.
+        // The call sits in the title strip, in its middle, rather than in
+        // a second bar of its own.
         let title = div()
             .w_full()
             .flex()
             .items_center()
             .child(
-                wordmark(self.session.read(cx).state(), theme, cx)
+                div()
                     .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .children(connection_note(self.session.read(cx).state(), theme, cx))
                     .when(locked.is_none(), |title| {
                         title
-                            .child(div().ml_4().child(self.shared.updater.clone()))
-                            .child(div().ml_3().child(self.agents.clone()))
-                            .child(div().ml_3().child(self.focus_badge.clone()))
+                            .child(self.shared.updater.clone())
+                            .child(self.agents.clone())
+                            .child(self.focus_badge.clone())
                     }),
             )
             .child(
@@ -558,17 +565,39 @@ impl Render for Root {
                     .justify_center()
                     .child(self.call_views.bar.clone()),
             );
+        let strip = title_strip(window, cx, title, theme);
         let opening = self.opening_layer(cx);
+        // The splash leaves the window's buttons over it, so a window that
+        // cannot connect can still be moved and closed.
+        let (strip, over_splash) = if opening.is_some() {
+            (None, Some(strip))
+        } else {
+            (Some(strip), None)
+        };
         let shortcuts = self.shortcuts_layer(window, cx);
         let palette = self.palette_layer(window, cx);
         let content = div()
             .size_full()
             .relative()
             .child(match locked {
-                Some(locked) => locked,
-                None => self.content(window.viewport_size().width, cx),
+                Some(locked) => under_strip(strip, locked).into_any_element(),
+                None => self.content(window.viewport_size().width, strip, cx),
             })
-            .children(opening)
+            .children(opening.map(|splash| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(splash)
+                    .children(over_splash.map(|strip| {
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .pl(window_buttons_room())
+                            .child(strip)
+                    }))
+            }))
             .into_any_element();
         // Shortcuts are heard along the focused element's ancestors: with
         // nothing focused, as at startup or once a chat closes, none would.
@@ -588,7 +617,7 @@ impl Render for Root {
             )
             .font(base_font())
             .text_color(rgb(theme.text))
-            .child(window_frame(window, cx, title, content, theme))
+            .child(bare_window_frame(window, content, theme))
             .children(shortcuts)
             .children(palette)
             .children(self.switcher.clone())

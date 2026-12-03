@@ -157,7 +157,7 @@ hands to `MessageLog::file_calls` so each shows in its chat. The calls'
 on with the window closed; its `CallRang` opens a closed window. The
 conversation emits `CallRequested` from its header, voice or video,
 which the binary answers with `CallDesk::place`. The binary draws the
-desk's `CallBar` in the middle of the window's title bar and its `RingCard`
+desk's `CallBar` in the middle of the window's title strip and its `RingCard`
 over the corner, and places the call as `CallDesk::layout` arranges it: the
 `CallStage` docked over the chat (`CallDesk::docked_height`) or filling
 the chat's area, or the `VideoPanel` floating over the window; the bar's
@@ -176,7 +176,7 @@ conversation the stickers' `StickerPicker` to show from its composer, sends what
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to
 the `StickerShelf`. The `Updater` stands alone: the binary only shows it in
-the title bar. The `Calendar` hears messages itself and reads plans agreed
+the title strip. The `Calendar` hears messages itself and reads plans agreed
 in them by rules, on this computer; the binary hands it the messages sent
 from here (`Calendar::heard_sent`, from `MessageSent`) and what people
 are called. Its Calendar button on the rail shows the calendar's
@@ -231,7 +231,7 @@ also shows how to add natizap to the agents people use most. While an
 agent works, the chats it works in say so, as someone typing does: the
 binary hands `McpServer::at_work` to `ChatListView::set_agents_at_work`
 and `ConversationView::set_agents_at_work`. It also shows the agents'
-`AgentActivity` in the title bar, a badge that lists what they did lately
+`AgentActivity` in the title strip, a badge that lists what they did lately
 when clicked; its `AgentChatOpened` opens that chat.
 
 natizap runs several WhatsApp accounts at once, all connected and
@@ -276,7 +276,7 @@ chats let through, by every address they go by (`Notifier::set_hushed`,
 calls show in the window without ringing. A chat's menu lets it through
 (`LetThroughToggled`, answered with `Focus::allow`), and the binary tells
 the chat list which are (`ChatListView::set_let_through`). Its
-`FocusBadge` in the title bar says until when, and a click ends it.
+`FocusBadge` in the title strip says until when, and a click ends it.
 
 `natizap headless` runs natizap without a window, for a server: the
 binary builds only each account's `Stores` (the link and the stores it
@@ -436,8 +436,12 @@ Keep this table current when a crate is added, renamed or removed.
   every state. It is where the look is reviewed, and it is the one exception
   to "no dead code": a component may exist before a feature uses it as long
   as the gallery shows it.
-- The app draws its own title bar and window frame (`window_frame`), since
-  GNOME on Wayland leaves decorations to the client.
+- The app draws its own window frame, since GNOME on Wayland leaves
+  decorations to the client. The main window has no title bar
+  (`bare_window_frame`): the rail, headed by natizap's mark, and the side
+  column reach its top, and a `title_strip` over the conversation moves
+  the window and holds its buttons. Other windows keep a title bar
+  (`window_frame`).
 
 ## Workspace conventions
 

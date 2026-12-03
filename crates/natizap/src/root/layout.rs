@@ -8,7 +8,7 @@ use natizap_session::SessionState;
 use natizap_ui::Tr as _;
 use natizap_ui::motion::slide_in;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Alert, AlertTone, RAIL_WIDTH, Rail};
+use natizap_ui::{Alert, AlertTone, RAIL_WIDTH, Rail, TITLE_STRIP_HEIGHT, window_buttons_room};
 
 use natizap_messages::Pane;
 
@@ -82,14 +82,20 @@ impl Root {
             })
     }
 
-    /// The window's content, laid out for a window `width` wide.
-    pub(super) fn content(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
+    /// The window's content, laid out for a window `width` wide, with the
+    /// title `strip` where it belongs (its room left empty without one).
+    pub(super) fn content(
+        &mut self,
+        width: Pixels,
+        strip: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if !self.shows_chats(cx) {
             // An account being linked leaves the way back to the others.
             if self.shared.accounts.read(cx).others().next().is_none() {
-                return self.pairing.clone().into_any_element();
+                return under_strip(strip, self.pairing.clone()).into_any_element();
             }
-            return div()
+            let row = div()
                 .size_full()
                 .flex()
                 .child(self.other_accounts(Rail::new(), cx))
@@ -99,8 +105,8 @@ impl Root {
                         .min_w_0()
                         .h_full()
                         .child(self.pairing.clone()),
-                )
-                .into_any_element();
+                );
+            return under_strip(strip, row).into_any_element();
         }
         let reconnecting = matches!(self.session.read(cx).state(), SessionState::Reconnecting);
         div()
@@ -108,7 +114,7 @@ impl Root {
             .relative()
             .flex()
             .flex_col()
-            .child(self.places(width, cx))
+            .child(self.places(width, strip, cx))
             .child(self.call_views.panel.clone())
             .child(self.call_views.card.clone())
             .child(self.call_views.picker.clone())
@@ -133,9 +139,15 @@ impl Root {
             .into_any_element()
     }
 
-    /// The rail, the side column, the conversation and what opens over
-    /// them, under the call's bar.
-    fn places(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
+    /// The rail and the side column reaching the window's top, and beside
+    /// them the title `strip` over the conversation and the profile, with
+    /// what opens over them all.
+    fn places(
+        &mut self,
+        width: Pixels,
+        strip: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = *cx.theme();
         // Two chats side by side take the side column's room when the
         // window is too narrow for the three.
@@ -149,100 +161,110 @@ impl Root {
             .flex()
             .gap_2()
             .px_3()
-            .pt_1()
             .pb_3()
-            .child(self.rail(cx))
-            .when(!split || roomy, |places| {
-                places.child(
-                    sheet(theme)
-                        .w(px(SIDE_PANEL))
-                        .h_full()
-                        .flex_none()
-                        .map(
-                            |pane| match self.own_profile.clone().filter(|_| self.own_shown) {
-                                Some(profile) => pane.child(slide_in(
-                                    SharedString::from(format!(
-                                        "own-profile-{}",
-                                        profile.entity_id()
-                                    )),
-                                    div().size_full().child(profile),
-                                    -24.0,
-                                )),
-                                None => match self.place {
-                                    Place::Status if let Some(status) = &self.places.status => {
-                                        pane.child(status.clone())
-                                    }
-                                    Place::Calls if let Some(calls) = &self.places.calls => {
-                                        pane.child(calls.clone())
-                                    }
-                                    Place::Calendar
-                                        if let Some(calendar) = &self.places.calendar =>
-                                    {
-                                        pane.child(calendar.clone())
-                                    }
-                                    Place::Channels
-                                        if let Some((list, _)) = &self.places.channels =>
-                                    {
-                                        pane.child(list.clone())
-                                    }
-                                    Place::Communities
-                                        if let Some(communities) = &self.places.communities =>
-                                    {
-                                        pane.child(communities.clone())
-                                    }
-                                    _ => pane.child(self.chat_list.clone()),
-                                },
-                            },
-                        ),
-                )
-            })
             .child(
-                // Free to shrink below what it holds, so a long line in it
-                // is cut or wrapped instead of pushing it past the window.
+                div()
+                    .h_full()
+                    .flex()
+                    .gap_2()
+                    .pt_3()
+                    .child(self.rail(cx))
+                    .when(!split || roomy, |left| left.child(self.side_sheet(theme))),
+            )
+            .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .h_full()
                     .flex()
                     .flex_col()
-                    .map(|chat| self.chat_area(chat, cx)),
+                    .child(strip_room(strip))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .relative()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                // Free to shrink below what it holds, so a long line in it
+                                // is cut or wrapped instead of pushing it past the window.
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full()
+                                    .flex()
+                                    .flex_col()
+                                    .map(|chat| self.chat_area(chat, cx)),
+                            )
+                            .children(self.profile_sheet(width, theme)),
+                    ),
             )
-            .children(self.profile.clone().map(|profile| {
-                // Each profile slides in from the side it opens on: beside the
-                // conversation when the window has room for both, over it
-                // otherwise, so the conversation never shrinks to nothing.
-                let id = SharedString::from(format!("profile-{}", profile.entity_id()));
-                let beside = f32::from(width) - RAIL_WIDTH - 2.0 * SIDE_PANEL >= LEAST_CONVERSATION;
-                let panel = slide_in(id, div().size_full().child(profile), 24.0);
-                if beside {
-                    sheet(theme)
-                        .w(px(SIDE_PANEL))
-                        .h_full()
-                        .flex_none()
-                        .child(panel)
-                } else {
-                    // Floats over the conversation, inset as the sheets are.
-                    div()
-                        .absolute()
-                        .top_1()
-                        .right_3()
-                        .bottom_3()
-                        .w(px(SIDE_PANEL))
-                        .rounded(px(SHEET_RADIUS))
-                        .bg(rgb(theme.panel))
-                        .map(|over| theme.glass(over))
-                        // Over the conversation: its clicks stay here, or
-                        // the header below would open the profile again.
-                        .occlude()
-                        .child(panel)
-                }
-            }))
             .children(self.picker.clone())
             .children(self.new_group.clone())
             .children(self.settings.clone())
             .children(self.status_viewer.clone())
             .children(self.status_composer.clone())
             .into_any_element()
+    }
+
+    /// The side column: the chat list, or the place the rail shows, or
+    /// the account's own profile over them.
+    fn side_sheet(&self, theme: Theme) -> Div {
+        let pane = sheet(theme).w(px(SIDE_PANEL)).h_full().flex_none();
+        if let Some(profile) = self.own_profile.clone().filter(|_| self.own_shown) {
+            return pane.child(slide_in(
+                SharedString::from(format!("own-profile-{}", profile.entity_id())),
+                div().size_full().child(profile),
+                -24.0,
+            ));
+        }
+        match self.place {
+            Place::Status if let Some(status) = &self.places.status => pane.child(status.clone()),
+            Place::Calls if let Some(calls) = &self.places.calls => pane.child(calls.clone()),
+            Place::Calendar if let Some(calendar) = &self.places.calendar => {
+                pane.child(calendar.clone())
+            }
+            Place::Channels if let Some((list, _)) = &self.places.channels => {
+                pane.child(list.clone())
+            }
+            Place::Communities if let Some(communities) = &self.places.communities => {
+                pane.child(communities.clone())
+            }
+            _ => pane.child(self.chat_list.clone()),
+        }
+    }
+
+    /// The profile open, if one is. Each slides in from the side it opens
+    /// on: beside the conversation when a window `width` wide has room for
+    /// both, over it otherwise, so the conversation never shrinks to
+    /// nothing.
+    fn profile_sheet(&self, width: Pixels, theme: Theme) -> Option<Div> {
+        let profile = self.profile.clone()?;
+        let id = SharedString::from(format!("profile-{}", profile.entity_id()));
+        let beside = f32::from(width) - RAIL_WIDTH - 2.0 * SIDE_PANEL >= LEAST_CONVERSATION;
+        let panel = slide_in(id, div().size_full().child(profile), 24.0);
+        Some(if beside {
+            sheet(theme)
+                .w(px(SIDE_PANEL))
+                .h_full()
+                .flex_none()
+                .child(panel)
+        } else {
+            div()
+                .absolute()
+                .top_0()
+                .right_0()
+                .bottom_0()
+                .w(px(SIDE_PANEL))
+                .rounded(px(SHEET_RADIUS))
+                .bg(rgb(theme.panel))
+                .map(|over| theme.glass(over))
+                // Over the conversation: its clicks stay here, or the
+                // header below would open the profile again.
+                .occlude()
+                .child(panel)
+        })
     }
 }
 
@@ -260,4 +282,20 @@ fn sheet(theme: Theme) -> Div {
         .rounded(px(SHEET_RADIUS))
         .bg(rgb(theme.panel))
         .map(|sheet| theme.glass_low(sheet))
+}
+
+/// The room the title strip takes, holding it when there is one.
+fn strip_room(strip: Option<AnyElement>) -> Div {
+    div().h(TITLE_STRIP_HEIGHT).flex_none().children(strip)
+}
+
+/// `body` under the title `strip` across the window, clear of macOS's
+/// window buttons.
+pub(super) fn under_strip(strip: Option<AnyElement>, body: impl IntoElement) -> Div {
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(strip_room(strip).pl(window_buttons_room()))
+        .child(div().flex_1().min_h_0().child(body))
 }
