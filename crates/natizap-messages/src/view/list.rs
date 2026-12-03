@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    AnimationElement, AnyElement, App, Context, Div, Hsla, MouseButton, MouseDownEvent,
+    AnimationElement, AnyElement, App, Context, Div, Hsla, MouseButton, MouseDownEvent, Pixels,
     SharedString, WeakEntity, Window, div, linear_color_stop, linear_gradient, list, px, rgb,
 };
 use natizap_protocol::ChatId;
@@ -100,6 +100,7 @@ impl ConversationView {
     pub(super) fn message_list(
         &mut self,
         chat: &ChatId,
+        top: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnimationElement<Div> {
@@ -196,14 +197,15 @@ impl ConversationView {
                 })
                 .h_full()
                 .w_full()
-                .py_3()
+                .pt(top)
+                .pb_3()
                 .when(centered, |list| list.max_w(px(CENTERED_WIDTH)).px_4())
                 .when(!centered, |list| list.px(px(56.0))),
             )
-            .child(edge_fade(Edge::Top, theme))
-            .child(edge_fade(Edge::Bottom, theme))
+            .child(edge_fade(Edge::Top, top, theme))
+            .child(edge_fade(Edge::Bottom, px(0.0), theme))
             .child(scrollbar)
-            .children(self.day_heading(cx))
+            .children(self.day_heading(top, cx))
             .children(self.latest_button(cx));
         rise_in(
             SharedString::from(format!("chat-{}", chat.as_str())),
@@ -217,6 +219,9 @@ impl ConversationView {
 /// the header and over the composer.
 const FADE: f32 = 28.0;
 
+/// How much of the glass at the top lets what scrolls under it show.
+const SEEN_UNDER: f32 = 20.0;
+
 /// An edge of the message list.
 #[derive(Clone, Copy)]
 enum Edge {
@@ -225,15 +230,19 @@ enum Edge {
 }
 
 /// The band at `edge` where messages dissolve into the pane, so the glass
-/// beside it sits on a calm surface: GPUI cannot blur what scrolls under.
-fn edge_fade(edge: Edge, theme: Theme) -> Div {
+/// over or beside it sits on a calm surface: GPUI cannot blur what
+/// scrolls under. At the top it reaches `under` past the glass there,
+/// solid but for the glass's lowest edge, where what passes under shows
+/// through: text under text would only blur both.
+fn edge_fade(edge: Edge, under: Pixels, theme: Theme) -> Div {
     let solid = Hsla::from(rgb(theme.pane));
     let clear = solid.opacity(0.0);
-    let band = div().absolute().left_0().right_0().h(px(FADE));
+    let height = under + px(FADE);
+    let band = div().absolute().left_0().right_0().h(height);
     match edge {
         Edge::Top => band.top_0().bg(linear_gradient(
             180.0,
-            linear_color_stop(solid, 0.0),
+            linear_color_stop(solid, (under - px(SEEN_UNDER)).max(px(0.0)) / height),
             linear_color_stop(clear, 1.0),
         )),
         Edge::Bottom => band.bottom_0().bg(linear_gradient(

@@ -10,6 +10,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 
 use super::ConversationView;
+use super::header::PINNED_HEIGHT;
 use crate::items::{Body, Bubble, Item};
 use crate::log::Translation;
 use crate::log::{MessageLog, Pinned};
@@ -362,15 +363,16 @@ impl ConversationView {
             .position(|item| matches!(item, Item::Bubble(bubble) if bubble.id == pinned.id));
         div()
             .id("pinned")
-            .h(px(40.0))
+            .h(px(PINNED_HEIGHT))
             .flex_none()
             .flex()
             .items_center()
             .gap_3()
+            .mx_3()
             .px_4()
-            .bg(rgb(theme.panel))
-            .border_b_1()
-            .border_color(rgb(theme.line))
+            .rounded_full()
+            .bg(theme.glass_fill())
+            .map(|bar| theme.glass(bar))
             .text_size(px(13.5))
             .when(index.is_some(), |bar| {
                 bar.cursor_pointer().hover(|bar| bar.bg(rgb(theme.raised)))

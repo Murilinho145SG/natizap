@@ -84,8 +84,8 @@ pub use drafts::DraftsChanged;
 use drop::drop_zone;
 use editing::EditState;
 use going::GoingTo;
-use header::header;
 pub use header::{ChatClosed, MuteRequested};
+use header::{header, header_alone, top_inset};
 use info::MessageInfo;
 use marking::Marking;
 use message_menu::MessagePopup;
@@ -574,7 +574,17 @@ impl Render for ConversationView {
             .addresses
             .iter()
             .find_map(|address| self.agents.get(address).cloned());
-        let messages = self.message_list(&chat.id, window, cx);
+        let inset = top_inset(self.find.is_some(), pinned.is_some());
+        let messages = self.message_list(&chat.id, inset, window, cx);
+        let header = header(
+            &chat,
+            picture,
+            members,
+            presence,
+            agent,
+            self.pane == Pane::Side,
+            cx,
+        );
 
         div()
             .size_full()
@@ -596,24 +606,16 @@ impl Render for ConversationView {
             .on_action(cx.listener(|this, action, _, cx| this.forward_chosen(action, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.delete_chosen(action, cx)))
             .on_action(cx.listener(|this, _: &SumUpChat, _, cx| this.sum_up(cx)))
-            .child(header(
-                &chat,
-                picture,
-                members,
-                presence,
-                agent,
-                self.pane == Pane::Side,
-                cx,
-            ))
-            .children(self.find_bar(cx))
-            .when_some(self.sending.clone(), |pane, preview| {
-                pane.child(div().flex_1().min_h_0().child(preview))
+            .map(|pane| {
+                if let Some(preview) = self.sending.clone() {
+                    pane.child(header_alone(header))
+                        .child(div().flex_1().min_h_0().child(preview))
+                } else {
+                    pane.child(self.under_glass(header, messages, pinned, cx))
+                }
             })
             .when(self.sending.is_none(), |pane| {
-                pane.children(pinned.map(|pinned| self.pinned_bar(&pinned, cx)))
-                    .children(self.summary_card(cx))
-                    .child(messages)
-                    .children(self.typing_note(cx))
+                pane.children(self.typing_note(cx))
                     .child(match self.marking_bar(cx) {
                         Some(bar) => bar.into_any_element(),
                         None => self.composer(window, cx).into_any_element(),

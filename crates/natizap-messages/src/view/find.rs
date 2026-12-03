@@ -15,6 +15,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, fill};
 
 use super::ConversationView;
+use super::header::FIND_HEIGHT;
 use crate::rich_text::Found;
 use crate::text_search::{Case, Kind};
 
@@ -216,14 +217,15 @@ impl ConversationView {
         Some(
             div()
                 .flex_none()
-                .h(px(48.0))
+                .h(px(FIND_HEIGHT))
+                .mx_3()
                 .px_4()
                 .flex()
                 .items_center()
                 .gap_2()
-                .bg(rgb(theme.panel))
-                .border_b_1()
-                .border_color(rgb(theme.line))
+                .rounded_full()
+                .bg(theme.glass_fill())
+                .map(|bar| theme.glass(bar))
                 .capture_key_down(cx.listener(|this, event, _, cx| this.find_key(event, cx)))
                 .child(
                     svg()

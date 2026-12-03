@@ -92,7 +92,6 @@ impl ConversationView {
         let card = div()
             .id("summary")
             .mx_4()
-            .mt_2()
             .p_3()
             .flex()
             .flex_col()

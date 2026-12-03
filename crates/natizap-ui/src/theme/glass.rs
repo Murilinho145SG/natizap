@@ -3,7 +3,7 @@
 //! out on purpose: GPUI cannot blur what lies behind an element, and on
 //! GNOME not even behind the window.
 
-use gpui::{BoxShadow, Hsla, Styled, px, rgba};
+use gpui::{BoxShadow, Hsla, Styled, px, rgb, rgba};
 
 use super::Theme;
 
@@ -21,6 +21,13 @@ impl Theme {
     #[must_use]
     pub fn is_light(&self) -> bool {
         brightness(self.pane) > brightness(self.text)
+    }
+
+    /// The fill of glass floating over what scrolls: the panel's colour,
+    /// a little see-through, so what passes under it shows faintly.
+    #[must_use]
+    pub fn glass_fill(&self) -> Hsla {
+        Hsla::from(rgb(self.panel)).opacity(0.9)
     }
 
     /// Styles `element` as glass floating over the window: menus, dialogs,

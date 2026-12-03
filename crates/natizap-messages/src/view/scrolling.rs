@@ -128,9 +128,10 @@ impl ConversationView {
             })
     }
 
-    /// The day the messages at the top are from, pinned over them while
-    /// scrolled up, when their own heading has scrolled away.
-    pub(super) fn day_heading(&self, cx: &Context<Self>) -> Option<Div> {
+    /// The day the messages at the top are from, pinned over them `below`
+    /// the glass there while scrolled up, when their own heading has
+    /// scrolled away.
+    pub(super) fn day_heading(&self, below: Pixels, cx: &Context<Self>) -> Option<Div> {
         if !self.away_from_end {
             return None;
         }
@@ -147,7 +148,7 @@ impl ConversationView {
         Some(
             div()
                 .absolute()
-                .top_2()
+                .top(below)
                 .left_0()
                 .right_0()
                 .flex()

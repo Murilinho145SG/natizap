@@ -1,10 +1,12 @@
-//! The bar over a conversation: who it is with.
+//! The glass over a conversation's top, which its messages scroll under:
+//! the header saying who the chat is with, and the bars floating under it.
 
 use std::path::PathBuf;
 
 use gpui::prelude::*;
 use gpui::{
-    App, ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
+    App, ClickEvent, Context, Div, FontWeight, Pixels, SharedString, Stateful, Window, div, px,
+    rgb, svg,
 };
 use natizap_protocol::ChatId;
 use natizap_ui::Tr as _;
@@ -12,7 +14,72 @@ use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Menu, avatar, verified_seal};
 
 use super::{CallRequested, ConversationView, ProfileRequested};
-use crate::log::OpenChat;
+use crate::log::{OpenChat, Pinned};
+
+/// Height of the header's capsule.
+const HEADER_HEIGHT: f32 = 58.0;
+/// Height of the find bar, which floats under the header while open.
+pub(super) const FIND_HEIGHT: f32 = 44.0;
+/// Height of the pinned message's bar, which floats under the header.
+pub(super) const PINNED_HEIGHT: f32 = 40.0;
+/// Room above the header, and between the pieces of glass under it.
+const GAP: f32 = 6.0;
+
+/// How far down the messages start, so the first clears the glass over
+/// them: the header, and the find and pinned bars when they show.
+pub(super) fn top_inset(finding: bool, pinned: bool) -> Pixels {
+    let mut inset = GAP + HEADER_HEIGHT + GAP;
+    if finding {
+        inset += FIND_HEIGHT + GAP;
+    }
+    if pinned {
+        inset += PINNED_HEIGHT + GAP;
+    }
+    px(inset)
+}
+
+impl ConversationView {
+    /// `messages` scrolling under the glass floating over their top: the
+    /// `header`, then the find bar, the `pinned` message and the summary.
+    pub(super) fn under_glass(
+        &self,
+        header: Stateful<Div>,
+        messages: impl IntoElement,
+        pinned: Option<Pinned>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let glass = [
+            Some(header.into_any_element()),
+            self.find_bar(cx).map(IntoElement::into_any_element),
+            pinned.map(|pinned| self.pinned_bar(&pinned, cx).into_any_element()),
+            self.summary_card(cx).map(IntoElement::into_any_element),
+        ];
+        div()
+            .flex_1()
+            .min_h_0()
+            .relative()
+            .flex()
+            .flex_col()
+            .child(messages)
+            .child(
+                div()
+                    .absolute()
+                    .top(px(GAP))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(GAP))
+                    .children(glass.into_iter().flatten()),
+            )
+    }
+}
+
+/// The header alone over a conversation that shows no messages, such as
+/// while a file waits to be sent.
+pub(super) fn header_alone(header: impl IntoElement) -> Div {
+    div().pt(px(GAP)).pb(px(GAP)).child(header)
+}
 
 /// The chat's picture, name and, for a person, their number, which ask
 /// for the chat's profile when clicked, and the chat's buttons; a close
@@ -38,16 +105,15 @@ pub(super) fn header(
     };
     div()
         .id("chat-header")
-        .h(px(58.0))
+        .h(px(HEADER_HEIGHT))
         .flex_none()
         .flex()
         .items_center()
         .gap_2()
         .mx_3()
-        .mt_1()
         .px_1p5()
         .rounded_full()
-        .bg(rgb(theme.panel))
+        .bg(theme.glass_fill())
         .map(|header| theme.glass(header))
         .child(who(chat, picture, subtitle, agent, cx))
         .child(
