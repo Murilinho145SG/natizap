@@ -3,11 +3,13 @@
 //! and the panes the chat area is split into.
 
 mod panes;
+mod tabs;
 
 pub use panes::{
     Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, Landing, NotATree, PaneId, PaneTree, Rect,
     Tile,
 };
+pub use tabs::Tabs;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
