@@ -111,6 +111,7 @@ impl Root {
         matching: impl Fn(&OpenChat) -> bool,
         cx: &mut Context<Self>,
     ) {
+        self.spaces.drop_chats(&matching);
         let holding: Vec<(PaneId, usize)> = self
             .panes
             .tabs

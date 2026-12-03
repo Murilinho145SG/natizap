@@ -7,8 +7,8 @@ use natizap_layout::Edge;
 
 use super::pane;
 use crate::keys::{
-    CloseTab, FocusPaneDown, FocusPaneLeft, FocusPaneRight, FocusPaneUp, MaximizePane, NewTab,
-    NextTab, PreviousTab, SplitDown, SplitRight,
+    CloseTab, FocusPaneDown, FocusPaneLeft, FocusPaneRight, FocusPaneUp, MaximizePane, NewSpace,
+    NewTab, NextSpace, NextTab, PreviousSpace, PreviousTab, SplitDown, SplitRight,
 };
 use crate::root::Root;
 
@@ -28,6 +28,11 @@ impl Root {
             root.open_switcher(true, window, cx);
         }))
         .on_action(cx.listener(|root, _: &NextTab, _, cx| root.step_tab(1, cx)))
+        .on_action(cx.listener(|root, _: &NewSpace, window, cx| root.new_space(window, cx)))
+        .on_action(cx.listener(|root, _: &NextSpace, window, cx| root.step_space(1, window, cx)))
+        .on_action(cx.listener(|root, _: &PreviousSpace, window, cx| {
+            root.step_space(-1, window, cx);
+        }))
         .on_action(cx.listener(|root, _: &PreviousTab, _, cx| root.step_tab(-1, cx)))
         .on_action(cx.listener(|root, _: &MaximizePane, _, cx| {
             root.toggle_maximized(root.focused_pane(), cx);

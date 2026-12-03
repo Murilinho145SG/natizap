@@ -37,7 +37,7 @@ use layout::under_strip;
 use locking::LockViews;
 use natizap_layout::Part;
 use opening::Opening;
-use panes::{Panes, Wiring, open_chat};
+use panes::{Panes, Spaces, Wiring, open_chat};
 pub(crate) use places::Place;
 use places::PlaceViews;
 
@@ -108,6 +108,8 @@ pub(crate) struct Root {
     chat_list: Entity<ChatListView>,
     /// The chat area's panes, each a conversation.
     panes: Panes,
+    /// The spaces not shown, each with its own panes.
+    spaces: Spaces,
     stickers: Entity<StickerShelf>,
     /// Choosing chats to forward a message to, or people for a group.
     picker: Option<Entity<ChatPicker>>,
@@ -240,6 +242,7 @@ impl Root {
             pairing,
             chat_list,
             panes,
+            spaces: Spaces::default(),
             stickers,
             picker: None,
             new_group: None,
@@ -447,6 +450,7 @@ impl Render for Root {
                     .items_center()
                     .gap_3()
                     .children(connection_note(self.session.read(cx).state(), theme, cx))
+                    .children(self.space_row(theme, cx))
                     .when(locked.is_none(), |title| {
                         title
                             .child(self.shared.updater.clone())

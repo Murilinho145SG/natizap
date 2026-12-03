@@ -43,6 +43,12 @@ actions!(
         CloseTab,
         /// Picks a chat to open in a new tab of the focused pane.
         NewTab,
+        /// Opens a new space, with panes of its own.
+        NewSpace,
+        /// Shows the next space.
+        NextSpace,
+        /// Shows the space before.
+        PreviousSpace,
         /// Shows the next tab of the focused pane.
         NextTab,
         /// Shows the tab before in the focused pane.
@@ -107,6 +113,13 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         Hotkey::new(Shortcut::new("secondary-w"), "Close tab", CloseTab),
         Hotkey::new(Shortcut::new("ctrl-tab"), "Next tab", NextTab),
         Hotkey::new(Shortcut::new("ctrl-shift-tab"), "Previous tab", PreviousTab),
+        Hotkey::new(Shortcut::new("secondary-shift-t"), "New space", NewSpace),
+        Hotkey::new(Shortcut::new("ctrl-pagedown"), "Next space", NextSpace),
+        Hotkey::new(
+            Shortcut::new("ctrl-pageup"),
+            "Previous space",
+            PreviousSpace,
+        ),
         Hotkey::new(
             Shortcut::new("secondary-shift-enter"),
             "Maximize pane",

@@ -103,7 +103,10 @@ moves its pane there. Each pane holds its chats as tabs (the layout's
 `ChatOpenedInTab` (a middle click, or Open in new tab) opens one beside
 it; only the tab shown is open in `MessageLog`, and a pane closes with
 its last tab. A tab dragged out of its row moves to the pane it is let
-go in, or to one split off the edge it is let go on. With other panes beside, a conversation's header
+go in, or to one split off the edge it is let go on. The chat area holds
+spaces, each with its own panes and tabs, as an editor keeps
+workspaces: the title strip lists them while there is more than one,
+and only the space shown has its chats open in `MessageLog`. With other panes beside, a conversation's header
 drags its pane (`DraggedPane`) and maximizes or closes it
 (`MaximizeToggled`, `ChatClosed`); the binary tells each conversation
 how its pane sits (`ConversationView::set_tiling`). The binary's own

@@ -24,10 +24,12 @@ use dropping::landing_shade;
 mod dropping;
 mod keeping;
 mod keys;
+mod spaces;
 mod tab_drag;
 mod tabs;
 mod wiring;
 
+pub(super) use spaces::Spaces;
 use tabs::TabChat;
 pub(super) use wiring::{Wiring, open_chat};
 
@@ -116,7 +118,7 @@ impl Root {
 
     /// Every pane's conversation.
     pub(super) fn pane_views(&self) -> impl Iterator<Item = &Entity<ConversationView>> {
-        self.panes.views.values()
+        self.panes.views.values().chain(self.spaces.views())
     }
 
     /// Reads `row`'s chat in a pane split off the focused one, or focuses
