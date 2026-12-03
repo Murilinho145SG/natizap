@@ -166,3 +166,23 @@ fn a_dragged_pane_lands_on_others_but_never_on_itself() {
     let under = tree.landing(100.0, 880.0, AREA, Some(PaneId(1)));
     assert_eq!(under.map(|landing| landing.edge), Some(Some(Edge::Bottom)));
 }
+
+#[test]
+fn the_arrows_move_to_the_nearest_pane_that_way() {
+    let mut tree = PaneTree::new();
+    let _ = tree.split(PaneId(0), Edge::Right, AREA);
+    let _ = tree.split(PaneId(1), Edge::Bottom, AREA);
+    // 0 on the left; 1 over 2 on the right.
+    assert_eq!(
+        tree.neighbour(PaneId(0), Edge::Right, AREA),
+        Some(PaneId(1))
+    );
+    assert_eq!(tree.neighbour(PaneId(2), Edge::Left, AREA), Some(PaneId(0)));
+    assert_eq!(
+        tree.neighbour(PaneId(1), Edge::Bottom, AREA),
+        Some(PaneId(2))
+    );
+    assert_eq!(tree.neighbour(PaneId(2), Edge::Top, AREA), Some(PaneId(1)));
+    assert_eq!(tree.neighbour(PaneId(0), Edge::Left, AREA), None);
+    assert_eq!(tree.neighbour(PaneId(0), Edge::Top, AREA), None);
+}

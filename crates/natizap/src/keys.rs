@@ -34,7 +34,23 @@ actions!(
         /// Shows the channels in the side column.
         ShowChannels,
         /// Shows the calendar in the side column.
-        ShowCalendar
+        ShowCalendar,
+        /// Splits a new pane off the focused one, to its right.
+        SplitRight,
+        /// Splits a new pane off the focused one, under it.
+        SplitDown,
+        /// Closes the focused pane and its chat.
+        ClosePane,
+        /// Maximizes the focused pane, or gives the others their room back.
+        MaximizePane,
+        /// Gives the keyboard to the pane left of the focused one.
+        FocusPaneLeft,
+        /// Gives the keyboard to the pane right of the focused one.
+        FocusPaneRight,
+        /// Gives the keyboard to the pane over the focused one.
+        FocusPaneUp,
+        /// Gives the keyboard to the pane under the focused one.
+        FocusPaneDown
     ]
 );
 
@@ -76,11 +92,42 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         Hotkey::new(Shortcut::new("alt-5"), "Channels", ShowChannels),
         Hotkey::new(Shortcut::new("alt-6"), "Calendar", ShowCalendar),
     ];
+    // As editors split theirs; Ctrl+Alt and an arrow moves between them,
+    // listed once for the four.
+    let panes = vec![
+        Hotkey::new(Shortcut::new("secondary-\\"), "Split right", SplitRight),
+        Hotkey::new(Shortcut::new("secondary-|"), "Split down", SplitDown),
+        Hotkey::new(Shortcut::new("secondary-w"), "Close pane", ClosePane),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-enter"),
+            "Maximize pane",
+            MaximizePane,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-alt-left"),
+            "Move between panes",
+            FocusPaneLeft,
+        ),
+        Hotkey::new(
+            Shortcut::new("secondary-alt-right"),
+            "Pane right",
+            FocusPaneRight,
+        )
+        .unlisted(),
+        Hotkey::new(Shortcut::new("secondary-alt-up"), "Pane above", FocusPaneUp).unlisted(),
+        Hotkey::new(
+            Shortcut::new("secondary-alt-down"),
+            "Pane below",
+            FocusPaneDown,
+        )
+        .unlisted(),
+    ];
     let mut chats = natizap_chats::hotkeys();
     chats.extend(natizap_groups::hotkeys());
     Rc::from([
         HotkeyGroup::new("General", app),
         HotkeyGroup::new("Go to", places),
+        HotkeyGroup::new("Panes", panes),
         HotkeyGroup::new("Chats", chats),
         HotkeyGroup::new("Conversation", natizap_messages::hotkeys()),
         HotkeyGroup::new("Calls", natizap_calls::hotkeys()),

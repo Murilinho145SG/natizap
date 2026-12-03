@@ -101,6 +101,15 @@ const PT_BR: Catalog = &[
     ("Go forward", "Avançar"),
     ("Components", "Componentes"),
     ("Restart", "Reiniciar"),
+    ("Panes", "Painéis"),
+    ("Split right", "Dividir à direita"),
+    ("Split down", "Dividir abaixo"),
+    ("Close pane", "Fechar painel"),
+    ("Maximize pane", "Maximizar painel"),
+    ("Move between panes", "Mover entre painéis"),
+    ("Pane right", "Painel à direita"),
+    ("Pane above", "Painel acima"),
+    ("Pane below", "Painel abaixo"),
 ];
 
 /// Speaks the language `themes` keeps, and follows the user's choice.

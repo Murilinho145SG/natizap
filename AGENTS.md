@@ -101,7 +101,10 @@ or in one split off the edge it is let go on; one already on screen
 moves its pane there. With other panes beside, a conversation's header
 drags its pane (`DraggedPane`) and maximizes or closes it
 (`MaximizeToggled`, `ChatClosed`); the binary tells each conversation
-how its pane sits (`ConversationView::set_tiling`). `MessageLog`
+how its pane sits (`ConversationView::set_tiling`). The binary's own
+shortcuts split, close and maximize the focused pane and move the
+keyboard between panes, the arrows finding the pane that way
+(`PaneTree::neighbour`). `MessageLog`
 keeps one chat open per `Pane`, each drawn by a `ConversationView` of its
 own; the focused pane takes what the list, search and the keyboard open,
 closing a chat closes its pane, and the binary hides the chat list while

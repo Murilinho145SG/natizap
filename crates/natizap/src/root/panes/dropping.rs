@@ -125,7 +125,7 @@ impl Root {
     }
 
     /// Tells the list which chat holds the keyboard after the panes moved.
-    fn after_rearranging(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn after_rearranging(&mut self, cx: &mut Context<Self>) {
         self.profile = None;
         self.light_focused(cx);
         cx.notify();
