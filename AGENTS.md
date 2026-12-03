@@ -70,7 +70,7 @@ settings and the alert words that notify even in muted chats, `focus.conf` for D
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `layout.conf` for the sizes the user dragged the window's parts to, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed, dictation written down and calls captioned with, the models photos are read with for search and the ones messages are translated with (each downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `layout.conf` for the sizes the user dragged the window's parts to and the panes the chat area was split into, with the chat each showed, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed, dictation written down and calls captioned with, the models photos are read with for search and the ones messages are translated with (each downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
 added to them, `media/` for downloaded

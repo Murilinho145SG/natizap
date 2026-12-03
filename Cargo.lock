@@ -5202,6 +5202,7 @@ version = "0.9.0"
 dependencies = [
  "gpui",
  "natizap-ui",
+ "thiserror 2.0.21",
  "tracing",
 ]
 

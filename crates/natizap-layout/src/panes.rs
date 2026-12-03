@@ -10,11 +10,13 @@ pub struct PaneId(pub u32);
 mod geometry;
 mod landing;
 mod nodes;
+mod text;
 
 pub use geometry::{Axis, Edge, GUTTER, LEAST_PANE, Rect};
 use geometry::{count, lay_out, least, split_at};
 pub use landing::Landing;
 use nodes::{Node, collect, insert, path_of, remove_from, swap_in, tidy};
+pub use text::NotATree;
 
 /// Where a pane goes in the area.
 #[derive(Debug, Clone, Copy, PartialEq)]

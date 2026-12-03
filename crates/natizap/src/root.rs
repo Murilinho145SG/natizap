@@ -201,13 +201,7 @@ impl Root {
             pictures: pictures.clone(),
             stickers: stickers.clone(),
         };
-        let first = Self::pane_view(
-            natizap_messages::Pane::FIRST,
-            &wiring,
-            shared.spelling.clone(),
-            window,
-            cx,
-        );
+        let panes = Self::kept_panes(&shared.layout, &wiring, &shared.spelling, window, cx);
         cx.subscribe_in(
             &chat_list,
             window,
@@ -241,7 +235,7 @@ impl Root {
             chats,
             pairing,
             chat_list,
-            panes: Panes::new(first),
+            panes,
             stickers,
             picker: None,
             new_group: None,
@@ -476,6 +470,7 @@ impl Render for Root {
         };
         self.arrangement.note_focus(window);
         self.keep_keyboard_on_pane(window, cx);
+        self.remember_panes(cx);
         let shortcuts = self.shortcuts_layer(window, cx);
         let palette = self.palette_layer(window, cx);
         let content = div()

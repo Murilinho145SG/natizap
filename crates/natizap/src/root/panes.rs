@@ -22,6 +22,7 @@ use super::home::home;
 use dropping::landing_shade;
 
 mod dropping;
+mod keeping;
 mod keys;
 mod wiring;
 
@@ -44,6 +45,9 @@ pub(super) struct Panes {
     /// The pane last given the keyboard, so it follows a pane newly
     /// focused.
     keyboard_at: PaneId,
+    /// The chats the panes showed last run, waiting for the chat list to
+    /// load to open again.
+    waiting: Vec<(PaneId, String)>,
 }
 
 impl Panes {
@@ -57,6 +61,7 @@ impl Panes {
             landing: None,
             keyboard_at: tree.focused(),
             tree,
+            waiting: Vec::new(),
         }
     }
 

@@ -5,7 +5,8 @@
 mod panes;
 
 pub use panes::{
-    Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, Landing, PaneId, PaneTree, Rect, Tile,
+    Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, Landing, NotATree, PaneId, PaneTree, Rect,
+    Tile,
 };
 
 use std::fmt::Write as _;
@@ -44,11 +45,27 @@ impl Part {
     }
 }
 
+/// The line keeping the panes' tree, and the start of each keeping the
+/// chat a pane showed, the pane's number following it.
+const PANES: &str = "panes";
+const PANE_CHAT: &str = "pane_chat.";
+
 /// The narrowest the side column opens: the chat list's filter chips
 /// fit side by side, in English and in Portuguese.
 const LEAST_SIDE: f32 = 330.0;
 
-/// The sizes of the window's parts, and the one being resized.
+/// The chat area's panes as the last run left them, and the chat each
+/// showed, by its address.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeptPanes {
+    /// How the panes were laid out.
+    pub tree: PaneTree,
+    /// The chat each pane showed; a pane showing none is left out.
+    pub chats: Vec<(PaneId, String)>,
+}
+
+/// The sizes of the window's parts, the one being resized, and the panes
+/// the chat area was split into.
 #[derive(Debug)]
 pub struct Layout {
     path: PathBuf,
@@ -56,6 +73,7 @@ pub struct Layout {
     profile: Span,
     /// The part whose edge is being dragged, if one is.
     resizing: Option<Part>,
+    panes: Option<KeptPanes>,
 }
 
 impl Layout {
@@ -77,6 +95,7 @@ impl Layout {
             side: Part::Side.first(),
             profile: Part::Profile.first(),
             resizing: None,
+            panes: None,
         };
         layout.parse(&text);
         layout
@@ -131,6 +150,30 @@ impl Layout {
         self.keep(cx);
     }
 
+    /// The panes the last run left, if it left any.
+    #[must_use]
+    pub fn panes(&self) -> Option<&KeptPanes> {
+        self.panes.as_ref()
+    }
+
+    /// Keeps the panes as `tree` lays them out, showing `chats`, when
+    /// they changed since they were last kept.
+    pub fn keep_panes(&mut self, tree: &PaneTree, chats: Vec<(PaneId, String)>, cx: &App) {
+        // Compared as written: which pane is maximized is not kept.
+        let unchanged = self
+            .panes
+            .as_ref()
+            .is_some_and(|kept| kept.chats == chats && kept.tree.to_string() == tree.to_string());
+        if unchanged {
+            return;
+        }
+        self.panes = Some(KeptPanes {
+            tree: tree.clone(),
+            chats,
+        });
+        self.keep(cx);
+    }
+
     /// Writes the sizes to the file, off the UI thread.
     fn keep(&self, cx: &App) {
         let (path, text) = (self.path.clone(), self.format());
@@ -160,6 +203,18 @@ impl Layout {
                 span.toggle();
             }
         }
+        let tree = value(PANES).and_then(|tree| tree.parse::<PaneTree>().ok());
+        self.panes = tree.map(|tree| {
+            let chats = tree
+                .panes()
+                .into_iter()
+                .filter_map(|pane| {
+                    let chat = value(&format!("{PANE_CHAT}{}", pane.0))?;
+                    (!chat.is_empty()).then(|| (pane, chat.to_owned()))
+                })
+                .collect();
+            KeptPanes { tree, chats }
+        });
     }
 
     fn format(&self) -> String {
@@ -170,6 +225,12 @@ impl Layout {
             let _ = writeln!(text, "{}={}", part.key(), span.open_size());
             if span.is_folded() {
                 let _ = writeln!(text, "{}_folded=true", part.key());
+            }
+        }
+        if let Some(kept) = &self.panes {
+            let _ = writeln!(text, "{PANES}={}", kept.tree);
+            for (pane, chat) in &kept.chats {
+                let _ = writeln!(text, "{PANE_CHAT}{}={chat}", pane.0);
             }
         }
         text
@@ -184,7 +245,7 @@ impl Layout {
 
 #[cfg(test)]
 mod tests {
-    use super::{Layout, Part};
+    use super::{Edge, Layout, PaneId, PaneTree, Part, Rect};
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 0.01
@@ -221,6 +282,29 @@ mod tests {
         let read = Layout::new(path);
         assert!(close(read.span(Part::Side).size(), 480.0));
         assert!(close(read.span(Part::Profile).size(), 380.0));
+        Ok(())
+    }
+
+    #[test]
+    fn reads_back_the_panes_and_their_chats() -> std::io::Result<()> {
+        let path = scratch("panes")?;
+        let mut tree = PaneTree::new();
+        let _ = tree.split(PaneId(0), Edge::Right, Rect::sized(1600.0, 900.0));
+        let chats = vec![(PaneId(1), "5511900000000@s.whatsapp.net".to_owned())];
+        let mut layout = Layout::new(path.clone());
+        layout.panes = Some(super::KeptPanes {
+            tree: tree.clone(),
+            chats: chats.clone(),
+        });
+        std::fs::write(&path, layout.format())?;
+
+        let read = Layout::new(path);
+        let kept = read.panes();
+        assert_eq!(
+            kept.map(|kept| kept.tree.to_string()),
+            Some(tree.to_string())
+        );
+        assert_eq!(kept.map(|kept| kept.chats.clone()), Some(chats));
         Ok(())
     }
 }

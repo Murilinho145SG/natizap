@@ -186,3 +186,37 @@ fn the_arrows_move_to_the_nearest_pane_that_way() {
     assert_eq!(tree.neighbour(PaneId(0), Edge::Left, AREA), None);
     assert_eq!(tree.neighbour(PaneId(0), Edge::Top, AREA), None);
 }
+
+#[test]
+fn a_tree_reads_back_as_it_was_written() {
+    let mut tree = PaneTree::new();
+    let _ = tree.split(PaneId(0), Edge::Right, AREA);
+    let _ = tree.split(PaneId(1), Edge::Bottom, AREA);
+    let gutter = tree.gutters(AREA).remove(0);
+    tree.drag_gutter(&gutter.id, 600.0, AREA);
+    let text = tree.to_string();
+    let read: PaneTree = text.parse().unwrap_or_default();
+    assert_eq!(read.to_string(), text);
+    assert_eq!(read.focused(), PaneId(2));
+    assert_eq!(rect_of(&read, PaneId(0)), rect_of(&tree, PaneId(0)));
+    // New panes take numbers the tree read does not hold.
+    let mut read = read;
+    assert_eq!(read.split(PaneId(0), Edge::Bottom, AREA), Some(PaneId(3)));
+}
+
+#[test]
+fn text_that_is_no_tree_is_refused() {
+    for text in [
+        "",
+        "0",
+        "0|",
+        "0|a[1@1]",
+        "0|a[1@0.5,1@0.5]",
+        "0|d[1@0.5,2@x]",
+        "0|0 junk",
+    ] {
+        assert!(text.parse::<PaneTree>().is_err(), "{text}");
+    }
+    let lone: Result<PaneTree, _> = "7|0".parse();
+    assert_eq!(lone.map(|tree| tree.focused()), Ok(PaneId(0)));
+}
