@@ -170,13 +170,13 @@ impl Root {
         self.close_tab(id, shown, cx);
     }
 
-    /// Shows `chat` in the focused pane, in place of the tab shown, and
-    /// lights it in the list.
+    /// Shows `chat` in the focused pane, in its passing tab, and lights it
+    /// in the list.
     pub(super) fn show_chat(&mut self, chat: OpenChat, cx: &mut Context<Self>) {
         self.chats.read(cx).open(Some(chat.id.clone()));
         let (id, pane) = (chat.id.clone(), self.focused_pane());
         let focused = self.panes.tree.focused();
-        self.tabs_mut(focused).replace_active(TabChat(chat.clone()));
+        self.tabs_mut(focused).look_at(TabChat(chat.clone()));
         self.messages
             .update(cx, |messages, cx| messages.open(pane, chat, cx));
         self.chat_list

@@ -1,15 +1,22 @@
 //! Tabs: a row of pills naming what a place holds, one of them shown,
-//! each closing from its own button.
+//! each closing from its own button. A passing tab, one the next thing
+//! looked at takes over, reads quieter than a kept one.
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Div, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg};
+use gpui::{
+    AnyElement, App, ClickEvent, Div, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
+};
 
 use crate::Icon;
+use crate::avatar::avatar;
 use crate::components::badge::{BadgeTone, badge};
 use crate::theme::Theme;
 
 /// How tall a tab is.
 pub const TAB_HEIGHT: f32 = 30.0;
+
+/// How big a picture leading a tab is drawn.
+pub const TAB_PICTURE: f32 = 18.0;
 
 /// A row for tabs, scrolling sideways when they do not fit.
 #[must_use]
@@ -33,14 +40,18 @@ pub struct TabFace {
     pub badge: Option<SharedString>,
     /// Whether it is the tab shown.
     pub active: bool,
+    /// Whether it is passing: the next thing looked at takes it over.
+    pub passing: bool,
 }
 
-/// The tab `id` names, saying `face`; its close button calls `on_close`.
-/// Choosing it, and dragging it, are its caller's to handle.
+/// The tab `id` names, saying `face` after `leading`, such as a picture;
+/// its close button calls `on_close`. Choosing it, and dragging it, are
+/// its caller's to handle.
 #[must_use]
 pub fn tab(
     id: impl Into<SharedString>,
     face: TabFace,
+    leading: Option<AnyElement>,
     on_close: impl Fn(&mut Window, &mut App) + 'static,
     theme: Theme,
 ) -> Stateful<Div> {
@@ -81,22 +92,29 @@ pub fn tab(
         .flex_none()
         .items_center()
         .gap_1p5()
-        .pl_3()
+        .pl(px(if leading.is_some() { 5.0 } else { 12.0 }))
         .pr_1()
         .rounded_full()
         .cursor_pointer()
         .text_sm()
         .map(|tab| {
-            if face.active {
+            // Passing reads quieter: the font has no italic to say so.
+            if !face.active {
+                tab.text_color(rgb(theme.muted))
+                    .hover(|style| style.bg(rgb(theme.panel)).text_color(rgb(theme.text)))
+            } else if face.passing {
+                theme
+                    .glass_low(tab.bg(rgb(theme.raised)))
+                    .text_color(rgb(theme.text))
+                    .opacity(0.75)
+            } else {
                 theme
                     .glass_low(tab.bg(rgb(theme.raised)))
                     .text_color(rgb(theme.text))
                     .font_weight(FontWeight::MEDIUM)
-            } else {
-                tab.text_color(rgb(theme.muted))
-                    .hover(|style| style.bg(rgb(theme.panel)).text_color(rgb(theme.text)))
             }
         })
+        .children(leading)
         .child(div().min_w_0().truncate().child(face.title))
         .children(
             face.badge
@@ -107,30 +125,29 @@ pub fn tab(
 
 /// A row of tabs, for the gallery to show.
 pub(crate) fn tabs_demo(theme: Theme) -> Div {
-    let face = |title: &'static str, badge: Option<&'static str>, active| TabFace {
-        title: title.into(),
-        badge: badge.map(Into::into),
-        active,
-    };
-    div().w(px(420.0)).child(
-        tab_row("gallery-tabs")
-            .child(tab(
-                "gallery-tab-a",
-                face("Design team", None, true),
+    let shown = [
+        ("Design team", None, true, false),
+        ("Mom", Some("3"), false, false),
+        ("Accounting", None, false, true),
+    ];
+    let row = shown.into_iter().enumerate().fold(
+        tab_row("gallery-tabs"),
+        |row, (index, (title, badge, active, passing))| {
+            let face = TabFace {
+                title: title.into(),
+                badge: badge.map(Into::into),
+                active,
+                passing,
+            };
+            let picture = avatar(title, title, None, px(TAB_PICTURE)).into_any_element();
+            row.child(tab(
+                format!("gallery-tab-{index}"),
+                face,
+                Some(picture),
                 |_, _| {},
                 theme,
             ))
-            .child(tab(
-                "gallery-tab-b",
-                face("Mom", Some("3"), false),
-                |_, _| {},
-                theme,
-            ))
-            .child(tab(
-                "gallery-tab-c",
-                face("Accounting", None, false),
-                |_, _| {},
-                theme,
-            )),
-    )
+        },
+    );
+    div().w(px(460.0)).child(row)
 }

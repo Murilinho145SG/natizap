@@ -1,13 +1,19 @@
 //! Each pane's tabs: the chats it holds, the one shown open in the
-//! messages' log for that pane, the others waiting to be chosen.
+//! messages' log for that pane, the others waiting to be chosen. A chat
+//! picked in the list takes the pane's passing tab; one written in, or
+//! opened in a tab on purpose, keeps its tab.
 
 use gpui::prelude::*;
-use gpui::{Context, Div, MouseButton, div, px};
+use gpui::{ClickEvent, Context, Div, MouseButton, SharedString, div, px};
 use natizap_chats::ChatRow;
 use natizap_layout::{PaneId, Tabs};
 use natizap_messages::OpenChat;
+use natizap_protocol::ChatId;
 use natizap_ui::theme::Theme;
-use natizap_ui::{TabFace, count_label, tab, tab_row};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, TAB_PICTURE, TabFace, Tooltip, Tr as _, avatar,
+    count_label, tab, tab_row,
+};
 
 use super::tab_drag::DraggedTab;
 use super::{open_chat, pane};
@@ -130,58 +136,111 @@ impl Root {
         }
     }
 
-    /// The row of `id`'s tabs, while it holds more than one: a click shows
-    /// a tab, a middle click or its button closes it.
+    /// The row of `id`'s tabs, while it holds any, ending in a button
+    /// opening another: a click shows a tab, a double click keeps a
+    /// passing one, a middle click or its button closes it.
     pub(in crate::root) fn tab_bar(
         &self,
         id: PaneId,
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
-        let tabs = self
-            .panes
-            .tabs
-            .get(&id)
-            .filter(|tabs| tabs.items().len() > 1)?;
-        let list = self.chats.read(cx);
-        let unread = |chat: &OpenChat| {
-            list.rows()
+        let tabs = self.panes.tabs.get(&id).filter(|tabs| !tabs.is_empty())?;
+        let unread: Vec<u32> = {
+            let list = self.chats.read(cx);
+            tabs.items()
                 .iter()
-                .find(|row| row.id == chat.id)
-                .map_or(0, |row| row.unread)
+                .map(|TabChat(chat)| {
+                    list.rows()
+                        .iter()
+                        .find(|row| row.id == chat.id)
+                        .map_or(0, |row| row.unread)
+                })
+                .collect()
         };
-        let row = tabs.items().iter().enumerate().fold(
-            tab_row(format!("tabs-{}", id.0)),
-            |row, (index, TabChat(chat))| {
-                let active = index == tabs.active_index();
-                let count = unread(chat);
-                let face = TabFace {
-                    title: chat.title.clone(),
-                    badge: (!active && count > 0).then(|| count_label(count).into()),
-                    active,
-                };
-                let close = cx.listener(move |this, (), _, cx| this.close_tab(id, index, cx));
-                let dragged = DraggedTab {
-                    from: id,
-                    index,
-                    title: chat.title.clone(),
-                };
-                row.child(
-                    tab(
-                        format!("tab-{}-{index}", id.0),
-                        face,
-                        move |window, cx| close(&(), window, cx),
-                        theme,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| this.pick_tab(id, index, cx)))
-                    .on_drag(dragged, DraggedTab::chip)
-                    .on_mouse_up(
-                        MouseButton::Middle,
-                        cx.listener(move |this, _, _, cx| this.close_tab(id, index, cx)),
-                    ),
-                )
-            },
-        );
-        Some(div().flex_none().px_3().pt(px(6.0)).child(row))
+        let pictures: Vec<_> = tabs
+            .items()
+            .iter()
+            .map(|TabChat(chat)| {
+                self.pictures
+                    .update(cx, |pictures, cx| pictures.picture(&chat.id, cx))
+            })
+            .collect();
+        let passing_note = cx.tr("Passing tab: send a message or double click to keep it");
+        let mut row = tab_row(format!("tabs-{}", id.0));
+        for (index, (TabChat(chat), picture)) in tabs.items().iter().zip(pictures).enumerate() {
+            let active = index == tabs.active_index();
+            let passing = tabs.passing_index() == Some(index);
+            let count = unread[index];
+            let face = TabFace {
+                title: chat.title.clone(),
+                badge: (!active && count > 0).then(|| count_label(count).into()),
+                active,
+                passing,
+            };
+            let picture = avatar(chat.id.as_str(), &chat.title, picture, px(TAB_PICTURE));
+            let close = cx.listener(move |this, (), _, cx| this.close_tab(id, index, cx));
+            let dragged = DraggedTab {
+                from: id,
+                index,
+                title: chat.title.clone(),
+            };
+            let shown = tab(
+                format!("tab-{}-{index}", id.0),
+                face,
+                Some(picture.into_any_element()),
+                move |window, cx| close(&(), window, cx),
+                theme,
+            )
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                if event.click_count() == 2 {
+                    this.tabs_mut(id).keep(index);
+                    cx.notify();
+                }
+                this.pick_tab(id, index, cx);
+            }))
+            .on_drag(dragged, DraggedTab::chip)
+            .on_mouse_up(
+                MouseButton::Middle,
+                cx.listener(move |this, _, _, cx| this.close_tab(id, index, cx)),
+            )
+            .when(passing, |tab| tab.tooltip(Tooltip::text(passing_note)));
+            row = row.child(shown);
+        }
+        let more = Button::new(SharedString::from(format!("tab-new-{}", id.0)))
+            .icon(Icon::Plus)
+            .variant(ButtonVariant::Ghost)
+            .size(ButtonSize::Small)
+            .round()
+            .tooltip(cx.tr("New tab (Ctrl+T)"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.focus_pane(id, cx);
+                this.open_switcher(true, window, cx);
+            }));
+        Some(
+            div()
+                .flex_none()
+                .px_3()
+                .pt(px(6.0))
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(row.min_w_0())
+                .child(more),
+        )
+    }
+
+    /// Keeps every tab holding `chat`, as a message sent there uses it.
+    pub(in crate::root) fn keep_tabs_of(&mut self, chat: &ChatId, cx: &mut Context<Self>) {
+        for tabs in self.panes.tabs.values_mut() {
+            let held = tabs
+                .items()
+                .iter()
+                .position(|TabChat(open)| open.id == *chat || open.addresses.contains(chat));
+            if let Some(index) = held {
+                tabs.keep(index);
+            }
+        }
+        cx.notify();
     }
 }

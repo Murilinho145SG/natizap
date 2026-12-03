@@ -185,6 +185,7 @@ impl Root {
                     title: fill(cx.tr("Space {n}"), &[("n", &(index + 1).to_string())]).into(),
                     badge: (unread > 0).then(|| count_label(unread).into()),
                     active,
+                    passing: false,
                 };
                 let close =
                     cx.listener(move |this, (), window, cx| this.close_space(index, window, cx));
@@ -192,6 +193,7 @@ impl Root {
                     tab(
                         format!("space-{index}"),
                         face,
+                        None,
                         move |window, cx| close(&(), window, cx),
                         theme,
                     )

@@ -1,12 +1,15 @@
 //! A pane's tabs: the chats it holds, one of them on screen, as an
-//! editor's pane holds files.
+//! editor's pane holds files. A chat merely looked at takes the pane's
+//! one passing tab, which the next chat looked at takes over; a tab is
+//! kept once it is used.
 
-/// The tabs of a pane, and the one shown. A pane may hold none, showing
-/// nothing until a chat is opened in it.
+/// The tabs of a pane, the one shown and the passing one. A pane may hold
+/// none, showing nothing until a chat is opened in it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tabs<T> {
     items: Vec<T>,
     active: usize,
+    passing: Option<usize>,
 }
 
 impl<T> Default for Tabs<T> {
@@ -14,16 +17,29 @@ impl<T> Default for Tabs<T> {
         Self {
             items: Vec::new(),
             active: 0,
+            passing: None,
         }
     }
 }
 
 impl<T: PartialEq> Tabs<T> {
-    /// Tabs holding `items`, `active` shown; past the end, the last.
+    /// Tabs holding `items`, all kept, `active` shown; past the end, the
+    /// last.
     #[must_use]
     pub fn from_items(items: Vec<T>, active: usize) -> Self {
         let active = active.min(items.len().saturating_sub(1));
-        Self { items, active }
+        Self {
+            items,
+            active,
+            passing: None,
+        }
+    }
+
+    /// These tabs with the one at `index` passing, if there is one there.
+    #[must_use]
+    pub fn passing_at(mut self, index: Option<usize>) -> Self {
+        self.passing = index.filter(|index| *index < self.items.len());
+        self
     }
 
     /// Every tab, left to right.
@@ -50,46 +66,50 @@ impl<T: PartialEq> Tabs<T> {
         self.items.get(self.active)
     }
 
+    /// Where the passing tab is, if there is one.
+    #[must_use]
+    pub fn passing_index(&self) -> Option<usize> {
+        self.passing
+    }
+
     /// Where `item` is, if it is a tab.
     #[must_use]
     pub fn position(&self, item: &T) -> Option<usize> {
         self.items.iter().position(|known| known == item)
     }
 
-    /// Shows `item` in a tab of its own, right of the one shown; the tab
-    /// already holding it when there is one.
+    /// Shows `item` in a kept tab of its own, right of the one shown; the
+    /// tab already holding it when there is one, kept from now on.
     pub fn open(&mut self, item: T) {
         if let Some(at) = self.position(&item) {
             self.active = at;
+            self.keep(at);
             return;
         }
-        let at = if self.items.is_empty() {
-            0
-        } else {
-            self.active + 1
-        };
-        self.items.insert(at, item);
-        self.active = at;
+        let at = self.beside();
+        self.put(at, item);
     }
 
-    /// Shows `item` in place of the tab shown, as a click in the chat list
-    /// does; the tab already holding it when there is one.
-    pub fn replace_active(&mut self, item: T) {
+    /// Shows `item`, as a click in the chat list does: in the passing tab,
+    /// taking it over, or in a new passing tab right of the one shown; the
+    /// tab already holding it when there is one.
+    pub fn look_at(&mut self, item: T) {
         if let Some(at) = self.position(&item) {
             self.active = at;
-        } else if let Some(shown) = self.items.get_mut(self.active) {
-            *shown = item;
+        } else if let Some(at) = self.passing {
+            self.items[at] = item;
+            self.active = at;
         } else {
-            self.items.push(item);
-            self.active = self.items.len() - 1;
+            let at = self.beside();
+            self.put(at, item);
+            self.passing = Some(at);
         }
     }
 
-    /// Puts `item` in place of the tab equal to it, keeping it shown or
-    /// not, as when what a tab shows is told anew.
-    pub fn refresh(&mut self, item: T) {
-        if let Some(at) = self.position(&item) {
-            self.items[at] = item;
+    /// Keeps the tab at `index`, if it was passing.
+    pub fn keep(&mut self, index: usize) {
+        if self.passing == Some(index) {
+            self.passing = None;
         }
     }
 
@@ -123,18 +143,42 @@ impl<T: PartialEq> Tabs<T> {
         if index < self.active || self.active >= self.items.len() {
             self.active = self.active.saturating_sub(1);
         }
+        self.passing = match self.passing {
+            Some(at) if at == index => None,
+            Some(at) if at > index => Some(at - 1),
+            other => other,
+        };
         Some(item)
     }
 
-    /// Puts `item` in as a tab at `index`, shown; moved there when it is
-    /// a tab already.
+    /// Puts `item` in as a kept tab at `index`, shown; moved there when it
+    /// is a tab already.
     pub fn insert(&mut self, index: usize, item: T) {
         if let Some(at) = self.position(&item) {
             let _ = self.take(at);
         }
         let at = index.min(self.items.len());
+        self.put(at, item);
+    }
+
+    /// Where a new tab goes: right of the one shown.
+    fn beside(&self) -> usize {
+        if self.items.is_empty() {
+            0
+        } else {
+            self.active + 1
+        }
+    }
+
+    /// Puts `item` in as a kept tab at `at`, shown.
+    fn put(&mut self, at: usize, item: T) {
         self.items.insert(at, item);
         self.active = at;
+        if let Some(passing) = self.passing.as_mut()
+            && *passing >= at
+        {
+            *passing += 1;
+        }
     }
 }
 
@@ -147,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn opens_a_tab_beside_the_one_shown_or_shows_the_one_holding_it() {
+    fn opens_a_kept_tab_beside_the_one_shown_or_shows_the_one_holding_it() {
         let mut tabs = holding(&["a", "b"], 0);
         tabs.open("c");
         assert_eq!(tabs.items(), ["a", "c", "b"]);
@@ -155,18 +199,36 @@ mod tests {
         tabs.open("b");
         assert_eq!(tabs.items(), ["a", "c", "b"]);
         assert_eq!(tabs.active(), Some(&"b"));
+        assert_eq!(tabs.passing_index(), None);
     }
 
     #[test]
-    fn a_click_in_the_list_replaces_the_tab_shown() {
-        let mut empty = Tabs::default();
-        empty.replace_active("a");
-        assert_eq!(empty.items(), ["a"]);
-        let mut tabs = holding(&["a", "b"], 1);
-        tabs.replace_active("c");
+    fn chats_looked_at_take_turns_in_one_passing_tab() {
+        let mut tabs = holding(&["a"], 0);
+        tabs.look_at("b");
+        tabs.look_at("c");
         assert_eq!(tabs.items(), ["a", "c"]);
-        tabs.replace_active("a");
+        assert_eq!(tabs.passing_index(), Some(1));
+        tabs.look_at("a");
         assert_eq!((tabs.items().len(), tabs.active()), (2, Some(&"a")));
+        tabs.keep(1);
+        tabs.look_at("d");
+        assert_eq!(tabs.items(), ["a", "d", "c"]);
+        assert_eq!(tabs.passing_index(), Some(1));
+    }
+
+    #[test]
+    fn a_kept_tab_opened_before_the_passing_one_leaves_it_passing() {
+        let mut tabs = holding(&["a"], 0);
+        tabs.look_at("b");
+        let _ = tabs.activate(0);
+        tabs.open("c");
+        assert_eq!(tabs.items(), ["a", "c", "b"]);
+        assert_eq!(tabs.passing_index(), Some(2));
+        let _ = tabs.take(0);
+        assert_eq!(tabs.passing_index(), Some(1));
+        let _ = tabs.take(1);
+        assert_eq!(tabs.passing_index(), None);
     }
 
     #[test]

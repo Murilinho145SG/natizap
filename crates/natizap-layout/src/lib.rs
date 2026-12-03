@@ -240,20 +240,25 @@ impl Layout {
 }
 
 /// Writes `spaces` as lines: each space's tree, then each pane's tabs,
-/// their addresses parted by commas and the one shown after a semicolon.
+/// their addresses parted by commas, then the one shown and the passing
+/// one, if any, each after a semicolon.
 fn write_spaces(text: &mut String, spaces: &KeptSpaces) {
     // Writing to a String cannot fail.
     let _ = writeln!(text, "{SPACE_SHOWN}={}", spaces.shown);
     for (index, space) in spaces.spaces.iter().enumerate() {
         let _ = writeln!(text, "space.{index}.panes={}", space.tree);
         for (pane, tabs) in &space.tabs {
-            let _ = writeln!(
+            let _ = write!(
                 text,
                 "space.{index}.tabs.{}={};{}",
                 pane.0,
                 tabs.items().join(","),
                 tabs.active_index()
             );
+            if let Some(passing) = tabs.passing_index() {
+                let _ = write!(text, ";{passing}");
+            }
+            text.push('\n');
         }
     }
 }
@@ -269,15 +274,17 @@ fn read_spaces<'a>(value: &impl Fn(&str) -> Option<&'a str>) -> Option<KeptSpace
                 .panes()
                 .into_iter()
                 .filter_map(|pane| {
-                    let (chats, active) =
-                        value(&format!("space.{index}.tabs.{}", pane.0))?.rsplit_once(';')?;
+                    let mut fields = value(&format!("space.{index}.tabs.{}", pane.0))?.split(';');
+                    let (chats, active) = (fields.next()?, fields.next()?);
+                    let passing = fields.next().and_then(|passing| passing.parse().ok());
                     let chats: Vec<String> = chats
                         .split(',')
                         .filter(|chat| !chat.is_empty())
                         .map(str::to_owned)
                         .collect();
                     let active = active.parse().unwrap_or(0);
-                    (!chats.is_empty()).then(|| (pane, Tabs::from_items(chats, active)))
+                    (!chats.is_empty())
+                        .then(|| (pane, Tabs::from_items(chats, active).passing_at(passing)))
                 })
                 .collect();
             Some(KeptSpace { tree, tabs })
@@ -365,7 +372,7 @@ mod tests {
                 },
                 KeptSpace {
                     tree,
-                    tabs: vec![(PaneId(1), Tabs::from_items(chats, 1))],
+                    tabs: vec![(PaneId(1), Tabs::from_items(chats, 1).passing_at(Some(0)))],
                 },
             ],
             shown: 1,

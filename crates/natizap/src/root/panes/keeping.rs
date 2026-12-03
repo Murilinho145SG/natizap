@@ -8,7 +8,7 @@ use std::rc::Rc;
 use gpui::{Context, Entity, Window};
 use natizap_chats::ChatList;
 use natizap_layout::{KeptSpace, KeptSpaces, Layout, PaneId, PaneTree, Tabs};
-use natizap_messages::Pane;
+use natizap_messages::{MessageSent, Pane};
 use natizap_spelling::Spelling;
 
 use super::{Panes, Spaces, TabChat, Wiring, open_chat, pane};
@@ -18,6 +18,7 @@ impl Root {
     /// The spaces the last run left in `layout`, the one shown and the
     /// rest, each pane with a conversation of its own and its tabs coming
     /// back once the list loads; one space of one pane when it left none.
+    /// Tabs are kept from then on as messages are sent in them.
     pub(in crate::root) fn kept_spaces(
         layout: &Entity<Layout>,
         wiring: &Wiring,
@@ -27,6 +28,11 @@ impl Root {
     ) -> (Panes, Spaces) {
         cx.observe(&wiring.chats, |root, _, cx| root.open_kept_chats(cx))
             .detach();
+        // A chat written in keeps its tab.
+        cx.subscribe(&wiring.messages, |root, _, sent: &MessageSent, cx| {
+            root.keep_tabs_of(&sent.chat, cx);
+        })
+        .detach();
         // A window opened again finds the list loaded, with nothing new
         // to tell.
         cx.defer_in(window, |root, _, cx| root.open_kept_chats(cx));
@@ -154,17 +160,19 @@ fn kept(panes: &Panes) -> KeptSpace {
                 .iter()
                 .map(|TabChat(chat)| chat.id.as_str().to_owned())
                 .collect();
-            (*id, Tabs::from_items(chats, tabs.active_index()))
+            let kept = Tabs::from_items(chats, tabs.active_index());
+            (*id, kept.passing_at(tabs.passing_index()))
         })
         .collect::<Vec<(PaneId, Tabs<String>)>>();
     KeptSpace { tree, tabs }
 }
 
 /// The chats of `kept` the list still holds and that are not locked,
-/// the one shown still shown, or the nearest left of it.
+/// the one shown still shown, or the nearest left of it, and the passing
+/// one still passing.
 fn found_tabs(list: &ChatList, kept: &Tabs<String>) -> Tabs<TabChat> {
     let locked = list.locked_addresses();
-    let mut active = 0;
+    let (mut active, mut passing) = (0, None);
     let mut found = Vec::new();
     for (index, address) in kept.items().iter().enumerate() {
         let row = list
@@ -176,8 +184,11 @@ fn found_tabs(list: &ChatList, kept: &Tabs<String>) -> Tabs<TabChat> {
             if index <= kept.active_index() {
                 active = found.len();
             }
+            if kept.passing_index() == Some(index) {
+                passing = Some(found.len());
+            }
             found.push(TabChat(open_chat(row)));
         }
     }
-    Tabs::from_items(found, active)
+    Tabs::from_items(found, active).passing_at(passing)
 }

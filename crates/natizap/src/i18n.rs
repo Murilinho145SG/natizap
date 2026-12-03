@@ -105,6 +105,11 @@ const PT_BR: Catalog = &[
     ("Split right", "Dividir à direita"),
     ("Split down", "Dividir abaixo"),
     ("New tab", "Nova guia"),
+    ("New tab (Ctrl+T)", "Nova guia (Ctrl+T)"),
+    (
+        "Passing tab: send a message or double click to keep it",
+        "Guia de passagem: mande uma mensagem ou clique duas vezes para fixá-la",
+    ),
     ("Close tab", "Fechar guia"),
     ("Next tab", "Próxima guia"),
     ("Previous tab", "Guia anterior"),
