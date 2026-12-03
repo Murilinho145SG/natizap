@@ -23,4 +23,5 @@ pub(crate) mod skeleton;
 pub(crate) mod slider;
 pub(crate) mod splash;
 pub(crate) mod switch;
+pub(crate) mod tabs;
 pub(crate) mod tooltip;

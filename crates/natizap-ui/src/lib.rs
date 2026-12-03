@@ -59,6 +59,7 @@ pub use components::skeleton::skeleton;
 pub use components::slider::Slider;
 pub use components::splash::{SPLASH_INTRO, SPLASH_OUT, splash};
 pub use components::switch::Switch;
+pub use components::tabs::{TAB_HEIGHT, TabFace, tab, tab_row};
 pub use components::tooltip::Tooltip;
 pub use frame::{
     TITLE_STRIP_HEIGHT, bare_window_frame, title_strip, titlebar_options, window_buttons_clearance,

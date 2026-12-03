@@ -7,6 +7,7 @@ use gpui::prelude::*;
 
 use crate::components::drag_chip::drag_chip_demo;
 use crate::components::resize::resize_demo;
+use crate::components::tabs::tabs_demo;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString,
     Window, div, px, rgb,
@@ -91,8 +92,7 @@ impl Render for Gallery {
             .child(section("Code block", code_sample(theme), theme))
             .child(section("Avatar", avatars(), theme))
             .child(section("Rail", rail_demo(theme), theme))
-            .child(section("Resize handle", resize_demo(theme), theme))
-            .child(section("Drag chip", drag_chip_demo(theme), theme))
+            .children(arranging(theme))
             .child(section(
                 "Separator",
                 div().w(px(320.0)).child(separator(theme)),
@@ -504,4 +504,14 @@ fn sample_hotkeys() -> HotkeyGroup {
             Hotkey::new(Shortcut::new("alt-down"), "Next chat", NoAction),
         ],
     )
+}
+
+/// The components arranging the window's parts: resizing, dragging and
+/// tabs.
+fn arranging(theme: Theme) -> [Div; 3] {
+    [
+        section("Resize handle", resize_demo(theme), theme),
+        section("Drag chip", drag_chip_demo(theme), theme),
+        section("Tabs", tabs_demo(theme), theme),
+    ]
 }
