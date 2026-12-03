@@ -7,7 +7,7 @@ use natizap_calls::CallLayout;
 use natizap_session::SessionState;
 use natizap_ui::Tr as _;
 use natizap_ui::motion::slide_in;
-use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Alert, AlertTone, RAIL_WIDTH, Rail};
 
 use natizap_messages::Pane;
@@ -17,6 +17,8 @@ use super::{Place, Root};
 
 /// Width of the chat list, and of a profile beside the conversation.
 const SIDE_PANEL: f32 = 380.0;
+/// How round a sheet's corners are: the side column, a profile beside.
+const SHEET_RADIUS: f32 = 26.0;
 /// The narrowest a conversation gets with a profile beside it; narrower
 /// windows show the profile over it.
 const LEAST_CONVERSATION: f32 = 420.0;
@@ -138,15 +140,17 @@ impl Root {
             .w_full()
             .relative()
             .flex()
+            .gap_2()
+            .px_3()
+            .pt_1()
+            .pb_3()
             .child(self.rail(cx))
             .when(!split || roomy, |places| {
                 places.child(
-                    div()
+                    sheet(theme)
                         .w(px(SIDE_PANEL))
                         .h_full()
                         .flex_none()
-                        .border_r_1()
-                        .border_color(rgb(theme.line))
                         .map(
                             |pane| match self.own_profile.clone().filter(|_| self.own_shown) {
                                 Some(profile) => pane.child(slide_in(
@@ -204,17 +208,22 @@ impl Root {
                 let beside = f32::from(width) - RAIL_WIDTH - 2.0 * SIDE_PANEL >= LEAST_CONVERSATION;
                 let panel = slide_in(id, div().size_full().child(profile), 24.0);
                 if beside {
-                    div().w(px(SIDE_PANEL)).h_full().flex_none().child(panel)
-                } else {
-                    div()
-                        .absolute()
-                        .top_0()
-                        .right_0()
+                    sheet(theme)
                         .w(px(SIDE_PANEL))
                         .h_full()
-                        .border_l_1()
-                        .border_color(rgb(theme.line))
-                        .shadow_lg()
+                        .flex_none()
+                        .child(panel)
+                } else {
+                    // Floats over the conversation, inset as the sheets are.
+                    div()
+                        .absolute()
+                        .top_1()
+                        .right_3()
+                        .bottom_3()
+                        .w(px(SIDE_PANEL))
+                        .rounded(px(SHEET_RADIUS))
+                        .bg(rgb(theme.panel))
+                        .map(|over| theme.glass(over))
                         // Over the conversation: its clicks stay here, or
                         // the header below would open the profile again.
                         .occlude()
@@ -228,4 +237,13 @@ impl Root {
             .children(self.status_composer.clone())
             .into_any_element()
     }
+}
+
+/// A sheet of glass resting on the window: the side column, or a profile
+/// beside the conversation. What it holds draws on its fill.
+fn sheet(theme: Theme) -> Div {
+    div()
+        .rounded(px(SHEET_RADIUS))
+        .bg(rgb(theme.panel))
+        .map(|sheet| theme.glass_low(sheet))
 }

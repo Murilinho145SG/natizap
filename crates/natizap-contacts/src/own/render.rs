@@ -29,7 +29,6 @@ impl Render for OwnProfile {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(theme.panel))
             .text_color(rgb(theme.text))
             .child(title_bar(cx))
             .child(

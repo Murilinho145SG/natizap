@@ -60,7 +60,7 @@ pub fn window_frame(
             .flex()
             .flex_col()
             .overflow_hidden()
-            .bg(rgb(theme.deep))
+            .bg(rgb(theme.pane))
             .cursor(CursorStyle::Arrow)
             .on_mouse_move(|_, _, cx| cx.stop_propagation())
             .child(title_bar(window, cx, title, decorations, theme))
@@ -149,8 +149,6 @@ fn title_bar(
             }
         })
         .pr_1()
-        .border_b_1()
-        .border_color(rgb(theme.line))
         .on_mouse_down(MouseButton::Left, {
             let armed = armed.clone();
             move |event, window, cx| {

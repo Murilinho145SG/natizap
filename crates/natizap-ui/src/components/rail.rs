@@ -1,4 +1,4 @@
-//! The narrow column on the window's left edge that switches between the
+//! The narrow capsule of glass on the window's left edge that switches between the
 //! app's places, with the account's own avatar at its foot.
 
 use gpui::prelude::*;
@@ -8,6 +8,8 @@ use crate::theme::{ActiveTheme as _, Theme};
 
 /// Width the rail takes.
 pub const RAIL_WIDTH: f32 = 64.0;
+/// How round the rail's ends are: a capsule standing on its own.
+const RAIL_RADIUS: f32 = 24.0;
 /// Size of the avatar at the rail's foot.
 pub const RAIL_AVATAR: f32 = 34.0;
 
@@ -62,9 +64,9 @@ impl RenderOnce for Rail {
             .flex_col()
             .justify_between()
             .py_3()
+            .rounded(px(RAIL_RADIUS))
             .bg(rgb(theme.panel))
-            .border_r_1()
-            .border_color(rgb(theme.line))
+            .map(|rail| theme.glass_low(rail))
             .child(stack().children(self.top))
             .child(stack().children(self.bottom))
     }

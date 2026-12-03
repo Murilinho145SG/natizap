@@ -196,7 +196,6 @@ impl Render for ProfilePanel {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(theme.panel))
             .border_l_1()
             .border_color(rgb(theme.line))
             .text_color(rgb(theme.text))

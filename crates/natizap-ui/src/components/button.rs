@@ -167,6 +167,9 @@ impl RenderOnce for Button {
             ButtonVariant::Ghost => (None, theme.muted, Some(theme.raised)),
             ButtonVariant::Danger => (Some(theme.alert), theme.text, None),
         };
+        // A chosen ghost button is lit: a lens of glass, its ink bright.
+        let lit = self.selected.then_some(hover).flatten();
+        let ink = if lit.is_some() { theme.text } else { ink };
         let height = self.size.height();
         let icon_only = self.label.is_none();
         div()
@@ -190,9 +193,7 @@ impl RenderOnce for Button {
                 }
             })
             .when_some(background, |button, background| button.bg(rgb(background)))
-            .when_some(hover.filter(|_| self.selected), |button, hover| {
-                button.bg(rgb(hover)).text_color(rgb(theme.text))
-            })
+            .when_some(lit, |button, lit| theme.glass_low(button.bg(rgb(lit))))
             .text_color(rgb(ink))
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()

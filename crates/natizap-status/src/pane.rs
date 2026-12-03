@@ -204,7 +204,6 @@ impl Render for StatusPane {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(theme.panel))
             .text_color(rgb(theme.text))
             .child(
                 div()

@@ -369,7 +369,6 @@ impl Render for CalendarPane {
             .flex()
             .flex_col()
             .gap_2()
-            .bg(rgb(theme.panel))
             .text_color(rgb(theme.text))
             .child(
                 div()

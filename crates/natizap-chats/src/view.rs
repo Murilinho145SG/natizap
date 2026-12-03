@@ -225,7 +225,6 @@ impl Render for ChatListView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(theme.panel))
             .text_color(rgb(theme.text))
             .child(match self.folder {
                 Folder::Archive => folder_header("Archived", ARCHIVE_ABOUT, cx),
