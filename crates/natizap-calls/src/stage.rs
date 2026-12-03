@@ -420,7 +420,6 @@ impl Render for CallStage {
                 .flex()
                 .flex_col()
                 .items_center()
-                .bg(rgb(theme.pane))
                 .child(self.person(&call, cx))
                 .child(
                     div()

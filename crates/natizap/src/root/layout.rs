@@ -32,9 +32,16 @@ impl Root {
         let stage = self.call_views.stage.clone();
         match layout {
             Some(CallLayout::Docked) => area
-                .child(div().h(desk.docked_height()).flex_none().child(stage))
+                .child(
+                    call_sheet(*cx.theme())
+                        .h(desk.docked_height())
+                        .flex_none()
+                        .child(stage),
+                )
                 .child(div().flex_1().min_h_0().child(self.conversations(cx))),
-            Some(CallLayout::Filled) => area.child(div().size_full().child(stage)),
+            Some(CallLayout::Filled) => {
+                area.child(call_sheet(*cx.theme()).flex_1().min_h_0().child(stage))
+            }
             _ if self.place == Place::Channels => match &self.places.channels {
                 Some((_, feed)) if self.channels.read(cx).open_channel().is_some() => {
                     area.child(div().size_full().child(feed.clone()))
@@ -237,6 +244,13 @@ impl Root {
             .children(self.status_composer.clone())
             .into_any_element()
     }
+}
+
+/// The sheet the call's stage sits on in the chat's area. Its inset
+/// keeps the stage's square corners inside the sheet's round ones: GPUI
+/// clips to rectangles only.
+fn call_sheet(theme: Theme) -> Div {
+    sheet(theme).mx_3().mt_1().mb_2().p_2()
 }
 
 /// A sheet of glass resting on the window: the side column, or a profile
