@@ -34,7 +34,8 @@ impl Shortcut {
             .split('-')
             .map(|part| match (part, mac) {
                 ("secondary", true) => "⌘".to_owned(),
-                ("secondary", false) => "Ctrl".to_owned(),
+                ("secondary" | "ctrl", false) => "Ctrl".to_owned(),
+                ("ctrl", true) => "⌃".to_owned(),
                 ("shift", true) => "⇧".to_owned(),
                 ("shift", false) => "Shift".to_owned(),
                 ("alt", true) => "⌥".to_owned(),
@@ -43,7 +44,9 @@ impl Shortcut {
                 ("down", _) => "↓".to_owned(),
                 ("left", _) => "←".to_owned(),
                 ("right", _) => "→".to_owned(),
-                (key, _) => key.to_uppercase(),
+                ("pageup", _) => "Page Up".to_owned(),
+                ("pagedown", _) => "Page Down".to_owned(),
+                (key, _) => named(key),
             })
             .collect()
     }
@@ -53,6 +56,15 @@ impl Shortcut {
     pub fn tip(self, tip: &str) -> String {
         format!("{tip} ({})", self.label())
     }
+}
+
+/// A key as its keycap reads: a letter in capitals, a named key such as
+/// `tab` or `escape` with only its first letter so.
+fn named(key: &str) -> String {
+    let mut letters = key.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
 }
 
 #[cfg(test)]
@@ -71,5 +83,17 @@ mod tests {
             assert_eq!(next.label(), "Alt+↓");
             assert_eq!(mute.tip("Mute"), "Mute (Ctrl+Shift+M)");
         }
+    }
+
+    #[test]
+    fn named_keys_read_as_words() {
+        let ctrl = if cfg!(target_os = "macos") {
+            "⌃"
+        } else {
+            "Ctrl"
+        };
+        assert_eq!(Shortcut::new("ctrl-tab").parts(), [ctrl, "Tab"]);
+        assert_eq!(Shortcut::new("ctrl-pagedown").parts(), [ctrl, "Page Down"]);
+        assert_eq!(Shortcut::new("escape").parts(), ["Escape"]);
     }
 }
