@@ -76,9 +76,6 @@ impl SettingsWindow {
             .flex_col()
             .gap_0p5()
             .p_3()
-            .bg(rgb(theme.panel))
-            .border_r_1()
-            .border_color(rgb(theme.line))
             .child(
                 div()
                     .px_2()
@@ -103,7 +100,7 @@ impl SettingsWindow {
                     .text_size(px(13.5))
                     .text_color(rgb(if on { theme.text } else { theme.muted }))
                     .when(on, |item| {
-                        item.bg(rgb(theme.raised)).font_weight(FontWeight::MEDIUM)
+                        theme.glass_low(item.bg(rgb(theme.raised)).font_weight(FontWeight::MEDIUM))
                     })
                     .when(!on, |item| item.hover(|item| item.bg(theme.hover)))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -127,9 +124,15 @@ impl SettingsWindow {
         div()
             .flex_1()
             .min_w_0()
-            .h_full()
+            .m_2()
+            .ml_0()
             .flex()
             .flex_col()
+            // The page lies on a sheet of its own, lower than the window's
+            // glass, as the conversation does beside the chat list.
+            .rounded(px(18.0))
+            .bg(rgb(theme.pane))
+            .map(|sheet| theme.glass_low(sheet))
             .child(
                 div()
                     .h(px(56.0))
@@ -137,8 +140,6 @@ impl SettingsWindow {
                     .flex()
                     .items_center()
                     .px_5()
-                    .border_b_1()
-                    .border_color(rgb(theme.line))
                     .child(
                         div()
                             .flex_1()
@@ -187,9 +188,9 @@ impl Render for SettingsWindow {
             .max_w(window.viewport_size().width * 0.92)
             .h(height)
             .flex()
-            .rounded_xl()
+            .rounded(px(26.0))
             .overflow_hidden()
-            .bg(rgb(theme.pane))
+            .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()
             .text_size(px(14.0))
