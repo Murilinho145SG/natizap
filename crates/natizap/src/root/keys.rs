@@ -49,10 +49,12 @@ impl Root {
             .on_action(Self::go_to::<ShowCommunities>(Place::Communities, cx))
             .on_action(Self::go_to::<ShowChannels>(Place::Channels, cx))
             .on_action(Self::go_to::<ShowCalendar>(Place::Calendar, cx))
+            .on_action(cx.listener(|root, _: &SwitchChat, window, cx| {
+                root.open_switcher(false, window, cx);
+            }))
             .on_action(
-                cx.listener(|root, _: &SwitchChat, window, cx| root.open_switcher(window, cx)),
+                cx.listener(|root, _: &NewChat, window, cx| root.open_switcher(false, window, cx)),
             )
-            .on_action(cx.listener(|root, _: &NewChat, window, cx| root.open_switcher(window, cx)))
             .on_action(
                 cx.listener(|root, _: &natizap_groups::NewGroup, window, cx| {
                     root.start_group(window, cx);
@@ -94,8 +96,14 @@ impl Root {
     }
 
     /// Opens the quick switcher, or closes it when it is open, as the
-    /// shortcut is pressed again.
-    fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// shortcut is pressed again; the chat chosen opens in a new tab when
+    /// `in_tab`.
+    pub(super) fn open_switcher(
+        &mut self,
+        in_tab: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.switcher.take().is_some() {
             cx.notify();
             return;
@@ -107,12 +115,16 @@ impl Root {
         cx.subscribe_in(
             &switcher,
             window,
-            |root, _, ChatSelected(row), window, cx| {
+            move |root, _, ChatSelected(row), window, cx| {
                 root.switcher = None;
                 root.close_own_profile(cx);
                 root.place = Place::Chats;
-                root.history.visit(row.id.clone());
-                root.open_chat(row, cx);
+                if in_tab {
+                    root.open_in_tab(row, cx);
+                } else {
+                    root.history.visit(row.id.clone());
+                    root.open_chat(row, cx);
+                }
                 root.restore_focus(window, cx);
                 cx.notify();
             },

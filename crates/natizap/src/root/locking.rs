@@ -74,16 +74,7 @@ impl Root {
         // after it: a locked chat asks for the password again.
         self.chat_list.update(cx, ChatListView::leave_locked);
         let hidden = self.chats.read(cx).locked_addresses();
-        let locked: Vec<_> = self
-            .messages
-            .read(cx)
-            .open_chats()
-            .filter(|(_, chat)| hidden.contains(&chat.id))
-            .map(|(pane, _)| pane)
-            .collect();
-        for pane in locked {
-            self.close_in(pane, cx);
-        }
+        self.close_chats(|chat| hidden.contains(&chat.id), cx);
         self.locking.chats = None;
         self.settings = None;
         self.palette = None;

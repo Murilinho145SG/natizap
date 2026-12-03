@@ -2,8 +2,8 @@ use chrono::Local;
 use gpui::prelude::*;
 use gpui::{
     AnyView, App, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight, MouseButton,
-    MouseDownEvent, SharedString, UniformListScrollHandle, Window, div, px, relative, rgb, svg,
-    uniform_list,
+    MouseDownEvent, MouseUpEvent, SharedString, UniformListScrollHandle, Window, div, px, relative,
+    rgb, svg, uniform_list,
 };
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{
@@ -84,6 +84,13 @@ impl EventEmitter<ChatSelected> for ChatListView {}
 pub struct ChatOpenedBeside(pub ChatRow);
 
 impl EventEmitter<ChatOpenedBeside> for ChatListView {}
+
+/// The user asked to read a chat in a new tab: a middle click on it, or
+/// Open in new tab from its menu.
+#[derive(Debug, Clone)]
+pub struct ChatOpenedInTab(pub ChatRow);
+
+impl EventEmitter<ChatOpenedInTab> for ChatListView {}
 impl EventEmitter<QueryChanged> for ChatListView {}
 impl EventEmitter<ChatForgotten> for ChatListView {}
 impl EventEmitter<LetThroughToggled> for ChatListView {}
@@ -387,6 +394,7 @@ impl ChatListView {
                             chat_row(row, face, line, now, theme, cx)
                         };
                         let dragged = DraggedChat(clicked.clone());
+                        let tabbed = clicked.clone();
                         div().w_full().px_2().child(
                             shown
                                 // The open chat sits under a lens of glass.
@@ -399,6 +407,12 @@ impl ChatListView {
                                         this.select(clicked.clone(), cx);
                                     }
                                 }))
+                                .on_mouse_up(
+                                    MouseButton::Middle,
+                                    cx.listener(move |_, _: &MouseUpEvent, _, cx| {
+                                        cx.emit(ChatOpenedInTab(tabbed.clone()));
+                                    }),
+                                )
                                 .on_mouse_down(
                                     MouseButton::Right,
                                     cx.listener(move |this, event: &MouseDownEvent, _, cx| {

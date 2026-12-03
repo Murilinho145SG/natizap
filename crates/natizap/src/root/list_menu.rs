@@ -33,25 +33,19 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         cx.subscribe(chat_list, |root, _, forgotten: &ChatForgotten, cx| {
-            let showing: Vec<_> = root
-                .messages
-                .read(cx)
-                .open_chats()
-                .filter(|(_, open)| {
-                    forgotten
-                        .addresses
-                        .iter()
-                        .any(|address| open.addresses.contains(address))
-                })
-                .map(|(pane, _)| pane)
-                .collect();
             root.messages
                 .read(cx)
                 .forget(&forgotten.addresses, forgotten.deleted);
             if forgotten.deleted {
-                for pane in showing {
-                    root.close_in(pane, cx);
-                }
+                root.close_chats(
+                    |open| {
+                        forgotten
+                            .addresses
+                            .iter()
+                            .any(|address| open.addresses.contains(address))
+                    },
+                    cx,
+                );
             }
         })
         .detach();

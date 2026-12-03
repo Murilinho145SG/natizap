@@ -47,6 +47,7 @@ pub const PT_BR: Catalog = &[
     ("Someone", "Alguém"),
     // The right-click menu and its questions.
     ("Open beside", "Abrir ao lado"),
+    ("Open in new tab", "Abrir em nova guia"),
     ("Archive chat", "Arquivar conversa"),
     ("Unarchive chat", "Desarquivar conversa"),
     ("Lock chat", "Trancar conversa"),

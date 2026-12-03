@@ -9,7 +9,7 @@ use natizap_layout::{Layout, PaneId};
 use natizap_messages::Pane;
 use natizap_spelling::Spelling;
 
-use super::{Panes, Wiring, open_chat, pane};
+use super::{Panes, TabChat, Wiring, open_chat, pane};
 use crate::root::Root;
 
 impl Root {
@@ -45,6 +45,7 @@ impl Root {
             keyboard_at: kept.tree.focused(),
             tree: kept.tree,
             views,
+            tabs: BTreeMap::new(),
             area: Rc::default(),
             dragging: None,
             landing: None,
@@ -72,8 +73,8 @@ impl Root {
             })
             .collect();
         for (id, chat) in found {
-            self.messages
-                .update(cx, |log, cx| log.open(pane(id), chat, cx));
+            self.tabs_mut(id).replace_active(TabChat(chat));
+            self.show_tab(id, cx);
         }
         self.light_focused(cx);
         cx.notify();

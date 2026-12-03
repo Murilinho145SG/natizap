@@ -39,8 +39,14 @@ actions!(
         SplitRight,
         /// Splits a new pane off the focused one, under it.
         SplitDown,
-        /// Closes the focused pane and its chat.
-        ClosePane,
+        /// Closes the focused pane's tab, and the pane with its last.
+        CloseTab,
+        /// Picks a chat to open in a new tab of the focused pane.
+        NewTab,
+        /// Shows the next tab of the focused pane.
+        NextTab,
+        /// Shows the tab before in the focused pane.
+        PreviousTab,
         /// Maximizes the focused pane, or gives the others their room back.
         MaximizePane,
         /// Gives the keyboard to the pane left of the focused one.
@@ -97,7 +103,10 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
     let panes = vec![
         Hotkey::new(Shortcut::new("secondary-\\"), "Split right", SplitRight),
         Hotkey::new(Shortcut::new("secondary-|"), "Split down", SplitDown),
-        Hotkey::new(Shortcut::new("secondary-w"), "Close pane", ClosePane),
+        Hotkey::new(Shortcut::new("secondary-t"), "New tab", NewTab),
+        Hotkey::new(Shortcut::new("secondary-w"), "Close tab", CloseTab),
+        Hotkey::new(Shortcut::new("ctrl-tab"), "Next tab", NextTab),
+        Hotkey::new(Shortcut::new("ctrl-shift-tab"), "Previous tab", PreviousTab),
         Hotkey::new(
             Shortcut::new("secondary-shift-enter"),
             "Maximize pane",

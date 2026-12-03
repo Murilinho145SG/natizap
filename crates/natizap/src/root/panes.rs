@@ -12,7 +12,7 @@ use gpui::{
     Bounds, ClickEvent, Context, Div, DragMoveEvent, Entity, Pixels, Window, canvas, div, px, rgb,
 };
 use natizap_chats::ChatRow;
-use natizap_layout::{Axis, Edge, GutterId, Landing, PaneId, PaneTree, Rect};
+use natizap_layout::{Axis, Edge, GutterId, Landing, PaneId, PaneTree, Rect, Tabs};
 use natizap_messages::{ConversationView, OpenChat, Pane, Tiling};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{HandleState, ResizeAxis, resize_handle};
@@ -24,8 +24,10 @@ use dropping::landing_shade;
 mod dropping;
 mod keeping;
 mod keys;
+mod tabs;
 mod wiring;
 
+use tabs::TabChat;
 pub(super) use wiring::{Wiring, open_chat};
 
 /// How round a pane's focus rim is.
@@ -36,6 +38,8 @@ pub(super) struct Panes {
     tree: PaneTree,
     /// A conversation for every pane of the tree, and only those.
     views: BTreeMap<PaneId, Entity<ConversationView>>,
+    /// Each pane's tabs; a pane without an entry holds none.
+    tabs: BTreeMap<PaneId, Tabs<TabChat>>,
     /// Where the chat area was last drawn, which splits and drags measure.
     area: Rc<Cell<Bounds<Pixels>>>,
     /// The gap between panes being dragged, if one is.
@@ -56,6 +60,7 @@ impl Panes {
         let tree = PaneTree::new();
         Self {
             views: BTreeMap::from([(tree.focused(), first)]),
+            tabs: BTreeMap::new(),
             area: Rc::default(),
             dragging: None,
             landing: None,
@@ -155,26 +160,20 @@ impl Root {
         self.open_chat(row, cx);
     }
 
-    /// Closes `pane`'s chat: in a split area the pane goes with it, its
-    /// room going to its neighbours; alone, it is left showing none.
+    /// Closes the tab `pane` shows, and the pane with its last tab.
     pub(super) fn close_in(&mut self, closed: Pane, cx: &mut Context<Self>) {
-        self.profile = None;
         let id = PaneId(closed.number());
-        self.messages.update(cx, |log, cx| log.close(closed, cx));
-        if self.panes.tree.close(id) {
-            self.panes.views.remove(&id);
-            self.light_focused(cx);
-        } else {
-            self.chats.read(cx).open(None);
-            self.chat_list.update(cx, |list, cx| list.show(None, cx));
-        }
-        cx.notify();
+        let shown = self.panes.tabs.get(&id).map_or(0, Tabs::active_index);
+        self.close_tab(id, shown, cx);
     }
 
-    /// Shows `chat` in the focused pane, and lights it in the list.
+    /// Shows `chat` in the focused pane, in place of the tab shown, and
+    /// lights it in the list.
     pub(super) fn show_chat(&mut self, chat: OpenChat, cx: &mut Context<Self>) {
         self.chats.read(cx).open(Some(chat.id.clone()));
         let (id, pane) = (chat.id.clone(), self.focused_pane());
+        let focused = self.panes.tree.focused();
+        self.tabs_mut(focused).replace_active(TabChat(chat.clone()));
         self.messages
             .update(cx, |messages, cx| messages.open(pane, chat, cx));
         self.chat_list
@@ -327,6 +326,12 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Div {
         let empty = self.messages.read(cx).open_chat(pane(id)).is_none();
+        let shown = div().flex_1().min_h_0();
+        let shown = if empty {
+            shown.child(home(self.place, theme, cx))
+        } else {
+            shown.child(view)
+        };
         div()
             .absolute()
             .left(px(rect.x))
@@ -334,14 +339,11 @@ impl Root {
             .w(px(rect.width))
             .h(px(rect.height))
             .overflow_hidden()
+            .flex()
+            .flex_col()
             .capture_any_mouse_down(cx.listener(move |this, _, _, cx| this.focus_pane(id, cx)))
-            .map(|tile| {
-                if empty {
-                    tile.child(home(self.place, theme, cx))
-                } else {
-                    tile.child(view)
-                }
-            })
+            .children(self.tab_bar(id, theme, cx))
+            .child(shown)
             .when(focused, |tile| {
                 tile.child(
                     div()

@@ -9,8 +9,8 @@ use natizap_calendar::Calendar;
 use natizap_calls::{CallDesk, CallLog, CallWindow};
 use natizap_channels::ChannelBook;
 use natizap_chats::{
-    ChatList, ChatListView, ChatOpenedBeside, ChatPicker, ChatRow, ChatSelected, ChatSwitcher,
-    ChatsPicked, PickerDismissed,
+    ChatList, ChatListView, ChatOpenedBeside, ChatOpenedInTab, ChatPicker, ChatRow, ChatSelected,
+    ChatSwitcher, ChatsPicked, PickerDismissed,
 };
 use natizap_contacts::{OwnProfile, ProfilePanel};
 use natizap_groups::CommunityBook;
@@ -207,6 +207,10 @@ impl Root {
             window,
             |root, _, ChatOpenedBeside(row), window, cx| root.open_beside(row, window, cx),
         )
+        .detach();
+        cx.subscribe(&chat_list, |root, _, ChatOpenedInTab(row), cx| {
+            root.open_in_tab(row, cx);
+        })
         .detach();
         Self::open_from_list(&chat_list, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
