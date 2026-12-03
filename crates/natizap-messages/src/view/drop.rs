@@ -5,13 +5,14 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, App, ExternalPaths, FontWeight, bounce, div, ease_in_out, px,
-    rgb, rgba, svg,
+    Animation, AnimationExt as _, AnyElement, App, Context, Div, DragMoveEvent, ExternalPaths,
+    FontWeight, bounce, div, ease_in_out, px, rgb, rgba, svg,
 };
 use natizap_ui::Icon;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Tr as _, fill};
 
+use super::ConversationView;
 use crate::send_preview::MOST_FILES;
 
 /// How long the zone takes to appear.
@@ -27,10 +28,45 @@ const ICON_INSET: f32 = (BADGE - ICON) / 2.0;
 /// How far the arrow rises above the tray, in pixels.
 const BOB_HEIGHT: f32 = 6.0;
 
+/// Whether the drag under way carries files, which drop on the
+/// conversation to be sent; other drags, such as a resize handle's, pass
+/// over it. GPUI tells only that something is dragged, not what, so the
+/// conversation hears the files move over it.
+#[derive(Debug, Default)]
+pub(super) struct FilesDragged(bool);
+
+impl FilesDragged {
+    /// The drop zone, while files are dragged. Only then: the zone
+    /// animates, and an animation redraws every frame.
+    pub(super) fn zone(&self, theme: Theme, cx: &App) -> Option<AnyElement> {
+        (self.0 && cx.has_active_drag()).then(|| drop_zone(theme, cx).into_any_element())
+    }
+}
+
+impl ConversationView {
+    /// `pane` noting files dragged over it, and staging them when dropped.
+    pub(super) fn takes_files(&mut self, pane: Div, cx: &mut Context<Self>) -> Div {
+        if !cx.has_active_drag() {
+            self.files_dragged = FilesDragged(false);
+        }
+        pane.on_drag_move(
+            cx.listener(|this, _: &DragMoveEvent<ExternalPaths>, _, cx| {
+                if !this.files_dragged.0 {
+                    this.files_dragged = FilesDragged(true);
+                    cx.notify();
+                }
+            }),
+        )
+        .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+            this.stage(dropped.paths().to_vec(), false, window, cx);
+        }))
+    }
+}
+
 /// Shown over the conversation while files are dragged over the window,
 /// so the user knows they can be dropped here: it fades in, its arrow
 /// keeps dropping into the tray, and it lights up once the files are over it.
-pub(super) fn drop_zone(theme: Theme, cx: &App) -> impl IntoElement {
+fn drop_zone(theme: Theme, cx: &App) -> impl IntoElement {
     div()
         .absolute()
         .inset_0()

@@ -8,6 +8,10 @@ use natizap_ui::{HANDLE_THICKNESS, ResizeAxis, Resizing, Span, resize_handle};
 
 use super::{Place, Root};
 
+/// The narrowest the side column opens: the chat list's filter chips
+/// fit side by side, in English and in Portuguese.
+const LEAST_SIDE: f32 = 330.0;
+
 /// The side column's handle.
 const SIDE_HANDLE: &str = "side-column";
 
@@ -22,7 +26,7 @@ pub(super) struct Arrangement {
 impl Arrangement {
     pub(super) fn new() -> Self {
         Self {
-            side: Span::new(380.0, 280.0, 480.0, 200.0, 72.0),
+            side: Span::new(380.0, LEAST_SIDE, 480.0, 200.0, 72.0),
             resizing: None,
         }
     }

@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyView, App, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable,
-    ListAlignment, ListState, Pixels, Point, SharedString, Window, div, px, rgb,
+    AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, ListAlignment, ListState,
+    Pixels, Point, SharedString, Window, div, px, rgb,
 };
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
@@ -81,7 +81,7 @@ pub use carousel::PlayRequested;
 use dictating::Dictation;
 use drafts::Drafts;
 pub use drafts::DraftsChanged;
-use drop::drop_zone;
+use drop::FilesDragged;
 use editing::EditState;
 use going::GoingTo;
 pub use header::{ChatClosed, MuteRequested};
@@ -114,6 +114,8 @@ pub struct ConversationView {
     pane: Pane,
     /// What AI agents do in which chats.
     agents: HashMap<ChatId, SharedString>,
+    /// Whether the drag under way carries files.
+    files_dragged: FilesDragged,
     /// Plans agreed in chats, offered for the calendar in theirs.
     plans: Vec<PlanOffer>,
     pictures: Entity<ProfilePictures>,
@@ -329,6 +331,7 @@ impl ConversationView {
         Self {
             log,
             pane,
+            files_dragged: FilesDragged::default(),
             agents: HashMap::new(),
             plans: Vec::new(),
             pictures,
@@ -593,9 +596,7 @@ impl Render for ConversationView {
             .flex()
             .flex_col()
             .bg(rgb(theme.pane))
-            .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
-                this.stage(dropped.paths().to_vec(), false, window, cx);
-            }))
+            .map(|pane| self.takes_files(pane, cx))
             .on_key_down(cx.listener(Self::key_down))
             .on_action(cx.listener(|this, _: &FindInChat, window, cx| this.open_find(window, cx)))
             .on_action(cx.listener(|this, action, _, cx| this.reply_earlier(action, cx)))
@@ -621,11 +622,7 @@ impl Render for ConversationView {
                         None => self.composer(window, cx).into_any_element(),
                     })
             })
-            // Only while a drag is on: the zone animates, and an animation
-            // redraws every frame.
-            .when(cx.has_active_drag(), |pane| {
-                pane.child(drop_zone(theme, cx))
-            })
+            .children(self.files_dragged.zone(theme, cx))
             .children(self.message_popup(cx))
             .children(self.marking_dialog(cx))
             .children(self.info_dialog(window, cx))

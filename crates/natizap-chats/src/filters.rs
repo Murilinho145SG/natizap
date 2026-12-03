@@ -2,7 +2,7 @@
 //! archived chats in place of the rest.
 
 use gpui::prelude::*;
-use gpui::{App, Div, Entity, FontWeight, SharedString, div, px, rgb, svg};
+use gpui::{App, Div, Entity, FontWeight, SharedString, Stateful, div, px, rgb, svg};
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, TextInput, Tr as _};
 
@@ -96,11 +96,14 @@ pub(crate) fn chips(
     on_choose: impl Fn(Filter, &mut App) + Clone + 'static,
     theme: Theme,
     cx: &App,
-) -> Div {
+) -> Stateful<Div> {
+    // Scrolls sideways once the column is too narrow for every chip.
     div()
+        .id("filter-chips")
         .px_3()
         .flex()
         .gap_1p5()
+        .overflow_x_scroll()
         .children(Filter::ALL.into_iter().map(|filter| {
             let on = filter == chosen;
             let label: SharedString = match filter {
@@ -112,6 +115,7 @@ pub(crate) fn chips(
             let on_choose = on_choose.clone();
             div()
                 .id(filter.label())
+                .flex_none()
                 .px_3()
                 .h(px(28.0))
                 .flex()
