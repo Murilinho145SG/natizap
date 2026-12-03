@@ -69,10 +69,11 @@ impl ConversationView {
 
     /// The buttons maximizing and closing the pane, while there are others.
     pub(super) fn pane_buttons(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let (icon, tip) = match self.tiling {
+        // An id for each, so the tooltip shown is the button's own.
+        let (id, icon, tip) = match self.tiling {
             Tiling::Alone => return None,
-            Tiling::Tiled => (Icon::FullScreen, "Maximize"),
-            Tiling::Maximized => (Icon::FullScreenExit, "Restore"),
+            Tiling::Tiled => ("pane-maximize", Icon::FullScreen, "Maximize"),
+            Tiling::Maximized => ("pane-restore", Icon::FullScreenExit, "Restore"),
         };
         Some(
             div()
@@ -80,7 +81,7 @@ impl ConversationView {
                 .items_center()
                 .gap_1()
                 .child(
-                    Button::new("pane-maximize")
+                    Button::new(id)
                         .icon(icon)
                         .variant(ButtonVariant::Ghost)
                         .round()
