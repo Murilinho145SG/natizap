@@ -38,6 +38,7 @@ use brand::connection_note;
 use calls::CallViews;
 use layout::under_strip;
 use locking::LockViews;
+use natizap_layout::Part;
 use opening::Opening;
 pub(crate) use places::Place;
 use places::PlaceViews;
@@ -227,6 +228,8 @@ impl Root {
         let agents = Self::follow_agents(&shared.mcp, &chat_list, &conversation, cx);
         let focus_badge = Self::follow_focus(&shared.focus, &chats, &chat_list, cx);
         let locking = Self::follow_lock(&shared.lock, &chat_list, window, cx);
+        let folded = shared.layout.read(cx).span(Part::Side).is_folded();
+        chat_list.update(cx, |list, cx| list.set_folded(folded, cx));
 
         Self {
             shared,
@@ -250,7 +253,7 @@ impl Root {
             settings: None,
             own_profile: None,
             own_shown: false,
-            arrangement: Arrangement::new(),
+            arrangement: Arrangement::new(cx),
             status,
             place: Place::Chats,
             calls,
@@ -579,6 +582,7 @@ impl Render for Root {
         } else {
             (Some(strip), None)
         };
+        self.arrangement.note_focus(window);
         let shortcuts = self.shortcuts_layer(window, cx);
         let palette = self.palette_layer(window, cx);
         let content = div()

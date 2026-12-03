@@ -11,6 +11,7 @@ use natizap_calls::CallDesk;
 use natizap_channels::ChannelBook;
 use natizap_chats::ChatList;
 use natizap_groups::CommunityBook;
+use natizap_layout::Layout;
 use natizap_lock::AppLock;
 use natizap_mcp::McpServer;
 use natizap_messages::ReminderDue;
@@ -44,6 +45,8 @@ pub(crate) struct Shared {
     pub(crate) lock: Entity<AppLock>,
     /// Do Not Disturb, for every account alike.
     pub(crate) focus: Entity<Focus>,
+    /// The sizes the user gave the window's parts.
+    pub(crate) layout: Entity<Layout>,
 }
 
 /// One account natizap runs: its folder and its features.

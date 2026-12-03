@@ -5057,6 +5057,7 @@ dependencies = [
  "natizap-contacts",
  "natizap-groups",
  "natizap-launcher",
+ "natizap-layout",
  "natizap-lock",
  "natizap-mcp",
  "natizap-messages",
@@ -5192,6 +5193,15 @@ dependencies = [
  "image",
  "natizap-ui",
  "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "natizap-layout"
+version = "0.9.0"
+dependencies = [
+ "gpui",
+ "natizap-ui",
  "tracing",
 ]
 

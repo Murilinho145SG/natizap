@@ -28,6 +28,7 @@ use gpui::{
 use natizap_accounts::{AccountBook, AccountId};
 use natizap_backup::Backups;
 use natizap_calls::CallDesk;
+use natizap_layout::Layout;
 use natizap_lock::AppLock;
 use natizap_notifications::Focus;
 use natizap_spelling::Spelling;
@@ -247,6 +248,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
         spelling: cx.new(|_| Spelling::new(data_dir)),
         lock: cx.new(|cx| AppLock::new(data_dir.join("lock.conf"), cx)),
         focus: cx.new(|cx| Focus::new(data_dir.join("focus.conf"), cx)),
+        layout: cx.new(|_| Layout::new(Layout::path_in(data_dir))),
     }
 }
 

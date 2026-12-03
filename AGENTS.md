@@ -70,7 +70,7 @@ settings and the alert words that notify even in muted chats, `focus.conf` for D
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed, dictation written down and calls captioned with, the models photos are read with for search and the ones messages are translated with (each downloaded
+latest posts, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `layout.conf` for the sizes the user dragged the window's parts to, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed, dictation written down and calls captioned with, the models photos are read with for search and the ones messages are translated with (each downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
 added to them, `media/` for downloaded
@@ -82,7 +82,7 @@ drawn in the theme in use and `updates/` for downloaded update packages).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
 `account.conf` naming it while it is offline. Themes, the speech,
-reading and translation models, the dictionaries, updates, agents, the lock, Do Not Disturb and backups stay natizap's own, in the
+reading and translation models, the dictionaries, updates, agents, the lock, the window's layout, Do Not Disturb and backups stay natizap's own, in the
 data folder.
 
 Local stores are migrated, never dropped and rebuilt: WhatsApp sends the
@@ -240,7 +240,7 @@ from `natizap-accounts`' `AccountDir`) and shares the rest among them
 (`Shared`: the shortcuts, the `ThemeBook`, the `Updater`, the
 `McpServer`, which serves the first account, the `Backups`, the
 `Spelling` every conversation's composer is checked with, the
-`AppLock`, the notifications' `Focus` and the accounts' `AccountBook`). The window shows one account: the rail lists
+`AppLock`, the notifications' `Focus`, the window's `Layout` and the accounts' `AccountBook`). The window shows one account: the rail lists
 the others with their unread chats, and the book's `AccountAsked` makes
 the `Shell` show another (a fresh `Root` on its features), add one to
 be linked, or unlink one and delete its folder at the next start. A
@@ -357,6 +357,7 @@ organizing rule of the codebase.
 | `natizap-backup`   | feature | Encrypted backups of the local data, scheduled, and restoring one. |
 | `natizap-accounts` | feature | Several accounts at once: their folders, switching, adding, removing. |
 | `natizap-lock`     | feature | The app lock: a password before natizap and the locked chats show. |
+| `natizap-layout`   | feature | The sizes of the window's parts, dragged by their edges and kept. |
 
 Keep this table current when a crate is added, renamed or removed.
 

@@ -47,7 +47,9 @@ pub use components::keycaps::keycaps;
 pub use components::menu::Menu;
 pub use components::progress::progress;
 pub use components::rail::{RAIL_AVATAR, RAIL_WIDTH, Rail, rail_avatar};
-pub use components::resize::{HANDLE_THICKNESS, ResizeAxis, Resizing, Span, resize_handle};
+pub use components::resize::{
+    HANDLE_THICKNESS, HandleState, ResizeAxis, Resizing, Span, resize_handle,
+};
 pub use components::scrollbar::{ScrollSource, scrollbar};
 pub use components::separator::separator;
 pub use components::settings_window::{SettingsClosed, SettingsPage, SettingsWindow};

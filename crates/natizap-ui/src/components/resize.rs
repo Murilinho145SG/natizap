@@ -20,17 +20,27 @@ pub enum ResizeAxis {
     Along,
 }
 
+/// What a handle is doing, which its pill shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandleState {
+    /// Left alone: only the gap shows, and the pill when pointed at.
+    Idle,
+    /// Holding the keyboard, so the arrow keys move it: the pill shows.
+    Focused,
+    /// Being dragged: the pill shows in the accent colour.
+    Dragged,
+}
+
 /// How thick a handle is: the gap between the parts it sits in.
 pub const HANDLE_THICKNESS: f32 = 8.0;
 
-/// The handle `id` names, dragging `axis`: only the gap between two parts
-/// while left alone, a pill when the pointer is on it, an orange pill
-/// while `dragged`. It fills the gap it is put in; a double click on it is
+/// The handle `id` names, dragging `axis`, its pill showing its `state`.
+/// It fills the gap it is put in; a double click on it, and the keys, are
 /// its caller's to handle.
 pub fn resize_handle(
     id: &'static str,
     axis: ResizeAxis,
-    dragged: bool,
+    state: HandleState,
     theme: Theme,
 ) -> Stateful<Div> {
     let group = format!("resize-{id}");
@@ -49,10 +59,10 @@ pub fn resize_handle(
         .on_drag(Resizing(id), |_, _: Point<Pixels>, _, cx: &mut App| {
             cx.new(|_| Unseen)
         })
-        .child(if dragged {
-            pill.h(px(56.0)).bg(rgb(theme.accent))
-        } else {
-            pill.invisible().group_hover(group, Styled::visible)
+        .child(match state {
+            HandleState::Dragged => pill.bg(rgb(theme.accent)),
+            HandleState::Focused => pill,
+            HandleState::Idle => pill.invisible().group_hover(group, Styled::visible),
         });
     match axis {
         ResizeAxis::Across => handle.w(px(HANDLE_THICKNESS)).h_full().cursor_col_resize(),
@@ -104,6 +114,13 @@ impl Span {
     #[must_use]
     pub fn size(&self) -> f32 {
         self.size
+    }
+
+    /// The size the part opens to: its size, or the one it had before it
+    /// was folded.
+    #[must_use]
+    pub fn open_size(&self) -> f32 {
+        self.open
     }
 
     /// Whether the part is folded.
@@ -159,7 +176,15 @@ pub(crate) fn resize_demo(theme: Theme) -> Div {
         .w(px(360.0))
         .flex()
         .child(part())
-        .child(resize_handle("gallery-handle", ResizeAxis::Across, false, theme).h(px(80.0)))
+        .child(
+            resize_handle(
+                "gallery-handle",
+                ResizeAxis::Across,
+                HandleState::Idle,
+                theme,
+            )
+            .h(px(80.0)),
+        )
         .child(part())
 }
 
