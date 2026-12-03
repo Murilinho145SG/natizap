@@ -12,10 +12,13 @@ use natizap_ui::{Alert, AlertTone, RAIL_WIDTH, Rail, TITLE_STRIP_HEIGHT, window_
 
 use natizap_messages::Pane;
 
+use natizap_ui::Resizing;
+
+use super::arrangement::handle_room;
 use super::home::home;
 use super::{Place, Root};
 
-/// Width of the chat list, and of a profile beside the conversation.
+/// Width of a profile beside the conversation.
 const SIDE_PANEL: f32 = 380.0;
 /// How round a sheet's corners are: the side column, a profile beside.
 const SHEET_RADIUS: f32 = 26.0;
@@ -152,16 +155,19 @@ impl Root {
         // Two chats side by side take the side column's room when the
         // window is too narrow for the three.
         let split = self.messages.read(cx).open_chat(Pane::Side).is_some();
-        let roomy = f32::from(width) - RAIL_WIDTH - SIDE_PANEL >= 2.0 * LEAST_CONVERSATION;
+        let roomy = f32::from(width) - RAIL_WIDTH - self.side_width() >= 2.0 * LEAST_CONVERSATION;
+        let side_shown = !split || roomy;
+        let side = side_shown.then(|| Self::resizable_side(self.side_sheet(theme), cx));
         div()
             .flex_1()
             .min_h_0()
             .w_full()
             .relative()
             .flex()
-            .gap_2()
             .px_3()
             .pb_3()
+            // A handle is let go wherever the pointer is.
+            .on_drop(cx.listener(|this, _: &Resizing, _, cx| this.end_resizing(cx)))
             .child(
                 div()
                     .h_full()
@@ -169,8 +175,15 @@ impl Root {
                     .gap_2()
                     .pt_3()
                     .child(self.rail(cx))
-                    .when(!split || roomy, |left| left.child(self.side_sheet(theme))),
+                    .children(side),
             )
+            .map(|row| {
+                if side_shown {
+                    row.child(self.side_handle(theme, cx))
+                } else {
+                    row.child(handle_room())
+                }
+            })
             .child(
                 div()
                     .flex_1()
@@ -211,7 +224,7 @@ impl Root {
     /// The side column: the chat list, or the place the rail shows, or
     /// the account's own profile over them.
     fn side_sheet(&self, theme: Theme) -> Div {
-        let pane = sheet(theme).w(px(SIDE_PANEL)).h_full().flex_none();
+        let pane = sheet(theme).w(px(self.side_width())).h_full().flex_none();
         if let Some(profile) = self.own_profile.clone().filter(|_| self.own_shown) {
             return pane.child(slide_in(
                 SharedString::from(format!("own-profile-{}", profile.entity_id())),
@@ -242,7 +255,8 @@ impl Root {
     fn profile_sheet(&self, width: Pixels, theme: Theme) -> Option<Div> {
         let profile = self.profile.clone()?;
         let id = SharedString::from(format!("profile-{}", profile.entity_id()));
-        let beside = f32::from(width) - RAIL_WIDTH - 2.0 * SIDE_PANEL >= LEAST_CONVERSATION;
+        let beside =
+            f32::from(width) - RAIL_WIDTH - self.side_width() - SIDE_PANEL >= LEAST_CONVERSATION;
         let panel = slide_in(id, div().size_full().child(profile), 24.0);
         Some(if beside {
             sheet(theme)

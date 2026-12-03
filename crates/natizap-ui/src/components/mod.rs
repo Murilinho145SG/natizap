@@ -13,6 +13,7 @@ pub(crate) mod keycaps;
 pub(crate) mod menu;
 pub(crate) mod progress;
 pub(crate) mod rail;
+pub(crate) mod resize;
 pub(crate) mod scrollbar;
 pub(crate) mod separator;
 pub(crate) mod settings_window;

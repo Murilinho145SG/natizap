@@ -33,6 +33,7 @@ use natizap_ui::{
 
 use crate::accounts::Shared;
 use crate::history::History;
+use arrangement::Arrangement;
 use brand::connection_note;
 use calls::CallViews;
 use layout::under_strip;
@@ -44,6 +45,7 @@ use side::open_chat;
 
 mod accounts;
 mod agents;
+mod arrangement;
 mod brand;
 mod calendar;
 mod calls;
@@ -127,6 +129,8 @@ pub(crate) struct Root {
     own_profile: Option<Entity<OwnProfile>>,
     /// Whether your profile shows in place of the chat list.
     own_shown: bool,
+    /// The sizes the user gave the window's parts.
+    arrangement: Arrangement,
     status: Entity<StatusBook>,
     /// The places other than the chats, each built when first opened.
     places: PlaceViews,
@@ -246,6 +250,7 @@ impl Root {
             settings: None,
             own_profile: None,
             own_shown: false,
+            arrangement: Arrangement::new(),
             status,
             place: Place::Chats,
             calls,

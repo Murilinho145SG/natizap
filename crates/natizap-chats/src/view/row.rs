@@ -147,6 +147,32 @@ fn preview_text(row: &ChatRow, line: Option<Line>, theme: Theme, cx: &App) -> Di
 
 /// How many messages are unread, or a dot for a chat marked unread; grey
 /// when the chat is muted.
+/// One chat's row in a list folded to a column of pictures: its picture
+/// alone, with its unread count on its corner.
+pub(super) fn folded_row(row: &ChatRow, face: AnyElement, theme: Theme) -> Stateful<Div> {
+    let has_unread = row.unread > 0 || row.marked_unread;
+    div()
+        .id(SharedString::from(row.id.as_str().to_owned()))
+        .h(px(ROW_HEIGHT))
+        .w_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_xl()
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(theme.raised)))
+        .active(|style| style.bg(rgb(theme.line)))
+        .child(div().relative().child(face).when(has_unread, |face| {
+            face.child(
+                div()
+                    .absolute()
+                    .top(px(-2.0))
+                    .right(px(-4.0))
+                    .child(unread_badge(row, theme)),
+            )
+        }))
+}
+
 fn unread_badge(row: &ChatRow, theme: Theme) -> impl IntoElement + use<> {
     let label = if row.unread > 0 {
         count_label(row.unread)

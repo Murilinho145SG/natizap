@@ -28,7 +28,7 @@ pub use folders::LockedChatsRequested;
 use folders::{ARCHIVE_ABOUT, Folder, LOCKED_ABOUT, folder_header};
 use menu::ChatPopup;
 pub use menu::{ChatForgotten, LetThroughToggled};
-use row::{Line, chat_row};
+use row::{Line, chat_row, folded_row};
 pub use searching::QueryChanged;
 pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat};
 
@@ -66,6 +66,8 @@ pub struct ChatListView {
     popup: Option<ChatPopup>,
     /// What was written in which chats and not sent yet.
     drafts: HashMap<ChatId, SharedString>,
+    /// Folded to a column of pictures, too narrow for names.
+    folded: bool,
 }
 
 /// The user picked a chat in the list.
@@ -125,6 +127,7 @@ impl ChatListView {
             agents: HashMap::new(),
             popup: None,
             drafts: HashMap::new(),
+            folded: false,
         }
     }
 
@@ -146,6 +149,15 @@ impl ChatListView {
     pub fn set_drafts(&mut self, drafts: HashMap<ChatId, SharedString>, cx: &mut Context<Self>) {
         if self.drafts != drafts {
             self.drafts = drafts;
+            cx.notify();
+        }
+    }
+
+    /// Folds the list to a column of the chats' pictures, as when its
+    /// column is dragged too narrow for their names, or opens it again.
+    pub fn set_folded(&mut self, folded: bool, cx: &mut Context<Self>) {
+        if self.folded != folded {
+            self.folded = folded;
             cx.notify();
         }
     }
@@ -183,6 +195,19 @@ impl ChatListView {
 impl Render for ChatListView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        if self.folded {
+            // Only the chats' pictures: no room for a title or a search.
+            let rows = self.shown_rows(cx);
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .pt_3()
+                .text_color(rgb(theme.text))
+                .child(Self::chats(rows, &self.scroll, cx))
+                .children(self.popup(cx))
+                .into_any_element();
+        }
         let list = self.list.read(cx);
         let source = self.folder.rows(list);
         let query = self.search.read(cx).text().to_owned();
@@ -263,6 +288,7 @@ impl Render for ChatListView {
             })
             .child(body)
             .children(self.popup(cx))
+            .into_any_element()
     }
 }
 
@@ -353,8 +379,13 @@ impl ChatListView {
                                 .map(Line::Typing)
                                 .or(draft),
                         };
-                        div().w_full().px_2().child(
+                        let shown = if this.folded {
+                            folded_row(row, face, theme)
+                        } else {
                             chat_row(row, face, line, now, theme, cx)
+                        };
+                        div().w_full().px_2().child(
+                            shown
                                 // The open chat sits under a lens of glass.
                                 .when(selected, |row| theme.glass_low(row.bg(rgb(theme.raised))))
                                 .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {

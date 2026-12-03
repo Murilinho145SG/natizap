@@ -4,6 +4,8 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
+
+use crate::components::resize::resize_demo;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString,
     Window, div, px, rgb,
@@ -88,6 +90,7 @@ impl Render for Gallery {
             .child(section("Code block", code_sample(theme), theme))
             .child(section("Avatar", avatars(), theme))
             .child(section("Rail", rail_demo(theme), theme))
+            .child(section("Resize handle", resize_demo(theme), theme))
             .child(section(
                 "Separator",
                 div().w(px(320.0)).child(separator(theme)),
