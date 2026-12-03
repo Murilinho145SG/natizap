@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Context, Div, SharedString, WeakEntity, Window, div, px, rgb};
+use gpui::{
+    AnyElement, App, Context, Div, SharedString, WeakEntity, Window, div, px, relative, rgb,
+};
 use natizap_speech::MODEL_MEGABYTES;
 use natizap_ui::theme::Theme;
 use natizap_ui::{AlertDialog, ButtonVariant, Tr as _, fill};
@@ -71,8 +73,9 @@ impl ConversationView {
     }
 }
 
-/// The line under voice note `media`: what it says once transcribed, or
-/// a way to have it transcribed once it is downloaded.
+/// What sits under voice note `media`: what it says once transcribed, on
+/// a block set into the bubble so it reads apart from the player, or a way
+/// to have it transcribed once it is downloaded.
 pub(crate) fn transcript_line(
     media: &MediaView,
     transcript: Option<&Transcript>,
@@ -88,18 +91,27 @@ pub(crate) fn transcript_line(
             .text_color(rgb(theme.muted))
             .child(text)
     };
+    let block = |text: SharedString| -> Div {
+        line(text)
+            .mt_1p5()
+            .px(px(10.0))
+            .py(px(8.0))
+            .rounded(px(12.0))
+            .bg(rgb(theme.deep))
+            .line_height(relative(1.45))
+    };
     Some(match transcript {
-        Some(Transcript::Done(text)) => line(text.clone().into())
+        Some(Transcript::Done(text)) => block(text.clone().into())
             .text_color(rgb(theme.text))
             .into_any_element(),
-        Some(Transcript::Working) => line(cx.tr("Transcribing…").into())
+        Some(Transcript::Working) => block(cx.tr("Transcribing…").into())
             .italic()
             .into_any_element(),
-        Some(Transcript::Fetching) => line(cx.tr("Downloading the speech model…").into())
+        Some(Transcript::Fetching) => block(cx.tr("Downloading the speech model…").into())
             .italic()
             .into_any_element(),
         Some(Transcript::Failed) => {
-            line(cx.tr("Could not transcribe this note").into()).into_any_element()
+            block(cx.tr("Could not transcribe this note").into()).into_any_element()
         }
         None => {
             media.file.as_ref()?;
