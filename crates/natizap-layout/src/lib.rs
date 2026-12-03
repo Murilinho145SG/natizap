@@ -1,5 +1,10 @@
 //! How the window's parts are sized: the sizes the user drags their
-//! edges to, kept between runs in `layout.conf`, for every account alike.
+//! edges to, kept between runs in `layout.conf`, for every account alike,
+//! and the panes the chat area is split into.
+
+mod panes;
+
+pub use panes::{Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, PaneId, PaneTree, Rect, Tile};
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
