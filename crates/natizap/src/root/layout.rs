@@ -15,10 +15,13 @@ use natizap_messages::Pane;
 use natizap_layout::Part;
 use natizap_ui::Resizing;
 
-use super::arrangement::handle_room;
+use super::arrangement::{SideMode, handle_room};
 use super::home::home;
 use super::{Place, Root};
 
+/// Where the drawer slides out to: beside the rail, past the window's
+/// margin and the gap after the rail.
+const DRAWER_LEFT: f32 = 12.0 + RAIL_WIDTH + 8.0;
 /// How round a sheet's corners are: the side column, a profile beside.
 const SHEET_RADIUS: f32 = 26.0;
 /// The narrowest a conversation gets with a profile beside it; narrower
@@ -151,12 +154,15 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = *cx.theme();
+        self.fit_side(f32::from(width), cx);
+        let mode = self.arrangement.mode;
         // Two chats side by side take the side column's room when the
         // window is too narrow for the three.
         let split = self.messages.read(cx).open_chat(Pane::Side).is_some();
         let side_width = self.width_of(Part::Side, cx);
         let roomy = f32::from(width) - RAIL_WIDTH - side_width >= 2.0 * LEAST_CONVERSATION;
-        let side_shown = !split || roomy;
+        let side_shown = mode != SideMode::Drawer && (!split || roomy);
+        let drawer = self.drawer(theme, cx);
         let side =
             side_shown.then(|| Self::resizable(Part::Side, self.side_sheet(side_width, theme), cx));
         let profile = self.profile_sheet(width, theme, cx);
@@ -180,7 +186,8 @@ impl Root {
                     .children(side),
             )
             .map(|row| {
-                if side_shown {
+                // A list folded by a narrow window has no width to drag.
+                if side_shown && mode == SideMode::Open {
                     row.child(self.handle(Part::Side, theme, cx))
                 } else {
                     row.child(handle_room())
@@ -214,12 +221,52 @@ impl Root {
                             .children(profile),
                     ),
             )
+            .children(drawer)
             .children(self.picker.clone())
             .children(self.new_group.clone())
             .children(self.settings.clone())
             .children(self.status_viewer.clone())
             .children(self.status_composer.clone())
             .into_any_element()
+    }
+
+    /// The side column slid out over a narrow window, when the rail asked
+    /// for it, over a scrim that slides it in again when clicked.
+    fn drawer(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        if !self.arrangement.drawer {
+            return None;
+        }
+        let width = self.shared.layout.read(cx).span(Part::Side).open_size();
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .child(
+                    div()
+                        .id("drawer-scrim")
+                        .absolute()
+                        .inset_0()
+                        .bg(theme.scrim)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.arrangement.drawer = false;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .top_3()
+                        .bottom_3()
+                        .left(px(DRAWER_LEFT))
+                        .occlude()
+                        .child(slide_in(
+                            "side-drawer",
+                            self.side_sheet(width, theme)
+                                .map(|drawer| theme.glass(drawer)),
+                            -24.0,
+                        )),
+                ),
+        )
     }
 
     /// The side column: the chat list, or the place the rail shows, or
@@ -257,8 +304,9 @@ impl Root {
         let profile = self.profile.clone()?;
         let id = SharedString::from(format!("profile-{}", profile.entity_id()));
         let wide = self.width_of(Part::Profile, cx);
-        let beside = f32::from(width) - RAIL_WIDTH - self.width_of(Part::Side, cx) - wide
-            >= LEAST_CONVERSATION;
+        let beside = self.arrangement.mode == SideMode::Open
+            && f32::from(width) - RAIL_WIDTH - self.width_of(Part::Side, cx) - wide
+                >= LEAST_CONVERSATION;
         let panel = slide_in(id, div().size_full().child(profile), 24.0);
         Some(if beside {
             let sheet = sheet(theme).w(px(wide)).h_full().flex_none().child(panel);

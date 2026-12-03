@@ -123,6 +123,12 @@ impl Span {
         self.open
     }
 
+    /// How big the part is folded.
+    #[must_use]
+    pub fn folded_size(&self) -> f32 {
+        self.folded
+    }
+
     /// Whether the part is folded.
     #[must_use]
     pub fn is_folded(&self) -> bool {

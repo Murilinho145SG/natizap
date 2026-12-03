@@ -199,7 +199,7 @@ fn open_components_window(cx: &mut App) -> anyhow::Result<()> {
 fn main_window_options(cx: &App) -> WindowOptions {
     window_options(
         "natizap",
-        size(px(1100.0), px(720.0)),
+        size(px(1280.0), px(800.0)),
         size(px(720.0), px(480.0)),
         cx,
     )

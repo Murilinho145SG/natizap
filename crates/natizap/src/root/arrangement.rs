@@ -16,12 +16,47 @@ use super::{Place, Root};
 /// How far an arrow key moves an edge; with Shift, four times as far.
 const NUDGE: f32 = 16.0;
 
-/// The keyboard focus of each edge, which the arrow keys then move.
+/// From this wide, the chat list, the conversation and a profile all
+/// fit side by side.
+const WIDE: f32 = 1280.0;
+/// Below this wide, the side column leaves the window for a drawer.
+const NARROW: f32 = 900.0;
+
+/// How the side column shows in a window of some width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SideMode {
+    /// As wide as the user made it.
+    Open,
+    /// Folded to the chats' pictures, whatever the user made it.
+    Folded,
+    /// Out of the window, sliding over it when the rail asks.
+    Drawer,
+}
+
+impl SideMode {
+    /// How the side column shows in a window `width` wide.
+    pub(super) fn of(width: f32) -> Self {
+        if width >= WIDE {
+            Self::Open
+        } else if width >= NARROW {
+            Self::Folded
+        } else {
+            Self::Drawer
+        }
+    }
+}
+
+/// The keyboard focus of each edge, which the arrow keys then move, and
+/// how the window's width lays the side column out.
 pub(super) struct Arrangement {
     side: FocusHandle,
     profile: FocusHandle,
     /// The edge holding the keyboard, as of the last frame.
     focused: Option<Part>,
+    /// How the side column showed in the last frame.
+    pub(super) mode: SideMode,
+    /// Whether the side column's drawer is out, in a narrow window.
+    pub(super) drawer: bool,
 }
 
 impl Arrangement {
@@ -30,6 +65,8 @@ impl Arrangement {
             side: cx.focus_handle(),
             profile: cx.focus_handle(),
             focused: None,
+            mode: SideMode::Open,
+            drawer: false,
         }
     }
 
@@ -68,15 +105,51 @@ fn grows_right(part: Part) -> bool {
 const PLACE_WIDTH: f32 = 380.0;
 
 impl Root {
-    /// How wide `part` is. Places other than the chats cannot fold, so the
-    /// side column shows them at a usual width while the list is folded.
+    /// How wide `part` is. A window too narrow for the chat list folds
+    /// it; places other than the chats cannot fold, so the side column
+    /// shows them at a usual width while the list is folded.
     pub(super) fn width_of(&self, part: Part, cx: &gpui::App) -> f32 {
         let span = self.shared.layout.read(cx).span(part);
+        if part != Part::Side {
+            return span.size();
+        }
         let chats = self.place == Place::Chats && !self.own_shown;
-        if part == Part::Side && span.is_folded() && !chats {
-            PLACE_WIDTH
-        } else {
-            span.size()
+        match (self.list_folded(cx), chats) {
+            (true, true) => span.folded_size(),
+            (true, false) => PLACE_WIDTH,
+            (false, _) => span.size(),
+        }
+    }
+
+    /// Whether the chat list shows folded: as the user left it, or as a
+    /// window too narrow for names folds it. In a drawer it never is.
+    fn list_folded(&self, cx: &gpui::App) -> bool {
+        match self.arrangement.mode {
+            SideMode::Open => self.shared.layout.read(cx).span(Part::Side).is_folded(),
+            SideMode::Folded => true,
+            SideMode::Drawer => false,
+        }
+    }
+
+    /// Lays the side column out for a window `width` wide, telling the
+    /// chat list whether it is folded.
+    pub(super) fn fit_side(&mut self, width: f32, cx: &mut Context<Self>) {
+        let mode = SideMode::of(width);
+        if mode != SideMode::Drawer {
+            self.arrangement.drawer = false;
+        }
+        self.arrangement.mode = mode;
+        let folded = self.list_folded(cx);
+        self.chat_list
+            .update(cx, |list, cx| list.set_folded(folded, cx));
+    }
+
+    /// Answers the rail showing `place`, which was `was`: in a narrow
+    /// window it slides the drawer out, or in again when it was out on
+    /// the same place.
+    pub(super) fn rail_chose(&mut self, place: Place, was: Place) {
+        if self.arrangement.mode == SideMode::Drawer {
+            self.arrangement.drawer = !(self.arrangement.drawer && was == place);
         }
     }
 

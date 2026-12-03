@@ -54,6 +54,8 @@ impl Root {
 
     /// Shows `place` in the side column.
     pub(super) fn show_place(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        let was = self.place;
+        self.rail_chose(place, was);
         match place {
             Place::Chats => {
                 self.close_own_profile(cx);

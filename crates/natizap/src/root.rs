@@ -480,6 +480,7 @@ impl Root {
     fn open_chat(&mut self, row: &ChatRow, cx: &mut Context<Self>) {
         // The profile beside the conversation was of the chat left behind.
         self.profile = None;
+        self.arrangement.drawer = false;
         self.show_chat(open_chat(row), cx);
     }
 

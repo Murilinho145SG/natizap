@@ -196,6 +196,12 @@ groups' `NewGroup` action (Ctrl+Shift+N) makes the binary ask who to put
 in a new group with `ChatPicker::people`, then show the groups'
 `NewGroupForm`, whose `GroupCreated` opens the new group's chat.
 
+The window lays itself out by its width: from 1280 pixels the chat
+list, the conversation and a profile sit side by side; narrower, the
+list folds to its pictures and a profile shows over the conversation;
+under 900 the side column leaves for a drawer the rail slides out. The
+sizes the user drags the parts to are the shared `Layout`'s.
+
 Text is written in English and looked up when drawn (`natizap-ui`'s
 `i18n`, `cx.tr`): each crate keeps its Portuguese catalog (`PT_BR`) beside
 its code, the binary installs them all (`natizap::i18n`) in the language
