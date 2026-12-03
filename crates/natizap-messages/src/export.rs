@@ -192,7 +192,7 @@ impl Export {
              main{{max-width:760px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column}}\
              .day{{text-align:center;margin:14px 0 6px}}\
              .day span{{background:{panel};color:{muted};font-size:12px;padding:3px 12px;border-radius:99px}}\
-             .bubble{{max-width:75%;margin:2px 0;padding:6px 10px;border-radius:10px;background:{raised}}}\
+             .bubble{{max-width:75%;margin:2px 0;padding:6px 10px;border-radius:10px;background:{incoming}}}\
              .mine{{align-self:flex-end;background:{outgoing}}}\
              .who{{color:{accent};font-size:13px;font-weight:600}}\
              p{{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}}\
@@ -202,7 +202,7 @@ impl Export {
             title = escape(&self.title),
             pane = hex(theme.pane),
             panel = hex(theme.panel),
-            raised = hex(theme.raised),
+            incoming = hex(theme.incoming),
             outgoing = hex(theme.outgoing),
             line = hex(theme.line),
             text = hex(theme.text),

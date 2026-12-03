@@ -65,7 +65,13 @@ pub(crate) const GROUPS: &[(&str, &[Token])] = &[
             token!(selection, "Selection", true),
         ],
     ),
-    ("Messages", &[token!(outgoing, "Sent messages", false)]),
+    (
+        "Messages",
+        &[
+            token!(outgoing, "Sent messages", false),
+            token!(incoming, "Received messages", false),
+        ],
+    ),
     (
         "States",
         &[

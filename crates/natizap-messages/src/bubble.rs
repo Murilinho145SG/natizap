@@ -459,7 +459,7 @@ fn frame(bubble: &Bubble, theme: Theme) -> Div {
         .bg(rgb(if bubble.from_me {
             theme.outgoing
         } else {
-            theme.raised
+            theme.incoming
         }))
         .map(|surface| theme.glass_low(surface))
         .text_size(px(14.5))

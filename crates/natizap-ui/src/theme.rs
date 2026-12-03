@@ -69,6 +69,8 @@ pub struct Theme {
     pub alert: u32,
     /// Messages this account sent.
     pub outgoing: u32,
+    /// Messages others sent.
+    pub incoming: u32,
     /// Darkens a picture under text or icons drawn on it; `0xRRGGBBAA`.
     pub scrim: Translucent,
     /// The rim of glass surfaces; `0xRRGGBBAA`.
@@ -218,6 +220,10 @@ mod tests {
                 contrast(theme.text, theme.outgoing) >= 7.0,
                 "{name}: sent messages"
             );
+            assert!(
+                contrast(theme.text, theme.incoming) >= 7.0,
+                "{name}: received messages"
+            );
             // Names, links and code sit on others' bubbles.
             let tinted = [
                 theme.link,
@@ -229,7 +235,7 @@ mod tests {
             ];
             for color in tinted.into_iter().chain(theme.name_tints) {
                 assert!(
-                    contrast(color, theme.raised) >= 3.0,
+                    contrast(color, theme.incoming) >= 3.0,
                     "{name}: {color:06x} on bubbles"
                 );
             }

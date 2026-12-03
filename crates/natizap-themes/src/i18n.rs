@@ -26,6 +26,7 @@ pub const PT_BR: Catalog = &[
     ("Selection", "Seleção"),
     ("Messages", "Mensagens"),
     ("Sent messages", "Mensagens enviadas"),
+    ("Received messages", "Mensagens recebidas"),
     ("States", "Estados"),
     ("Healthy", "Saudável"),
     ("Attention", "Atenção"),
