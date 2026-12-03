@@ -475,6 +475,7 @@ impl Render for Root {
             (Some(strip), None)
         };
         self.arrangement.note_focus(window);
+        self.keep_keyboard_on_pane(window, cx);
         let shortcuts = self.shortcuts_layer(window, cx);
         let palette = self.palette_layer(window, cx);
         let content = div()

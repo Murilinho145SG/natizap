@@ -6,6 +6,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use gpui::Focusable as _;
 use gpui::prelude::*;
 use gpui::{
     Bounds, ClickEvent, Context, Div, DragMoveEvent, Entity, Pixels, Window, canvas, div, px, rgb,
@@ -39,6 +40,9 @@ pub(super) struct Panes {
     dragging: Option<GutterId>,
     /// Where the chat being dragged over the panes would land.
     landing: Option<Landing>,
+    /// The pane last given the keyboard, so it follows a pane newly
+    /// focused.
+    keyboard_at: PaneId,
 }
 
 impl Panes {
@@ -47,10 +51,11 @@ impl Panes {
         let tree = PaneTree::new();
         Self {
             views: BTreeMap::from([(tree.focused(), first)]),
-            tree,
             area: Rc::default(),
             dragging: None,
             landing: None,
+            keyboard_at: tree.focused(),
+            tree,
         }
     }
 
@@ -177,6 +182,24 @@ impl Root {
         self.panes.tree.focus(id);
         self.light_focused(cx);
         cx.notify();
+    }
+
+    /// Gives the keyboard to the pane newly focused: to its conversation,
+    /// or to the window while it shows no chat. Left where it was, the
+    /// keyboard would type into the chat before, or into one no longer
+    /// drawn, where no shortcut reaches.
+    pub(super) fn keep_keyboard_on_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focused = self.panes.tree.focused();
+        if self.panes.keyboard_at == focused {
+            return;
+        }
+        self.panes.keyboard_at = focused;
+        if self.messages.read(cx).open_chat(pane(focused)).is_some() {
+            let handle = self.focused_view().focus_handle(cx);
+            window.focus(&handle, cx);
+        } else {
+            window.focus(&self.focus, cx);
+        }
     }
 
     /// Tells each pane's conversation how it sits among the others.
