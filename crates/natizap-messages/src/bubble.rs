@@ -32,6 +32,7 @@ use crate::view::{ConversationView, ProfileRequested};
 use crate::voice::VoiceUi;
 
 mod actions;
+mod link;
 mod mosaic;
 mod pictures;
 mod view_once;
@@ -397,6 +398,13 @@ fn shape(
                 .quote
                 .as_ref()
                 .map(|quote| jump_to_quoted(quote, view, theme, cx)),
+        )
+        .children(
+            bubble
+                .link
+                .as_ref()
+                .filter(|_| bubble.media.is_none())
+                .map(|link| link::link_card(&bubble.id, link, theme)),
         )
         // Time sits beside short text and drops below text that fills the
         // bubble, as in WhatsApp.

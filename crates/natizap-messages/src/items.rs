@@ -75,6 +75,8 @@ pub(crate) struct Bubble {
     /// The photo, video or voice message that opens only once, while it
     /// still can: shown only on a click, never inline.
     pub(crate) sealed: Option<MediaView>,
+    /// The preview of a link in the text.
+    pub(crate) link: Option<LinkCard>,
 }
 
 /// What a bubble shows.
@@ -321,6 +323,7 @@ fn bubble(
             .then(|| attachment_view(message))
             .flatten(),
         album: Vec::new(),
+        link: message.link.as_ref().and_then(LinkCard::of),
         quote,
         reactions: Vec::new(),
         my_reaction: None,
@@ -463,9 +466,11 @@ fn chips(reactions: &[Reaction]) -> Vec<ReactionChip> {
 }
 
 mod album;
+mod link;
 mod quote;
 mod sent;
 
+pub(crate) use link::LinkCard;
 use quote::quote_preview;
 pub(crate) use quote::{QuotePreview, Summary, summary};
 pub(crate) use sent::with_sent;
