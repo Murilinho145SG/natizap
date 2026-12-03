@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" alt="natizap with a group chat open: a photo with reactions, a reply quoting it, and the chat list beside it" width="100%">
+  <img src="docs/screenshots/hero.png" alt="natizap with a trip group open among four tabs: an album of three beach photos, a voice note drawn as its waveform, a reply quoting the album, and the chat list beside it" width="100%">
 </p>
 
 ## Why
@@ -82,8 +82,18 @@ magnitude, not a race. natizap's come from the benchmarks below.
 - **Conversations**: WhatsApp formatting, clickable links, email addresses,
   phone numbers and Brazilian tax IDs, code blocks with syntax colors,
   replies that jump to the quoted message, reactions, forwarding, starring,
-  pinning and deleting, text selection, search through the whole chat, and
-  two chats side by side.
+  pinning and deleting, text selection and search through the whole chat.
+- **Panes, tabs and spaces**, as an editor keeps files: split the chat area
+  into as many panes as fit (Ctrl+\\, or drag a chat from the list onto an
+  edge), each holding its chats as tabs. A chat picked in the list shows in
+  a passing tab the next one takes over, until you send a message there or
+  double click it; a middle click or Ctrl+T opens one in a tab of its own,
+  and Ctrl+click in a pane beside. Spaces hold whole arrangements of
+  panes, one shown at a time (Ctrl+Shift+T). Panes, tabs and spaces come
+  back as you left them.
+- **A window that fits**: drag the side column, the profile and the gaps
+  between panes to the sizes you like; narrower windows fold the chat list
+  to its pictures and then into a drawer.
 - **Mentions**: typing `@` in a group lists its members; mentions open the
   person's profile.
 - **Catch up**: a chat with many unread messages sums up what you missed
@@ -96,15 +106,24 @@ magnitude, not a race. natizap's come from the benchmarks below.
   and as the text file WhatsApp's own export makes.
 
 <p align="center">
+  <img src="docs/screenshots/panes.png" alt="Two panes side by side: the trip group, with tabs for two more chats, showing a PDF's first page and a link's card, and a chat with Ana where lunch was agreed, offering to add it to the calendar" width="100%">
+  <br><sub>Two chats side by side, each pane with its own tabs; the chat list steps aside when the window is too narrow for both.</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/catch-up.png" alt="The catch-up card over a book club chat: who wrote most, what it was about, a question for you and the messages that stood out" width="88%">
   <br><sub>Thirty unread messages, summed up on your computer by simple rules.</sub>
 </p>
 
 ### Media
 
-- Photos with a full-size viewer and albums, videos in a built-in player,
-  voice notes with their waveform and playback speeds, documents with their
-  first page, stickers, shared contacts and polls tallied as votes arrive.
+- Photos filling their bubble to the rim, with a full-size viewer, and
+  albums laid out as a mosaic; videos and GIFs in a built-in player; voice
+  notes drawn as their waveform, played and sought along it, at three
+  speeds; stickers, shared contacts and polls tallied as votes arrive.
+- **Documents** as cards showing their first page, drawn on your computer
+  when the sender's phone sent none (PDFs and pictures), and **links** as
+  cards with their title, description and picture.
 - **Video notes** played in their circle, and recorded from the camera.
 - **GIFs** playing in the chat, and a GIF tab beside the emoji listing every
   GIF sent and received, favorites first, found by caption or sender.
@@ -177,7 +196,9 @@ when you agree.
   notify even in muted and archived chats.
 - **Themes**: natizap's own Graphite and ports of well-known palettes
   (Catppuccin, Dracula, GitHub, Nord, …), plus your own, with the app icon
-  following the theme.
+  following the theme. The rail, the chat list, the header and the composer
+  float as glass, thinner, thicker or opaque as you like, and motion can be
+  turned off.
 - **Tray**: closing the window keeps natizap running, connected and notifying.
 - **Channels** and **communities**: follow, read and react; open or join a
   community's groups.
@@ -199,7 +220,7 @@ when you agree.
   <br><sub>Every command a keystroke away (Ctrl+Shift+P).</sub>
 </p>
 
-<sub>The screenshots use made-up chats, names and numbers. Their photos are
+<sub>The screenshots use made-up chats, names, numbers and files. Their photos are
 CC0, from Wikimedia Commons; the map is © OpenStreetMap contributors.</sub>
 
 ## Benchmarks
