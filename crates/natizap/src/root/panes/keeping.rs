@@ -80,7 +80,7 @@ impl Root {
             })
             .collect();
         Panes {
-            keyboard_at: space.tree.focused(),
+            keyboard_at: Some(space.tree.focused()),
             tree: space.tree,
             views,
             tabs: BTreeMap::new(),

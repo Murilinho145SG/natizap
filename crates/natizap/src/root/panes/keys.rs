@@ -29,10 +29,8 @@ impl Root {
         }))
         .on_action(cx.listener(|root, _: &NextTab, _, cx| root.step_tab(1, cx)))
         .on_action(cx.listener(|root, _: &NewSpace, window, cx| root.new_space(window, cx)))
-        .on_action(cx.listener(|root, _: &NextSpace, window, cx| root.step_space(1, window, cx)))
-        .on_action(cx.listener(|root, _: &PreviousSpace, window, cx| {
-            root.step_space(-1, window, cx);
-        }))
+        .on_action(cx.listener(|root, _: &NextSpace, _, cx| root.step_space(1, cx)))
+        .on_action(cx.listener(|root, _: &PreviousSpace, _, cx| root.step_space(-1, cx)))
         .on_action(cx.listener(|root, _: &PreviousTab, _, cx| root.step_tab(-1, cx)))
         .on_action(cx.listener(|root, _: &MaximizePane, _, cx| {
             root.toggle_maximized(root.focused_pane(), cx);

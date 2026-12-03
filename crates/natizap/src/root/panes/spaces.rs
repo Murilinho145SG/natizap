@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, Focusable as _, MouseButton, Window, div};
+use gpui::{Context, Div, Entity, MouseButton, Window, div};
 use natizap_layout::{PaneId, Tabs};
 use natizap_messages::{ConversationView, OpenChat, Pane};
 use natizap_ui::theme::Theme;
@@ -77,17 +77,12 @@ impl Root {
         }
         self.spaces.parked.push(Some(Panes::new(first)));
         self.offer_plans(cx);
-        self.show_space(self.spaces.parked.len() - 1, window, cx);
+        self.show_space(self.spaces.parked.len() - 1, cx);
     }
 
     /// Shows the space at `index`: the chats of the one shown close in the
     /// log, and those of the space at `index` open again.
-    pub(in crate::root) fn show_space(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(in crate::root) fn show_space(&mut self, index: usize, cx: &mut Context<Self>) {
         let shown = self.spaces.shown;
         if index == shown {
             return;
@@ -107,35 +102,22 @@ impl Root {
             self.show_tab(id, cx);
         }
         self.light_focused(cx);
-        let focused = self.panes.tree.focused();
-        self.panes.keyboard_at = focused;
-        if self.messages.read(cx).open_chat(pane(focused)).is_some() {
-            window.focus(&self.focused_view().focus_handle(cx), cx);
-        } else {
-            window.focus(&self.focus, cx);
-        }
+        // Given on the next frame, once the space's panes are drawn:
+        // focused here, amid the shortcut that switched, the keyboard went
+        // nowhere and no shortcut reached the window until a click.
+        self.panes.keyboard_at = None;
         cx.notify();
     }
 
     /// Shows the space `delta` places along, wrapping round the ends.
-    pub(in crate::root) fn step_space(
-        &mut self,
-        delta: isize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(in crate::root) fn step_space(&mut self, delta: isize, cx: &mut Context<Self>) {
         let mut tabs = Tabs::from_items((0..self.spaces.count()).collect(), self.spaces.shown);
         tabs.step(delta);
-        self.show_space(tabs.active_index(), window, cx);
+        self.show_space(tabs.active_index(), cx);
     }
 
     /// Closes the space at `index`, and its panes; the last one stays.
-    pub(in crate::root) fn close_space(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(in crate::root) fn close_space(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.spaces.count() < 2 || index >= self.spaces.count() {
             return;
         }
@@ -145,7 +127,7 @@ impl Root {
             } else {
                 index - 1
             };
-            self.show_space(neighbour, window, cx);
+            self.show_space(neighbour, cx);
         }
         let _ = self.spaces.parked.remove(index);
         if index < self.spaces.shown {
@@ -187,8 +169,7 @@ impl Root {
                     active,
                     passing: false,
                 };
-                let close =
-                    cx.listener(move |this, (), window, cx| this.close_space(index, window, cx));
+                let close = cx.listener(move |this, (), _, cx| this.close_space(index, cx));
                 row.child(
                     tab(
                         format!("space-{index}"),
@@ -197,12 +178,10 @@ impl Root {
                         move |window, cx| close(&(), window, cx),
                         theme,
                     )
-                    .on_click(
-                        cx.listener(move |this, _, window, cx| this.show_space(index, window, cx)),
-                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_space(index, cx)))
                     .on_mouse_up(
                         MouseButton::Middle,
-                        cx.listener(move |this, _, window, cx| this.close_space(index, window, cx)),
+                        cx.listener(move |this, _, _, cx| this.close_space(index, cx)),
                     ),
                 )
             },

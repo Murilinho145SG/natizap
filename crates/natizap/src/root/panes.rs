@@ -50,8 +50,9 @@ pub(super) struct Panes {
     /// Where the chat being dragged over the panes would land.
     landing: Option<Landing>,
     /// The pane last given the keyboard, so it follows a pane newly
-    /// focused.
-    keyboard_at: PaneId,
+    /// focused; none while it is still to be given, as when the space
+    /// shown changes.
+    keyboard_at: Option<PaneId>,
     /// The tabs the panes held last run, waiting for the chat list to
     /// load to come back.
     waiting: Vec<(PaneId, Tabs<String>)>,
@@ -67,7 +68,7 @@ impl Panes {
             area: Rc::default(),
             dragging: None,
             landing: None,
-            keyboard_at: tree.focused(),
+            keyboard_at: Some(tree.focused()),
             tree,
             waiting: Vec::new(),
         }
@@ -198,10 +199,10 @@ impl Root {
     /// drawn, where no shortcut reaches.
     pub(super) fn keep_keyboard_on_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focused = self.panes.tree.focused();
-        if self.panes.keyboard_at == focused {
+        if self.panes.keyboard_at == Some(focused) {
             return;
         }
-        self.panes.keyboard_at = focused;
+        self.panes.keyboard_at = Some(focused);
         if self.messages.read(cx).open_chat(pane(focused)).is_some() {
             let handle = self.focused_view().focus_handle(cx);
             window.focus(&handle, cx);
