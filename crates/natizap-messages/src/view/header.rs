@@ -70,7 +70,14 @@ impl ConversationView {
                     .flex()
                     .flex_col()
                     .gap(px(GAP))
-                    .children(glass.into_iter().flatten()),
+                    // Clicks on the glass stop there, not reaching the
+                    // message under it; the wheel still scrolls them.
+                    .children(
+                        glass
+                            .into_iter()
+                            .flatten()
+                            .map(|piece| div().block_mouse_except_scroll().child(piece)),
+                    ),
             )
     }
 }
