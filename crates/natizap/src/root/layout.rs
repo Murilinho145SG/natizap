@@ -10,14 +10,11 @@ use natizap_ui::motion::slide_in;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Alert, AlertTone, RAIL_WIDTH, Rail, TITLE_STRIP_HEIGHT, window_buttons_room};
 
-use natizap_messages::Pane;
-
 use natizap_layout::Part;
 use natizap_ui::Resizing;
 
 use super::arrangement::{SideMode, handle_room};
 use super::home::home;
-use super::side::BESIDE;
 use super::{Place, Root};
 
 /// Where the drawer slides out to: beside the rail, past the window's
@@ -44,7 +41,7 @@ impl Root {
                         .flex_none()
                         .child(stage),
                 )
-                .child(div().flex_1().min_h_0().child(self.conversations(cx))),
+                .child(div().flex_1().min_h_0().child(self.tiled(cx))),
             Some(CallLayout::Filled) => {
                 area.child(call_sheet(*cx.theme()).flex_1().min_h_0().child(stage))
             }
@@ -54,38 +51,17 @@ impl Root {
                 }
                 _ => area.child(home(self.place, *cx.theme(), cx)),
             },
-            _ if self.messages.read(cx).open_chat(Pane::FIRST).is_none() => {
+            _ if !self.panes.is_split()
+                && self
+                    .messages
+                    .read(cx)
+                    .open_chat(self.focused_pane())
+                    .is_none() =>
+            {
                 area.child(home(self.place, *cx.theme(), cx))
             }
-            _ => area.child(div().size_full().child(self.conversations(cx))),
+            _ => area.child(self.tiled(cx)),
         }
-    }
-
-    /// The conversation, and the chat read beside it, if one is, split
-    /// evenly by a line.
-    fn conversations(&self, cx: &mut Context<Self>) -> Div {
-        let beside = self.messages.read(cx).open_chat(BESIDE).is_some();
-        div()
-            .size_full()
-            .flex()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .child(self.conversation.clone()),
-            )
-            .when(beside, |row| {
-                row.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .border_l_1()
-                        .border_color(rgb(cx.theme().line))
-                        .child(self.side.clone()),
-                )
-            })
     }
 
     /// The window's content, laid out for a window `width` wide, with the
@@ -157,9 +133,9 @@ impl Root {
         let theme = *cx.theme();
         self.fit_side(f32::from(width), cx);
         let mode = self.arrangement.mode;
-        // Two chats side by side take the side column's room when the
-        // window is too narrow for the three.
-        let split = self.messages.read(cx).open_chat(BESIDE).is_some();
+        // Chats side by side take the side column's room when the window
+        // is too narrow for the column and two of them.
+        let split = self.panes.is_split();
         let side_width = self.width_of(Part::Side, cx);
         let roomy = f32::from(width) - RAIL_WIDTH - side_width >= 2.0 * LEAST_CONVERSATION;
         let side_shown = mode != SideMode::Drawer && (!split || roomy);

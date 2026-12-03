@@ -4,7 +4,7 @@
 
 use gpui::{AppContext as _, Context, Entity, SharedString, Window};
 use natizap_chats::{ChatList, ChatListView, StatusRequested};
-use natizap_messages::{MessageLog, Pane};
+use natizap_messages::MessageLog;
 use natizap_player::PlayerView;
 use natizap_protocol::ChatId;
 use natizap_status::{
@@ -151,10 +151,10 @@ impl Root {
     ) {
         let title = self.status.read(cx).title(&reply.poster);
         self.chat_with(&reply.poster, title, cx);
-        let quoted = Some(reply.reply.clone());
+        let (quoted, pane) = (Some(reply.reply.clone()), self.focused_pane());
         messages.update(cx, |messages, cx| match &reply.body {
-            ReplyBody::Text(text) => messages.send(Pane::FIRST, text.clone(), quoted, &[], cx),
-            ReplyBody::Voice(heard) => messages.send_voice(Pane::FIRST, heard.clone(), quoted, cx),
+            ReplyBody::Text(text) => messages.send(pane, text.clone(), quoted, &[], cx),
+            ReplyBody::Voice(heard) => messages.send_voice(pane, heard.clone(), quoted, cx),
         });
     }
 }

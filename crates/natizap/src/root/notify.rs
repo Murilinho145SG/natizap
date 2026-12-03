@@ -7,12 +7,11 @@ use std::sync::Arc;
 
 use gpui::{Context, Entity, SharedString, Window};
 use natizap_chats::{ChatList, ChatRow};
-use natizap_messages::{MessageLog, Pane};
+use natizap_messages::MessageLog;
 use natizap_notifications::Notifier;
 use natizap_protocol::ChatId;
 
 use super::Root;
-use super::side::BESIDE;
 
 impl Root {
     /// Keeps `notifier` told of the window's focus, the open chat, the
@@ -37,10 +36,8 @@ impl Root {
         cx.observe(messages, move |_, messages, cx| {
             let addresses: HashSet<ChatId> = messages
                 .read(cx)
-                .open_chat(Pane::FIRST)
-                .into_iter()
-                .chain(messages.read(cx).open_chat(BESIDE))
-                .flat_map(|chat| chat.addresses.iter().chain([&chat.id]))
+                .open_chats()
+                .flat_map(|(_, chat)| chat.addresses.iter().chain([&chat.id]))
                 .cloned()
                 .collect();
             open.update(cx, |notifier, _| notifier.set_open(addresses));

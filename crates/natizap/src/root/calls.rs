@@ -9,7 +9,6 @@ use natizap_calls::{
     CallWindow, CallsPane, RingCard, SharePicker, VideoPanel,
 };
 use natizap_chats::ChatList;
-use natizap_messages::{CallRequested, ConversationView};
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, base_font};
 
@@ -30,13 +29,12 @@ pub(super) struct CallViews {
 }
 
 impl Root {
-    /// The call's bar, ringing card, floating picture and stage over `desk`. Calls the open chat
-    /// when its header asks, opens the chat of the call in the bar when it
-    /// is clicked, and moves the call to its own window when the bar asks.
+    /// The call's bar, ringing card, floating picture and stage over
+    /// `desk`. Opens the chat of the call in the bar when it is clicked,
+    /// and moves the call to its own window when the bar asks.
     pub(super) fn follow_desk(
         desk: &Entity<CallDesk>,
         pictures: &Entity<ProfilePictures>,
-        conversation: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) -> CallViews {
         let bar = cx.new(|cx| CallBar::new(desk.clone(), pictures.clone(), cx));
@@ -47,14 +45,6 @@ impl Root {
         cx.subscribe(&stage, |root, _, _: &CallPoppedOut, cx| {
             root.pop_out_call(cx);
         })
-        .detach();
-        cx.subscribe(
-            conversation,
-            |root, _, CallRequested { peer, video }, cx| {
-                root.desk
-                    .update(cx, |desk, cx| desk.place(peer.clone(), *video, cx));
-            },
-        )
         .detach();
         cx.subscribe(&panel, |root, _, _: &CallPoppedOut, cx| {
             root.pop_out_call(cx);

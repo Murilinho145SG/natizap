@@ -3,13 +3,11 @@
 //! and the window's comings and goings, after which natizap locks.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Context, Entity, Window, div};
+use gpui::{AnyElement, Context, Entity, Window, div};
 use natizap_chats::{ChatListView, LockedChatsRequested};
 use natizap_lock::{AppLock, Guarding, LockNow, LockScreen, UnlockDismissed, Unlocked};
-use natizap_messages::Pane;
 
 use super::Root;
-use super::side::BESIDE;
 
 /// The lock's screens, while they show.
 #[derive(Default)]
@@ -76,17 +74,15 @@ impl Root {
         // after it: a locked chat asks for the password again.
         self.chat_list.update(cx, ChatListView::leave_locked);
         let hidden = self.chats.read(cx).locked_addresses();
-        let shows = |root: &Self, pane, cx: &App| {
-            root.messages
-                .read(cx)
-                .open_chat(pane)
-                .is_some_and(|chat| hidden.contains(&chat.id))
-        };
-        if shows(self, BESIDE, cx) {
-            self.messages.update(cx, |log, cx| log.close(BESIDE, cx));
-        }
-        if shows(self, Pane::FIRST, cx) {
-            self.close_chat(cx);
+        let locked: Vec<_> = self
+            .messages
+            .read(cx)
+            .open_chats()
+            .filter(|(_, chat)| hidden.contains(&chat.id))
+            .map(|(pane, _)| pane)
+            .collect();
+        for pane in locked {
+            self.close_in(pane, cx);
         }
         self.locking.chats = None;
         self.settings = None;

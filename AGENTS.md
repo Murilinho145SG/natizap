@@ -92,9 +92,14 @@ again. Each store keeps an append-only `MIGRATIONS` list.
 Features talk to each other only through the binary: the chat list emits
 `ChatSelected`, the binary opens that chat in `MessageLog` and tells
 `ChatList` it is on screen; its `ChatOpenedBeside` (Open beside, or a
-Ctrl+click) opens a second chat beside the first: `MessageLog` keeps one
-chat open per `Pane`, each drawn by a `ConversationView` of its own, and
-the binary hides the chat list while the window is too narrow for both; `MessageLog` emits `MessageSent`, which the
+Ctrl+click) splits the focused pane and opens the chat there: the chat
+area is the layout's `PaneTree`, rows and columns split as an editor
+splits its own, as many as fit at `LEAST_PANE` each, the gaps between
+them dragged to resize them (a double click evens them out). `MessageLog`
+keeps one chat open per `Pane`, each drawn by a `ConversationView` of its
+own; the focused pane takes what the list, search and the keyboard open,
+closing a chat closes its pane, and the binary hides the chat list while
+the window is too narrow for it and two panes; `MessageLog` emits `MessageSent`, which the
 binary forwards to the chat list's preview. `ConversationView` emits
 `DraftsChanged`, which the binary hands to `ChatListView::set_drafts`, so
 a chat left with unsent text says so. A right click on a chat in the list

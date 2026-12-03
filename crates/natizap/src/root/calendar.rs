@@ -8,17 +8,16 @@ use gpui::{Context, Entity, SharedString, Window};
 use natizap_calendar::{Calendar, CalendarChatRequested, CalendarPane, When};
 use natizap_chats::ChatList;
 use natizap_contacts::Upcoming;
-use natizap_messages::{ConversationView, PlanDismissed, PlanOffer, PlanTaken};
+use natizap_messages::PlanOffer;
 
 use super::{Place, Root};
 
 impl Root {
     /// Keeps the calendar told what people and chats are called, and the
-    /// `conversations` and the profile told what it holds for them.
+    /// conversations and the profile told what it holds for them.
     pub(super) fn follow_calendar(
         calendar: &Entity<Calendar>,
         chats: &Entity<ChatList>,
-        conversations: [&Entity<ConversationView>; 2],
         cx: &mut Context<Self>,
     ) {
         let naming = calendar.clone();
@@ -34,34 +33,10 @@ impl Root {
             cx.notify();
         })
         .detach();
-        for conversation in conversations {
-            cx.subscribe(conversation, |root, _, PlanTaken(key), cx| {
-                let calendar = root.calendar.read(cx);
-                if let Some(plan) = calendar
-                    .suggestions()
-                    .iter()
-                    .find(|plan| plan.proposal == key.as_ref())
-                {
-                    calendar.accept(plan, plan.title.clone());
-                }
-            })
-            .detach();
-            cx.subscribe(conversation, |root, _, PlanDismissed(key), cx| {
-                let calendar = root.calendar.read(cx);
-                if let Some(plan) = calendar
-                    .suggestions()
-                    .iter()
-                    .find(|plan| plan.proposal == key.as_ref())
-                {
-                    calendar.dismiss(plan);
-                }
-            })
-            .detach();
-        }
     }
 
     /// Hands each conversation the plans waiting to be added.
-    fn offer_plans(&self, cx: &mut Context<Self>) {
+    pub(super) fn offer_plans(&self, cx: &mut Context<Self>) {
         let plans: Vec<PlanOffer> = self
             .calendar
             .read(cx)
@@ -74,7 +49,7 @@ impl Root {
                 when: when_label(&plan.when, cx).into(),
             })
             .collect();
-        for conversation in [&self.conversation, &self.side] {
+        for conversation in self.pane_views() {
             let plans = plans.clone();
             conversation.update(cx, |conversation, cx| conversation.set_plans(plans, cx));
         }

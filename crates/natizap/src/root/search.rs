@@ -4,7 +4,7 @@
 
 use gpui::{AppContext as _, Context, Entity};
 use natizap_chats::{ChatList, ChatListView, QueryChanged};
-use natizap_messages::{ConversationView, MessageLog, MessageSearch, SearchHitOpened};
+use natizap_messages::{MessageLog, MessageSearch, SearchHitOpened};
 
 use super::Root;
 
@@ -15,7 +15,6 @@ impl Root {
         chat_list: &Entity<ChatListView>,
         chats: &Entity<ChatList>,
         messages: &Entity<MessageLog>,
-        conversation: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
         let search = cx.new(|_| MessageSearch::new(messages.clone()));
@@ -40,8 +39,8 @@ impl Root {
         })
         .detach();
 
-        let (rows, conversation) = (chats.clone(), conversation.clone());
-        cx.subscribe(&search, move |_, _, hit: &SearchHitOpened, cx| {
+        let rows = chats.clone();
+        cx.subscribe(&search, move |root, _, hit: &SearchHitOpened, cx| {
             let addresses = rows
                 .read(cx)
                 .rows()
@@ -49,7 +48,7 @@ impl Root {
                 .chain(rows.read(cx).archived().iter())
                 .find(|row| row.id == hit.chat || row.addresses.contains(&hit.chat))
                 .map_or_else(|| vec![hit.chat.clone()], |row| row.addresses.to_vec());
-            conversation.update(cx, |conversation, cx| {
+            root.focused_view().update(cx, |conversation, cx| {
                 conversation.go_to(hit.id.clone(), hit.sent_at, addresses, cx);
             });
         })

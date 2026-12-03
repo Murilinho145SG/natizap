@@ -25,6 +25,12 @@ impl Pane {
     pub const fn numbered(number: u32) -> Self {
         Self(number)
     }
+
+    /// The pane's number.
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        self.0
+    }
 }
 
 /// The chat a pane shows, and what is known of it.
@@ -48,6 +54,13 @@ impl MessageLog {
     #[must_use]
     pub fn open_chat(&self, pane: Pane) -> Option<&OpenChat> {
         self.thread(pane).map(|thread| &thread.open)
+    }
+
+    /// Every pane with a chat on screen, and its chat.
+    pub fn open_chats(&self) -> impl Iterator<Item = (Pane, &OpenChat)> {
+        self.threads
+            .iter()
+            .map(|(pane, thread)| (*pane, &thread.open))
     }
 
     /// The rows `pane` shows.

@@ -39,10 +39,11 @@ impl Root {
         })
         .detach();
 
-        let telling = conversation.clone();
+        // Weak: the pane's conversation goes when its pane closes.
+        let telling = conversation.downgrade();
         cx.observe(shelf, move |_, shelf, cx| {
             let hashes = shelf.read(cx).hashes();
-            telling.update(cx, |conversation, cx| {
+            let _ = telling.update(cx, |conversation, cx| {
                 conversation.set_favorite_stickers(hashes, cx);
             });
         })

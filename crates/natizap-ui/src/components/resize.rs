@@ -2,7 +2,9 @@
 //! edge, and the rules a part's size follows as it is dragged.
 
 use gpui::prelude::*;
-use gpui::{App, Context, Div, Empty, Pixels, Point, Render, Stateful, Window, div, px, rgb};
+use gpui::{
+    App, Context, Div, Empty, Pixels, Point, Render, SharedString, Stateful, Window, div, px, rgb,
+};
 
 use crate::theme::Theme;
 
@@ -34,16 +36,19 @@ pub enum HandleState {
 /// How thick a handle is: the gap between the parts it sits in.
 pub const HANDLE_THICKNESS: f32 = 8.0;
 
-/// The handle `id` names, dragging `axis`, its pill showing its `state`.
-/// It fills the gap it is put in; a double click on it, and the keys, are
-/// its caller's to handle.
-pub fn resize_handle(
-    id: &'static str,
+/// The handle `id` names, dragging `axis` and carrying `drag`, which what
+/// listens for its moves (`on_drag_move`) reads; its pill shows its
+/// `state`. It fills the gap it is put in; a double click on it, and the
+/// keys, are its caller's to handle.
+pub fn resize_handle<T: 'static>(
+    id: impl Into<SharedString>,
+    drag: T,
     axis: ResizeAxis,
     state: HandleState,
     theme: Theme,
 ) -> Stateful<Div> {
-    let group = format!("resize-{id}");
+    let id: SharedString = id.into();
+    let group = SharedString::from(format!("resize-{id}"));
     let pill = div().rounded_full().bg(theme.edge);
     let pill = match axis {
         ResizeAxis::Across => pill.w(px(4.0)).h(px(44.0)),
@@ -56,7 +61,7 @@ pub fn resize_handle(
         .items_center()
         .justify_center()
         .flex_none()
-        .on_drag(Resizing(id), |_, _: Point<Pixels>, _, cx: &mut App| {
+        .on_drag(drag, |_, _: Point<Pixels>, _, cx: &mut App| {
             cx.new(|_| Unseen)
         })
         .child(match state {
@@ -185,6 +190,7 @@ pub(crate) fn resize_demo(theme: Theme) -> Div {
         .child(
             resize_handle(
                 "gallery-handle",
+                Resizing("gallery-handle"),
                 ResizeAxis::Across,
                 HandleState::Idle,
                 theme,

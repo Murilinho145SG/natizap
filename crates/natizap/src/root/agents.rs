@@ -5,7 +5,6 @@ use gpui::prelude::*;
 use gpui::{Context, Entity};
 use natizap_chats::ChatListView;
 use natizap_mcp::{AgentActivity, AgentChatOpened, McpServer};
-use natizap_messages::ConversationView;
 
 use super::{Place, Root};
 
@@ -16,14 +15,16 @@ impl Root {
     pub(super) fn follow_agents(
         mcp: &Entity<McpServer>,
         chat_list: &Entity<ChatListView>,
-        conversation: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) -> Entity<AgentActivity> {
-        let (list, chat) = (chat_list.clone(), conversation.clone());
-        cx.observe(mcp, move |_, mcp, cx| {
+        let list = chat_list.clone();
+        cx.observe(mcp, move |root, mcp, cx| {
             let at_work = mcp.read(cx).at_work();
             list.update(cx, |list, cx| list.set_agents_at_work(at_work.clone(), cx));
-            chat.update(cx, |chat, cx| chat.set_agents_at_work(at_work, cx));
+            for chat in root.pane_views() {
+                let at_work = at_work.clone();
+                chat.update(cx, |chat, cx| chat.set_agents_at_work(at_work, cx));
+            }
         })
         .detach();
         let agents = cx.new(|cx| AgentActivity::new(mcp.clone(), cx));

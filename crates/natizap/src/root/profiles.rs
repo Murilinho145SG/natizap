@@ -8,7 +8,7 @@ use natizap_contacts::{
     ChatSettings, ChatSummary, ChatWanted, DisappearingChosen, MediaRequested, MuteToggled,
     PersonOpened, ProfileClosed, ProfilePanel, StarredRequested, Tile, TileOpened,
 };
-use natizap_messages::{ConversationView, OpenChat, Pane, ProfileRequested};
+use natizap_messages::{ConversationView, OpenChat, ProfileRequested};
 use natizap_protocol::ChatId;
 
 use super::Root;
@@ -125,8 +125,9 @@ impl Root {
                 unread: 0,
                 muted: false,
             };
+            let pane = self.focused_pane();
             self.messages
-                .update(cx, |messages, cx| messages.open(Pane::FIRST, chat, cx));
+                .update(cx, |messages, cx| messages.open(pane, chat, cx));
             self.chat_list.update(cx, |list, cx| list.show(None, cx));
         }
         cx.notify();
@@ -161,7 +162,7 @@ impl Root {
         let (addresses, shown) = (row.addresses.to_vec(), title.clone());
         cx.subscribe(panel, move |root, _, _: &MediaRequested, cx| {
             let (addresses, title) = (addresses.clone(), shown.clone());
-            root.conversation.update(cx, |conversation, cx| {
+            root.focused_view().update(cx, |conversation, cx| {
                 conversation.browse_media(addresses, title, cx);
             });
         })
@@ -169,7 +170,7 @@ impl Root {
         let addresses = row.addresses.to_vec();
         cx.subscribe(panel, move |root, _, _: &StarredRequested, cx| {
             let (addresses, title) = (addresses.clone(), title.clone());
-            root.conversation.update(cx, |conversation, cx| {
+            root.focused_view().update(cx, |conversation, cx| {
                 conversation.browse_starred(addresses, title, cx);
             });
         })
@@ -196,7 +197,7 @@ impl Root {
             let _ = this.update(cx, |_, cx| {
                 cx.subscribe(&summarized, move |root, _, TileOpened(index), cx| {
                     if let Some(tile) = tiles.get(*index) {
-                        root.conversation
+                        root.focused_view()
                             .update(cx, |conversation, cx| conversation.show_tile(tile, cx));
                     }
                 })

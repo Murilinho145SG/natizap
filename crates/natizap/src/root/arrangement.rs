@@ -192,37 +192,43 @@ impl Root {
             HandleState::Idle
         };
         let focus = self.arrangement.focus(part).clone();
-        resize_handle(handle_id(part), ResizeAxis::Across, state, theme)
-            .track_focus(&focus)
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                window.focus(&focus, cx);
-            })
-            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
-                let step = if event.keystroke.modifiers.shift {
-                    4.0 * NUDGE
-                } else {
-                    NUDGE
-                };
-                let delta = match event.keystroke.key.as_str() {
-                    "right" => step,
-                    "left" => -step,
-                    _ => return,
-                };
-                let delta = if grows_right(part) { delta } else { -delta };
+        resize_handle(
+            handle_id(part),
+            Resizing(handle_id(part)),
+            ResizeAxis::Across,
+            state,
+            theme,
+        )
+        .track_focus(&focus)
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            window.focus(&focus, cx);
+        })
+        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+            let step = if event.keystroke.modifiers.shift {
+                4.0 * NUDGE
+            } else {
+                NUDGE
+            };
+            let delta = match event.keystroke.key.as_str() {
+                "right" => step,
+                "left" => -step,
+                _ => return,
+            };
+            let delta = if grows_right(part) { delta } else { -delta };
+            this.shared
+                .layout
+                .update(cx, |layout, cx| layout.nudge(part, delta, cx));
+            this.resized(cx);
+            cx.stop_propagation();
+        }))
+        .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
+            if click.click_count() == 2 {
                 this.shared
                     .layout
-                    .update(cx, |layout, cx| layout.nudge(part, delta, cx));
+                    .update(cx, |layout, cx| layout.toggle(part, cx));
                 this.resized(cx);
-                cx.stop_propagation();
-            }))
-            .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
-                if click.click_count() == 2 {
-                    this.shared
-                        .layout
-                        .update(cx, |layout, cx| layout.toggle(part, cx));
-                    this.resized(cx);
-                }
-            }))
+            }
+        }))
     }
 
     /// Ends a drag of a handle, wherever it was let go, keeping the size.

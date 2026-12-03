@@ -4,10 +4,9 @@
 
 use gpui::{Context, Entity};
 use natizap_chats::{ChatForgotten, ChatList, ChatListView};
-use natizap_messages::{ConversationView, DraftsChanged, MessageLog, Pane};
+use natizap_messages::{ConversationView, DraftsChanged, MessageLog};
 
 use super::Root;
-use super::side::BESIDE;
 
 impl Root {
     /// Shows in the list what was written in each chat and not sent, as
@@ -34,41 +33,45 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         cx.subscribe(chat_list, |root, _, forgotten: &ChatForgotten, cx| {
-            let shows = |pane| {
-                root.messages.read(cx).open_chat(pane).is_some_and(|open| {
+            let showing: Vec<_> = root
+                .messages
+                .read(cx)
+                .open_chats()
+                .filter(|(_, open)| {
                     forgotten
                         .addresses
                         .iter()
                         .any(|address| open.addresses.contains(address))
                 })
-            };
-            let (main, side) = (shows(Pane::FIRST), shows(BESIDE));
+                .map(|(pane, _)| pane)
+                .collect();
             root.messages
                 .read(cx)
                 .forget(&forgotten.addresses, forgotten.deleted);
-            if forgotten.deleted && side {
-                root.messages.update(cx, |log, cx| log.close(BESIDE, cx));
-            }
-            if forgotten.deleted && main {
-                root.close_chat(cx);
+            if forgotten.deleted {
+                for pane in showing {
+                    root.close_in(pane, cx);
+                }
             }
         })
         .detach();
 
         let messages = messages.clone();
         cx.observe(chats, move |_, chats, cx| {
-            for pane in [Pane::FIRST, BESIDE] {
-                let Some(open) = messages.read(cx).open_chat(pane) else {
-                    continue;
-                };
+            let open_chats: Vec<_> = messages
+                .read(cx)
+                .open_chats()
+                .map(|(pane, open)| (pane, open.id.clone(), open.muted))
+                .collect();
+            for (pane, id, was_muted) in open_chats {
                 let list = chats.read(cx);
                 let muted = list
                     .rows()
                     .iter()
                     .chain(list.archived().iter())
-                    .find(|row| row.id == open.id)
+                    .find(|row| row.id == id)
                     .map(|row| row.muted);
-                if let Some(muted) = muted.filter(|muted| *muted != open.muted) {
+                if let Some(muted) = muted.filter(|muted| *muted != was_muted) {
                     messages.update(cx, |log, cx| log.set_muted(pane, muted, cx));
                 }
             }

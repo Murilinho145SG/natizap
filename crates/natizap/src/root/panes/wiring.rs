@@ -1,0 +1,244 @@
+//! What every pane's conversation asks of the window, wired the same for
+//! each: videos, profiles, numbers, calls, plans, drafts, contacts,
+//! stickers, and its menu's close and mute.
+
+use gpui::prelude::*;
+use gpui::{Context, Entity, Window};
+use natizap_chats::{ChatList, ChatListView, ChatPicker, ChatRow, ChatsPicked, PickerDismissed};
+use natizap_messages::{
+    CallRequested, ChatClosed, ChatRequested, ContactsRequested, ConversationView, MessageLog,
+    MuteRequested, OpenChat, Pane, PlanDismissed, PlanTaken, PlayRequested,
+};
+use natizap_player::PlayerView;
+use natizap_profiles::ProfilePictures;
+use natizap_protocol::{Card, Extra};
+use natizap_stickers::StickerShelf;
+use natizap_ui::Tr as _;
+
+use crate::root::Root;
+
+/// The chat `row` shows, as the conversation opens it.
+pub(in crate::root) fn open_chat(row: &ChatRow) -> OpenChat {
+    OpenChat {
+        id: row.id.clone(),
+        verified: row.verified,
+        addresses: row.addresses.to_vec(),
+        title: row.title.clone(),
+        unread: row.unread,
+        muted: row.muted,
+    }
+}
+
+/// What a pane's conversation is wired to.
+#[derive(Clone)]
+pub(in crate::root) struct Wiring {
+    pub(in crate::root) chat_list: Entity<ChatListView>,
+    pub(in crate::root) chats: Entity<ChatList>,
+    pub(in crate::root) messages: Entity<MessageLog>,
+    pub(in crate::root) pictures: Entity<ProfilePictures>,
+    pub(in crate::root) stickers: Entity<StickerShelf>,
+}
+
+impl Root {
+    /// What a new pane's conversation is wired to.
+    pub(in crate::root) fn wiring(&self) -> Wiring {
+        Wiring {
+            chat_list: self.chat_list.clone(),
+            chats: self.chats.clone(),
+            messages: self.messages.clone(),
+            pictures: self.pictures.clone(),
+            stickers: self.stickers.clone(),
+        }
+    }
+
+    /// A conversation for `pane`, wired to the window.
+    pub(in crate::root) fn pane_view(
+        pane: Pane,
+        wiring: &Wiring,
+        spelling: Entity<natizap_spelling::Spelling>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<ConversationView> {
+        let view = cx.new(|cx| {
+            ConversationView::new(
+                wiring.messages.clone(),
+                pane,
+                wiring.pictures.clone(),
+                spelling,
+                window,
+                cx,
+            )
+        });
+        Self::play_videos(&view, window, cx);
+        Self::open_profiles(&view, window, cx);
+        Self::open_numbers(&view, cx);
+        Self::follow_chat_menu(&view, pane, cx);
+        Self::place_calls(&view, cx);
+        Self::take_plans(&view, cx);
+        Self::share_drafts(&view, &wiring.chat_list, cx);
+        Self::share_contacts(&view, pane, wiring, window, cx);
+        Self::share_stickers(&wiring.stickers, &view, pane, &wiring.messages, cx);
+        view
+    }
+
+    /// Plays the videos `conversation` asks for on a player of their own.
+    fn play_videos(
+        conversation: &Entity<ConversationView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(
+            conversation,
+            window,
+            |_, conversation, play: &PlayRequested, window, cx| {
+                let player = cx.new(|cx| PlayerView::new(&play.file, window, cx));
+                conversation.update(cx, |conversation, cx| {
+                    conversation.show_player(&play.message_id, player.into(), cx);
+                });
+            },
+        )
+        .detach();
+    }
+
+    /// Opens the chat with a number clicked in a message.
+    fn open_numbers(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        cx.subscribe(conversation, |root, _, ChatRequested { phone }, cx| {
+            let title = phone
+                .phone_number()
+                .unwrap_or_else(|| phone.as_str().to_owned());
+            root.chat_with(phone, title.into(), cx);
+        })
+        .detach();
+    }
+
+    /// Closes `pane`'s chat, or mutes it, when its header menu says so.
+    fn follow_chat_menu(
+        conversation: &Entity<ConversationView>,
+        pane: Pane,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe(conversation, move |root, _, _: &ChatClosed, cx| {
+            root.close_in(pane, cx);
+        })
+        .detach();
+        cx.subscribe(conversation, move |root, _, MuteRequested(muted), cx| {
+            let Some(chat) = root
+                .messages
+                .read(cx)
+                .open_chat(pane)
+                .map(|chat| chat.id.clone())
+            else {
+                return;
+            };
+            root.chats.read(cx).set_muted(&chat, *muted, cx);
+            root.messages
+                .update(cx, |log, cx| log.set_muted(pane, *muted, cx));
+        })
+        .detach();
+    }
+
+    /// Calls the chat whose header asks.
+    fn place_calls(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        cx.subscribe(
+            conversation,
+            |root, _, CallRequested { peer, video }, cx| {
+                root.desk
+                    .update(cx, |desk, cx| desk.place(peer.clone(), *video, cx));
+            },
+        )
+        .detach();
+    }
+
+    /// Adds to the calendar the plans the conversation takes, and drops
+    /// the ones it dismisses.
+    fn take_plans(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        cx.subscribe(conversation, |root, _, PlanTaken(key), cx| {
+            let calendar = root.calendar.read(cx);
+            if let Some(plan) = calendar
+                .suggestions()
+                .iter()
+                .find(|plan| plan.proposal == key.as_ref())
+            {
+                calendar.accept(plan, plan.title.clone());
+            }
+        })
+        .detach();
+        cx.subscribe(conversation, |root, _, PlanDismissed(key), cx| {
+            let calendar = root.calendar.read(cx);
+            if let Some(plan) = calendar
+                .suggestions()
+                .iter()
+                .find(|plan| plan.proposal == key.as_ref())
+            {
+                calendar.dismiss(plan);
+            }
+        })
+        .detach();
+    }
+
+    /// Answers the conversation's request to share contacts with the chat
+    /// picker, sending the people chosen as contact cards in `pane`.
+    fn share_contacts(
+        conversation: &Entity<ConversationView>,
+        pane: Pane,
+        wiring: &Wiring,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (chats, pictures, messages) = (
+            wiring.chats.clone(),
+            wiring.pictures.clone(),
+            wiring.messages.clone(),
+        );
+        cx.subscribe_in(
+            conversation,
+            window,
+            move |root, _, _: &ContactsRequested, window, cx| {
+                let picker = cx.new(|cx| {
+                    ChatPicker::new(
+                        cx.tr("Share contacts"),
+                        chats.clone(),
+                        pictures.clone(),
+                        window,
+                        cx,
+                    )
+                });
+                let (chats, messages) = (chats.clone(), messages.clone());
+                cx.subscribe(&picker, move |root, _, ChatsPicked(picked), cx| {
+                    let cards: Vec<Card> = chats
+                        .read(cx)
+                        .rows()
+                        .iter()
+                        .filter(|row| picked.contains(&row.id))
+                        .filter_map(|row| {
+                            // Groups have no number to share.
+                            let phone = row
+                                .addresses
+                                .iter()
+                                .find(|address| address.phone_number().is_some())?;
+                            Some(Card {
+                                name: row.title.to_string(),
+                                phone: phone.as_str().split('@').next().map(str::to_owned),
+                            })
+                        })
+                        .collect();
+                    if !cards.is_empty() {
+                        messages
+                            .update(cx, |log, cx| log.send_extra(pane, Extra::Cards(cards), cx));
+                    }
+                    root.picker = None;
+                    cx.notify();
+                })
+                .detach();
+                cx.subscribe(&picker, |root, _, _: &PickerDismissed, cx| {
+                    root.picker = None;
+                    cx.notify();
+                })
+                .detach();
+                root.picker = Some(picker);
+                cx.notify();
+            },
+        )
+        .detach();
+    }
+}
