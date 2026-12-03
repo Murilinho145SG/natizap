@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use gpui::prelude::*;
 use gpui::{
-    AnimationElement, AnyElement, App, Context, Div, MouseButton, MouseDownEvent, SharedString,
-    WeakEntity, Window, div, list, px,
+    AnimationElement, AnyElement, App, Context, Div, Hsla, MouseButton, MouseDownEvent,
+    SharedString, WeakEntity, Window, div, linear_color_stop, linear_gradient, list, px, rgb,
 };
 use natizap_protocol::ChatId;
 use natizap_ui::motion::rise_in;
@@ -200,6 +200,8 @@ impl ConversationView {
                 .when(centered, |list| list.max_w(px(CENTERED_WIDTH)).px_4())
                 .when(!centered, |list| list.px(px(56.0))),
             )
+            .child(edge_fade(Edge::Top, theme))
+            .child(edge_fade(Edge::Bottom, theme))
             .child(scrollbar)
             .children(self.day_heading(cx))
             .children(self.latest_button(cx));
@@ -208,6 +210,37 @@ impl ConversationView {
             messages,
             CHAT_RISE,
         )
+    }
+}
+
+/// How tall the band is where messages dissolve into the pane, under
+/// the header and over the composer.
+const FADE: f32 = 28.0;
+
+/// An edge of the message list.
+#[derive(Clone, Copy)]
+enum Edge {
+    Top,
+    Bottom,
+}
+
+/// The band at `edge` where messages dissolve into the pane, so the glass
+/// beside it sits on a calm surface: GPUI cannot blur what scrolls under.
+fn edge_fade(edge: Edge, theme: Theme) -> Div {
+    let solid = Hsla::from(rgb(theme.pane));
+    let clear = solid.opacity(0.0);
+    let band = div().absolute().left_0().right_0().h(px(FADE));
+    match edge {
+        Edge::Top => band.top_0().bg(linear_gradient(
+            180.0,
+            linear_color_stop(solid, 0.0),
+            linear_color_stop(clear, 1.0),
+        )),
+        Edge::Bottom => band.bottom_0().bg(linear_gradient(
+            0.0,
+            linear_color_stop(solid, 0.0),
+            linear_color_stop(clear, 1.0),
+        )),
     }
 }
 

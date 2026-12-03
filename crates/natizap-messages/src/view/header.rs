@@ -38,57 +38,18 @@ pub(super) fn header(
     };
     div()
         .id("chat-header")
-        .h(px(60.0))
+        .h(px(58.0))
         .flex_none()
         .flex()
         .items_center()
         .gap_2()
-        .px_2()
+        .mx_3()
+        .mt_1()
+        .px_1p5()
+        .rounded_full()
         .bg(rgb(theme.panel))
-        .border_b_1()
-        .border_color(rgb(theme.line))
-        .child(
-            // Who the chat is with opens their profile, and lights up so;
-            // the buttons beside it light up on their own.
-            div()
-                .id("chat-header-who")
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .items_center()
-                .gap_3()
-                .px_2()
-                .my_1p5()
-                .rounded_lg()
-                .cursor_pointer()
-                .hover(|who| who.bg(rgb(theme.raised)))
-                .on_click(cx.listener(|this, _, _, cx| this.request_profile(cx)))
-                .child(avatar(chat.id.as_str(), &chat.title, picture, px(38.0)))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1()
-                                .text_size(px(16.0))
-                                // Medium on purpose: at semibold, symbols such
-                                // as ♥ render monochrome even with the emoji
-                                // font as fallback.
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(div().min_w_0().truncate().child(chat.title.clone()))
-                                .when(chat.verified, |title| {
-                                    title.child(verified_seal(16.0, theme))
-                                }),
-                        )
-                        .children(subtitle_line(subtitle, agent, theme)),
-                ),
-        )
+        .map(|header| theme.glass(header))
+        .child(who(chat, picture, subtitle, agent, cx))
         .child(
             div()
                 .ml_auto()
@@ -132,6 +93,57 @@ pub(super) fn header(
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(ChatClosed))),
                     )
                 }),
+        )
+}
+
+/// Who the chat is with: their picture, name and the line under it,
+/// which opens their profile and lights up so; the buttons beside it
+/// light up on their own.
+fn who(
+    chat: &OpenChat,
+    picture: Option<PathBuf>,
+    subtitle: Option<String>,
+    agent: Option<SharedString>,
+    cx: &mut Context<ConversationView>,
+) -> Stateful<Div> {
+    let theme = *cx.theme();
+    div()
+        .id("chat-header-who")
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .items_center()
+        .gap_3()
+        .px_2()
+        .my_1()
+        .rounded_full()
+        .cursor_pointer()
+        .hover(|who| who.bg(rgb(theme.raised)))
+        .on_click(cx.listener(|this, _, _, cx| this.request_profile(cx)))
+        .child(avatar(chat.id.as_str(), &chat.title, picture, px(38.0)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_size(px(16.0))
+                        // Medium on purpose: at semibold, symbols such as ♥
+                        // render monochrome even with the emoji font as
+                        // fallback.
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(div().min_w_0().truncate().child(chat.title.clone()))
+                        .when(chat.verified, |title| {
+                            title.child(verified_seal(16.0, theme))
+                        }),
+                )
+                .children(subtitle_line(subtitle, agent, theme)),
         )
 }
 
