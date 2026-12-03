@@ -12,6 +12,7 @@ use natizap_notifications::Notifier;
 use natizap_protocol::ChatId;
 
 use super::Root;
+use super::side::BESIDE;
 
 impl Root {
     /// Keeps `notifier` told of the window's focus, the open chat, the
@@ -36,9 +37,9 @@ impl Root {
         cx.observe(messages, move |_, messages, cx| {
             let addresses: HashSet<ChatId> = messages
                 .read(cx)
-                .open_chat(Pane::Main)
+                .open_chat(Pane::FIRST)
                 .into_iter()
-                .chain(messages.read(cx).open_chat(Pane::Side))
+                .chain(messages.read(cx).open_chat(BESIDE))
                 .flat_map(|chat| chat.addresses.iter().chain([&chat.id]))
                 .cloned()
                 .collect();

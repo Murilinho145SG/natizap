@@ -585,7 +585,7 @@ impl Render for ConversationView {
             members,
             presence,
             agent,
-            self.pane == Pane::Side,
+            self.pane != Pane::FIRST,
             cx,
         );
 

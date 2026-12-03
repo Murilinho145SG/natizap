@@ -7,6 +7,7 @@ use natizap_chats::{ChatForgotten, ChatList, ChatListView};
 use natizap_messages::{ConversationView, DraftsChanged, MessageLog, Pane};
 
 use super::Root;
+use super::side::BESIDE;
 
 impl Root {
     /// Shows in the list what was written in each chat and not sent, as
@@ -41,13 +42,12 @@ impl Root {
                         .any(|address| open.addresses.contains(address))
                 })
             };
-            let (main, side) = (shows(Pane::Main), shows(Pane::Side));
+            let (main, side) = (shows(Pane::FIRST), shows(BESIDE));
             root.messages
                 .read(cx)
                 .forget(&forgotten.addresses, forgotten.deleted);
             if forgotten.deleted && side {
-                root.messages
-                    .update(cx, |log, cx| log.close(Pane::Side, cx));
+                root.messages.update(cx, |log, cx| log.close(BESIDE, cx));
             }
             if forgotten.deleted && main {
                 root.close_chat(cx);
@@ -57,7 +57,7 @@ impl Root {
 
         let messages = messages.clone();
         cx.observe(chats, move |_, chats, cx| {
-            for pane in [Pane::Main, Pane::Side] {
+            for pane in [Pane::FIRST, BESIDE] {
                 let Some(open) = messages.read(cx).open_chat(pane) else {
                     continue;
                 };

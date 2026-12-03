@@ -43,7 +43,7 @@ pub(super) async fn sync(
     let Some(mut store) = open_store(&store_path) else {
         return;
     };
-    let mut seats: [Option<Seat>; Pane::COUNT] = Default::default();
+    let mut seats: HashMap<Pane, Seat> = HashMap::new();
     let mut names = Arc::default();
     // Chats whose missing media was asked for, once per launch.
     let mut asked: HashSet<ChatId> = HashSet::new();
@@ -54,35 +54,37 @@ pub(super) async fn sync(
         let mut next = Some(input);
         while let Some(input) = next.take() {
             match input {
-                Input::Close(pane) => seats[pane.index()] = None,
-                Input::Refresh => seats
-                    .iter_mut()
-                    .flatten()
-                    .for_each(|seat| seat.refresh = true),
+                Input::Close(pane) => {
+                    seats.remove(&pane);
+                }
+                Input::Refresh => {
+                    for seat in seats.values_mut() {
+                        seat.refresh = true;
+                    }
+                }
                 Input::Reach(pane, sent_at) => {
-                    if let Some(seat) = &mut seats[pane.index()] {
+                    if let Some(seat) = seats.get_mut(&pane) {
                         seat.reach = Some(seat.reach.map_or(sent_at, |reach| reach.min(sent_at)));
                         seat.refresh = true;
                     }
                 }
                 Input::Open(pane, chat) => {
-                    seats[pane.index()] = Some(Seat {
-                        chat,
-                        reach: None,
-                        members: Members {
-                            names: Arc::clone(&names),
-                            ..Members::default()
+                    seats.insert(
+                        pane,
+                        Seat {
+                            chat,
+                            reach: None,
+                            members: Members {
+                                names: Arc::clone(&names),
+                                ..Members::default()
+                            },
+                            opened: true,
+                            refresh: false,
                         },
-                        opened: true,
-                        refresh: false,
-                    });
+                    );
                 }
                 Input::Members(chat, known) => {
-                    for seat in seats
-                        .iter_mut()
-                        .flatten()
-                        .filter(|seat| seat.chat.id == chat)
-                    {
+                    for seat in seats.values_mut().filter(|seat| seat.chat.id == chat) {
                         seat.members = Members {
                             names: Arc::clone(&names),
                             ..known.clone()
@@ -92,7 +94,7 @@ pub(super) async fn sync(
                 }
                 Input::Names(known) => {
                     names = known;
-                    for seat in seats.iter_mut().flatten() {
+                    for seat in seats.values_mut() {
                         seat.members.names = Arc::clone(&names);
                         seat.refresh = true;
                     }
@@ -100,15 +102,14 @@ pub(super) async fn sync(
                 Input::Event(event) if matches!(*event, Event::LoggedOut(_)) => {
                     // Whoever links next may be a different account.
                     log_error(store.clear(), "could not clear the message store");
-                    seats
-                        .iter_mut()
-                        .flatten()
-                        .for_each(|seat| seat.refresh = true);
+                    for seat in seats.values_mut() {
+                        seat.refresh = true;
+                    }
                 }
                 Input::Event(event) => {
                     let changes = translating.changes(&event);
                     let changes = store.open_votes(changes, || account.addresses());
-                    for seat in seats.iter_mut().flatten() {
+                    for seat in seats.values_mut() {
                         seat.refresh |= touches(&seat.chat, &changes);
                         let chat = seat.chat.id.clone();
                         arrived.extend(
@@ -119,7 +120,7 @@ pub(super) async fn sync(
                 }
                 Input::Aside(aside) => keep_aside(&store, &aside),
                 Input::Apply(change) => {
-                    for seat in seats.iter_mut().flatten() {
+                    for seat in seats.values_mut() {
                         seat.refresh |= touches(&seat.chat, std::slice::from_ref(&change));
                     }
                     log_error(store.apply(&[*change]), "could not store a message");
@@ -129,7 +130,7 @@ pub(super) async fn sync(
         }
 
         let mut shown = Vec::new();
-        for seat in seats.iter_mut().flatten() {
+        for seat in seats.values_mut() {
             shown.extend(show(&store, seat, &mut arrived, &mut asked));
         }
         for output in shown {

@@ -126,7 +126,7 @@ impl Root {
                 muted: false,
             };
             self.messages
-                .update(cx, |messages, cx| messages.open(Pane::Main, chat, cx));
+                .update(cx, |messages, cx| messages.open(Pane::FIRST, chat, cx));
             self.chat_list.update(cx, |list, cx| list.show(None, cx));
         }
         cx.notify();

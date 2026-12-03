@@ -42,7 +42,7 @@ use natizap_layout::Part;
 use opening::Opening;
 pub(crate) use places::Place;
 use places::PlaceViews;
-use side::open_chat;
+use side::{BESIDE, open_chat};
 
 mod accounts;
 mod agents;
@@ -208,7 +208,7 @@ impl Root {
         Self::share_drafts(&conversation, &chat_list, cx);
         Self::share_contacts(
             &conversation,
-            Pane::Main,
+            Pane::FIRST,
             messages,
             &chats,
             pictures,
@@ -216,8 +216,8 @@ impl Root {
             cx,
         );
         Self::feed_notifier(&notifier, &chats, messages, window, cx);
-        Self::share_stickers(&stickers, &conversation, Pane::Main, messages, cx);
-        Self::share_stickers(&stickers, &side, Pane::Side, messages, cx);
+        Self::share_stickers(&stickers, &conversation, Pane::FIRST, messages, cx);
+        Self::share_stickers(&stickers, &side, BESIDE, messages, cx);
         Self::side_conversation(&side, &chat_list, &chats, messages, pictures, window, cx);
         Self::follow_calendar(&calendar, &chats, [&conversation, &side], cx);
         Self::follow_communities(&communities, &chats, cx);
@@ -365,14 +365,14 @@ impl Root {
             let Some(chat) = root
                 .messages
                 .read(cx)
-                .open_chat(Pane::Main)
+                .open_chat(Pane::FIRST)
                 .map(|chat| chat.id.clone())
             else {
                 return;
             };
             root.chats.read(cx).set_muted(&chat, *muted, cx);
             root.messages
-                .update(cx, |log, cx| log.set_muted(Pane::Main, *muted, cx));
+                .update(cx, |log, cx| log.set_muted(Pane::FIRST, *muted, cx));
         })
         .detach();
     }

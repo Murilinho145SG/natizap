@@ -84,8 +84,7 @@ impl MessageLog {
         let mut shown = false;
         for thread in self
             .threads
-            .iter_mut()
-            .flatten()
+            .values_mut()
             .filter(|thread| thread.open.addresses.contains(&message.chat))
         {
             thread.items = with_sent(&thread.items, &message, &thread.open.title).into();

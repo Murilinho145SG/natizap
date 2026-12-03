@@ -17,6 +17,7 @@ use natizap_ui::Resizing;
 
 use super::arrangement::{SideMode, handle_room};
 use super::home::home;
+use super::side::BESIDE;
 use super::{Place, Root};
 
 /// Where the drawer slides out to: beside the rail, past the window's
@@ -53,7 +54,7 @@ impl Root {
                 }
                 _ => area.child(home(self.place, *cx.theme(), cx)),
             },
-            _ if self.messages.read(cx).open_chat(Pane::Main).is_none() => {
+            _ if self.messages.read(cx).open_chat(Pane::FIRST).is_none() => {
                 area.child(home(self.place, *cx.theme(), cx))
             }
             _ => area.child(div().size_full().child(self.conversations(cx))),
@@ -63,7 +64,7 @@ impl Root {
     /// The conversation, and the chat read beside it, if one is, split
     /// evenly by a line.
     fn conversations(&self, cx: &mut Context<Self>) -> Div {
-        let beside = self.messages.read(cx).open_chat(Pane::Side).is_some();
+        let beside = self.messages.read(cx).open_chat(BESIDE).is_some();
         div()
             .size_full()
             .flex()
@@ -158,7 +159,7 @@ impl Root {
         let mode = self.arrangement.mode;
         // Two chats side by side take the side column's room when the
         // window is too narrow for the three.
-        let split = self.messages.read(cx).open_chat(Pane::Side).is_some();
+        let split = self.messages.read(cx).open_chat(BESIDE).is_some();
         let side_width = self.width_of(Part::Side, cx);
         let roomy = f32::from(width) - RAIL_WIDTH - side_width >= 2.0 * LEAST_CONVERSATION;
         let side_shown = mode != SideMode::Drawer && (!split || roomy);

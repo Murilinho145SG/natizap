@@ -9,6 +9,7 @@ use natizap_lock::{AppLock, Guarding, LockNow, LockScreen, UnlockDismissed, Unlo
 use natizap_messages::Pane;
 
 use super::Root;
+use super::side::BESIDE;
 
 /// The lock's screens, while they show.
 #[derive(Default)]
@@ -81,11 +82,10 @@ impl Root {
                 .open_chat(pane)
                 .is_some_and(|chat| hidden.contains(&chat.id))
         };
-        if shows(self, Pane::Side, cx) {
-            self.messages
-                .update(cx, |log, cx| log.close(Pane::Side, cx));
+        if shows(self, BESIDE, cx) {
+            self.messages.update(cx, |log, cx| log.close(BESIDE, cx));
         }
-        if shows(self, Pane::Main, cx) {
+        if shows(self, Pane::FIRST, cx) {
             self.close_chat(cx);
         }
         self.locking.chats = None;

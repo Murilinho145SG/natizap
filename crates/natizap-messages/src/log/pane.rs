@@ -1,5 +1,4 @@
-//! The chats on screen, one per pane: the main one and, beside it, a
-//! second, each with what is known of it.
+//! The chats on screen, one per pane, each with what is known of it.
 
 use std::sync::Arc;
 
@@ -12,24 +11,19 @@ use super::{Input, MessageLog, OpenChat, Pinned};
 use crate::items::{Item, Members};
 use crate::presence::Presence;
 
-/// Where a conversation shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Pane {
-    /// The window's conversation.
-    Main,
-    /// A second conversation, beside the first.
-    Side,
-}
+/// Where a conversation shows: one of the panes the window's chat area
+/// is split into, by its number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Pane(u32);
 
 impl Pane {
-    /// How many there are.
-    pub(crate) const COUNT: usize = 2;
+    /// The pane a window starts with.
+    pub const FIRST: Self = Self(0);
 
-    pub(crate) fn index(self) -> usize {
-        match self {
-            Self::Main => 0,
-            Self::Side => 1,
-        }
+    /// The pane numbered `number`.
+    #[must_use]
+    pub const fn numbered(number: u32) -> Self {
+        Self(number)
     }
 }
 
@@ -47,7 +41,7 @@ pub(super) struct Thread {
 
 impl MessageLog {
     fn thread(&self, pane: Pane) -> Option<&Thread> {
-        self.threads[pane.index()].as_ref()
+        self.threads.get(&pane)
     }
 
     /// The chat on screen in `pane`, if any.
@@ -99,20 +93,23 @@ impl MessageLog {
             })
             .detach();
         }
-        self.threads[pane.index()] = Some(Thread {
-            open: chat.clone(),
-            items: Arc::from([]),
-            pinned: None,
-            group: None,
-            seen: Presence::default(),
-        });
+        self.threads.insert(
+            pane,
+            Thread {
+                open: chat.clone(),
+                items: Arc::from([]),
+                pinned: None,
+                group: None,
+                seen: Presence::default(),
+            },
+        );
         self.send_input(Input::Open(pane, chat));
         cx.notify();
     }
 
     /// Closes `pane`'s chat, leaving none there.
     pub fn close(&mut self, pane: Pane, cx: &mut Context<Self>) {
-        if self.threads[pane.index()].take().is_none() {
+        if self.threads.remove(&pane).is_none() {
             return;
         }
         self.send_input(Input::Close(pane));
@@ -121,7 +118,7 @@ impl MessageLog {
 
     /// Records that `pane`'s chat's notifications were silenced or not.
     pub fn set_muted(&mut self, pane: Pane, muted: bool, cx: &mut Context<Self>) {
-        if let Some(thread) = &mut self.threads[pane.index()] {
+        if let Some(thread) = self.threads.get_mut(&pane) {
             thread.open.muted = muted;
             cx.notify();
         }
@@ -151,8 +148,7 @@ impl MessageLog {
     /// The panes showing `chat`.
     pub(super) fn threads_of(&mut self, chat: &ChatId) -> impl Iterator<Item = &mut Thread> {
         self.threads
-            .iter_mut()
-            .flatten()
+            .values_mut()
             .filter(move |thread| thread.open.id == *chat)
     }
 

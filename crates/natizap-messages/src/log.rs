@@ -173,7 +173,7 @@ pub struct MessageLog {
     protocol: Entity<Protocol>,
     inputs: async_channel::Sender<Input>,
     /// The chat each pane shows, and what is known of it.
-    threads: [Option<Thread>; Pane::COUNT],
+    threads: HashMap<Pane, Thread>,
     sent_count: u64,
     media_dir: PathBuf,
     /// Where the maps of shared places are kept.
@@ -306,7 +306,7 @@ impl MessageLog {
                     // someone types in it.
                     let typed = log.typing.hear(&event);
                     let mut seen = false;
-                    for thread in log.threads.iter_mut().flatten() {
+                    for thread in log.threads.values_mut() {
                         seen |= thread.seen.follow(&event, &thread.open.addresses);
                     }
                     if typed || seen {
@@ -333,7 +333,7 @@ impl MessageLog {
         let mut log = Self {
             protocol,
             inputs: inputs_tx,
-            threads: Default::default(),
+            threads: HashMap::new(),
             sent_count: 0,
             maps_dir: media_dir.join("maps").into(),
             media_dir,

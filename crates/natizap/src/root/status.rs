@@ -153,8 +153,8 @@ impl Root {
         self.chat_with(&reply.poster, title, cx);
         let quoted = Some(reply.reply.clone());
         messages.update(cx, |messages, cx| match &reply.body {
-            ReplyBody::Text(text) => messages.send(Pane::Main, text.clone(), quoted, &[], cx),
-            ReplyBody::Voice(heard) => messages.send_voice(Pane::Main, heard.clone(), quoted, cx),
+            ReplyBody::Text(text) => messages.send(Pane::FIRST, text.clone(), quoted, &[], cx),
+            ReplyBody::Voice(heard) => messages.send_voice(Pane::FIRST, heard.clone(), quoted, cx),
         });
     }
 }

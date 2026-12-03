@@ -12,6 +12,9 @@ use natizap_profiles::ProfilePictures;
 
 use super::Root;
 
+/// The pane a chat read beside the first one shows in.
+pub(super) const BESIDE: Pane = Pane::numbered(1);
+
 /// The chat `row` shows, as the conversation opens it.
 pub(super) fn open_chat(row: &ChatRow) -> OpenChat {
     OpenChat {
@@ -61,24 +64,23 @@ impl Root {
         })
         .detach();
         cx.subscribe(side, |root, _, _: &ChatClosed, cx| {
-            root.messages
-                .update(cx, |log, cx| log.close(Pane::Side, cx));
+            root.messages.update(cx, |log, cx| log.close(BESIDE, cx));
         })
         .detach();
         cx.subscribe(side, |root, _, MuteRequested(muted), cx| {
-            let Some(chat) = root.messages.read(cx).open_chat(Pane::Side).cloned() else {
+            let Some(chat) = root.messages.read(cx).open_chat(BESIDE).cloned() else {
                 return;
             };
             root.chats.read(cx).set_muted(&chat.id, *muted, cx);
             root.messages
-                .update(cx, |log, cx| log.set_muted(Pane::Side, *muted, cx));
+                .update(cx, |log, cx| log.set_muted(BESIDE, *muted, cx));
         })
         .detach();
         Self::play_videos(side, window, cx);
         Self::open_profiles(side, window, cx);
         Self::open_numbers(side, cx);
         Self::share_drafts(side, chat_list, cx);
-        Self::share_contacts(side, Pane::Side, messages, chats, pictures, window, cx);
+        Self::share_contacts(side, BESIDE, messages, chats, pictures, window, cx);
     }
 
     /// Reads `row`'s chat beside the one on screen; with none on screen,
@@ -87,7 +89,7 @@ impl Root {
         let main = self
             .messages
             .read(cx)
-            .open_chat(Pane::Main)
+            .open_chat(Pane::FIRST)
             .map(|chat| chat.id.clone());
         match main {
             None => {
@@ -98,7 +100,7 @@ impl Root {
             Some(_) => {
                 let chat = open_chat(row);
                 self.messages
-                    .update(cx, |log, cx| log.open(Pane::Side, chat, cx));
+                    .update(cx, |log, cx| log.open(BESIDE, chat, cx));
             }
         }
         cx.notify();
@@ -108,15 +110,14 @@ impl Root {
     /// none is left on screen.
     pub(super) fn close_chat(&mut self, cx: &mut Context<Self>) {
         self.profile = None;
-        if let Some(beside) = self.messages.read(cx).open_chat(Pane::Side).cloned() {
-            self.messages
-                .update(cx, |log, cx| log.close(Pane::Side, cx));
+        if let Some(beside) = self.messages.read(cx).open_chat(BESIDE).cloned() {
+            self.messages.update(cx, |log, cx| log.close(BESIDE, cx));
             self.show_chat(beside, cx);
             return;
         }
         self.chats.read(cx).open(None);
         self.messages
-            .update(cx, |log, cx| log.close(Pane::Main, cx));
+            .update(cx, |log, cx| log.close(Pane::FIRST, cx));
         self.chat_list.update(cx, |list, cx| list.show(None, cx));
         cx.notify();
     }
@@ -126,7 +127,7 @@ impl Root {
         self.chats.read(cx).open(Some(chat.id.clone()));
         let id = chat.id.clone();
         self.messages
-            .update(cx, |messages, cx| messages.open(Pane::Main, chat, cx));
+            .update(cx, |messages, cx| messages.open(Pane::FIRST, chat, cx));
         self.chat_list
             .update(cx, |list, cx| list.show(Some(&id), cx));
     }
@@ -139,7 +140,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> [Entity<ConversationView>; 2] {
-        [Pane::Main, Pane::Side].map(|pane| {
+        [Pane::FIRST, BESIDE].map(|pane| {
             cx.new(|cx| {
                 let spelling = shared.spelling.clone();
                 ConversationView::new(
