@@ -4,7 +4,9 @@
 
 mod panes;
 
-pub use panes::{Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, PaneId, PaneTree, Rect, Tile};
+pub use panes::{
+    Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, Landing, PaneId, PaneTree, Rect, Tile,
+};
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

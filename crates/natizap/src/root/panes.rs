@@ -11,14 +11,16 @@ use gpui::{
     Bounds, ClickEvent, Context, Div, DragMoveEvent, Entity, Pixels, Window, canvas, div, px, rgb,
 };
 use natizap_chats::ChatRow;
-use natizap_layout::{Axis, Edge, GutterId, PaneId, PaneTree, Rect};
+use natizap_layout::{Axis, Edge, GutterId, Landing, PaneId, PaneTree, Rect};
 use natizap_messages::{ConversationView, OpenChat, Pane};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{HandleState, ResizeAxis, resize_handle};
 
 use super::Root;
 use super::home::home;
+use dropping::landing_shade;
 
+mod dropping;
 mod wiring;
 
 pub(super) use wiring::{Wiring, open_chat};
@@ -35,6 +37,8 @@ pub(super) struct Panes {
     area: Rc<Cell<Bounds<Pixels>>>,
     /// The gap between panes being dragged, if one is.
     dragging: Option<GutterId>,
+    /// Where the chat being dragged over the panes would land.
+    landing: Option<Landing>,
 }
 
 impl Panes {
@@ -46,6 +50,7 @@ impl Panes {
             tree,
             area: Rc::default(),
             dragging: None,
+            landing: None,
         }
     }
 
@@ -201,16 +206,15 @@ impl Root {
         )
         .absolute()
         .size_full();
-        let container = div().size_full().relative().child(measure);
-        if !self.panes.is_split() {
-            return container.child(div().size_full().child(self.focused_view()));
-        }
+        let container = Self::taking_chats(div().size_full().relative().child(measure), cx);
         let rect = self.panes.rect();
-        let focused = self.panes.tree.focused();
+        // One pane wears no rim: there is no other to tell it from.
+        let rimmed = self.panes.is_split().then(|| self.panes.tree.focused());
         let mut tiles = Vec::new();
         for tile in self.panes.tree.tiles(rect) {
             if let Some(view) = self.panes.views.get(&tile.pane).cloned() {
-                tiles.push(self.tile(tile.pane, view, tile.rect, tile.pane == focused, theme, cx));
+                let rim = rimmed == Some(tile.pane);
+                tiles.push(self.tile(tile.pane, view, tile.rect, rim, theme, cx));
             }
         }
         let gutters = self
@@ -224,6 +228,11 @@ impl Root {
         container
             .children(tiles)
             .children(gutters)
+            .children(
+                self.panes
+                    .landing
+                    .map(|landing| landing_shade(landing.rect, theme)),
+            )
             .on_drag_move(
                 cx.listener(|this, event: &DragMoveEvent<GutterDrag>, _, cx| {
                     let GutterDrag(gutter) = event.drag(cx).clone();

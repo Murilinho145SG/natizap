@@ -8,10 +8,12 @@
 pub struct PaneId(pub u32);
 
 mod geometry;
+mod landing;
 mod nodes;
 
 pub use geometry::{Axis, Edge, GUTTER, LEAST_PANE, Rect};
 use geometry::{count, lay_out, least, split_at};
+pub use landing::Landing;
 use nodes::{Node, collect, insert, path_of, remove_from, swap_in, tidy};
 
 /// Where a pane goes in the area.

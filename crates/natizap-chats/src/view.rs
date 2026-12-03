@@ -18,12 +18,15 @@ use natizap_protocol::{ChatAction, ChatId};
 use crate::filters::{Filter, chips, none_shown, search_field};
 use crate::list::{ChatList, ChatRow};
 
+mod dragging;
 mod folders;
 mod menu;
 mod row;
 mod searching;
 mod stepping;
 
+use dragging::DragChip;
+pub use dragging::DraggedChat;
 pub use folders::LockedChatsRequested;
 use folders::{ARCHIVE_ABOUT, Folder, LOCKED_ABOUT, folder_header};
 use menu::ChatPopup;
@@ -384,10 +387,12 @@ impl ChatListView {
                         } else {
                             chat_row(row, face, line, now, theme, cx)
                         };
+                        let dragged = DraggedChat(clicked.clone());
                         div().w_full().px_2().child(
                             shown
                                 // The open chat sits under a lens of glass.
                                 .when(selected, |row| theme.glass_low(row.bg(rgb(theme.raised))))
+                                .on_drag(dragged, DragChip::of)
                                 .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                                     if click.modifiers().secondary(cx) {
                                         cx.emit(ChatOpenedBeside(clicked.clone()));

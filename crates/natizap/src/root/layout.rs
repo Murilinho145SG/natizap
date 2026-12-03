@@ -51,15 +51,6 @@ impl Root {
                 }
                 _ => area.child(home(self.place, *cx.theme(), cx)),
             },
-            _ if !self.panes.is_split()
-                && self
-                    .messages
-                    .read(cx)
-                    .open_chat(self.focused_pane())
-                    .is_none() =>
-            {
-                area.child(home(self.place, *cx.theme(), cx))
-            }
             _ => area.child(self.tiled(cx)),
         }
     }

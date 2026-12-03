@@ -127,3 +127,42 @@ fn a_maximized_pane_fills_the_area_until_given_back() {
     tree.toggle_maximized(PaneId(0));
     assert_eq!(tree.tiles(AREA).len(), 2);
 }
+
+#[test]
+fn a_drop_lands_in_a_pane_or_splits_it_at_its_edge() {
+    let mut tree = PaneTree::new();
+    let _ = tree.split(PaneId(0), Edge::Right, AREA);
+    let left = rect_of(&tree, PaneId(0));
+    let middle = tree.landing(left.width / 2.0, 450.0, AREA, None);
+    assert_eq!(
+        middle.map(|landing| (landing.pane, landing.edge)),
+        Some((PaneId(0), None))
+    );
+    assert_eq!(middle.map(|landing| landing.rect), Some(left));
+
+    let below = tree.landing(left.width / 2.0, 880.0, AREA, None);
+    assert_eq!(below.map(|landing| landing.edge), Some(Some(Edge::Bottom)));
+    assert!(below.is_some_and(|landing| close(landing.rect.y, 450.0)));
+
+    // No room for three across: the edge lands on the pane itself.
+    let wide = Rect::sized(2.0 * LEAST_PANE.0 + GUTTER, 900.0);
+    let mut narrow = PaneTree::new();
+    let _ = narrow.split(PaneId(0), Edge::Right, wide);
+    let edge = narrow.landing(LEAST_PANE.0 - 5.0, 450.0, wide, None);
+    assert_eq!(edge.map(|landing| landing.edge), Some(None));
+    assert_eq!(
+        tree.landing(left.width + GUTTER / 2.0, 450.0, AREA, None),
+        None
+    );
+}
+
+#[test]
+fn a_dragged_pane_lands_on_others_but_never_on_itself() {
+    let mut tree = PaneTree::new();
+    let _ = tree.split(PaneId(0), Edge::Right, AREA);
+    let right = rect_of(&tree, PaneId(1));
+    let on_itself = tree.landing(right.x + 100.0, 450.0, AREA, Some(PaneId(1)));
+    assert_eq!(on_itself, None);
+    let under = tree.landing(100.0, 880.0, AREA, Some(PaneId(1)));
+    assert_eq!(under.map(|landing| landing.edge), Some(Some(Edge::Bottom)));
+}

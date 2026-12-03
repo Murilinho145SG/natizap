@@ -95,7 +95,10 @@ Features talk to each other only through the binary: the chat list emits
 Ctrl+click) splits the focused pane and opens the chat there: the chat
 area is the layout's `PaneTree`, rows and columns split as an editor
 splits its own, as many as fit at `LEAST_PANE` each, the gaps between
-them dragged to resize them (a double click evens them out). `MessageLog`
+them dragged to resize them (a double click evens them out). A chat
+dragged from the list (`DraggedChat`) opens in the pane it is let go in,
+or in one split off the edge it is let go on; one already on screen
+moves its pane there. `MessageLog`
 keeps one chat open per `Pane`, each drawn by a `ConversationView` of its
 own; the focused pane takes what the list, search and the keyboard open,
 closing a chat closes its pane, and the binary hides the chat list while
