@@ -1,7 +1,7 @@
 //! A document's card in its bubble, or another file's.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, FontWeight, Hsla, ObjectFit, WeakEntity, div, img, px, rgb, svg};
+use gpui::{AnyElement, App, Div, FontWeight, ObjectFit, WeakEntity, div, img, px, rgb, svg};
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _};
@@ -37,33 +37,10 @@ pub(super) fn card(
         .name
         .clone()
         .unwrap_or_else(|| cx.tr(kind.label()).into());
-    let tint = Hsla::from(rgb(theme.accent));
-    let tile = div()
-        .w(px(40.0))
-        .h(px(48.0))
-        .flex_none()
-        .flex()
-        .items_end()
-        .justify_center()
-        .pb(px(7.0))
-        .rounded(px(10.0))
-        .bg(tint.opacity(0.14))
-        .border_1()
-        .border_color(tint.opacity(0.25))
-        .text_size(px(10.5))
-        .font_weight(FontWeight::BOLD)
-        .text_color(tint)
-        .map(
-            |tile| match extension(&name).filter(|_| kind == ContentKind::Document) {
-                Some(extension) => tile.child(extension),
-                None => tile.items_center().pb_0().child(
-                    svg()
-                        .path(Icon::File.path())
-                        .size(px(18.0))
-                        .text_color(tint),
-                ),
-            },
-        );
+    let tile = tile(
+        extension(&name).filter(|_| kind == ContentKind::Document),
+        theme,
+    );
     let action = if on_disk(media) {
         Icon::PopOut
     } else {
@@ -154,6 +131,38 @@ fn first_page(media: &MediaView, theme: Theme) -> Option<AnyElement> {
             )
             .into_any_element(),
     )
+}
+
+/// A page folded at its corner, with the file's extension on a label
+/// across it, as a file's tile reads at a glance.
+fn tile(extension: Option<String>, theme: Theme) -> Div {
+    div()
+        .relative()
+        .w(px(36.0))
+        .h(px(44.0))
+        .flex_none()
+        .child(
+            svg()
+                .path(Icon::Page.path())
+                .size_full()
+                .text_color(rgb(theme.muted)),
+        )
+        .children(extension.map(|extension| {
+            div()
+                .absolute()
+                .left(px(-4.0))
+                .bottom(px(6.0))
+                .h(px(15.0))
+                .px(px(4.0))
+                .flex()
+                .items_center()
+                .rounded(px(4.0))
+                .bg(rgb(theme.accent))
+                .text_size(px(9.5))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(theme.accent_ink))
+                .child(extension)
+        }))
 }
 
 /// The extension of a file called `name`, as a document's tile shows it:

@@ -129,6 +129,8 @@ icons! {
     Location => "location.svg",
     /// A document.
     File => "file.svg",
+    /// A document's page, folded at its corner, drawn large on its card.
+    Page => "page.svg",
     /// Forward a message to another chat.
     Forward => "forward.svg",
     /// A web link.
