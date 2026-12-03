@@ -325,6 +325,8 @@ pub const PT_BR: Catalog = &[
     ("Loading…", "Carregando…"),
     ("Media, links and docs", "Mídia, links e docs"),
     ("Close", "Fechar"),
+    ("Maximize", "Maximizar"),
+    ("Restore", "Restaurar"),
     ("Media", "Mídia"),
     ("Docs", "Docs"),
     ("Starred", "Favoritas"),

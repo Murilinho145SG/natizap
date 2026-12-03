@@ -6,8 +6,8 @@ use gpui::prelude::*;
 use gpui::{Context, Entity, Window};
 use natizap_chats::{ChatList, ChatListView, ChatPicker, ChatRow, ChatsPicked, PickerDismissed};
 use natizap_messages::{
-    CallRequested, ChatClosed, ChatRequested, ContactsRequested, ConversationView, MessageLog,
-    MuteRequested, OpenChat, Pane, PlanDismissed, PlanTaken, PlayRequested,
+    CallRequested, ChatClosed, ChatRequested, ContactsRequested, ConversationView, MaximizeToggled,
+    MessageLog, MuteRequested, OpenChat, Pane, PlanDismissed, PlanTaken, PlayRequested,
 };
 use natizap_player::PlayerView;
 use natizap_profiles::ProfilePictures;
@@ -111,7 +111,8 @@ impl Root {
         .detach();
     }
 
-    /// Closes `pane`'s chat, or mutes it, when its header menu says so.
+    /// Closes `pane`'s chat, mutes it or maximizes its pane, when its
+    /// header says so.
     fn follow_chat_menu(
         conversation: &Entity<ConversationView>,
         pane: Pane,
@@ -119,6 +120,10 @@ impl Root {
     ) {
         cx.subscribe(conversation, move |root, _, _: &ChatClosed, cx| {
             root.close_in(pane, cx);
+        })
+        .detach();
+        cx.subscribe(conversation, move |root, _, _: &MaximizeToggled, cx| {
+            root.toggle_maximized(pane, cx);
         })
         .detach();
         cx.subscribe(conversation, move |root, _, MuteRequested(muted), cx| {

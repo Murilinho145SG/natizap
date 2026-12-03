@@ -61,6 +61,6 @@ pub use search_view::{MessageSearch, SearchHitOpened};
 pub use settings_view::ChatSettings;
 pub use view::{
     CallRequested, ChatClosed, ChatRequested, ContactsRequested, ConversationView, DraftsChanged,
-    MuteRequested, PlanDismissed, PlanOffer, PlanTaken, PlayRequested, ProfileRequested,
-    StickerFavoriteToggled,
+    DraggedPane, MaximizeToggled, MuteRequested, PlanDismissed, PlanOffer, PlanTaken,
+    PlayRequested, ProfileRequested, StickerFavoriteToggled, Tiling,
 };

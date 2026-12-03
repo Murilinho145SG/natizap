@@ -25,7 +25,6 @@ mod row;
 mod searching;
 mod stepping;
 
-use dragging::DragChip;
 pub use dragging::DraggedChat;
 pub use folders::LockedChatsRequested;
 use folders::{ARCHIVE_ABOUT, Folder, LOCKED_ABOUT, folder_header};
@@ -392,7 +391,7 @@ impl ChatListView {
                             shown
                                 // The open chat sits under a lens of glass.
                                 .when(selected, |row| theme.glass_low(row.bg(rgb(theme.raised))))
-                                .on_drag(dragged, DragChip::of)
+                                .on_drag(dragged, DraggedChat::chip)
                                 .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                                     if click.modifiers().secondary(cx) {
                                         cx.emit(ChatOpenedBeside(clicked.clone()));

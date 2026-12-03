@@ -1,11 +1,13 @@
-//! Chats dragged from the list onto the panes: let go in a pane, the chat
-//! opens there; on its edge, it opens in a pane split off it. A chat
-//! already on screen moves its pane instead.
+//! Chats dragged from the list onto the panes, and panes dragged by their
+//! header: let go in a pane, the chat opens there, or the panes swap; on
+//! its edge, the chat opens in a pane split off it, or the pane moves
+//! there. A chat already on screen moves its pane instead.
 
 use gpui::prelude::*;
 use gpui::{Context, Div, DragMoveEvent, Window, div, px, rgb};
 use natizap_chats::{ChatRow, DraggedChat};
 use natizap_layout::{Landing, PaneId, Rect};
+use natizap_messages::DraggedPane;
 use natizap_ui::theme::Theme;
 
 use super::{RIM_RADIUS, pane};
@@ -39,6 +41,43 @@ impl Root {
                 }
                 cx.notify();
             }))
+            .on_drag_move(
+                cx.listener(|this, event: &DragMoveEvent<DraggedPane>, _, cx| {
+                    let bounds = event.bounds;
+                    let moving = PaneId(event.drag(cx).pane.number());
+                    let landing = bounds
+                        .contains(&event.event.position)
+                        .then(|| {
+                            let at = event.event.position - bounds.origin;
+                            let area = this.panes.rect();
+                            let (x, y) = (f32::from(at.x), f32::from(at.y));
+                            this.panes.tree.landing(x, y, area, Some(moving))
+                        })
+                        .flatten();
+                    if this.panes.landing != landing {
+                        this.panes.landing = landing;
+                        cx.notify();
+                    }
+                }),
+            )
+            .on_drop(cx.listener(|this, dragged: &DraggedPane, _, cx| {
+                if let Some(landing) = this.panes.landing.take() {
+                    this.move_onto(PaneId(dragged.pane.number()), landing, cx);
+                }
+                cx.notify();
+            }))
+    }
+
+    /// Moves `moving` where it was let go: beside a pane, or in its place.
+    fn move_onto(&mut self, moving: PaneId, landing: Landing, cx: &mut Context<Self>) {
+        let area = self.panes.rect();
+        if let Some(edge) = landing.edge {
+            self.panes.tree.move_pane(moving, landing.pane, edge, area);
+        } else {
+            self.panes.tree.swap(moving, landing.pane);
+            self.panes.tree.focus(moving);
+        }
+        self.after_rearranging(cx);
     }
 
     /// The pane showing `row`'s chat, if one is.
@@ -60,15 +99,7 @@ impl Root {
     ) {
         let area = self.panes.rect();
         match (self.pane_showing(row, cx), landing.edge) {
-            (Some(showing), Some(edge)) => {
-                self.panes.tree.move_pane(showing, landing.pane, edge, area);
-                self.after_rearranging(cx);
-            }
-            (Some(showing), None) => {
-                self.panes.tree.swap(showing, landing.pane);
-                self.panes.tree.focus(showing);
-                self.after_rearranging(cx);
-            }
+            (Some(showing), _) => self.move_onto(showing, landing, cx),
             (None, Some(edge)) => {
                 let Some(split) = self.panes.tree.split(landing.pane, edge, area) else {
                     return;

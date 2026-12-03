@@ -82,15 +82,15 @@ pub(super) fn header_alone(header: impl IntoElement) -> Div {
 }
 
 /// The chat's picture, name and, for a person, their number, which ask
-/// for the chat's profile when clicked, and the chat's buttons; a close
-/// button too when it is the `side` one.
+/// for the chat's profile when clicked, and the chat's buttons; with
+/// other panes beside, it drags its pane and maximizes or closes it.
 pub(super) fn header(
     chat: &OpenChat,
     picture: Option<PathBuf>,
     members: Option<String>,
     presence: Option<String>,
     agent: Option<SharedString>,
-    side: bool,
+    pane_buttons: Option<Div>,
     cx: &mut Context<ConversationView>,
 ) -> Stateful<Div> {
     let theme = *cx.theme();
@@ -147,18 +147,7 @@ pub(super) fn header(
                             cx.notify();
                         })),
                 )
-                // A chat read beside another closes from its own header,
-                // the main one staying.
-                .when(side, |buttons| {
-                    buttons.child(
-                        Button::new("chat-close-side")
-                            .icon(Icon::Close)
-                            .variant(ButtonVariant::Ghost)
-                            .round()
-                            .tooltip(cx.tr("Close"))
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ChatClosed))),
-                    )
-                }),
+                .children(pane_buttons),
         )
 }
 

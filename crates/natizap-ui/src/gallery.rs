@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 
+use crate::components::drag_chip::drag_chip_demo;
 use crate::components::resize::resize_demo;
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, NoAction, ScrollHandle, SharedString,
@@ -91,6 +92,7 @@ impl Render for Gallery {
             .child(section("Avatar", avatars(), theme))
             .child(section("Rail", rail_demo(theme), theme))
             .child(section("Resize handle", resize_demo(theme), theme))
+            .child(section("Drag chip", drag_chip_demo(theme), theme))
             .child(section(
                 "Separator",
                 div().w(px(320.0)).child(separator(theme)),

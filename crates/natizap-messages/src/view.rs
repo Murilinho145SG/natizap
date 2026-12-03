@@ -65,6 +65,7 @@ mod spelling;
 mod stickers;
 mod summing;
 mod text;
+mod tiling;
 mod transcribing;
 mod translating;
 mod tray;
@@ -94,6 +95,7 @@ use scrolling::Places;
 use spelling::Spellcheck;
 pub use stickers::StickerFavoriteToggled;
 pub(crate) use text::author_name;
+pub use tiling::{DraggedPane, MaximizeToggled, Tiling};
 pub(crate) use transcribing::transcript_line;
 pub(crate) use translating::translation_line;
 use tray::Tray;
@@ -112,6 +114,8 @@ pub struct ConversationView {
     log: Entity<MessageLog>,
     /// Where it shows: the log keeps one chat open for each.
     pane: Pane,
+    /// How its pane sits among the others.
+    tiling: Tiling,
     /// What AI agents do in which chats.
     agents: HashMap<ChatId, SharedString>,
     /// Whether the drag under way carries files.
@@ -258,6 +262,7 @@ impl EventEmitter<ChatRequested> for ConversationView {}
 impl EventEmitter<ContactsRequested> for ConversationView {}
 
 impl EventEmitter<ChatClosed> for ConversationView {}
+impl EventEmitter<MaximizeToggled> for ConversationView {}
 
 impl EventEmitter<MuteRequested> for ConversationView {}
 
@@ -331,6 +336,7 @@ impl ConversationView {
         Self {
             log,
             pane,
+            tiling: Tiling::Alone,
             files_dragged: FilesDragged::default(),
             agents: HashMap::new(),
             plans: Vec::new(),
@@ -579,15 +585,9 @@ impl Render for ConversationView {
             .find_map(|address| self.agents.get(address).cloned());
         let inset = top_inset(self.find.is_some(), pinned.is_some());
         let messages = self.message_list(&chat.id, inset, window, cx);
-        let header = header(
-            &chat,
-            picture,
-            members,
-            presence,
-            agent,
-            self.pane != Pane::FIRST,
-            cx,
-        );
+        let buttons = self.pane_buttons(cx);
+        let header = header(&chat, picture, members, presence, agent, buttons, cx);
+        let header = self.dragging_pane(header, chat.title.clone());
 
         div()
             .size_full()

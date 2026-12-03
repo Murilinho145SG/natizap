@@ -98,7 +98,10 @@ splits its own, as many as fit at `LEAST_PANE` each, the gaps between
 them dragged to resize them (a double click evens them out). A chat
 dragged from the list (`DraggedChat`) opens in the pane it is let go in,
 or in one split off the edge it is let go on; one already on screen
-moves its pane there. `MessageLog`
+moves its pane there. With other panes beside, a conversation's header
+drags its pane (`DraggedPane`) and maximizes or closes it
+(`MaximizeToggled`, `ChatClosed`); the binary tells each conversation
+how its pane sits (`ConversationView::set_tiling`). `MessageLog`
 keeps one chat open per `Pane`, each drawn by a `ConversationView` of its
 own; the focused pane takes what the list, search and the keyboard open,
 closing a chat closes its pane, and the binary hides the chat list while

@@ -12,7 +12,7 @@ use gpui::{
 };
 use natizap_chats::ChatRow;
 use natizap_layout::{Axis, Edge, GutterId, Landing, PaneId, PaneTree, Rect};
-use natizap_messages::{ConversationView, OpenChat, Pane};
+use natizap_messages::{ConversationView, OpenChat, Pane, Tiling};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{HandleState, ResizeAxis, resize_handle};
 
@@ -170,6 +170,28 @@ impl Root {
             .update(cx, |list, cx| list.show(Some(&id), cx));
     }
 
+    /// Maximizes `pane`, or gives the other panes their room back.
+    pub(super) fn toggle_maximized(&mut self, pane: Pane, cx: &mut Context<Self>) {
+        let id = PaneId(pane.number());
+        self.panes.tree.toggle_maximized(id);
+        self.panes.tree.focus(id);
+        self.light_focused(cx);
+        cx.notify();
+    }
+
+    /// Tells each pane's conversation how it sits among the others.
+    fn tell_tiling(&self, cx: &mut Context<Self>) {
+        let (split, maximized) = (self.panes.is_split(), self.panes.tree.maximized());
+        for (id, view) in &self.panes.views {
+            let tiling = match (split, maximized) {
+                (false, _) => Tiling::Alone,
+                (true, Some(big)) if big == *id => Tiling::Maximized,
+                (true, _) => Tiling::Tiled,
+            };
+            view.update(cx, |view, cx| view.set_tiling(tiling, cx));
+        }
+    }
+
     /// Gives `id` the keyboard, lighting its chat in the list.
     fn focus_pane(&mut self, id: PaneId, cx: &mut Context<Self>) {
         if self.panes.tree.focused() != id && self.panes.tree.focus(id) {
@@ -194,6 +216,7 @@ impl Root {
     /// The panes laid out in the chat area, with the gaps between them.
     pub(super) fn tiled(&self, cx: &mut Context<Self>) -> Div {
         let theme = *cx.theme();
+        self.tell_tiling(cx);
         let area = Rc::clone(&self.panes.area);
         let measure = canvas(
             move |bounds, window, _| {
@@ -208,8 +231,10 @@ impl Root {
         .size_full();
         let container = Self::taking_chats(div().size_full().relative().child(measure), cx);
         let rect = self.panes.rect();
-        // One pane wears no rim: there is no other to tell it from.
-        let rimmed = self.panes.is_split().then(|| self.panes.tree.focused());
+        // One pane wears no rim, nor one filling the area: there is no
+        // other to tell it from.
+        let alone = !self.panes.is_split() || self.panes.tree.maximized().is_some();
+        let rimmed = (!alone).then(|| self.panes.tree.focused());
         let mut tiles = Vec::new();
         for tile in self.panes.tree.tiles(rect) {
             if let Some(view) = self.panes.views.get(&tile.pane).cloned() {
