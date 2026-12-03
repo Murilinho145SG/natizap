@@ -346,10 +346,14 @@ impl CallStage {
             .left_0()
             .right_0()
             .bottom_0()
-            .h(px(6.0))
+            .h(px(10.0))
+            .flex()
+            .items_center()
+            .justify_center()
             .cursor_row_resize()
-            .border_b_1()
-            .border_color(rgb(theme.line))
+            // A grip, as the stage rests on a sheet that already sets it
+            // apart from the chat under it.
+            .child(div().w(px(36.0)).h(px(4.0)).rounded_full().bg(theme.edge))
             .hover(|foot| foot.bg(theme.hover))
             .on_mouse_down(
                 MouseButton::Left,
