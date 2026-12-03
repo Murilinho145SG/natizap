@@ -101,6 +101,9 @@ written without libphonenumber's 15 MB of metadata.
   unread and group filters, archived chats, pins, mutes, unread counts and
   verified business seals. A right click archives, mutes, pins, marks read,
   blocks, clears or deletes a chat without opening it.
+- **Groups**: create one (Ctrl+Shift+N) and, as an admin, run it from its
+  profile: name, description, picture, members and admins, who may send and
+  edit, the invite link and join requests.
 - **Conversations**: WhatsApp formatting, clickable links, email addresses,
   phone numbers and Brazilian tax IDs, code blocks with syntax colors,
   replies that jump to the quoted message, reactions, forwarding, starring,
@@ -108,6 +111,10 @@ written without libphonenumber's 15 MB of metadata.
   two chats side by side.
 - **Mentions**: typing `@` in a group lists its members; mentions open the
   person's profile.
+- **Catch up**: a chat with many unread messages sums up what you missed
+  (who wrote most, what it was about, what involves you, what stood out and
+  what was shared), read by simple rules on your computer, with no language
+  model (Ctrl+Shift+U).
 - **Reminders**: any message can come back in an hour, tonight or tomorrow
   morning, with a notification, even in a muted chat.
 - **Export**: a chat written as a page in the theme's colours with its media,
@@ -118,9 +125,19 @@ written without libphonenumber's 15 MB of metadata.
 - Photos with a full-size viewer and albums, videos in a built-in player,
   voice notes with their waveform and playback speeds, documents with their
   first page, stickers, shared contacts and polls tallied as votes arrive.
+- **Video notes** played in their circle, and recorded from the camera.
+- **GIFs** playing in the chat, and a GIF tab beside the emoji listing every
+  GIF sent and received, favorites first, found by caption or sender.
+  Nothing is looked up online.
+- **Places** shown on an OpenStreetMap map, kept on disk once seen.
 - **Stickers**: favorites synced with the phone, sent from the emoji tray.
-- **Sending**: text, voice notes, contacts, polls, and up to 30 files, photos
-  and documents dropped, pasted or picked, previewed first with captions.
+- **Sending**: text, voice notes, video notes, contacts, polls, and up to 30
+  files, photos and documents dropped, pasted or picked, previewed first with
+  captions. A photo can be cropped, turned, drawn and written on, or have parts
+  hidden before it goes.
+- **View once**: a photo or video sent to be opened only once. WhatsApp gives
+  linked devices only the notice of the ones you receive, so those open on
+  the phone.
 - **Status**: everyone's updates of the last day, played in a viewer, replied
   to, and your own posted, text or media.
 
@@ -132,6 +149,8 @@ written without libphonenumber's 15 MB of metadata.
   their own or full screen. Video tiles can be focused, dragged to any corner
   or set side by side; echo is cancelled.
 - **Screen sharing** in any call, with or without a camera.
+- **Live captions**: what the other end says written under the call as they
+  speak, and translated if you ask, on your computer (Ctrl+Shift+L).
 - **Call history**, each call a way back to its chat.
 
 ### On your own computer
@@ -139,9 +158,10 @@ written without libphonenumber's 15 MB of metadata.
 Nothing in this list leaves your machine. Each model is downloaded once,
 when you agree.
 
-- **Voice notes transcribed**, and **dictation** into the composer, the words
-  appearing as you speak (whisper.cpp).
-- **Messages translated** into your language (OPUS-MT, run on the CPU).
+- **Voice notes transcribed**, **dictation** into the composer, the words
+  appearing as you speak, and **captions in calls** (whisper.cpp).
+- **Messages and captions translated** into your language (OPUS-MT, run on
+  the CPU).
 - **Photos found by the text in them**, through the message search (ocrs).
 - **Spelling** checked as you type, in Portuguese and English at once.
 - **Calendar**: when a plan is agreed in a chat ("amanhã às 15h reunião?",
@@ -163,7 +183,8 @@ when you agree.
 
 - **Notifications** while natizap is in the background, with **Reply** and
   **Mark as read**; a reply opens a small window in the screen's corner, as
-  answering from the phone's notification does.
+  answering from the phone's notification does. **Alert words** you choose
+  notify even in muted and archived chats.
 - **Themes**: natizap's own Graphite and ports of well-known palettes
   (Catppuccin, Dracula, GitHub, Nord, …), plus your own, with the app icon
   following the theme.
@@ -181,7 +202,8 @@ when you agree.
 ## Not yet
 
 Group calls are on the roadmap: natizap targets full parity with the phone
-apps.
+apps. Sharing your own location is left out on purpose: a computer has no
+reliable way to tell where it is.
 
 ## Caveat
 
