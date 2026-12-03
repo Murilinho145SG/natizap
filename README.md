@@ -19,9 +19,17 @@
   speech, translation and photo search on your own computer
 </p>
 
-![natizap showing a conversation](docs/screenshot.png)
+<p align="center">
+  <a href="#what-it-does">Features</a> &nbsp;·&nbsp;
+  <a href="#benchmarks">Benchmarks</a> &nbsp;·&nbsp;
+  <a href="#installing">Install</a> &nbsp;·&nbsp;
+  <a href="#building">Build</a> &nbsp;·&nbsp;
+  <a href="#contributing">Contribute</a>
+</p>
 
-<sub>The screenshot uses made-up chats and numbers.</sub>
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="natizap with a group chat open: a photo with reactions, a reply quoting it, and the chat list beside it" width="100%">
+</p>
 
 ## Why
 
@@ -56,6 +64,144 @@ end-to-end encrypted; keys and history live only on your machine.
 not ours: a different computer and system, so read them as an order of
 magnitude, not a race. natizap's come from the benchmarks below.
 
+## What it does
+
+### Chats and messages
+
+- **Linking** by QR code, with the chat list and history synced from the phone
+  and cached locally, so it opens instantly, even offline.
+- **Several accounts at once**, all connected and notifying; the rail
+  shows the others with their unread chats.
+- **Chat list**: search by name or number and through every chat's messages,
+  unread and group filters, archived chats, pins, mutes, unread counts and
+  verified business seals. A right click archives, mutes, pins, marks read,
+  blocks, clears or deletes a chat without opening it.
+- **Groups**: create one (Ctrl+Shift+N) and, as an admin, run it from its
+  profile: name, description, picture, members and admins, who may send and
+  edit, the invite link and join requests.
+- **Conversations**: WhatsApp formatting, clickable links, email addresses,
+  phone numbers and Brazilian tax IDs, code blocks with syntax colors,
+  replies that jump to the quoted message, reactions, forwarding, starring,
+  pinning and deleting, text selection, search through the whole chat, and
+  two chats side by side.
+- **Mentions**: typing `@` in a group lists its members; mentions open the
+  person's profile.
+- **Catch up**: a chat with many unread messages sums up what you missed
+  (who wrote most, what it was about, what involves you, what stood out and
+  what was shared), read by simple rules on your computer, with no language
+  model (Ctrl+Shift+U).
+- **Reminders**: any message can come back in an hour, tonight or tomorrow
+  morning, with a notification, even in a muted chat.
+- **Export**: a chat written as a page in the theme's colours with its media,
+  and as the text file WhatsApp's own export makes.
+
+<p align="center">
+  <img src="docs/screenshots/catch-up.png" alt="The catch-up card over a book club chat: who wrote most, what it was about, a question for you and the messages that stood out" width="88%">
+  <br><sub>Thirty unread messages, summed up on your computer by simple rules.</sub>
+</p>
+
+### Media
+
+- Photos with a full-size viewer and albums, videos in a built-in player,
+  voice notes with their waveform and playback speeds, documents with their
+  first page, stickers, shared contacts and polls tallied as votes arrive.
+- **Video notes** played in their circle, and recorded from the camera.
+- **GIFs** playing in the chat, and a GIF tab beside the emoji listing every
+  GIF sent and received, favorites first, found by caption or sender.
+  Nothing is looked up online.
+- **Places** shown on an OpenStreetMap map, kept on disk once seen.
+- **Stickers**: favorites synced with the phone, sent from the emoji tray.
+- **Sending**: text, voice notes, video notes, contacts, polls, and up to 30
+  files, photos and documents dropped, pasted or picked, previewed first with
+  captions. A photo can be cropped, turned, drawn and written on, or have parts
+  hidden before it goes.
+- **View once**: a photo or video sent to be opened only once. WhatsApp gives
+  linked devices only the notice of the ones you receive, so those open on
+  the phone.
+- **Status**: everyone's updates of the last day, played in a viewer, replied
+  to, and your own posted, text or media.
+
+<p align="center">
+  <img src="docs/screenshots/map-and-poll.png" alt="A shared place drawn on an OpenStreetMap map, and a poll with its votes" width="56%">
+  <br><sub>A shared place on its map, and a poll tallied as votes arrive.</sub>
+</p>
+
+### Calls
+
+- **Voice and video calls**, one to one, placed from a chat and answered from
+  a card that rings, kept in a bar across the window while you keep
+  chatting: docked over the chat, filling its area, floating, in a window of
+  their own or full screen. Video tiles can be focused, dragged to any corner
+  or set side by side; echo is cancelled.
+- **Screen sharing** in any call, with or without a camera.
+- **Live captions**: what the other end says written under the call as they
+  speak, and translated if you ask, on your computer (Ctrl+Shift+L).
+- **Call history**, each call a way back to its chat.
+
+### On your own computer
+
+Nothing in this list leaves your machine. Each model is downloaded once,
+when you agree.
+
+- **Voice notes transcribed**, **dictation** into the composer, the words
+  appearing as you speak, and **captions in calls** (whisper.cpp).
+- **Messages and captions translated** into your language (OPUS-MT, run on
+  the CPU).
+- **Photos found by the text in them**, through the message search (ocrs).
+- **Spelling** checked as you type, in Portuguese and English at once.
+- **Calendar**: when a plan is agreed in a chat ("amanhã às 15h reunião?",
+  "bora"), natizap offers to add it, read by rules in Portuguese and English.
+  Nothing is added until you say so.
+
+<p align="center">
+  <img src="docs/screenshots/calendar.png" alt="The calendar beside a chat where lunch on Saturday was agreed, offering to add it" width="100%">
+  <br><sub>Lunch agreed in a chat; natizap offers to add it and waits for you to say so.</sub>
+</p>
+
+### Privacy
+
+- **App lock**: a password before natizap opens, again after you have been
+  away (or Ctrl+Alt+L), and **locked chats** kept in a folder of their own,
+  out of search and notifications.
+- **Do Not Disturb**, by hand or on a weekly schedule, with the chats you let
+  through still ringing (Ctrl+Alt+D).
+- **Encrypted backups** of the local data, daily, weekly or when asked, sealed
+  with a key only you keep. WhatsApp sends a linked device its history only
+  once, so this is the copy that cannot be synced again.
+
+### Everywhere else
+
+- **Notifications** while natizap is in the background, with **Reply** and
+  **Mark as read**; a reply opens a small window in the screen's corner, as
+  answering from the phone's notification does. **Alert words** you choose
+  notify even in muted and archived chats.
+- **Themes**: natizap's own Graphite and ports of well-known palettes
+  (Catppuccin, Dracula, GitHub, Nord, …), plus your own, with the app icon
+  following the theme.
+- **Tray**: closing the window keeps natizap running, connected and notifying.
+- **Channels** and **communities**: follow, read and react; open or join a
+  community's groups.
+- **Keyboard first**: Ctrl+K to switch chats, Ctrl+Shift+P for every command,
+  Ctrl+/ for the shortcuts.
+- **AI agents** over MCP (`natizap mcp`): they list chats, read, search and
+  send, once you let them in, and the chats they work in say so.
+- **Headless**: `natizap headless` runs on a server with no window, linked,
+  synced, serving agents and updating itself.
+- **Languages**: English and Brazilian Portuguese.
+
+<p align="center">
+  <img src="docs/screenshots/themes.png" alt="The same chat in Catppuccin Latte, Nord, Rosé Pine and Gruvbox Dark" width="100%">
+  <br><sub>Catppuccin Latte, Nord, Rosé Pine and Gruvbox Dark, four of the themes built in.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/command-palette.png" alt="The command palette, listing commands with their shortcuts" width="100%">
+  <br><sub>Every command a keystroke away (Ctrl+Shift+P).</sub>
+</p>
+
+<sub>The screenshots use made-up chats, names and numbers. Their photos are
+CC0, from Wikimedia Commons; the map is © OpenStreetMap contributors.</sub>
+
 ## Benchmarks
 
 Measured on natizap 0.8.0, a release build, on Ubuntu (Wayland) with an
@@ -88,116 +234,6 @@ The gains come from decoding each picture at the size it is drawn and
 letting it go once off screen, jemalloc in place of glibc's allocator,
 spelling dictionaries read only once you type, and phone numbers
 written without libphonenumber's 15 MB of metadata.
-
-## What it does
-
-### Chats and messages
-
-- **Linking** by QR code, with the chat list and history synced from the phone
-  and cached locally, so it opens instantly, even offline.
-- **Several accounts at once**, all connected and notifying; the rail
-  shows the others with their unread chats.
-- **Chat list**: search by name or number and through every chat's messages,
-  unread and group filters, archived chats, pins, mutes, unread counts and
-  verified business seals. A right click archives, mutes, pins, marks read,
-  blocks, clears or deletes a chat without opening it.
-- **Groups**: create one (Ctrl+Shift+N) and, as an admin, run it from its
-  profile: name, description, picture, members and admins, who may send and
-  edit, the invite link and join requests.
-- **Conversations**: WhatsApp formatting, clickable links, email addresses,
-  phone numbers and Brazilian tax IDs, code blocks with syntax colors,
-  replies that jump to the quoted message, reactions, forwarding, starring,
-  pinning and deleting, text selection, search through the whole chat, and
-  two chats side by side.
-- **Mentions**: typing `@` in a group lists its members; mentions open the
-  person's profile.
-- **Catch up**: a chat with many unread messages sums up what you missed
-  (who wrote most, what it was about, what involves you, what stood out and
-  what was shared), read by simple rules on your computer, with no language
-  model (Ctrl+Shift+U).
-- **Reminders**: any message can come back in an hour, tonight or tomorrow
-  morning, with a notification, even in a muted chat.
-- **Export**: a chat written as a page in the theme's colours with its media,
-  and as the text file WhatsApp's own export makes.
-
-### Media
-
-- Photos with a full-size viewer and albums, videos in a built-in player,
-  voice notes with their waveform and playback speeds, documents with their
-  first page, stickers, shared contacts and polls tallied as votes arrive.
-- **Video notes** played in their circle, and recorded from the camera.
-- **GIFs** playing in the chat, and a GIF tab beside the emoji listing every
-  GIF sent and received, favorites first, found by caption or sender.
-  Nothing is looked up online.
-- **Places** shown on an OpenStreetMap map, kept on disk once seen.
-- **Stickers**: favorites synced with the phone, sent from the emoji tray.
-- **Sending**: text, voice notes, video notes, contacts, polls, and up to 30
-  files, photos and documents dropped, pasted or picked, previewed first with
-  captions. A photo can be cropped, turned, drawn and written on, or have parts
-  hidden before it goes.
-- **View once**: a photo or video sent to be opened only once. WhatsApp gives
-  linked devices only the notice of the ones you receive, so those open on
-  the phone.
-- **Status**: everyone's updates of the last day, played in a viewer, replied
-  to, and your own posted, text or media.
-
-### Calls
-
-- **Voice and video calls**, one to one, placed from a chat and answered from
-  a card that rings, kept in a bar across the window while you keep
-  chatting: docked over the chat, filling its area, floating, in a window of
-  their own or full screen. Video tiles can be focused, dragged to any corner
-  or set side by side; echo is cancelled.
-- **Screen sharing** in any call, with or without a camera.
-- **Live captions**: what the other end says written under the call as they
-  speak, and translated if you ask, on your computer (Ctrl+Shift+L).
-- **Call history**, each call a way back to its chat.
-
-### On your own computer
-
-Nothing in this list leaves your machine. Each model is downloaded once,
-when you agree.
-
-- **Voice notes transcribed**, **dictation** into the composer, the words
-  appearing as you speak, and **captions in calls** (whisper.cpp).
-- **Messages and captions translated** into your language (OPUS-MT, run on
-  the CPU).
-- **Photos found by the text in them**, through the message search (ocrs).
-- **Spelling** checked as you type, in Portuguese and English at once.
-- **Calendar**: when a plan is agreed in a chat ("amanhã às 15h reunião?",
-  "bora"), natizap offers to add it, read by rules in Portuguese and English.
-  Nothing is added until you say so.
-
-### Privacy
-
-- **App lock**: a password before natizap opens, again after you have been
-  away (or Ctrl+Alt+L), and **locked chats** kept in a folder of their own,
-  out of search and notifications.
-- **Do Not Disturb**, by hand or on a weekly schedule, with the chats you let
-  through still ringing (Ctrl+Alt+D).
-- **Encrypted backups** of the local data, daily, weekly or when asked, sealed
-  with a key only you keep. WhatsApp sends a linked device its history only
-  once, so this is the copy that cannot be synced again.
-
-### Everywhere else
-
-- **Notifications** while natizap is in the background, with **Reply** and
-  **Mark as read**; a reply opens a small window in the screen's corner, as
-  answering from the phone's notification does. **Alert words** you choose
-  notify even in muted and archived chats.
-- **Themes**: natizap's own Graphite and ports of well-known palettes
-  (Catppuccin, Dracula, GitHub, Nord, …), plus your own, with the app icon
-  following the theme.
-- **Tray**: closing the window keeps natizap running, connected and notifying.
-- **Channels** and **communities**: follow, read and react; open or join a
-  community's groups.
-- **Keyboard first**: Ctrl+K to switch chats, Ctrl+Shift+P for every command,
-  Ctrl+/ for the shortcuts.
-- **AI agents** over MCP (`natizap mcp`): they list chats, read, search and
-  send, once you let them in, and the chats they work in say so.
-- **Headless**: `natizap headless` runs on a server with no window, linked,
-  synced, serving agents and updating itself.
-- **Languages**: English and Brazilian Portuguese.
 
 ## Not yet
 
