@@ -53,7 +53,7 @@ impl ConversationView {
                 .gap_2()
                 .rounded_full()
                 .bg(rgb(theme.panel))
-                .map(|surface| theme.glass(surface))
+                .map(|surface| theme.glass_low(surface))
                 .child(
                     div()
                         .flex()

@@ -152,7 +152,7 @@ impl ConversationView {
                 .right_0()
                 .flex()
                 .justify_center()
-                .child(day_pill(day, cx).map(|pill| cx.theme().glass(pill))),
+                .child(day_pill(day, cx).map(|pill| cx.theme().glass_low(pill))),
         )
     }
 

@@ -461,7 +461,7 @@ fn frame(bubble: &Bubble, theme: Theme) -> Div {
         } else {
             theme.raised
         }))
-        .map(|surface| theme.glass(surface))
+        .map(|surface| theme.glass_low(surface))
         .text_size(px(14.5))
         .line_height(relative(1.4))
         .map(|shape| match (bubble.starts_burst, bubble.from_me) {

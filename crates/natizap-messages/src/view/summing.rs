@@ -103,7 +103,7 @@ impl ConversationView {
             .bg(rgb(theme.raised))
             .text_size(px(13.0))
             .text_color(rgb(theme.text));
-        let card = theme.glass(card);
+        let card = theme.glass_low(card);
         let (subtitle, body) = match summing {
             Summing::Reading(_) => (cx.tr("Reading the chat…").to_owned(), Vec::new()),
             Summing::Nothing => (

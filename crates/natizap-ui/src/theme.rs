@@ -3,9 +3,10 @@
 //! are `0xRRGGBB` for `gpui::rgb`, or `0xRRGGBBAA` for `gpui::rgba` where
 //! a token says so.
 
-use gpui::{App, Global, Styled};
+use gpui::{App, Global};
 
 mod dark;
+mod glass;
 mod light;
 
 pub use dark::{
@@ -99,16 +100,6 @@ pub struct Theme {
 }
 
 impl Global for Theme {}
-
-impl Theme {
-    /// Styles `element` as a glass surface floating over the window: a
-    /// faint rim and a soft shadow. Backdrop blur is left out on purpose:
-    /// GPUI cannot blur what lies behind an element, and on GNOME not even
-    /// behind the window.
-    pub fn glass<E: Styled>(&self, element: E) -> E {
-        element.border_1().border_color(self.edge).shadow_md()
-    }
-}
 
 /// The theme in use, wherever there is a context.
 pub trait ActiveTheme {

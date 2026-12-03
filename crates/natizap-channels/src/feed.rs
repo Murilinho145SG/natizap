@@ -121,7 +121,7 @@ impl ChannelFeed {
             .p_3()
             .rounded_xl()
             .bg(rgb(theme.raised))
-            .map(|card| theme.glass(card))
+            .map(|card| theme.glass_low(card))
             .children(picture.map(|picture| {
                 img(picture)
                     .w_full()
