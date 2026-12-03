@@ -4,17 +4,24 @@
 //! hundreds of megabytes, a 1200×1600 photo taking 7.7 MB to fill a bubble
 //! a few hundred pixels wide.
 //!
+//! What is on screen is what the last frame drew: natizap caches no view,
+//! so every frame loads every picture it shows. Right after each frame,
+//! every size lets go of the pictures the frame did not draw, the longest
+//! unseen first, until what is left fits its budget. Trimming only when a
+//! size draws again kept a chat's animated sticker, tens of megabytes of
+//! frames, until another sticker came on screen.
+//!
 //! Wrap what draws pictures in [`pictures`] with the [`PictureSize`] they
 //! are drawn at; `img` inside it then goes through the matching cache.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui::{
     AnyImageCache, App, AppContext as _, Entity, EntityId, Global, ImageCache, ImageCacheError,
-    ImageCacheProvider, RenderImage, Resource, Task, WeakEntity, Window, hash,
+    ImageCacheProvider, RenderImage, Resource, Task, WeakEntity, Window, WindowId, hash,
 };
 use image::codecs::gif::GifDecoder;
 use image::codecs::webp::WebPDecoder;
@@ -49,14 +56,16 @@ impl PictureSize {
         }
     }
 
-    /// How much decoded pixels the cache keeps once they are off screen.
+    /// How much decoded pixels the cache keeps, those on screen included:
+    /// enough to go back to the last chat or photo without decoding again.
+    /// Each picture also takes as much again on the GPU.
     fn budget(self) -> usize {
         const MB: usize = 1 << 20;
         match self {
-            Self::Avatar => 6 * MB,
-            Self::Sticker => 12 * MB,
-            Self::Inline => 16 * MB,
-            Self::Full => 24 * MB,
+            Self::Avatar => 4 * MB,
+            Self::Sticker => 6 * MB,
+            Self::Inline => 10 * MB,
+            Self::Full => 12 * MB,
         }
     }
 }
@@ -80,7 +89,7 @@ impl ImageCacheProvider for Provider {
     }
 }
 
-/// One cache per size, made on first use.
+/// One cache per size, made on first use, and the frames they share.
 struct Caches(HashMap<PictureSize, Entity<Pictures>>);
 
 impl Global for Caches {}
@@ -93,12 +102,24 @@ impl Caches {
             PictureSize::Inline,
             PictureSize::Full,
         ];
-        Self(
-            sizes
-                .into_iter()
-                .map(|size| (size, cx.new(|cx| Pictures::new(size, cx.weak_entity()))))
-                .collect(),
-        )
+        let frames = cx.new(|cx| Frames {
+            this: cx.weak_entity(),
+            drawn: HashMap::new(),
+            caches: Vec::new(),
+        });
+        let caches: HashMap<_, _> = sizes
+            .into_iter()
+            .map(|size| {
+                let frames = frames.clone();
+                (
+                    size,
+                    cx.new(|cx| Pictures::new(size, frames, cx.weak_entity())),
+                )
+            })
+            .collect();
+        let weak = caches.values().map(Entity::downgrade).collect();
+        frames.update(cx, |frames, _| frames.caches = weak);
+        Self(caches)
     }
 
     #[expect(
@@ -110,19 +131,71 @@ impl Caches {
     }
 }
 
-/// A picture this long off screen may be let go.
-const AWAY: Duration = Duration::from_secs(2);
+/// The frames windows draw, numbered, so the caches know what is on
+/// screen; once a frame is drawn, every cache trims.
+struct Frames {
+    this: WeakEntity<Self>,
+    /// The frame each window is drawing, or last drew.
+    drawn: HashMap<WindowId, Drawing>,
+    caches: Vec<WeakEntity<Pictures>>,
+}
+
+#[derive(Default)]
+struct Drawing {
+    number: u64,
+    /// Being drawn: the trim after it is already asked for.
+    drawing: bool,
+}
+
+impl Frames {
+    /// Notes that `window` is drawing a frame, asking for a trim once it is
+    /// drawn, and returns the frame's number.
+    fn frame(&mut self, window: &mut Window) -> (WindowId, u64) {
+        let id = window.window_handle().window_id();
+        let frame = self.drawn.entry(id).or_default();
+        if !frame.drawing {
+            frame.drawing = true;
+            frame.number += 1;
+            let this = self.this.clone();
+            window.on_next_frame(move |window, cx| {
+                let _ = this.update(cx, |frames, cx| frames.done(id, window, cx));
+            });
+        }
+        (id, frame.number)
+    }
+
+    /// `window`'s frame is drawn: what it did not draw may go.
+    fn done(&mut self, id: WindowId, window: &mut Window, cx: &mut App) {
+        if let Some(frame) = self.drawn.get_mut(&id) {
+            frame.drawing = false;
+        }
+        let open: HashSet<WindowId> = cx
+            .windows()
+            .iter()
+            .map(gpui::AnyWindowHandle::window_id)
+            .collect();
+        self.drawn.retain(|id, _| open.contains(id));
+        for cache in &self.caches {
+            let _ = cache.update(cx, |pictures, cx| pictures.trim(&self.drawn, window, cx));
+        }
+    }
+}
 
 /// The pictures of one size: decoded, decoding, or failed.
 struct Pictures {
     size: PictureSize,
+    frames: Entity<Frames>,
     this: WeakEntity<Self>,
     held: HashMap<u64, Held>,
+    /// The decoded pixels held, in bytes.
+    bytes: usize,
 }
 
 struct Held {
     state: State,
     used: Instant,
+    /// The last frame of each window that drew it.
+    drawn: SmallVec<[(WindowId, u64); 1]>,
 }
 
 enum State {
@@ -135,12 +208,23 @@ enum State {
 }
 
 impl Pictures {
-    fn new(size: PictureSize, this: WeakEntity<Self>) -> Self {
+    fn new(size: PictureSize, frames: Entity<Frames>, this: WeakEntity<Self>) -> Self {
         Self {
             size,
+            frames,
             this,
             held: HashMap::new(),
+            bytes: 0,
         }
+    }
+
+    /// Whether the last frame of a window still open drew `held`.
+    fn on_screen(held: &Held, drawn: &HashMap<WindowId, Drawing>) -> bool {
+        held.drawn.iter().any(|(window, number)| {
+            drawn
+                .get(window)
+                .is_some_and(|frame| frame.number == *number)
+        })
     }
 
     fn decode(&self, key: u64, resource: &Resource, cx: &mut App) -> Task<()> {
@@ -188,29 +272,29 @@ impl Pictures {
                 cx.notify(*view);
             }
         }
+        if let Ok(image) = &decoded {
+            self.bytes += bytes_of(image);
+        }
         held.state = State::Done(decoded);
-        self.trim(None, cx);
     }
 
-    /// Lets go of the pictures longest off screen while the cache holds
-    /// more than its budget.
-    fn trim(&mut self, mut window: Option<&mut Window>, cx: &mut App) {
-        let mut sizes: Vec<(u64, Instant, usize)> = self
-            .held
-            .iter()
-            .filter_map(|(key, held)| match &held.state {
-                State::Done(Ok(image)) => Some((*key, held.used, bytes_of(image))),
-                _ => None,
-            })
-            .collect();
-        let mut total: usize = sizes.iter().map(|(_, _, bytes)| bytes).sum();
-        if total <= self.size.budget() {
+    /// Lets go of the pictures off screen, the longest unseen first, while
+    /// the cache holds more than its budget.
+    fn trim(&mut self, drawn: &HashMap<WindowId, Drawing>, window: &mut Window, cx: &mut App) {
+        if self.bytes <= self.size.budget() {
             return;
         }
-        sizes.sort_by_key(|(_, used, _)| *used);
-        let now = Instant::now();
-        for (key, used, bytes) in sizes {
-            if total <= self.size.budget() || now.duration_since(used) < AWAY {
+        let mut away: Vec<(u64, Instant)> = self
+            .held
+            .iter()
+            .filter(|(_, held)| {
+                matches!(held.state, State::Done(_)) && !Self::on_screen(held, drawn)
+            })
+            .map(|(key, held)| (*key, held.used))
+            .collect();
+        away.sort_by_key(|(_, used)| *used);
+        for (key, _) in away {
+            if self.bytes <= self.size.budget() {
                 break;
             }
             if let Some(Held {
@@ -218,8 +302,8 @@ impl Pictures {
                 ..
             }) = self.held.remove(&key)
             {
-                cx.drop_image(image, window.as_deref_mut());
-                total -= bytes;
+                self.bytes = self.bytes.saturating_sub(bytes_of(&image));
+                cx.drop_image(image, Some(window));
             }
         }
     }
@@ -234,8 +318,13 @@ impl ImageCache for Pictures {
     ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
         let key = hash(resource);
         let now = Instant::now();
+        let (id, number) = self.frames.update(cx, |frames, _| frames.frame(window));
         if let Some(held) = self.held.get_mut(&key) {
             held.used = now;
+            match held.drawn.iter_mut().find(|(window, _)| *window == id) {
+                Some(drawn) => drawn.1 = number,
+                None => held.drawn.push((id, number)),
+            }
             return match &mut held.state {
                 State::Done(done) => Some(done.clone()),
                 State::Decoding { waiting, .. } => {
@@ -256,9 +345,9 @@ impl ImageCache for Pictures {
                     _task: task,
                 },
                 used: now,
+                drawn: smallvec![(id, number)],
             },
         );
-        self.trim(Some(window), cx);
         None
     }
 }
