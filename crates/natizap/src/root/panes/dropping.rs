@@ -4,7 +4,7 @@
 //! there. A chat already on screen moves its pane instead.
 
 use gpui::prelude::*;
-use gpui::{Context, Div, DragMoveEvent, Window, div, px, rgb};
+use gpui::{Bounds, Context, Div, DragMoveEvent, Pixels, Point, Window, div, px, rgb};
 use natizap_chats::{ChatRow, DraggedChat};
 use natizap_layout::{Landing, PaneId, Rect};
 use natizap_messages::DraggedPane;
@@ -19,20 +19,8 @@ impl Root {
         container
             .on_drag_move(
                 cx.listener(|this, event: &DragMoveEvent<DraggedChat>, _, cx| {
-                    let bounds = event.bounds;
-                    let landing = bounds.contains(&event.event.position).then(|| {
-                        let at = event.event.position - bounds.origin;
-                        let showing = this.pane_showing(&event.drag(cx).0, cx);
-                        let area = this.panes.rect();
-                        this.panes
-                            .tree
-                            .landing(f32::from(at.x), f32::from(at.y), area, showing)
-                    });
-                    let landing = landing.flatten();
-                    if this.panes.landing != landing {
-                        this.panes.landing = landing;
-                        cx.notify();
-                    }
+                    let showing = this.pane_showing(&event.drag(cx).0, cx);
+                    this.note_landing(event.bounds, event.event.position, showing, cx);
                 }),
             )
             .on_drop(cx.listener(|this, DraggedChat(row), window, cx| {
@@ -43,21 +31,8 @@ impl Root {
             }))
             .on_drag_move(
                 cx.listener(|this, event: &DragMoveEvent<DraggedPane>, _, cx| {
-                    let bounds = event.bounds;
                     let moving = PaneId(event.drag(cx).pane.number());
-                    let landing = bounds
-                        .contains(&event.event.position)
-                        .then(|| {
-                            let at = event.event.position - bounds.origin;
-                            let area = this.panes.rect();
-                            let (x, y) = (f32::from(at.x), f32::from(at.y));
-                            this.panes.tree.landing(x, y, area, Some(moving))
-                        })
-                        .flatten();
-                    if this.panes.landing != landing {
-                        this.panes.landing = landing;
-                        cx.notify();
-                    }
+                    this.note_landing(event.bounds, event.event.position, Some(moving), cx);
                 }),
             )
             .on_drop(cx.listener(|this, dragged: &DraggedPane, _, cx| {
@@ -66,6 +41,32 @@ impl Root {
                 }
                 cx.notify();
             }))
+            .map(|container| Self::taking_tabs(container, cx))
+    }
+
+    /// Notes where a drag at `position`, over the chat area drawn at
+    /// `bounds`, would land; nowhere once it leaves the area. `moving` is
+    /// the pane dragged, if a pane is.
+    pub(super) fn note_landing(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        position: Point<Pixels>,
+        moving: Option<PaneId>,
+        cx: &mut Context<Self>,
+    ) {
+        let landing = bounds
+            .contains(&position)
+            .then(|| {
+                let at = position - bounds.origin;
+                let area = self.panes.rect();
+                let (x, y) = (f32::from(at.x), f32::from(at.y));
+                self.panes.tree.landing(x, y, area, moving)
+            })
+            .flatten();
+        if self.panes.landing != landing {
+            self.panes.landing = landing;
+            cx.notify();
+        }
     }
 
     /// Moves `moving` where it was let go: beside a pane, or in its place.

@@ -24,6 +24,7 @@ use dropping::landing_shade;
 mod dropping;
 mod keeping;
 mod keys;
+mod tab_drag;
 mod tabs;
 mod wiring;
 

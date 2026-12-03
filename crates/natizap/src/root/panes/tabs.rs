@@ -9,6 +9,7 @@ use natizap_messages::OpenChat;
 use natizap_ui::theme::Theme;
 use natizap_ui::{TabFace, count_label, tab, tab_row};
 
+use super::tab_drag::DraggedTab;
 use super::{open_chat, pane};
 use crate::root::Root;
 
@@ -159,6 +160,11 @@ impl Root {
                     active,
                 };
                 let close = cx.listener(move |this, (), _, cx| this.close_tab(id, index, cx));
+                let dragged = DraggedTab {
+                    from: id,
+                    index,
+                    title: chat.title.clone(),
+                };
                 row.child(
                     tab(
                         format!("tab-{}-{index}", id.0),
@@ -167,6 +173,7 @@ impl Root {
                         theme,
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_tab(id, index, cx)))
+                    .on_drag(dragged, DraggedTab::chip)
                     .on_mouse_up(
                         MouseButton::Middle,
                         cx.listener(move |this, _, _, cx| this.close_tab(id, index, cx)),
