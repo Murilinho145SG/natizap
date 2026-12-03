@@ -73,7 +73,16 @@ impl Render for PairingView {
             .p_8()
             .bg(rgb(theme.pane))
             .text_color(rgb(theme.text))
-            .child(body)
+            .child(
+                // One sheet of glass in the middle of the window.
+                div()
+                    .px_10()
+                    .py_8()
+                    .rounded(px(28.0))
+                    .bg(rgb(theme.panel))
+                    .map(|sheet| theme.glass(sheet))
+                    .child(body),
+            )
     }
 }
 
@@ -190,8 +199,7 @@ fn pairing(qr: &QrMatrix, theme: Theme, cx: &App) -> Div {
                                         .items_center()
                                         .justify_center()
                                         .rounded_full()
-                                        .border_1()
-                                        .border_color(rgb(theme.line))
+                                        .bg(rgb(theme.raised))
                                         .text_size(px(13.0))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(rgb(theme.accent))
