@@ -48,7 +48,7 @@ pub(crate) struct InlineGif {
     id: ElementId,
     file: PathBuf,
     retired: Retired,
-    corner: Pixels,
+    corners: Corners<Pixels>,
 }
 
 impl InlineGif {
@@ -59,13 +59,13 @@ impl InlineGif {
             id: id.into(),
             file,
             retired,
-            corner: Pixels::ZERO,
+            corners: Corners::default(),
         }
     }
 
-    /// Rounds the GIF's corners by `corner`.
-    pub(crate) fn rounded(mut self, corner: Pixels) -> Self {
-        self.corner = corner;
+    /// Rounds the GIF's corners by `corners`.
+    pub(crate) fn rounded(mut self, corners: Corners<Pixels>) -> Self {
+        self.corners = corners;
         self
     }
 }
@@ -78,20 +78,15 @@ impl RenderOnce for InlineGif {
             GifLoop::new(Playback::start_silent(&file), retired, cx)
         });
         let picture = player.read(cx).picture.clone();
-        let corner = self.corner;
+        let corners = self.corners;
         div().size_full().children(picture.map(|picture| {
             canvas(
                 |_, _, _| {},
                 move |bounds, (), window, _| {
                     let covered = ObjectFit::Cover.get_bounds(bounds, picture.size(0));
-                    if let Err(error) = window.paint_image(
-                        bounds,
-                        covered,
-                        Corners::all(corner),
-                        Arc::clone(&picture),
-                        0,
-                        false,
-                    ) {
+                    if let Err(error) =
+                        window.paint_image(bounds, covered, corners, Arc::clone(&picture), 0, false)
+                    {
                         tracing::debug!(%error, "could not draw a GIF");
                     }
                 },

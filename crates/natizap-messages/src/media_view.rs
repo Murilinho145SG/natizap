@@ -2,8 +2,8 @@
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Div, FontWeight, ImageSource, ObjectFit, SharedString, Stateful, WeakEntity,
-    div, img, px, rgb, svg,
+    AnyElement, App, Corners, Div, FontWeight, ImageSource, ObjectFit, Pixels, SharedString,
+    Stateful, WeakEntity, div, img, px, rgb, svg,
 };
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
@@ -20,18 +20,23 @@ const DOCUMENT_WIDTH: f32 = 300.0;
 /// Height of the first page shown on a document's card.
 const DOCUMENT_PREVIEW: f32 = 110.0;
 
+/// How round a picture's corners are when nothing else decides.
+pub(crate) const PICTURE_CORNER: f32 = 11.0;
+
 /// The attachment of a bubble: an image for photos and stickers, a preview
 /// with a play button for videos, and a row for documents. Videos play over
 /// the window and documents open in the system's app for them; voice notes
-/// get their own player (`voice_view`).
+/// get their own player (`voice_view`). A picture is rounded by `corners`,
+/// so it can fit the bubble it fills.
 pub(crate) fn render_media(
     media: &MediaView,
     view: &WeakEntity<ConversationView>,
     downloading: Option<f32>,
+    corners: Corners<Pixels>,
     theme: Theme,
     cx: &App,
 ) -> AnyElement {
-    let shown = attachment(media, view, theme, cx);
+    let shown = attachment(media, view, corners, theme, cx);
     match downloading {
         // How far the download is, along the attachment's foot.
         Some(fraction) => div()
@@ -54,11 +59,12 @@ pub(crate) fn render_media(
 fn attachment(
     media: &MediaView,
     view: &WeakEntity<ConversationView>,
+    corners: Corners<Pixels>,
     theme: Theme,
     cx: &App,
 ) -> AnyElement {
     match media.fetch.kind {
-        ContentKind::Photo => picture(media, theme)
+        ContentKind::Photo => picture(media, corners, theme)
             .id("media")
             .map(pressable)
             .on_click({
@@ -70,8 +76,8 @@ fn attachment(
             .into_any_element(),
         ContentKind::Sticker => sticker(media, view, theme),
         ContentKind::Video if media.fetch.media.round => video_note(media, view, theme, cx),
-        ContentKind::Video if media.fetch.media.gif => gif(media, view, theme, cx),
-        ContentKind::Video => video(media, view, theme),
+        ContentKind::Video if media.fetch.media.gif => gif(media, view, corners, theme, cx),
+        ContentKind::Video => video(media, view, corners, theme),
         kind => {
             let row = div()
                 .flex()
@@ -141,8 +147,13 @@ fn attachment(
 
 /// A video: its still with a play button and its length; a click opens
 /// it large.
-fn video(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -> AnyElement {
-    picture(media, theme)
+fn video(
+    media: &MediaView,
+    view: &WeakEntity<ConversationView>,
+    corners: Corners<Pixels>,
+    theme: Theme,
+) -> AnyElement {
+    picture(media, corners, theme)
         .relative()
         .child(
             div()
@@ -173,6 +184,7 @@ fn video(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -
 fn gif(
     media: &MediaView,
     view: &WeakEntity<ConversationView>,
+    corners: Corners<Pixels>,
     theme: Theme,
     cx: &App,
 ) -> AnyElement {
@@ -182,7 +194,7 @@ fn gif(
         .filter(|file| file.exists())
         .zip(view.upgrade().map(|view| view.read(cx).gif_retired()));
     let waiting = playing.is_none();
-    picture(media, theme)
+    picture(media, corners, theme)
         .relative()
         .children(playing.map(|(file, retired)| {
             div().absolute().inset_0().child(
@@ -191,7 +203,7 @@ fn gif(
                     file,
                     retired,
                 )
-                .rounded(px(11.0)),
+                .rounded(corners),
             )
         }))
         .when(waiting, |frame| {
@@ -241,7 +253,7 @@ pub(crate) fn gif_badge(theme: Theme) -> Div {
 
 /// The downloaded image, else a video's still, else the inline preview,
 /// else an empty frame. A video's file is not an image, so it never shows.
-fn picture(media: &MediaView, theme: Theme) -> Div {
+fn picture(media: &MediaView, corners: Corners<Pixels>, theme: Theme) -> Div {
     let (width, height) = media.size;
     let is_image = matches!(media.fetch.kind, ContentKind::Photo | ContentKind::Sticker);
     let source: Option<ImageSource> = match (&media.file, &media.preview) {
@@ -256,7 +268,7 @@ fn picture(media: &MediaView, theme: Theme) -> Div {
         .w(px(width))
         .max_w_full()
         .aspect_ratio(width / height)
-        .rounded(px(11.0))
+        .map(|frame| round(frame, corners))
         .overflow_hidden()
         .relative()
         .when(
@@ -301,10 +313,19 @@ fn picture(media: &MediaView, theme: Theme) -> Div {
                     )))
                     .size_full()
                     .aspect_ratio(width / height)
-                    .rounded(px(11.0))
+                    .map(|image| round(image, corners))
                     .object_fit(fit),
             )
         }))
+}
+
+/// `element` rounded by `corners`, one by one.
+fn round<E: Styled>(element: E, corners: Corners<Pixels>) -> E {
+    element
+        .rounded_tl(corners.top_left)
+        .rounded_tr(corners.top_right)
+        .rounded_bl(corners.bottom_left)
+        .rounded_br(corners.bottom_right)
 }
 
 fn round_icon(icon: Icon, size: f32, theme: Theme) -> Div {
@@ -348,7 +369,7 @@ fn pressable(media: Stateful<Div>) -> Stateful<Div> {
 /// here yet, as on the phone.
 fn sticker(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -> AnyElement {
     let (media, view) = (media.clone(), view.clone());
-    picture(&media, theme)
+    picture(&media, Corners::all(px(PICTURE_CORNER)), theme)
         .id("media")
         .map(pressable)
         .on_click(move |_, _, cx| {

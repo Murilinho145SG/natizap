@@ -2,8 +2,8 @@
 
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, BoxShadow, Div, FontWeight, Hsla, MouseButton,
-    SharedString, Stateful, WeakEntity, div, point, px, relative, rgb, svg,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, Corners, Div, FontWeight, Hsla,
+    MouseButton, SharedString, Stateful, WeakEntity, div, point, px, relative, rgb, svg,
 };
 use natizap_protocol::{ContentKind, Extra, Forwarding};
 use natizap_ui::motion::ease_out;
@@ -20,7 +20,7 @@ use crate::day::day_pill;
 use crate::extra_view::{render_buttons, render_extra};
 use crate::items::{Body, Bubble, Item, MediaView, QuotePreview};
 use crate::log::{Transcript, Translation};
-use crate::media_view::render_media;
+use crate::media_view::{PICTURE_CORNER, render_media};
 use crate::message::Delivery;
 use crate::poll_view::Faces;
 use crate::quote::{name_and_phone, quoted};
@@ -381,12 +381,10 @@ fn shape(
     let body = body(bubble, view, shown, focus, cx);
 
     padded(bubble, view, theme, cx)
-        .children(
-            bubble
-                .media
-                .as_ref()
-                .map(|media| render_media(media, view, shown.progress(media), theme, cx)),
-        )
+        .children(bubble.media.as_ref().map(|media| {
+            let corners = Corners::all(px(PICTURE_CORNER));
+            render_media(media, view, shown.progress(media), corners, theme, cx)
+        }))
         .children(
             bubble
                 .quote
@@ -450,12 +448,18 @@ fn forwarded(bubble: &Bubble, theme: Theme, cx: &App) -> Option<Div> {
     )
 }
 
+/// How round a bubble's corners are.
+const BUBBLE_CORNER: f32 = 14.0;
+/// How round the corner pointing at the sender is on a burst's first
+/// bubble.
+const SHARP_CORNER: f32 = 4.0;
+
 /// The bubble's background and corners.
 fn frame(bubble: &Bubble, theme: Theme) -> Div {
     div()
         .flex()
         .flex_col()
-        .rounded(px(14.0))
+        .rounded(px(BUBBLE_CORNER))
         .bg(rgb(if bubble.from_me {
             theme.outgoing
         } else {
@@ -467,8 +471,8 @@ fn frame(bubble: &Bubble, theme: Theme) -> Div {
         .map(|shape| match (bubble.starts_burst, bubble.from_me) {
             // The corner nearest the sender stays sharp on a burst's first
             // bubble, pointing at who said it.
-            (true, true) => shape.rounded_tr(px(4.0)),
-            (true, false) => shape.rounded_tl(px(4.0)),
+            (true, true) => shape.rounded_tr(px(SHARP_CORNER)),
+            (true, false) => shape.rounded_tl(px(SHARP_CORNER)),
             _ => shape,
         })
 }
