@@ -56,7 +56,10 @@ pub use components::slider::Slider;
 pub use components::splash::{SPLASH_INTRO, SPLASH_OUT, splash};
 pub use components::switch::Switch;
 pub use components::tooltip::Tooltip;
-pub use frame::{titlebar_options, window_frame};
+pub use frame::{
+    TITLE_STRIP_HEIGHT, bare_window_frame, title_strip, titlebar_options, window_buttons_clearance,
+    window_buttons_room, window_frame,
+};
 pub use gallery::Gallery;
 pub use hotkeys::{Hotkey, HotkeyGroup, bind_hotkeys};
 pub use i18n::{Catalog, Language, Tr, fill, set_language};

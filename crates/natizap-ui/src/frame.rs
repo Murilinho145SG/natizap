@@ -15,13 +15,15 @@ use crate::theme::Theme;
 /// for the shadow.
 const EDGE: Pixels = px(10.0);
 const CORNER_RADIUS: Pixels = px(10.0);
-const TITLE_BAR_HEIGHT: Pixels = px(40.0);
+/// Height of a [`title_strip`].
+pub const TITLE_STRIP_HEIGHT: Pixels = px(40.0);
 /// macOS's close, minimize and zoom buttons: 12 points high, with their
 /// first one this far in from the window's left edge.
 const TRAFFIC_LIGHTS_INSET: Pixels = px(14.0);
 const TRAFFIC_LIGHT_SIDE: Pixels = px(12.0);
-/// Room the title bar leaves on its left for macOS's buttons.
-const TRAFFIC_LIGHTS_ROOM: Pixels = px(80.0);
+/// Room a title bar at the window's left edge leaves for macOS's buttons,
+/// beside its own padding.
+const TRAFFIC_LIGHTS_ROOM: Pixels = px(64.0);
 
 /// The title bar a natizap window asks the system for. On macOS none but
 /// its window buttons, which sit over [`window_frame`]'s title bar, centred
@@ -34,21 +36,67 @@ pub fn titlebar_options(title: impl Into<SharedString>) -> TitlebarOptions {
         appears_transparent: cfg!(target_os = "macos"),
         traffic_light_position: Some(point(
             TRAFFIC_LIGHTS_INSET,
-            (TITLE_BAR_HEIGHT - TRAFFIC_LIGHT_SIDE) / 2.0,
+            (TITLE_STRIP_HEIGHT - TRAFFIC_LIGHT_SIDE) / 2.0,
         )),
+    }
+}
+
+/// How much of the window's top left macOS's window buttons cover, which
+/// content reaching the window's top must leave clear; nothing elsewhere.
+#[must_use]
+pub fn window_buttons_clearance() -> Pixels {
+    if cfg!(target_os = "macos") {
+        TITLE_STRIP_HEIGHT
+    } else {
+        px(0.0)
+    }
+}
+
+/// How much of the window's left, along its top, macOS's window buttons
+/// cover, which a title strip at the window's left edge leaves clear;
+/// nothing elsewhere.
+#[must_use]
+pub fn window_buttons_room() -> Pixels {
+    if cfg!(target_os = "macos") {
+        TRAFFIC_LIGHTS_ROOM
+    } else {
+        px(0.0)
     }
 }
 
 /// Frames the window's content under natizap's title bar.
 ///
-/// When the compositor leaves decorations to the app (GNOME on Wayland does),
-/// it also draws the rounded corners, shadow, resize edges and window
-/// buttons; otherwise the compositor's own are used. `title` goes on the left
-/// of the title bar, which also moves the window when dragged.
+/// `title` goes on the left of the title bar, which also moves the window
+/// when dragged. See [`bare_window_frame`] for the rest of the frame.
 pub fn window_frame(
     window: &mut Window,
     cx: &mut App,
     title: impl IntoElement,
+    content: impl IntoElement,
+    theme: Theme,
+) -> impl IntoElement {
+    let bar = title_strip(window, cx, title, theme);
+    bare_window_frame(
+        window,
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(div().flex_none().pl(window_buttons_room()).child(bar))
+            .child(div().flex_1().min_h_0().child(content)),
+        theme,
+    )
+}
+
+/// Frames the window's content with no title bar: the content puts a
+/// [`title_strip`] where it wants one, and leaves macOS's window buttons
+/// clear ([`window_buttons_clearance`]).
+///
+/// When the compositor leaves decorations to the app (GNOME on Wayland does),
+/// it also draws the rounded corners, shadow and resize edges; otherwise the
+/// compositor's own are used.
+pub fn bare_window_frame(
+    window: &mut Window,
     content: impl IntoElement,
     theme: Theme,
 ) -> impl IntoElement {
@@ -57,14 +105,11 @@ pub fn window_frame(
     let body = pictures(PictureSize::Inline).size_full().child(
         div()
             .size_full()
-            .flex()
-            .flex_col()
             .overflow_hidden()
             .bg(rgb(theme.pane))
             .cursor(CursorStyle::Arrow)
             .on_mouse_move(|_, _, cx| cx.stop_propagation())
-            .child(title_bar(window, cx, title, decorations, theme))
-            .child(div().flex_1().min_h_0().child(content)),
+            .child(content),
     );
 
     let Decorations::Client { tiling } = decorations else {
@@ -123,13 +168,16 @@ pub fn window_frame(
         .into_any_element()
 }
 
-fn title_bar(
+/// A strip that moves the window when dragged, with `title` on its left
+/// and, when the compositor leaves them to natizap, the window's buttons on
+/// its right: a title bar, wherever the window puts it.
+pub fn title_strip(
     window: &mut Window,
     cx: &mut App,
     title: impl IntoElement,
-    decorations: Decorations,
     theme: Theme,
 ) -> AnyElement {
+    let decorations = window.window_decorations();
     let maximized = window.is_maximized();
     // A press only arms the move; the drag that follows starts it. Starting
     // it on the press hands the pointer to the compositor, so a button in the
@@ -137,17 +185,11 @@ fn title_bar(
     let armed = window.use_keyed_state("title-bar-move", cx, |_, _| false);
     div()
         .id("title-bar")
-        .h(TITLE_BAR_HEIGHT)
+        .h(TITLE_STRIP_HEIGHT)
         .flex_none()
         .flex()
         .items_center()
-        .map(|bar| {
-            if cfg!(target_os = "macos") {
-                bar.pl(TRAFFIC_LIGHTS_ROOM)
-            } else {
-                bar.pl_4()
-            }
-        })
+        .pl_4()
         .pr_1()
         .on_mouse_down(MouseButton::Left, {
             let armed = armed.clone();
