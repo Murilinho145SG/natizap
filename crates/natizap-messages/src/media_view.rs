@@ -162,15 +162,19 @@ fn video(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(round_icon(Icon::Play, 48.0, theme)),
+                .child(round_icon(Icon::Play, PLAY_DISC, theme)),
         )
         .children(media.detail.clone().map(|duration| {
-            div()
+            capsule(theme)
                 .absolute()
-                .bottom_1()
-                .left_2()
-                .text_size(px(12.0))
-                .text_color(rgb(theme.text))
+                .bottom(px(CAPSULE_INSET))
+                .left(px(CAPSULE_INSET))
+                .child(
+                    svg()
+                        .path(Icon::Video.path())
+                        .size(px(12.0))
+                        .text_color(rgb(theme.text)),
+                )
                 .child(duration)
         }))
         .id("media")
@@ -215,16 +219,9 @@ fn gif(
                     .items_center()
                     .justify_center()
                     .child(
-                        div()
-                            .size(px(48.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
-                            .bg(rgb(theme.deep))
+                        disc(PLAY_DISC, theme)
                             .text_size(px(13.0))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(theme.text))
                             .child("GIF"),
                     ),
             )
@@ -238,17 +235,47 @@ fn gif(
 
 /// The small "GIF" label in a corner of a GIF.
 pub(crate) fn gif_badge(theme: Theme) -> Div {
-    div()
+    capsule(theme)
         .absolute()
-        .left_2()
-        .bottom_1p5()
-        .px_1()
-        .rounded(px(4.0))
-        .bg(rgb(theme.deep))
-        .text_size(px(10.0))
+        .left(px(CAPSULE_INSET))
+        .bottom(px(CAPSULE_INSET))
         .font_weight(FontWeight::BOLD)
-        .text_color(rgb(theme.text))
         .child("GIF")
+}
+
+/// Side of the disc a video's or GIF's play button sits on.
+const PLAY_DISC: f32 = 54.0;
+/// How far a capsule sits from a picture's corner.
+pub(crate) const CAPSULE_INSET: f32 = 8.0;
+
+/// A small capsule of dark glass laid over a picture: its time, a video's
+/// length, the GIF label.
+pub(crate) fn capsule(theme: Theme) -> Div {
+    div()
+        .h(px(22.0))
+        .px(px(8.0))
+        .flex()
+        .items_center()
+        .gap_1()
+        .rounded_full()
+        .bg(theme.scrim)
+        .map(|capsule| theme.glass_low(capsule))
+        .text_size(px(11.5))
+        .text_color(rgb(theme.text))
+}
+
+/// A disc of dark glass `side` wide, readable on any picture.
+fn disc(side: f32, theme: Theme) -> Div {
+    div()
+        .size(px(side))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(theme.scrim)
+        .map(|disc| theme.glass(disc))
+        .text_color(rgb(theme.text))
 }
 
 /// The downloaded image, else a video's still, else the inline preview,
@@ -329,20 +356,12 @@ fn round<E: Styled>(element: E, corners: Corners<Pixels>) -> E {
 }
 
 fn round_icon(icon: Icon, size: f32, theme: Theme) -> Div {
-    div()
-        .size(px(size))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .bg(theme.scrim)
-        .child(
-            svg()
-                .path(icon.path())
-                .size(px(size * 0.45))
-                .text_color(rgb(theme.text)),
-        )
+    disc(size, theme).child(
+        svg()
+            .path(icon.path())
+            .size(px(size * 0.45))
+            .text_color(rgb(theme.text)),
+    )
 }
 
 fn open(

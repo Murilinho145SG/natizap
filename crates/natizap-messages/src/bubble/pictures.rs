@@ -7,7 +7,7 @@ use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 
 use super::{Attachments, BUBBLE_CORNER, SHARP_CORNER, author, forwarded, frame, jump_to_quoted};
 use crate::items::{Body, Bubble, MediaView, Text};
-use crate::media_view::{PICTURE_CORNER, render_media};
+use crate::media_view::{CAPSULE_INSET, PICTURE_CORNER, capsule, render_media};
 use crate::rich_text::{TextFocus, rich_text};
 use crate::selection::selectable;
 use crate::view::ConversationView;
@@ -54,32 +54,15 @@ pub(super) fn sticker_bubble(
 
 /// The time over a picture: a small capsule of dark glass, readable on
 /// any picture.
-pub(crate) fn time_capsule(meta: Div, theme: Theme) -> Div {
+fn time_capsule(meta: Div, theme: Theme) -> Div {
     capsule(theme)
         .absolute()
         .child(meta.text_color(rgb(theme.text)))
 }
 
-/// A small capsule of dark glass laid over a picture.
-pub(crate) fn capsule(theme: Theme) -> Div {
-    div()
-        .h(px(22.0))
-        .px(px(8.0))
-        .flex()
-        .items_center()
-        .gap_1()
-        .rounded_full()
-        .bg(theme.scrim)
-        .map(|capsule| theme.glass_low(capsule))
-        .text_size(px(11.5))
-        .text_color(rgb(theme.text))
-}
-
 /// How round a bubble's corners are inside its rim, where a picture
 /// filling it meets them.
 const INNER_CORNER: f32 = BUBBLE_CORNER - 1.0;
-/// How far the time sits from a picture's corner.
-const TIME_INSET: f32 = 8.0;
 
 /// A photo or video filling its bubble to the rim: the time sits on the
 /// picture, or beside the caption if any.
@@ -300,8 +283,8 @@ fn framed(
         None => (
             picture.child(
                 time_capsule(meta, theme)
-                    .bottom(px(TIME_INSET))
-                    .right(px(TIME_INSET)),
+                    .bottom(px(CAPSULE_INSET))
+                    .right(px(CAPSULE_INSET)),
             ),
             None,
         ),
