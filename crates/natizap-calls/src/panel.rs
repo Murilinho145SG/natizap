@@ -316,7 +316,8 @@ impl VideoPanel {
             .gap_1()
             .p_1()
             .rounded_full()
-            .bg(cx.theme().scrim)
+            .bg(cx.theme().glass_fill())
+            .map(|capsule| cx.theme().glass(capsule))
             .opacity(0.0)
             .group_hover("call-video-panel", |controls| controls.opacity(1.0))
             // A press on a control is the control's, not a hold of the panel.

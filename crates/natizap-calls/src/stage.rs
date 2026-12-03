@@ -183,7 +183,8 @@ impl CallStage {
             desk.captions_shown(Instant::now()),
             desk.captions_possible(),
         );
-        // On a dark pill, so they read over any picture.
+        // On a capsule of glass, so they read over any picture.
+        let theme = *cx.theme();
         div()
             .flex()
             .items_center()
@@ -191,7 +192,8 @@ impl CallStage {
             .px_3()
             .py_2()
             .rounded_full()
-            .bg(cx.theme().scrim)
+            .bg(theme.glass_fill())
+            .map(|capsule| theme.glass(capsule))
             .child(mute_button(
                 call,
                 cx,
@@ -272,7 +274,8 @@ impl CallStage {
             .gap_1()
             .p_1()
             .rounded_full()
-            .bg(theme.scrim)
+            .bg(theme.glass_fill())
+            .map(|capsule| theme.glass(capsule))
             .when(main && !full, |row| {
                 row.child(
                     Button::new("call-stage-layout")
