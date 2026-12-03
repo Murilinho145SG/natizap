@@ -5,11 +5,19 @@
 use gpui::{Context, Pixels, Size, px, size};
 
 use super::CallDesk;
+use crate::choices::Choices;
 
 /// The docked call's height when the user has not chosen one.
 const DOCKED_HEIGHT: f32 = 320.0;
-/// The floating picture's size when the user has not chosen one.
-const FLOATING_SIZE: (f32, f32) = (340.0, 220.0);
+/// The floating picture's width when the user has not chosen one.
+const FLOATING_WIDTH: f32 = 352.0;
+/// How tall the floating picture is for its width: 16:9, as video is.
+const FLOATING_ASPECT: f32 = 9.0 / 16.0;
+
+/// The floating picture's size, `width` wide.
+fn floating(width: f32) -> Size<Pixels> {
+    size(px(width), px(width * FLOATING_ASPECT))
+}
 
 /// How the call shows in the main window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +37,7 @@ pub enum CallLayout {
 pub(super) struct Arrangement {
     pub(super) layout: CallLayout,
     pub(super) docked_height: Pixels,
-    pub(super) floating_size: Size<Pixels>,
+    floating_size: Size<Pixels>,
     /// The call fills the whole screen. Unlike the rest, it lasts only
     /// for the call it was chosen in.
     pub(super) full_screen: bool,
@@ -40,8 +48,21 @@ impl Default for Arrangement {
         Self {
             layout: CallLayout::Bar,
             docked_height: px(DOCKED_HEIGHT),
-            floating_size: size(px(FLOATING_SIZE.0), px(FLOATING_SIZE.1)),
+            floating_size: floating(FLOATING_WIDTH),
             full_screen: false,
+        }
+    }
+}
+
+impl Arrangement {
+    /// Sizes the docked and floating call as the user last left them, as
+    /// kept in `choices`.
+    pub(super) fn sized_as(&mut self, choices: &Choices) {
+        if let Some(height) = choices.docked_height {
+            self.docked_height = px(height);
+        }
+        if let Some(width) = choices.floating_width {
+            self.floating_size = floating(width);
         }
     }
 }
@@ -105,10 +126,23 @@ impl CallDesk {
         self.arrangement.floating_size
     }
 
-    /// Floats the call's picture at `size`.
-    pub fn set_floating_size(&mut self, size: Size<Pixels>, cx: &mut Context<Self>) {
-        self.arrangement.floating_size = size;
+    /// Floats the call's picture `width` wide, as tall as 16:9 makes it.
+    pub fn set_floating_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        self.arrangement.floating_size = floating(f32::from(width));
         cx.notify();
+    }
+
+    /// How tall the floating picture is for a `width`.
+    pub(crate) fn floating_height(width: Pixels) -> Pixels {
+        width * FLOATING_ASPECT
+    }
+
+    /// Keeps the docked call's height and the floating picture's width,
+    /// once the user has let go of them, for the next runs.
+    pub fn keep_sizes(&mut self, cx: &mut Context<Self>) {
+        self.choices.docked_height = Some(f32::from(self.arrangement.docked_height));
+        self.choices.floating_width = Some(f32::from(self.arrangement.floating_size.width));
+        self.choices.write(self.settings.clone(), cx);
     }
 
     /// A call gained video: one showing as a bar only docks, for its

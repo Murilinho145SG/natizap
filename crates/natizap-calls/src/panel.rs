@@ -11,7 +11,7 @@ use std::time::Instant;
 use gpui::prelude::*;
 use gpui::{
     App, Bounds, Context, Div, Entity, EventEmitter, FontWeight, MouseButton, MouseDownEvent,
-    Pixels, Point, Size, Window, div, point, px, rgb, size,
+    Pixels, Point, Size, Window, div, point, px, rgb,
 };
 use natizap_profiles::ProfilePictures;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
@@ -28,7 +28,7 @@ use crate::screen::Painted;
 
 const CORNERS: f32 = 14.0;
 /// The smallest the picture shrinks to: its controls still fit.
-const LEAST: (f32, f32) = (220.0, 140.0);
+const LEAST_WIDTH: f32 = 220.0;
 
 /// The call under way, floating over the window while it is arranged so.
 /// Draws nothing otherwise.
@@ -139,16 +139,21 @@ impl Held for VideoPanel {
                 self.place = Some(inside(at - grip - area.origin, size, area));
             }
             Grip::Corner { place, size: taken } => {
-                // The bottom left corner moves; the top right one stays.
+                // The bottom left corner moves; the top right one stays,
+                // and the picture keeps to 16:9 whichever way it is pulled.
                 let right = place.x + taken.width;
-                let left = (place.x + away.x).max(px(0.0));
-                let grown = size(
-                    (right - left).clamp(px(LEAST.0), right),
-                    (taken.height + away.y).clamp(px(LEAST.1), area.size.height - place.y),
-                );
-                self.place = Some(point(right - grown.width, place.y));
+                let aspect = f32::from(CallDesk::floating_height(px(1.0)));
+                let across = f32::from(right - (place.x + away.x).max(px(0.0)));
+                let down = f32::from(taken.height + away.y) / aspect;
+                let room = f32::from(area.size.height - place.y) / aspect;
+                let width = px(across
+                    .max(down)
+                    .min(room)
+                    .min(f32::from(right))
+                    .max(LEAST_WIDTH));
+                self.place = Some(point(right - width, place.y));
                 self.desk
-                    .update(cx, |desk, cx| desk.set_floating_size(grown, cx));
+                    .update(cx, |desk, cx| desk.set_floating_width(width, cx));
             }
         }
         cx.notify();
@@ -156,6 +161,9 @@ impl Held for VideoPanel {
 
     fn released(&mut self, inside: bool, cx: &mut Context<Self>) {
         let held = self.held.take();
+        if held.is_some_and(|held| held.moved && matches!(held.grip, Grip::Corner { .. })) {
+            self.desk.update(cx, CallDesk::keep_sizes);
+        }
         // A press that never moved is a click: it docks the call again.
         if inside && held.is_some_and(|held| !held.moved && matches!(held.grip, Grip::Body(_))) {
             self.desk

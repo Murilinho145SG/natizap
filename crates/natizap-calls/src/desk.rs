@@ -275,6 +275,7 @@ impl CallDesk {
                 .background_spawn(async move { Choices::read(&reading) })
                 .await;
             let _ = this.update(cx, |desk, cx| {
+                desk.arrangement.sized_as(&choices);
                 desk.choices = choices;
                 cx.notify();
             });

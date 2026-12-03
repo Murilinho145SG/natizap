@@ -31,7 +31,9 @@ use crate::tiles::{Arrangement, Grab, group_size};
 mod video;
 
 /// The shortest a docked call gets: its controls and the person still fit.
-const LEAST_HEIGHT: f32 = 200.0;
+const LEAST_HEIGHT: f32 = 160.0;
+/// The most of the window a docked call takes.
+const MOST_SHARE: f32 = 0.7;
 /// What a docked call leaves of the chat below it, at least.
 const LEAST_CHAT: f32 = 160.0;
 /// How far above the stage's foot captions show: over the controls.
@@ -384,6 +386,9 @@ impl Held for CallStage {
     }
 
     fn released(&mut self, _: bool, cx: &mut Context<Self>) {
+        if matches!(self.held, Some(Hold::Foot(..))) {
+            self.desk.update(cx, CallDesk::keep_sizes);
+        }
         if let Some(Hold::Tile(grab)) = self.held.take() {
             let stage = self.area.get();
             let from = self.arrangement.corner;
@@ -412,7 +417,8 @@ impl Render for CallStage {
             self.paints.clear(window);
             return div().size_full().bg(rgb(theme.pane)).into_any_element();
         };
-        self.tallest = window.viewport_size().height - px(LEAST_CHAT + 100.0);
+        let window_height = window.viewport_size().height;
+        self.tallest = (window_height - px(LEAST_CHAT + 100.0)).min(window_height * MOST_SHARE);
         let ended = matches!(call.phase, Phase::Ended(_));
         let main = self.home == Home::Main;
         let stage = if let Some(video) = call.video.clone().filter(|_| !ended) {

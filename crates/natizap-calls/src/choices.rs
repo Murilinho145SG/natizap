@@ -26,6 +26,10 @@ pub(crate) struct Choices {
     /// Where the user put the ringing card, as fractions of the room it
     /// has across and down; the middle until they move it.
     pub(crate) ring_card: Option<(f32, f32)>,
+    /// How tall the user made the docked call, if they resized it.
+    pub(crate) docked_height: Option<f32>,
+    /// How wide the user made the floating call, if they resized it.
+    pub(crate) floating_width: Option<f32>,
 }
 
 impl Choices {
@@ -75,6 +79,8 @@ impl Choices {
                 "speaker" => choices.devices.speaker = Some(value.to_owned()),
                 "camera" => choices.devices.camera = Some(value.to_owned()),
                 "ring_card" => choices.ring_card = fractions(value),
+                "docked_height" => choices.docked_height = length(value),
+                "floating_width" => choices.floating_width = length(value),
                 _ => {
                     if let (Some(person), Ok(percent)) =
                         (key.strip_prefix(LOUDNESS), value.parse::<u16>())
@@ -105,6 +111,14 @@ impl Choices {
         if let Some((across, down)) = self.ring_card {
             let _ = writeln!(text, "ring_card={across},{down}");
         }
+        for (key, length) in [
+            ("docked_height", self.docked_height),
+            ("floating_width", self.floating_width),
+        ] {
+            if let Some(length) = length {
+                let _ = writeln!(text, "{key}={length}");
+            }
+        }
         for (person, loudness) in &self.loudness {
             if *loudness != Loudness::SENT {
                 let _ = writeln!(text, "{LOUDNESS}{person}={}", loudness.percent());
@@ -112,6 +126,14 @@ impl Choices {
         }
         text
     }
+}
+
+/// A length in pixels, more than nothing.
+fn length(value: &str) -> Option<f32> {
+    value
+        .parse::<f32>()
+        .ok()
+        .filter(|length| length.is_finite() && *length > 0.0)
 }
 
 /// Two fractions, `across,down`, each from 0 to 1.
@@ -149,8 +171,17 @@ mod tests {
             )]
             .into(),
             ring_card: Some((0.25, 1.0)),
+            docked_height: Some(240.0),
+            floating_width: Some(416.0),
         };
         assert_eq!(Choices::parse(&choices.format()), choices);
+    }
+
+    #[test]
+    fn skips_sizes_that_are_no_size() {
+        let choices = Choices::parse("docked_height=-4\nfloating_width=NaN\n");
+        assert_eq!(choices.docked_height, None);
+        assert_eq!(choices.floating_width, None);
     }
 
     #[test]
