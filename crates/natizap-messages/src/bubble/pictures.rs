@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{App, Corners, Div, Edges, FontWeight, Pixels, WeakEntity, div, px, rgb};
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 
+use super::mosaic::{self, Tile};
 use super::{Attachments, BUBBLE_CORNER, SHARP_CORNER, author, forwarded, frame, jump_to_quoted};
 use crate::items::{Body, Bubble, MediaView, Text};
 use crate::media_view::{CAPSULE_INSET, PICTURE_CORNER, capsule, render_media};
@@ -76,28 +77,22 @@ pub(super) fn picture_bubble(
     cx: &App,
 ) -> Div {
     let theme = *cx.theme();
-    let edges = Fill::of(bubble);
+    let fill = Fill::of(bubble);
     let picture = div().relative().child(render_media(
         media,
         view,
         downloading,
-        edges.corners(Edges::all(true)),
+        fill.corners(Edges::all(true)),
         theme,
         cx,
     ));
     framed(bubble, picture, media.size.0, meta, view, focus, cx)
 }
 
-/// A side of an album's square tile.
-const TILE: f32 = 148.0;
-/// The room between an album's tiles.
-const TILE_GAP: f32 = 2.0;
-/// An album shows this many tiles; the last one counts the rest.
-const TILES_SHOWN: usize = 4;
-
-/// Photos and videos sent together, as the phone shows them: a grid of
-/// two by two, the last tile saying how many more there are. Each tile
-/// opens its own picture in the carousel, which goes on to the others.
+/// Photos and videos sent together, as the phone shows them: a mosaic
+/// shaped by how many there are, the last picture saying how many more
+/// there are. Each opens its own picture in the carousel, which goes on to
+/// the others.
 pub(super) fn album_bubble(
     bubble: &Bubble,
     first: &MediaView,
@@ -108,39 +103,47 @@ pub(super) fn album_bubble(
     cx: &App,
 ) -> Div {
     let theme = shown.theme;
-    let edges = Fill::of(bubble);
+    let fill = Fill::of(bubble);
     let pictures: Vec<&MediaView> = std::iter::once(first).chain(&bubble.album).collect();
-    let more = pictures.len().saturating_sub(TILES_SHOWN);
-    let tile = |index: usize, media: &MediaView| {
-        let square = MediaView {
-            size: (TILE, TILE),
+    let more = pictures.len().saturating_sub(mosaic::SHOWN);
+    let (height, tiles) = mosaic::mosaic(pictures.len());
+    let last = tiles.len() - 1;
+    let tile = |index: usize, place: Tile, media: &MediaView| {
+        let cut = MediaView {
+            size: (place.width, place.height),
             ..media.clone()
         };
-        // Only the grid's own corners follow the bubble's.
-        let corners = edges.corners(Edges {
-            top: index < 2,
-            right: !index.is_multiple_of(2),
-            bottom: index >= 2,
-            left: index.is_multiple_of(2),
+        // Only the album's own corners follow the bubble's.
+        let corners = fill.corners(Edges {
+            top: place.top(),
+            right: place.right(),
+            bottom: place.bottom(height),
+            left: place.left(),
         });
         div()
             .id(("album-tile", index))
-            .relative()
-            .size(px(TILE))
+            .absolute()
+            .left(px(place.x))
+            .top(px(place.y))
+            .w(px(place.width))
+            .h(px(place.height))
             .child(render_media(
-                &square,
+                &cut,
                 view,
                 shown.progress(media),
                 corners,
                 theme,
                 cx,
             ))
-            .when(index + 1 == TILES_SHOWN && more > 0, |tile| {
+            .when(index == last && more > 0, |tile| {
                 // Over the picture, which still takes the click.
                 tile.child(
                     div()
                         .absolute()
                         .inset_0()
+                        .rounded_tl(corners.top_left)
+                        .rounded_tr(corners.top_right)
+                        .rounded_bl(corners.bottom_left)
                         .rounded_br(corners.bottom_right)
                         .bg(theme.scrim)
                         .flex()
@@ -154,20 +157,19 @@ pub(super) fn album_bubble(
                 )
             })
     };
-    let grid = div()
+    let album = div()
         .relative()
-        .flex()
-        .flex_wrap()
-        .gap(px(TILE_GAP))
-        .w(px(2.0 * TILE + TILE_GAP))
+        .w(px(mosaic::WIDTH))
+        .max_w_full()
+        .h(px(height))
         .children(
-            pictures
+            tiles
                 .iter()
-                .take(TILES_SHOWN)
+                .zip(&pictures)
                 .enumerate()
-                .map(|(index, media)| tile(index, media)),
+                .map(|(index, (place, media))| tile(index, *place, media)),
         );
-    framed(bubble, grid, 2.0 * TILE + TILE_GAP, meta, view, focus, cx)
+    framed(bubble, album, mosaic::WIDTH, meta, view, focus, cx)
 }
 
 /// Which of a bubble's edges a picture filling it touches, and so which

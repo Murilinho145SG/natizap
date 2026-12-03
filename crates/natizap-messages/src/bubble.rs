@@ -31,6 +31,7 @@ use crate::view::{ConversationView, ProfileRequested};
 use crate::voice::VoiceUi;
 
 mod actions;
+mod mosaic;
 mod pictures;
 mod view_once;
 mod voice;

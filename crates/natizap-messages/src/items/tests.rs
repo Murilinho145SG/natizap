@@ -209,14 +209,16 @@ fn pictures(messages: &[Message]) -> Vec<(usize, Option<String>)> {
 }
 
 #[test]
-fn folds_four_or_more_pictures_sent_together_into_one_album() {
+fn folds_two_or_more_pictures_sent_together_into_one_album() {
     let burst: Vec<Message> = (0..5)
         .map(|index| photo(index * 2, (index == 4).then_some("trip")))
         .collect();
     assert_eq!(pictures(&burst), [(5, Some("trip".to_owned()))]);
 
-    let few: Vec<Message> = (0..3).map(|index| photo(index, None)).collect();
-    assert_eq!(pictures(&few), [(1, None), (1, None), (1, None)]);
+    let pair: Vec<Message> = (0..2).map(|index| photo(index, None)).collect();
+    assert_eq!(pictures(&pair), [(2, None)]);
+
+    assert_eq!(pictures(&[photo(0, None)]), [(1, None)]);
 }
 
 #[test]
@@ -233,12 +235,7 @@ fn a_caption_or_a_pause_ends_an_album() {
     ];
     assert_eq!(
         pictures(&messages),
-        [
-            (1, None),
-            (1, Some("first".to_owned())),
-            (4, None),
-            (1, None)
-        ]
+        [(2, Some("first".to_owned())), (4, None), (1, None)]
     );
 }
 

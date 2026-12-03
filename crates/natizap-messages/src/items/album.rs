@@ -9,8 +9,8 @@ use natizap_protocol::ContentKind;
 use super::{Body, Bubble, Senders, Text, media_view};
 use crate::message::Message;
 
-/// At least this many in a row make an album, as on the phone.
-const ALBUM_MIN: usize = 4;
+/// At least this many in a row make an album: two already share a mosaic.
+const ALBUM_MIN: usize = 2;
 /// Pictures sent further apart than this stay apart.
 const ALBUM_GAP_SECONDS: i64 = 60;
 
