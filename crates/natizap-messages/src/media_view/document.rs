@@ -5,6 +5,7 @@ use gpui::{AnyElement, App, FontWeight, Hsla, ObjectFit, WeakEntity, div, img, p
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _};
+use natizap_ui::{PictureSize, pictures};
 
 use super::{disc, on_disk, open, pressable};
 use crate::items::MediaView;
@@ -12,14 +13,19 @@ use crate::view::ConversationView;
 
 /// Width of a document's card.
 const DOCUMENT_WIDTH: f32 = 300.0;
-/// Height of the first page shown on a document's card.
+/// Height of the first page shown on a document's card, as the sender's
+/// phone drew it.
 const DOCUMENT_PREVIEW: f32 = 110.0;
+/// Height of the top of the first page drawn here: half the card's width,
+/// as the still is drawn.
+const DOCUMENT_PAGE: f32 = 150.0;
 /// How round a document's card is.
 const DOCUMENT_CORNER: f32 = 12.0;
 
 /// A document's card, or another file's: its first page when its sender's
-/// phone drew one, then a tile with its extension, its name and its pages
-/// and size, and what a click does: download it, or open it once here.
+/// phone drew one, or the top of it drawn here once downloaded, then a
+/// tile with its extension, its name and its pages and size, and what a
+/// click does: download it, or open it once here.
 pub(super) fn card(
     media: &MediaView,
     view: &WeakEntity<ConversationView>,
@@ -110,22 +116,44 @@ pub(super) fn card(
         .bg(rgb(theme.deep))
         .map(pressable)
         .on_click(open(media, view))
-        // A document's first page, as its sender's phone drew it.
-        .children(
-            media
-                .preview
-                .clone()
-                .filter(|_| kind == ContentKind::Document)
-                .map(|preview| {
-                    img(preview)
-                        .w_full()
-                        .h(px(DOCUMENT_PREVIEW))
-                        .rounded_t(px(DOCUMENT_CORNER))
-                        .object_fit(ObjectFit::Cover)
-                }),
-        )
+        .children(first_page(media, theme))
         .child(row)
         .into_any_element()
+}
+
+/// A document's first page: as its sender's phone drew it, else the top
+/// of it drawn here, set off from the card by a hairline as paper is.
+fn first_page(media: &MediaView, theme: Theme) -> Option<AnyElement> {
+    if media.fetch.kind != ContentKind::Document {
+        return None;
+    }
+    if let Some(preview) = media.preview.clone() {
+        return Some(
+            img(preview)
+                .w_full()
+                .h(px(DOCUMENT_PREVIEW))
+                .rounded_t(px(DOCUMENT_CORNER))
+                .object_fit(ObjectFit::Cover)
+                .into_any_element(),
+        );
+    }
+    let page = media.poster.clone()?;
+    Some(
+        div()
+            .w_full()
+            .h(px(DOCUMENT_PAGE))
+            .flex_none()
+            .overflow_hidden()
+            .rounded_t(px(DOCUMENT_CORNER))
+            .border_b_1()
+            .border_color(rgb(theme.line))
+            .child(
+                pictures(PictureSize::Inline)
+                    .size_full()
+                    .child(img(page).size_full().object_fit(ObjectFit::Cover)),
+            )
+            .into_any_element(),
+    )
 }
 
 /// The extension of a file called `name`, as a document's tile shows it:

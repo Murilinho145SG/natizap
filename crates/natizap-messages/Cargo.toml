@@ -14,6 +14,7 @@ chrono.workspace = true
 dirs.workspace = true
 emojis.workspace = true
 gpui.workspace = true
+hayro.workspace = true
 image.workspace = true
 natizap-outbox.workspace = true
 natizap-ocr.workspace = true

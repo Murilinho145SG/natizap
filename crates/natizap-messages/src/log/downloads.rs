@@ -9,6 +9,7 @@ use natizap_playback::save_poster;
 use natizap_protocol::{ActionError, ContentKind, Received};
 
 use super::{Input, MessageLog, SoundReady};
+use crate::first_page;
 use crate::media::{Fetch, PosterJob, PosterSource};
 use crate::message::MessageChange;
 
@@ -328,9 +329,9 @@ impl MessageLog {
         .detach();
     }
 
-    /// Takes a still from a downloaded video, then records where it went.
-    /// Takes a still from a downloaded video, or downloads the sharper
-    /// preview WhatsApp keeps, then records where it went.
+    /// Takes a still from a downloaded video, downloads the sharper
+    /// preview WhatsApp keeps, or draws a downloaded document's first
+    /// page, then records where it went.
     pub(super) fn make_poster(&mut self, job: PosterJob, cx: &mut Context<Self>) {
         // Also keeps a still that cannot be made from being retried on every
         // refresh, until the connection comes back.
@@ -342,6 +343,9 @@ impl MessageLog {
         let making: Task<Result<(), String>> = match job.source {
             PosterSource::Video(video) => cx.background_spawn(async move {
                 save_poster(&video, &file).map_err(|error| error.to_string())
+            }),
+            PosterSource::Document(document) => cx.background_spawn(async move {
+                first_page::save_still(&document, &file).map_err(|error| error.to_string())
             }),
             PosterSource::HdThumbnail(media) => {
                 let downloading = self
@@ -366,7 +370,7 @@ impl MessageLog {
                 });
             }
             Err(error) => {
-                tracing::warn!(%error, "could not make a still of a video");
+                tracing::warn!(%error, "could not make a still of a video or document");
                 let _ = this.update(cx, |log, _| {
                     log.failed.posters.insert(message_id);
                 });

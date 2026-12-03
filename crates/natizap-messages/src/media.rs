@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use natizap_protocol::{ContentKind, Media, MediaOrigin};
 
+use crate::first_page;
 use crate::message::Message;
 
 /// An attachment to fetch.
@@ -139,25 +140,41 @@ pub(crate) struct PosterJob {
     pub(crate) source: PosterSource,
 }
 
-/// Where a video's still comes from.
+/// Where a video's or document's still comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PosterSource {
     /// Taken from the downloaded video.
     Video(PathBuf),
+    /// Drawn from the downloaded document's first page.
+    Document(PathBuf),
     /// The sharper preview WhatsApp keeps apart from the video, small enough
     /// to download on sight.
     HdThumbnail(Box<Media>),
 }
 
-/// Videos on screen whose still is missing: taken from the video once it is
-/// on disk, else downloaded when WhatsApp keeps a sharper preview.
+/// Videos and documents on screen whose still is missing: taken from the
+/// video once it is on disk, else downloaded when WhatsApp keeps a
+/// sharper preview; drawn from a downloaded document that has a page to
+/// show and came without one.
 pub(crate) fn posters_on_sight(messages: &[Message]) -> Vec<PosterJob> {
     messages
         .iter()
-        .filter(|message| message.kind == ContentKind::Video && message.view_once.is_none())
+        .filter(|message| message.view_once.is_none())
         .filter(|message| on_disk(message.media_poster.as_deref()).is_none())
         .filter_map(|message| {
             let fetch = Fetch::of(message)?;
+            if message.kind == ContentKind::Document {
+                let document = on_disk(message.media_file.as_deref())
+                    .filter(|document| first_page::has_still(document))
+                    .filter(|_| fetch.media.thumbnail.is_none())?;
+                return Some(PosterJob {
+                    fetch,
+                    source: PosterSource::Document(document.to_owned()),
+                });
+            }
+            if message.kind != ContentKind::Video {
+                return None;
+            }
             let source = match on_disk(message.media_file.as_deref()) {
                 Some(video) => PosterSource::Video(video.to_owned()),
                 None => PosterSource::HdThumbnail(Box::new(
