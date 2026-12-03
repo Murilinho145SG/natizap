@@ -19,6 +19,7 @@ use crate::call_bubble::call_body;
 use crate::day::day_pill;
 use crate::extra_view::{render_buttons, render_extra};
 use crate::items::{Body, Bubble, Item, MediaView, QuotePreview};
+use crate::log::Download;
 use crate::log::{Transcript, Translation};
 use crate::media_view::{PICTURE_CORNER, render_media};
 use crate::message::Delivery;
@@ -45,7 +46,7 @@ use voice::voice_shape;
 /// downloads under way and how far along each is, by message id.
 pub(crate) struct Attachments {
     pub(crate) voice: VoiceUi,
-    pub(crate) downloads: HashMap<String, f32>,
+    pub(crate) downloads: HashMap<String, Download>,
     /// The pictures of people who voted on polls.
     pub(crate) faces: Faces,
     /// The theme drawn in.
@@ -62,6 +63,11 @@ pub(crate) struct Attachments {
 
 impl Attachments {
     fn progress(&self, media: &MediaView) -> Option<f32> {
+        self.download(media).map(Download::fraction)
+    }
+
+    /// How far along `media`'s download is, while it downloads.
+    fn download(&self, media: &MediaView) -> Option<Download> {
         self.downloads.get(&media.fetch.message_id).copied()
     }
 }
@@ -363,7 +369,7 @@ fn shape(
             sticker,
             meta,
             view,
-            shown.progress(sticker),
+            shown.download(sticker),
             theme,
             cx,
         );
@@ -376,7 +382,7 @@ fn shape(
         return album_bubble(bubble, media, meta, view, focus, shown, cx);
     }
     if let Some(media) = picture {
-        return picture_bubble(bubble, media, meta, view, focus, shown.progress(media), cx);
+        return picture_bubble(bubble, media, meta, view, focus, shown.download(media), cx);
     }
 
     let body = body(bubble, view, shown, focus, cx);
@@ -384,7 +390,7 @@ fn shape(
     padded(bubble, view, theme, cx)
         .children(bubble.media.as_ref().map(|media| {
             let corners = Corners::all(px(PICTURE_CORNER));
-            render_media(media, view, shown.progress(media), corners, theme, cx)
+            render_media(media, view, shown.download(media), corners, theme, cx)
         }))
         .children(
             bubble

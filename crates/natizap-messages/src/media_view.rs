@@ -7,12 +7,13 @@ use gpui::{
 };
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, Tr as _, progress};
+use natizap_ui::{Icon, Tr as _, fill, progress};
 use natizap_ui::{PictureSize, pictures};
 
 use crate::gifs::InlineGif;
 use crate::items::{MediaView, file_size};
-use crate::round_video::video_note;
+use crate::log::Download;
+use crate::round_video::{ring, video_note};
 use crate::view::ConversationView;
 
 /// Width of a document's card.
@@ -31,15 +32,24 @@ pub(crate) const PICTURE_CORNER: f32 = 11.0;
 pub(crate) fn render_media(
     media: &MediaView,
     view: &WeakEntity<ConversationView>,
-    downloading: Option<f32>,
+    downloading: Option<Download>,
     corners: Corners<Pixels>,
     theme: Theme,
     cx: &App,
 ) -> AnyElement {
     let shown = attachment(media, view, corners, theme, cx);
+    let picture = matches!(
+        media.fetch.kind,
+        ContentKind::Photo | ContentKind::Video | ContentKind::Sticker
+    ) && !media.fetch.media.round;
     match downloading {
+        Some(download) if picture => div()
+            .relative()
+            .child(shown)
+            .child(download_ring(media, download, view, theme, cx))
+            .into_any_element(),
         // How far the download is, along the attachment's foot.
-        Some(fraction) => div()
+        Some(download) => div()
             .relative()
             .child(shown)
             .child(
@@ -49,7 +59,7 @@ pub(crate) fn render_media(
                     .right_0()
                     .bottom_0()
                     .p_1p5()
-                    .child(progress(fraction, theme)),
+                    .child(progress(download.fraction(), theme)),
             )
             .into_any_element(),
         None => shown,
@@ -241,6 +251,67 @@ pub(crate) fn gif_badge(theme: Theme) -> Div {
         .bottom(px(CAPSULE_INSET))
         .font_weight(FontWeight::BOLD)
         .child("GIF")
+}
+
+/// Side of the disc a download's ring goes round.
+const RING_DISC: f32 = 58.0;
+/// How tall a picture must be to say, under its ring, how much arrived.
+const ROOM_FOR_AMOUNT: f32 = 150.0;
+
+/// What a picture downloading shows over itself: a ring filling round a
+/// button that stops it, and how much arrived of how much.
+fn download_ring(
+    media: &MediaView,
+    download: Download,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> Div {
+    let stop = {
+        let (media, view) = (media.clone(), view.clone());
+        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
+            // The picture under it would open on the same click.
+            cx.stop_propagation();
+            let _ = view.update(cx, |view, cx| view.stop_download(&media, cx));
+        }
+    };
+    let arrived = fill(
+        cx.tr("{received} of {size}"),
+        &[
+            ("received", &file_size(download.received)),
+            ("size", &file_size(download.size)),
+        ],
+    );
+    div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .child(
+            // Opaque, so the play button under it does not show through.
+            disc(RING_DISC, theme)
+                .id("stop-download")
+                .relative()
+                .bg(rgb(theme.deep))
+                .cursor_pointer()
+                .hover(|disc| disc.bg(rgb(theme.raised)))
+                .on_click(stop)
+                .child(ring(1.0, RING_DISC, theme.line))
+                .child(ring(download.fraction(), RING_DISC, theme.accent))
+                .child(
+                    svg()
+                        .path(Icon::Close.path())
+                        .size(px(18.0))
+                        .text_color(rgb(theme.text)),
+                ),
+        )
+        // A small tile of an album has room for the ring alone.
+        .when(media.size.1 >= ROOM_FOR_AMOUNT, |shown| {
+            shown.child(capsule(theme).child(arrived))
+        })
 }
 
 /// Side of the disc a video's or GIF's play button sits on.

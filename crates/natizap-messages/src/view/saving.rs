@@ -1,4 +1,5 @@
-//! Saving an attachment where the user picks, and copying a picture.
+//! Saving an attachment where the user picks, copying a picture, and
+//! stopping a download.
 
 use gpui::Context;
 
@@ -6,6 +7,12 @@ use super::ConversationView;
 use crate::items::MediaView;
 
 impl ConversationView {
+    /// Stops downloading `media`, as the ring around its button asked.
+    pub(crate) fn stop_download(&mut self, media: &MediaView, cx: &mut Context<Self>) {
+        let id = media.fetch.message_id.clone();
+        self.log.update(cx, |log, cx| log.stop_download(&id, cx));
+    }
+
     /// Asks where to save `media`'s file, then saves it there, downloading
     /// it first if it is not here yet.
     pub(crate) fn save_media_as(media: &MediaView, cx: &mut Context<Self>) {

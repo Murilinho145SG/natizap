@@ -17,6 +17,8 @@ pub const PT_BR: Catalog = &[
     ("Highlights", "Destaques"),
     ("Shared", "Compartilhado"),
     ("{count} links", "{count} links"),
+    // A picture downloading.
+    ("{received} of {size}", "{received} de {size}"),
     ("{count} photos and videos", "{count} fotos e vídeos"),
     ("{count} documents", "{count} documentos"),
     ("1 message", "1 mensagem"),

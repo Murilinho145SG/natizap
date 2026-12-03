@@ -56,7 +56,8 @@ mod view_once;
 mod worker;
 
 pub use backlog::StoredStatus;
-use downloads::{Background, Failed, Then};
+pub(crate) use downloads::Download;
+use downloads::{Background, Failed, Running, Then};
 pub(crate) use members::Mentionable;
 use prefs::ChatPrefs;
 pub(crate) use prefs::{Backdrop, SpeechLanguage};
@@ -191,6 +192,11 @@ pub struct MessageLog {
     /// How much of each attachment downloading arrived, and its size, by
     /// message id.
     receiving: HashMap<String, (Received, u64)>,
+    /// The downloads under way, by message id: dropping one stops it.
+    running: HashMap<String, Running>,
+    /// Attachments whose download the user stopped: they wait to be asked
+    /// for again instead of downloading in the background.
+    stopped: HashSet<String>,
     /// What people are called, by address.
     names: Arc<HashMap<ChatId, PersonName>>,
     /// How the conversation shows who is typing.
@@ -337,6 +343,8 @@ impl MessageLog {
             failed: Failed::default(),
             background: Background::default(),
             receiving: HashMap::new(),
+            running: HashMap::new(),
+            stopped: HashSet::new(),
             names: Arc::default(),
             prefs: ChatPrefs::read(&settings_path),
             settings_path,

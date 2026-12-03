@@ -8,6 +8,7 @@ use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use super::mosaic::{self, Tile};
 use super::{Attachments, BUBBLE_CORNER, SHARP_CORNER, author, forwarded, frame, jump_to_quoted};
 use crate::items::{Body, Bubble, MediaView, Text};
+use crate::log::Download;
 use crate::media_view::{CAPSULE_INSET, PICTURE_CORNER, capsule, render_media};
 use crate::rich_text::{TextFocus, rich_text};
 use crate::selection::selectable;
@@ -21,7 +22,7 @@ pub(super) fn sticker_bubble(
     media: &MediaView,
     meta: Div,
     view: &WeakEntity<ConversationView>,
-    downloading: Option<f32>,
+    downloading: Option<Download>,
     theme: Theme,
     cx: &App,
 ) -> Div {
@@ -73,7 +74,7 @@ pub(super) fn picture_bubble(
     meta: Div,
     view: &WeakEntity<ConversationView>,
     focus: &TextFocus,
-    downloading: Option<f32>,
+    downloading: Option<Download>,
     cx: &App,
 ) -> Div {
     let theme = *cx.theme();
@@ -130,7 +131,7 @@ pub(super) fn album_bubble(
             .child(render_media(
                 &cut,
                 view,
-                shown.progress(media),
+                shown.download(media),
                 corners,
                 theme,
                 cx,

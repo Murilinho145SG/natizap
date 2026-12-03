@@ -145,6 +145,11 @@ impl MessageLog {
         if then == Then::Keep && fetch.media.link_expired() {
             return;
         }
+        // One the user stopped downloads again only when asked for.
+        if then == Then::Keep && self.stopped.contains(&fetch.message_id) {
+            return;
+        }
+        self.stopped.remove(&fetch.message_id);
         let background = then == Then::Keep;
         if !background {
             // Asked for now: it no longer waits its turn.
@@ -194,7 +199,8 @@ impl MessageLog {
             cx.background_spawn(async move { Ok((downloading.await?, None)) })
         };
         let (message_id, kind) = (fetch.message_id, fetch.kind);
-        cx.spawn(async move |this, cx| {
+        let id = message_id.clone();
+        let task = cx.spawn(async move |this, cx| {
             let downloaded = downloading.await;
             let busy = matches!(downloaded, Err(ActionError::Busy));
             let saved = match downloaded {
@@ -207,6 +213,10 @@ impl MessageLog {
             };
             let _ = this.update(cx, |log, cx| {
                 log.receiving.remove(&message_id);
+                // Done: the task ends on its own, no longer stoppable.
+                if let Some(running) = log.running.remove(&message_id) {
+                    running.task.detach();
+                }
                 if background {
                     log.background.running = log.background.running.saturating_sub(1);
                 }
@@ -235,8 +245,25 @@ impl MessageLog {
                     log.next_background(cx);
                 }
             });
-        })
-        .detach();
+        });
+        self.running.insert(id, Running { task, background });
+    }
+
+    /// Stops downloading message `message_id`'s attachment, as its ring's
+    /// button asked. It downloads again only when asked for.
+    pub(crate) fn stop_download(&mut self, message_id: &str, cx: &mut Context<Self>) {
+        let Some(running) = self.running.remove(message_id) else {
+            return;
+        };
+        drop(running.task);
+        self.receiving.remove(message_id);
+        self.fetching.remove(message_id);
+        self.stopped.insert(message_id.to_owned());
+        if running.background {
+            self.background.running = self.background.running.saturating_sub(1);
+            self.next_background(cx);
+        }
+        cx.notify();
     }
 
     /// Files message `message_id`'s attachment, downloaded to `path`, and
@@ -261,18 +288,16 @@ impl MessageLog {
         }
     }
 
-    /// How far along each attachment downloading is, 0 to 1, by message
-    /// id.
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a file's size is far below f32's exact range"
-    )]
-    pub(crate) fn downloads(&self) -> HashMap<String, f32> {
+    /// How far along each attachment downloading is, by message id.
+    pub(crate) fn downloads(&self) -> HashMap<String, Download> {
         self.receiving
             .iter()
             .map(|(id, (received, size))| {
-                let fraction = (received.bytes() as f32 / *size as f32).clamp(0.0, 1.0);
-                (id.clone(), fraction)
+                let download = Download {
+                    received: received.bytes().min(*size),
+                    size: *size,
+                };
+                (id.clone(), download)
             })
             .collect()
     }
@@ -383,6 +408,35 @@ pub(super) struct Background {
     waiting: VecDeque<Fetch>,
     /// Waiting out WhatsApp's rate limit.
     resting: bool,
+}
+
+/// A download under way.
+#[derive(Debug)]
+pub(super) struct Running {
+    /// The download itself: dropped, it stops.
+    task: Task<()>,
+    /// Whether it was started without being asked for.
+    background: bool,
+}
+
+/// How far along an attachment's download is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Download {
+    /// How many bytes arrived.
+    pub(crate) received: u64,
+    /// How many bytes the file has.
+    pub(crate) size: u64,
+}
+
+impl Download {
+    /// How far along it is, 0 to 1.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a file's size is far below f32's exact range"
+    )]
+    pub(crate) fn fraction(self) -> f32 {
+        (self.received as f32 / self.size.max(1) as f32).clamp(0.0, 1.0)
+    }
 }
 
 /// Downloads and stills that failed, by message id.
