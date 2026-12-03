@@ -238,6 +238,13 @@ fn pairing(qr: &QrMatrix, theme: Theme, cx: &App) -> Div {
 )]
 fn qr_code(qr: &QrMatrix, theme: Theme) -> Div {
     let module = px(QR_SIZE / qr.width() as f32);
+    // The code is always dark on white, whatever the theme: a light
+    // theme's deepest surface is a pale grey phones cannot read.
+    let ink = if theme.is_light() {
+        theme.text
+    } else {
+        theme.deep
+    };
     div()
         .flex_none()
         .p(px(QR_QUIET_ZONE))
@@ -246,7 +253,7 @@ fn qr_code(qr: &QrMatrix, theme: Theme) -> Div {
         .children(qr.rows().map(|row| {
             div().flex().children(
                 row.iter()
-                    .map(|&dark| div().size(module).when(dark, |m| m.bg(rgb(theme.deep)))),
+                    .map(|&dark| div().size(module).when(dark, |m| m.bg(rgb(ink)))),
             )
         }))
 }
