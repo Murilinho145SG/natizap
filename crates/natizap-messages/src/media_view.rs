@@ -16,10 +16,7 @@ use crate::log::Download;
 use crate::round_video::{ring, video_note};
 use crate::view::ConversationView;
 
-/// Width of a document's card.
-const DOCUMENT_WIDTH: f32 = 300.0;
-/// Height of the first page shown on a document's card.
-const DOCUMENT_PREVIEW: f32 = 110.0;
+mod document;
 
 /// How round a picture's corners are when nothing else decides.
 pub(crate) const PICTURE_CORNER: f32 = 11.0;
@@ -88,70 +85,7 @@ fn attachment(
         ContentKind::Video if media.fetch.media.round => video_note(media, view, theme, cx),
         ContentKind::Video if media.fetch.media.gif => gif(media, view, corners, theme, cx),
         ContentKind::Video => video(media, view, corners, theme),
-        kind => {
-            let row = div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .p_2()
-                .child(round_icon(
-                    if kind == ContentKind::Document {
-                        Icon::File
-                    } else {
-                        Icon::Play
-                    },
-                    36.0,
-                    theme,
-                ))
-                .child(
-                    div()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div().font_weight(FontWeight::MEDIUM).child(
-                                media
-                                    .name
-                                    .clone()
-                                    .unwrap_or_else(|| cx.tr(kind.label()).into()),
-                            ),
-                        )
-                        .children(media.detail_in(cx).map(|detail| {
-                            div()
-                                .truncate()
-                                .text_size(px(12.5))
-                                .text_color(rgb(theme.muted))
-                                .child(detail)
-                        })),
-                );
-            div()
-                .id("media")
-                .w(px(DOCUMENT_WIDTH))
-                .max_w_full()
-                .flex()
-                .flex_col()
-                .rounded(px(10.0))
-                .overflow_hidden()
-                .bg(rgb(theme.deep))
-                .map(pressable)
-                .on_click(open(media, view))
-                // A document's first page, as its sender's phone drew it.
-                .children(
-                    media
-                        .preview
-                        .clone()
-                        .filter(|_| kind == ContentKind::Document)
-                        .map(|preview| {
-                            img(preview)
-                                .w_full()
-                                .h(px(DOCUMENT_PREVIEW))
-                                .rounded_t(px(10.0))
-                                .object_fit(ObjectFit::Cover)
-                        }),
-                )
-                .child(row)
-                .into_any_element()
-        }
+        _ => document::card(media, view, theme, cx),
     }
 }
 
