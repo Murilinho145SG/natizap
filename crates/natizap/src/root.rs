@@ -203,7 +203,8 @@ impl Root {
             pictures: pictures.clone(),
             stickers: stickers.clone(),
         };
-        let panes = Self::kept_panes(&shared.layout, &wiring, &shared.spelling, window, cx);
+        let (panes, spaces) =
+            Self::kept_spaces(&shared.layout, &wiring, &shared.spelling, window, cx);
         cx.subscribe_in(
             &chat_list,
             window,
@@ -242,7 +243,7 @@ impl Root {
             pairing,
             chat_list,
             panes,
-            spaces: Spaces::default(),
+            spaces,
             stickers,
             picker: None,
             new_group: None,

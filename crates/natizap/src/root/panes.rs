@@ -52,9 +52,9 @@ pub(super) struct Panes {
     /// The pane last given the keyboard, so it follows a pane newly
     /// focused.
     keyboard_at: PaneId,
-    /// The chats the panes showed last run, waiting for the chat list to
-    /// load to open again.
-    waiting: Vec<(PaneId, String)>,
+    /// The tabs the panes held last run, waiting for the chat list to
+    /// load to come back.
+    waiting: Vec<(PaneId, Tabs<String>)>,
 }
 
 impl Panes {

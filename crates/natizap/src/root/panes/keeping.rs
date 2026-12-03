@@ -1,38 +1,70 @@
-//! The panes kept between runs: laid out again as the last run left them,
-//! each opening its chat again once the chat list has loaded.
+//! The spaces kept between runs: laid out again as the last run left
+//! them, their panes taking their tabs again once the chat list has
+//! loaded.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use gpui::{Context, Entity, Window};
-use natizap_layout::{Layout, PaneId};
+use natizap_chats::ChatList;
+use natizap_layout::{KeptSpace, KeptSpaces, Layout, PaneId, PaneTree, Tabs};
 use natizap_messages::Pane;
 use natizap_spelling::Spelling;
 
-use super::{Panes, TabChat, Wiring, open_chat, pane};
+use super::{Panes, Spaces, TabChat, Wiring, open_chat, pane};
 use crate::root::Root;
 
 impl Root {
-    /// The panes the last run left in `layout`, each with a conversation
-    /// of its own, their chats opening again once the list loads; one
-    /// pane when it left none.
-    pub(in crate::root) fn kept_panes(
+    /// The spaces the last run left in `layout`, the one shown and the
+    /// rest, each pane with a conversation of its own and its tabs coming
+    /// back once the list loads; one space of one pane when it left none.
+    pub(in crate::root) fn kept_spaces(
         layout: &Entity<Layout>,
         wiring: &Wiring,
         spelling: &Entity<Spelling>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Panes {
+    ) -> (Panes, Spaces) {
         cx.observe(&wiring.chats, |root, _, cx| root.open_kept_chats(cx))
             .detach();
         // A window opened again finds the list loaded, with nothing new
         // to tell.
         cx.defer_in(window, |root, _, cx| root.open_kept_chats(cx));
-        let Some(kept) = layout.read(cx).panes().cloned() else {
+        let Some(kept) = layout.read(cx).spaces().cloned() else {
             let first = Self::pane_view(Pane::FIRST, wiring, spelling.clone(), window, cx);
-            return Panes::new(first);
+            return (Panes::new(first), Spaces::default());
         };
-        let views: BTreeMap<_, _> = kept
+        let mut parked: Vec<Option<Panes>> = kept
+            .spaces
+            .into_iter()
+            .map(|space| Some(Self::kept_space(space, wiring, spelling, window, cx)))
+            .collect();
+        let shown = parked
+            .get_mut(kept.shown)
+            .and_then(Option::take)
+            .unwrap_or_else(|| {
+                let first = Self::pane_view(Pane::FIRST, wiring, spelling.clone(), window, cx);
+                Panes::new(first)
+            });
+        if parked.len() < 2 {
+            parked.clear();
+        }
+        let spaces = Spaces {
+            shown: if parked.is_empty() { 0 } else { kept.shown },
+            parked,
+        };
+        (shown, spaces)
+    }
+
+    /// `space`'s panes, their tabs waiting for the chat list.
+    fn kept_space(
+        space: KeptSpace,
+        wiring: &Wiring,
+        spelling: &Entity<Spelling>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Panes {
+        let views: BTreeMap<_, _> = space
             .tree
             .panes()
             .into_iter()
@@ -42,62 +74,110 @@ impl Root {
             })
             .collect();
         Panes {
-            keyboard_at: kept.tree.focused(),
-            tree: kept.tree,
+            keyboard_at: space.tree.focused(),
+            tree: space.tree,
             views,
             tabs: BTreeMap::new(),
             area: Rc::default(),
             dragging: None,
             landing: None,
-            waiting: kept.chats,
+            waiting: space.tabs,
         }
     }
 
-    /// Opens again the chats the panes showed last run, once the list
-    /// holds them; chats gone or locked since are left closed.
+    /// Gives every space's panes the tabs they held last run, once the
+    /// list holds their chats, opening those of the space shown; chats
+    /// gone or locked since are left out.
     pub(in crate::root) fn open_kept_chats(&mut self, cx: &mut Context<Self>) {
         let list = self.chats.read(cx);
-        if self.panes.waiting.is_empty() || list.rows().is_empty() {
+        if list.rows().is_empty() {
             return;
         }
-        let locked = list.locked_addresses();
-        let found: Vec<_> = std::mem::take(&mut self.panes.waiting)
-            .into_iter()
-            .filter_map(|(id, chat)| {
-                let row = list
-                    .rows()
-                    .iter()
-                    .chain(list.archived().iter())
-                    .find(|row| row.id.as_str() == chat && !locked.contains(&row.id))?;
-                Some((id, open_chat(row)))
-            })
-            .collect();
-        for (id, chat) in found {
-            self.tabs_mut(id).replace_active(TabChat(chat));
-            self.show_tab(id, cx);
+        let waited = !self.panes.waiting.is_empty();
+        let all = std::iter::once(&mut self.panes).chain(self.spaces.parked.iter_mut().flatten());
+        for panes in all {
+            for (id, tabs) in std::mem::take(&mut panes.waiting) {
+                let tabs = found_tabs(list, &tabs);
+                if !tabs.is_empty() {
+                    panes.tabs.insert(id, tabs);
+                }
+            }
         }
-        self.light_focused(cx);
-        cx.notify();
+        if waited {
+            for id in self.panes.tree.panes() {
+                self.show_tab(id, cx);
+            }
+            self.light_focused(cx);
+            cx.notify();
+        }
     }
 
-    /// Keeps the panes and their chats as they are now, for the next run:
-    /// not while a gap between them is dragged, nor before the chats of
-    /// the last run are open again.
+    /// Keeps the spaces, their panes and tabs as they are now, for the
+    /// next run: not while a gap between panes is dragged, nor before the
+    /// tabs of the last run are back.
     pub(in crate::root) fn remember_panes(&self, cx: &mut Context<Self>) {
-        if self.panes.dragging.is_some() || !self.panes.waiting.is_empty() {
+        let waiting = std::iter::once(&self.panes)
+            .chain(self.spaces.parked.iter().flatten())
+            .any(|panes| !panes.waiting.is_empty());
+        if self.panes.dragging.is_some() || waiting {
             return;
         }
-        let panes = self.panes.tree.panes();
-        let chats: Vec<(PaneId, String)> = panes
-            .iter()
-            .filter_map(|id| {
-                let open = self.messages.read(cx).open_chat(pane(*id))?;
-                Some((*id, open.id.as_str().to_owned()))
-            })
-            .collect();
-        let tree = self.panes.tree.clone();
+        let spaces = if self.spaces.parked.is_empty() {
+            vec![kept(&self.panes)]
+        } else {
+            self.spaces
+                .parked
+                .iter()
+                .map(|parked| kept(parked.as_ref().unwrap_or(&self.panes)))
+                .collect()
+        };
+        let spaces = KeptSpaces {
+            spaces,
+            shown: self.spaces.shown,
+        };
         self.shared
             .layout
-            .update(cx, |layout, cx| layout.keep_panes(&tree, chats, cx));
+            .update(cx, |layout, cx| layout.keep_spaces(spaces, cx));
     }
+}
+
+/// `panes` as kept: their tree, and each pane's tabs by address.
+fn kept(panes: &Panes) -> KeptSpace {
+    let tree: PaneTree = panes.tree.clone();
+    let tabs = panes
+        .tabs
+        .iter()
+        .filter(|(_, tabs)| !tabs.is_empty())
+        .map(|(id, tabs)| {
+            let chats = tabs
+                .items()
+                .iter()
+                .map(|TabChat(chat)| chat.id.as_str().to_owned())
+                .collect();
+            (*id, Tabs::from_items(chats, tabs.active_index()))
+        })
+        .collect::<Vec<(PaneId, Tabs<String>)>>();
+    KeptSpace { tree, tabs }
+}
+
+/// The chats of `kept` the list still holds and that are not locked,
+/// the one shown still shown, or the nearest left of it.
+fn found_tabs(list: &ChatList, kept: &Tabs<String>) -> Tabs<TabChat> {
+    let locked = list.locked_addresses();
+    let mut active = 0;
+    let mut found = Vec::new();
+    for (index, address) in kept.items().iter().enumerate() {
+        let row = list
+            .rows()
+            .iter()
+            .chain(list.archived().iter())
+            .find(|row| row.id.as_str() == address && !locked.contains(&row.id));
+        if let Some(row) = row {
+            if index <= kept.active_index() {
+                active = found.len();
+            }
+            found.push(TabChat(open_chat(row)));
+        }
+    }
+    Tabs::from_items(found, active)
 }

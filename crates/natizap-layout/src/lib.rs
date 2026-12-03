@@ -47,23 +47,34 @@ impl Part {
     }
 }
 
-/// The line keeping the panes' tree, and the start of each keeping the
-/// chat a pane showed, the pane's number following it.
-const PANES: &str = "panes";
-const PANE_CHAT: &str = "pane_chat.";
+/// The lines an older version kept its one space in: the panes' tree,
+/// and the chat each pane showed, the pane's number following the start.
+const OLD_PANES: &str = "panes";
+const OLD_PANE_CHAT: &str = "pane_chat.";
+/// The line saying which space was shown.
+const SPACE_SHOWN: &str = "space_shown";
 
 /// The narrowest the side column opens: the chat list's filter chips
 /// fit side by side, in English and in Portuguese.
 const LEAST_SIDE: f32 = 330.0;
 
-/// The chat area's panes as the last run left them, and the chat each
-/// showed, by its address.
+/// A space as the last run left it: its panes, and the chats each held
+/// as tabs, by their address.
 #[derive(Debug, Clone, PartialEq)]
-pub struct KeptPanes {
+pub struct KeptSpace {
     /// How the panes were laid out.
     pub tree: PaneTree,
-    /// The chat each pane showed; a pane showing none is left out.
-    pub chats: Vec<(PaneId, String)>,
+    /// The tabs of each pane; a pane holding none is left out.
+    pub tabs: Vec<(PaneId, Tabs<String>)>,
+}
+
+/// The chat area's spaces as the last run left them, and the one shown.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeptSpaces {
+    /// Every space, in order; never empty.
+    pub spaces: Vec<KeptSpace>,
+    /// Where the space shown is.
+    pub shown: usize,
 }
 
 /// The sizes of the window's parts, the one being resized, and the panes
@@ -75,7 +86,7 @@ pub struct Layout {
     profile: Span,
     /// The part whose edge is being dragged, if one is.
     resizing: Option<Part>,
-    panes: Option<KeptPanes>,
+    spaces: Option<KeptSpaces>,
 }
 
 impl Layout {
@@ -97,7 +108,7 @@ impl Layout {
             side: Part::Side.first(),
             profile: Part::Profile.first(),
             resizing: None,
-            panes: None,
+            spaces: None,
         };
         layout.parse(&text);
         layout
@@ -152,27 +163,24 @@ impl Layout {
         self.keep(cx);
     }
 
-    /// The panes the last run left, if it left any.
+    /// The spaces the last run left, if it left any.
     #[must_use]
-    pub fn panes(&self) -> Option<&KeptPanes> {
-        self.panes.as_ref()
+    pub fn spaces(&self) -> Option<&KeptSpaces> {
+        self.spaces.as_ref()
     }
 
-    /// Keeps the panes as `tree` lays them out, showing `chats`, when
-    /// they changed since they were last kept.
-    pub fn keep_panes(&mut self, tree: &PaneTree, chats: Vec<(PaneId, String)>, cx: &App) {
+    /// Keeps `spaces`, when they changed since they were last kept.
+    pub fn keep_spaces(&mut self, spaces: KeptSpaces, cx: &App) {
         // Compared as written: which pane is maximized is not kept.
-        let unchanged = self
-            .panes
-            .as_ref()
-            .is_some_and(|kept| kept.chats == chats && kept.tree.to_string() == tree.to_string());
-        if unchanged {
+        let written = |spaces: &KeptSpaces| {
+            let mut text = String::new();
+            write_spaces(&mut text, spaces);
+            text
+        };
+        if self.spaces.as_ref().map(written) == Some(written(&spaces)) {
             return;
         }
-        self.panes = Some(KeptPanes {
-            tree: tree.clone(),
-            chats,
-        });
+        self.spaces = Some(spaces);
         self.keep(cx);
     }
 
@@ -205,18 +213,7 @@ impl Layout {
                 span.toggle();
             }
         }
-        let tree = value(PANES).and_then(|tree| tree.parse::<PaneTree>().ok());
-        self.panes = tree.map(|tree| {
-            let chats = tree
-                .panes()
-                .into_iter()
-                .filter_map(|pane| {
-                    let chat = value(&format!("{PANE_CHAT}{}", pane.0))?;
-                    (!chat.is_empty()).then(|| (pane, chat.to_owned()))
-                })
-                .collect();
-            KeptPanes { tree, chats }
-        });
+        self.spaces = read_spaces(&value).or_else(|| read_old_space(&value));
     }
 
     fn format(&self) -> String {
@@ -229,11 +226,8 @@ impl Layout {
                 let _ = writeln!(text, "{}_folded=true", part.key());
             }
         }
-        if let Some(kept) = &self.panes {
-            let _ = writeln!(text, "{PANES}={}", kept.tree);
-            for (pane, chat) in &kept.chats {
-                let _ = writeln!(text, "{PANE_CHAT}{}={chat}", pane.0);
-            }
+        if let Some(spaces) = &self.spaces {
+            write_spaces(&mut text, spaces);
         }
         text
     }
@@ -245,9 +239,79 @@ impl Layout {
     }
 }
 
+/// Writes `spaces` as lines: each space's tree, then each pane's tabs,
+/// their addresses parted by commas and the one shown after a semicolon.
+fn write_spaces(text: &mut String, spaces: &KeptSpaces) {
+    // Writing to a String cannot fail.
+    let _ = writeln!(text, "{SPACE_SHOWN}={}", spaces.shown);
+    for (index, space) in spaces.spaces.iter().enumerate() {
+        let _ = writeln!(text, "space.{index}.panes={}", space.tree);
+        for (pane, tabs) in &space.tabs {
+            let _ = writeln!(
+                text,
+                "space.{index}.tabs.{}={};{}",
+                pane.0,
+                tabs.items().join(","),
+                tabs.active_index()
+            );
+        }
+    }
+}
+
+/// The spaces `value` finds, if it finds any.
+fn read_spaces<'a>(value: &impl Fn(&str) -> Option<&'a str>) -> Option<KeptSpaces> {
+    let spaces: Vec<KeptSpace> = (0..)
+        .map_while(|index| {
+            let tree = value(&format!("space.{index}.panes"))?
+                .parse::<PaneTree>()
+                .ok()?;
+            let tabs = tree
+                .panes()
+                .into_iter()
+                .filter_map(|pane| {
+                    let (chats, active) =
+                        value(&format!("space.{index}.tabs.{}", pane.0))?.rsplit_once(';')?;
+                    let chats: Vec<String> = chats
+                        .split(',')
+                        .filter(|chat| !chat.is_empty())
+                        .map(str::to_owned)
+                        .collect();
+                    let active = active.parse().unwrap_or(0);
+                    (!chats.is_empty()).then(|| (pane, Tabs::from_items(chats, active)))
+                })
+                .collect();
+            Some(KeptSpace { tree, tabs })
+        })
+        .collect();
+    let shown = value(SPACE_SHOWN)
+        .and_then(|shown| shown.parse().ok())
+        .unwrap_or(0);
+    (!spaces.is_empty()).then(|| KeptSpaces {
+        shown: usize::min(shown, spaces.len() - 1),
+        spaces,
+    })
+}
+
+/// The one space an older version kept, each pane showing one chat.
+fn read_old_space<'a>(value: &impl Fn(&str) -> Option<&'a str>) -> Option<KeptSpaces> {
+    let tree = value(OLD_PANES)?.parse::<PaneTree>().ok()?;
+    let tabs = tree
+        .panes()
+        .into_iter()
+        .filter_map(|pane| {
+            let chat = value(&format!("{OLD_PANE_CHAT}{}", pane.0))?;
+            (!chat.is_empty()).then(|| (pane, Tabs::from_items(vec![chat.to_owned()], 0)))
+        })
+        .collect();
+    Some(KeptSpaces {
+        spaces: vec![KeptSpace { tree, tabs }],
+        shown: 0,
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Edge, Layout, PaneId, PaneTree, Part, Rect};
+    use super::{Edge, KeptSpace, KeptSpaces, Layout, PaneId, PaneTree, Part, Rect, Tabs};
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 0.01
@@ -288,25 +352,56 @@ mod tests {
     }
 
     #[test]
-    fn reads_back_the_panes_and_their_chats() -> std::io::Result<()> {
-        let path = scratch("panes")?;
+    fn reads_back_the_spaces_and_their_tabs() -> std::io::Result<()> {
+        let path = scratch("spaces")?;
         let mut tree = PaneTree::new();
         let _ = tree.split(PaneId(0), Edge::Right, Rect::sized(1600.0, 900.0));
-        let chats = vec![(PaneId(1), "5511900000000@s.whatsapp.net".to_owned())];
+        let chats = vec!["1@s.whatsapp.net".to_owned(), "2@g.us".to_owned()];
+        let spaces = KeptSpaces {
+            spaces: vec![
+                KeptSpace {
+                    tree: PaneTree::new(),
+                    tabs: Vec::new(),
+                },
+                KeptSpace {
+                    tree,
+                    tabs: vec![(PaneId(1), Tabs::from_items(chats, 1))],
+                },
+            ],
+            shown: 1,
+        };
         let mut layout = Layout::new(path.clone());
-        layout.panes = Some(super::KeptPanes {
-            tree: tree.clone(),
-            chats: chats.clone(),
-        });
+        layout.spaces = Some(spaces.clone());
         std::fs::write(&path, layout.format())?;
 
         let read = Layout::new(path);
-        let kept = read.panes();
+        let written = |spaces: &KeptSpaces| {
+            let mut text = String::new();
+            super::write_spaces(&mut text, spaces);
+            text
+        };
+        assert_eq!(read.spaces().map(written), Some(written(&spaces)));
+        Ok(())
+    }
+
+    #[test]
+    fn reads_the_one_space_an_older_version_kept() -> std::io::Result<()> {
+        let path = scratch("old-panes")?;
+        std::fs::write(
+            &path,
+            "panes=1|a[0@0.5,1@0.5]\npane_chat.1=1@s.whatsapp.net\n",
+        )?;
+        let read = Layout::new(path);
+        let spaces = read.spaces();
+        assert_eq!(spaces.map(|kept| kept.spaces.len()), Some(1));
+        let tabs = spaces.and_then(|kept| kept.spaces[0].tabs.first().cloned());
         assert_eq!(
-            kept.map(|kept| kept.tree.to_string()),
-            Some(tree.to_string())
+            tabs,
+            Some((
+                PaneId(1),
+                Tabs::from_items(vec!["1@s.whatsapp.net".to_owned()], 0)
+            ))
         );
-        assert_eq!(kept.map(|kept| kept.chats.clone()), Some(chats));
         Ok(())
     }
 }

@@ -18,8 +18,8 @@ use crate::root::Root;
 /// one shown, `Root::panes`, sits.
 #[derive(Default)]
 pub(in crate::root) struct Spaces {
-    parked: Vec<Option<Panes>>,
-    shown: usize,
+    pub(super) parked: Vec<Option<Panes>>,
+    pub(super) shown: usize,
 }
 
 impl Spaces {
