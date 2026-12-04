@@ -297,6 +297,16 @@ package manager (it asks for your password); the AppImage and the Windows
 installer update in place, and so does the Linux archive. The zip and the
 Mac app only tell you a release is out.
 
+The `SHA256SUMS` must carry natizap's signature, made with a key that
+never leaves the maintainer's computer: a release changed by anyone else,
+even on GitHub, is never offered. To check a download by hand, with
+[minisign](https://jedisct1.github.io/minisign/):
+
+```sh
+minisign -Vm SHA256SUMS -P RWRetq4r6a9u/eKhNjbqbLg8+pvrBWpHhPXgjRNlu6hhgg/0QRDdi3Ct
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
 ### On a server, without a window
 
 `natizap headless` runs natizap with no window and no desktop: it stays

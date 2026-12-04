@@ -1,6 +1,6 @@
 //! Updates: natizap looks for a newer release on GitHub, downloads it in
-//! the background, checked against the release's checksums, and installs
-//! it the way this copy was installed.
+//! the background, checked against the release's checksums, signed with
+//! natizap's release key, and installs it the way this copy was installed.
 //!
 //! [`Updater`] does the work and draws what the title bar shows of it:
 //! nothing while natizap is current, then a button to restart into the
@@ -49,6 +49,13 @@ pub enum UpdateError {
     /// A download does not match its checksum.
     #[error("{0} does not match its checksum")]
     Checksum(String),
+    /// The release's checksums do not carry natizap's signature: the
+    /// release was changed by someone without the release key.
+    #[error("the release is not signed by natizap")]
+    Unsigned(#[from] minisign_verify::Error),
+    /// The checksums were signed for another release, named here.
+    #[error("the release's signature is for {0}")]
+    SignedFor(String),
     /// Writing the update failed.
     #[error("could not write the update")]
     Io(#[from] std::io::Error),

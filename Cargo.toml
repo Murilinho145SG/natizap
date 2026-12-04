@@ -100,6 +100,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Checks a downloaded update against the release's checksums.
 sha2 = "0.10"
+# Checks the release's checksums carry natizap's signature (minisign).
+minisign-verify = "0.3"
 # Reads the text in photos, so they are found by it; its models load as
 # ONNX.
 # The app lock's password, kept only as a slow hash.
