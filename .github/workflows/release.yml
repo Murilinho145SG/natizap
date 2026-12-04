@@ -61,13 +61,48 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          echo 'deb [trusted=yes] https://repo.goreleaser.com/apt/ /' \
-            | sudo tee /etc/apt/sources.list.d/goreleaser.list
           sudo apt-get update
           sudo apt-get install -y nasm clang libclang-dev pkg-config \
             libasound2-dev libfontconfig-dev libfreetype-dev libwayland-dev \
             libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libvulkan-dev \
-            libzstd-dev libpipewire-0.3-dev nfpm
+            libzstd-dev libpipewire-0.3-dev
+
+      # Every tool fetched from outside the runner's signed apt sources is
+      # pinned to one version and checked against the SHA-256 written here:
+      # what packages natizap must not change under it. nfpm comes from its
+      # release (its apt repository is unsigned); appimagetool and the
+      # runtime it writes into every AppImage from tagged releases, not
+      # `continuous`, which moves.
+      - name: Fetch packaging tools
+        env:
+          PACKAGE: ${{ matrix.package }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$PACKAGE" in
+            amd64)
+              nfpm=x86_64 nfpm_sha=2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7
+              tool_sha=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+              runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+            arm64)
+              nfpm=arm64 nfpm_sha=d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c
+              tool_sha=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+              runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+          esac
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          fetch() {
+            curl -fsSLo "$3" "$1"
+            echo "$2  $3" | sha256sum -c -
+          }
+          fetch "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_$nfpm.tar.gz" \
+            "$nfpm_sha" "$RUNNER_TEMP/nfpm.tar.gz"
+          tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C "$tools" nfpm
+          fetch "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage" \
+            "$tool_sha" "$tools/appimagetool"
+          chmod +x "$tools/appimagetool"
+          fetch "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH" \
+            "$runtime_sha" "$tools/appimage-runtime"
+          echo "$tools" >> "$GITHUB_PATH"
 
       # Ubuntu 22.04's PipeWire (0.3.48) predates headers the pipewire
       # crate builds against, though its library has every function natizap
@@ -79,16 +114,27 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           ARCH: ${{ matrix.arch }}
         run: |
+          # The SHA-256 of each package, as noble's signed Packages index
+          # lists it: dpkg-deb -x checks nothing.
           case "$PACKAGE" in
-            amd64) mirror=http://archive.ubuntu.com/ubuntu ;;
-            *) mirror=http://ports.ubuntu.com/ubuntu-ports ;;
+            amd64)
+              mirror=https://archive.ubuntu.com/ubuntu
+              sums="c0b34ed6a34391a94c0711966dbea9b6b5a98758d88813824c05d6662e0b60c9  libpipewire-0.3-dev_1.0.5-1_amd64.deb
+          6c99d162e23e13cacf8bc3edc312c60545281078398e52e34dc5ebb4209649dc  libspa-0.2-dev_1.0.5-1_amd64.deb" ;;
+            arm64)
+              mirror=https://ports.ubuntu.com/ubuntu-ports
+              sums="98d109f570847e78247b3b90b778c689fb821af5a3962b3f99db332dd05170e8  libpipewire-0.3-dev_1.0.5-1_arm64.deb
+          e7b5391f786a4fe793f242640dddc8aa20d3e3e25c48aad2c614d5053bec99d1  libspa-0.2-dev_1.0.5-1_arm64.deb" ;;
           esac
           headers="$RUNNER_TEMP/pipewire-headers"
           mkdir -p "$headers"
           for name in libpipewire-0.3-dev libspa-0.2-dev; do
             deb="${name}_1.0.5-1_${PACKAGE}.deb"
             curl -fsSLo "$RUNNER_TEMP/$deb" "$mirror/pool/main/p/pipewire/$deb"
-            dpkg-deb -x "$RUNNER_TEMP/$deb" "$headers"
+          done
+          (cd "$RUNNER_TEMP" && echo "$sums" | sed 's/^ *//' | sha256sum -c -)
+          for name in libpipewire-0.3-dev libspa-0.2-dev; do
+            dpkg-deb -x "$RUNNER_TEMP/${name}_1.0.5-1_${PACKAGE}.deb" "$headers"
           done
           pc="$headers/usr/lib/$ARCH-linux-gnu/pkgconfig"
           sed -i "s|^prefix=.*|prefix=$headers/usr|; s|^libdir=.*|libdir=/usr/lib/$ARCH-linux-gnu|" "$pc"/*.pc
@@ -136,10 +182,9 @@ jobs:
           install -Dm644 brand/natizap-icon.png "$appdir/natizap.png"
           install -Dm644 brand/natizap-icon.png \
             "$appdir/usr/share/icons/hicolor/512x512/apps/natizap.png"
-          curl -sSLo "$RUNNER_TEMP/appimagetool" \
-            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
-          chmod +x "$RUNNER_TEMP/appimagetool"
-          "$RUNNER_TEMP/appimagetool" --appimage-extract-and-run \
+          # Without --runtime-file, appimagetool downloads the runtime itself.
+          appimagetool --appimage-extract-and-run \
+            --runtime-file "$RUNNER_TEMP/tools/appimage-runtime" \
             "$appdir" "dist/natizap-$version-$ARCH.AppImage"
 
           # A plain archive, for unpacking anywhere. Its install-kind tells
@@ -207,7 +252,10 @@ jobs:
           } else {
             $tools = "$env:RUNNER_TEMP\tools"
             New-Item -ItemType Directory -Force $tools | Out-Null
-            Invoke-WebRequest https://raw.githubusercontent.com/FFmpeg/gas-preprocessor/master/gas-preprocessor.pl -OutFile "$tools\gas-preprocessor.pl"
+            # One commit of it, checked: FFmpeg's build runs it.
+            Invoke-WebRequest https://raw.githubusercontent.com/FFmpeg/gas-preprocessor/ac1836309c2e77023c228b7184485597286289d3/gas-preprocessor.pl -OutFile "$tools\gas-preprocessor.pl"
+            $sha = (Get-FileHash "$tools\gas-preprocessor.pl" -Algorithm SHA256).Hash
+            if ($sha -ne "7124D70CDECBA7C5612F9A71FBF3F28514DD9C2CA3022F58AD793F88BB925FCF") { throw "gas-preprocessor.pl does not match its SHA-256: $sha" }
             $tools | Out-File -FilePath $env:GITHUB_PATH -Append
           }
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed make diffutils perl
@@ -273,7 +321,7 @@ jobs:
         run: |
           $version = "${{ steps.version.outputs.version }}"
           New-Item -ItemType Directory -Force dist | Out-Null
-          python -m pip install --quiet pillow
+          python -m pip install --quiet --only-binary :all: pillow==13.0.0
           python -c "from PIL import Image; Image.open('brand/natizap-icon.png').save('packaging/windows/natizap.ico', sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])"
           & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "/DVersion=$version" "/DArch=${{ matrix.arch }}" packaging\windows\natizap.iss
           Compress-Archive -Path target\release\natizap.exe, LICENSE `
