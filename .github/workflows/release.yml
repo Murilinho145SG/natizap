@@ -1,9 +1,14 @@
 # Builds natizap for Linux, Windows and macOS, on x86-64 and ARM64, when a
-# version tag is pushed, and publishes the packages, with their checksums,
-# as a GitHub release. The in-app updater (natizap-update) reads that
+# version tag is pushed, and leaves the packages, with their checksums, in
+# a draft GitHub release. The in-app updater (natizap-update) reads that
 # release: keep the file names' endings as they are.
 #
 #   git tag v0.1.0 && git push origin v0.1.0
+#   scripts/sign-release.sh v0.1.0
+#
+# The updater believes only checksums signed with natizap's release key,
+# which is not on GitHub: the script signs them on the maintainer's
+# computer and publishes the draft.
 #
 # Run by hand (workflow_dispatch), it builds and packages every platform
 # from the branch without publishing: the packages stay as the run's
@@ -453,3 +458,5 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+          # Published by scripts/sign-release.sh once signed.
+          draft: true
