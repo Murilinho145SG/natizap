@@ -16,8 +16,11 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Builds run third-party code (every crate's build script, FFmpeg, the
+# packaging tools): they get a token that can only read. Only `publish`,
+# which compiles nothing, may write the release.
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -41,6 +44,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Keeps the token out of .git/config, where build scripts could read it.
+          persist-credentials: false
 
       - name: Read the version
         id: version
@@ -168,6 +174,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Keeps the token out of .git/config, where build scripts could read it.
+          persist-credentials: false
 
       - name: Read the version
         id: version
@@ -287,6 +296,9 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Keeps the token out of .git/config, where build scripts could read it.
+          persist-credentials: false
 
       - name: Read the version
         id: version
@@ -371,6 +383,8 @@ jobs:
       always() && github.ref_type == 'tag'
       && needs.linux.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
