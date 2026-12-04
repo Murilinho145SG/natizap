@@ -1,0 +1,8 @@
+# Actions are pinned to commit SHAs, which nothing moves: Dependabot
+# proposes the new SHA, with its version in the comment, when one is out.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

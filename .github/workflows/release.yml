@@ -43,7 +43,7 @@ jobs:
     # The oldest supported Ubuntu, so the binary runs on older glibc too.
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Keeps the token out of .git/config, where build scripts could read it.
           persist-credentials: false
@@ -95,9 +95,11 @@ jobs:
           echo "PKG_CONFIG_PATH=$pc" >> "$GITHUB_ENV"
 
       # The runner's preinstalled Rust can trail the one the workspace needs.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # FFmpeg is built once per cache; a new key rebuilds it, as after
           # its compiler flags change in .cargo/config.toml.
@@ -150,7 +152,7 @@ jobs:
           install -Dm644 LICENSE "$archive/LICENSE"
           tar -C "$RUNNER_TEMP" -czf "dist/natizap-$version-$ARCH-linux.tar.gz" "natizap-$version"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-${{ matrix.arch }}
           path: dist/*
@@ -173,7 +175,7 @@ jobs:
             runner: windows-11-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Keeps the token out of .git/config, where build scripts could read it.
           persist-credentials: false
@@ -222,13 +224,15 @@ jobs:
           }
           "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.msvc }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # FFmpeg is built once per cache; a new key rebuilds it, as after
           # its compiler flags change in .cargo/config.toml.
@@ -275,7 +279,7 @@ jobs:
           Compress-Archive -Path target\release\natizap.exe, LICENSE `
             -DestinationPath "dist\natizap-$version-${{ matrix.arch }}-windows.zip"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-${{ matrix.arch }}
           path: dist/*
@@ -295,7 +299,7 @@ jobs:
       # The oldest macOS natizap runs on, as packaging/macos/Info.plist says.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Keeps the token out of .git/config, where build scripts could read it.
           persist-credentials: false
@@ -316,9 +320,11 @@ jobs:
       - name: Install build dependencies
         run: brew install nasm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # FFmpeg is built once per cache; a new key rebuilds it, as after
           # its compiler flags change in .cargo/config.toml.
@@ -368,7 +374,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-${{ matrix.arch }}
           path: dist/*
@@ -386,7 +392,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
@@ -395,7 +401,7 @@ jobs:
         working-directory: dist
         run: sha256sum * > SHA256SUMS
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: dist/*
           generate_release_notes: true
