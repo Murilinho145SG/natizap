@@ -66,8 +66,19 @@ pull requests. Use made-up data, as the tests and the README screenshot do.
 If you find a security problem, do not open a public issue: report it through
 [GitHub's private reporting](https://github.com/Murilinho145SG/natizap/security/advisories/new).
 
+## Contributor License Agreement
+
+Every contributor must sign the [Contributor License Agreement](CLA.md)
+before their first pull request can be merged. It **assigns the copyright in
+your contributions to the natizap maintainer**, who may then license them
+under any terms, including ones other than natizap's own, and reuse them in
+other projects. You keep the right to use your own contributions however you
+like.
+
+You sign it once: when you open your first pull request, a bot comments with
+a sentence to post as a reply, and records your signature.
+
 ## License
 
-natizap is licensed under the
-[GNU Affero General Public License v3.0 or later](LICENSE). By contributing,
-you agree that your contributions are licensed under the same terms.
+natizap is published under the
+[GNU Affero General Public License v3.0 or later](LICENSE).

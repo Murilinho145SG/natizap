@@ -1,0 +1,47 @@
+# Every pull request author signs CLA.md once, by commenting on the pull
+# request; the signatures are kept on the cla-signatures branch, which is
+# left unprotected because the bot commits to it.
+name: CLA
+
+on:
+  issue_comment:
+    types: [created]
+  # pull_request_target runs this workflow as it is on main, with a token
+  # that can comment, and never checks out the pull request's code.
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request &&
+       (github.event.comment.body == 'recheck' ||
+        github.event.comment.body == 'I have read the CLA and I hereby sign it, assigning my contributions to the natizap maintainer'))
+    steps:
+      - uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: signatures/v1/cla.json
+          path-to-document: https://github.com/Murilinho145SG/natizap/blob/main/CLA.md
+          branch: cla-signatures
+          allowlist: Murilinho145SG,dependabot[bot],*[bot]
+          custom-pr-sign-comment: I have read the CLA and I hereby sign it, assigning my contributions to the natizap maintainer
+          custom-notsigned-prcomment: >-
+            Thanks for your contribution! Before it can be merged, every
+            author of this pull request must sign the
+            [Contributor License Agreement](https://github.com/Murilinho145SG/natizap/blob/main/CLA.md).
+            It assigns the copyright in your contributions to the natizap
+            maintainer, who may then license them under any terms and reuse
+            them elsewhere. To sign, read it and post the comment below.
+          custom-allsigned-prcomment: Every author of this pull request has signed the CLA.
+          signed-commit-message: "chore(cla): $contributorName signed the CLA in #$pullRequestNo"
+          create-file-commit-message: "chore(cla): start the signature list"

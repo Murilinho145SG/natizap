@@ -377,6 +377,8 @@ opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 natizap is free software under the
 [GNU Affero General Public License v3.0 or later](LICENSE).
+Contributions are accepted under the [Contributor License Agreement](CLA.md);
+see [CONTRIBUTING.md](CONTRIBUTING.md#contributor-license-agreement).
 
 It bundles third-party work under its own licenses: FFmpeg (LGPL-2.1-or-later,
 built from source and linked statically), and the Figtree, Bricolage Grotesque,
