@@ -14,6 +14,7 @@ mod avatar;
 mod call_length;
 mod components;
 mod copied_files;
+mod direction;
 mod frame;
 mod gallery;
 mod hotkeys;
@@ -61,6 +62,7 @@ pub use components::splash::{SPLASH_INTRO, SPLASH_OUT, splash};
 pub use components::switch::Switch;
 pub use components::tabs::{TAB_HEIGHT, TAB_PICTURE, TabFace, tab, tab_row};
 pub use components::tooltip::Tooltip;
+pub use direction::is_right_to_left;
 pub use frame::{
     TITLE_STRIP_HEIGHT, bare_window_frame, title_strip, titlebar_options, window_buttons_clearance,
     window_buttons_room, window_frame,
