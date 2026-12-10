@@ -1,3 +1,5 @@
+// natizap: wraps lines holding right-to-left text; see the module.
+mod bidi_wrap;
 mod font_fallbacks;
 mod font_features;
 mod line;

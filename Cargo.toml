@@ -23,6 +23,7 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "482e7652
     "x11",
 ] }
 gpui_tokio = { git = "https://github.com/zed-industries/zed", rev = "482e76524bd33d8cbdfc352f1fef3eefbf2fad92" }
+gpui_wgpu = { git = "https://github.com/zed-industries/zed", rev = "482e76524bd33d8cbdfc352f1fef3eefbf2fad92" }
 # Pinned to a commit of main: the 0.7.0 release drops a phone's voice in a
 # video call, which it sends inside its video packets (upstream #1720).
 # Default features minus `signal` (the GUI owns shutdown), plus calls with

@@ -14,6 +14,8 @@ use std::{
 };
 
 use super::LineWrapper;
+use super::bidi_wrap::{self, BidiRows};
+use crate::TextAlign;
 
 /// A laid out and styled line of text
 #[derive(Default, Debug)]
@@ -303,6 +305,10 @@ pub struct WrappedLineLayout {
 
     /// The width of the line, if it was wrapped
     pub wrap_width: Option<Pixels>,
+
+    /// natizap: the rows of a line holding right-to-left text, which is laid
+    /// out row by row (see `bidi_wrap`); `None` for any other line.
+    pub(crate) bidi: Option<BidiRows>,
 }
 
 /// A boundary at which a line was wrapped
@@ -352,6 +358,31 @@ impl WrappedLineLayout {
         &self.wrap_boundaries
     }
 
+    /// natizap: how far `align` moves row `row` right within `align_width`,
+    /// as painting does. Positions given to and taken from this layout are
+    /// measured from each row's own left edge.
+    pub fn row_offset(&self, row: usize, align: TextAlign, align_width: Pixels) -> Pixels {
+        let boundary_x = |boundary: &WrapBoundary| {
+            self.unwrapped_layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix]
+                .position
+                .x
+        };
+        let start = row
+            .checked_sub(1)
+            .and_then(|previous| self.wrap_boundaries.get(previous))
+            .map_or(px(0.), boundary_x);
+        let end = self
+            .wrap_boundaries
+            .get(row)
+            .map_or(self.unwrapped_layout.width, boundary_x);
+        let row_width = end - start;
+        match align {
+            TextAlign::Left => px(0.),
+            TextAlign::Center => (align_width - row_width) / 2.,
+            TextAlign::Right => align_width - row_width,
+        }
+    }
+
     /// The font size of this layout
     pub fn font_size(&self) -> Pixels {
         self.unwrapped_layout.font_size
@@ -392,6 +423,16 @@ impl WrappedLineLayout {
         line_height: Pixels,
         closest: bool,
     ) -> Result<usize, usize> {
+        // natizap: a right-to-left row's bytes do not run left to right.
+        if let Some(bidi) = &self.bidi {
+            return bidi.index_for_position(
+                &self.unwrapped_layout,
+                &self.wrap_boundaries,
+                position,
+                line_height,
+                closest,
+            );
+        }
         let wrapped_line_ix = (position.y / line_height) as usize;
 
         let wrapped_line_start_index;
@@ -446,6 +487,15 @@ impl WrappedLineLayout {
 
     /// Returns the pixel position for the given byte index.
     pub fn position_for_index(&self, index: usize, line_height: Pixels) -> Option<Point<Pixels>> {
+        // natizap: a right-to-left row's bytes do not run left to right.
+        if let Some(bidi) = &self.bidi {
+            return bidi.position_for_index(
+                &self.unwrapped_layout,
+                &self.wrap_boundaries,
+                index,
+                line_height,
+            );
+        }
         let mut line_start_ix = 0;
         let line_end_indices = self
             .wrap_boundaries
@@ -634,20 +684,44 @@ impl LineLayoutCache {
             drop(state);
             let text = SharedString::from(text);
             let unwrapped_layout = self.layout_line::<&SharedString>(&text, font_size, runs, None);
-            let wrap_boundaries = if let Some(wrap_width) = wrap_width {
-                unwrapped_layout.compute_wrap_boundaries(
-                    text.as_ref(),
-                    wrap_width,
-                    max_lines,
-                    &mut self.wrap_scratch.borrow_mut(),
-                )
-            } else {
-                SmallVec::new()
-            };
-            let layout = Arc::new(WrappedLineLayout {
-                unwrapped_layout,
-                wrap_boundaries,
-                wrap_width,
+            // natizap: right-to-left text wraps in logical order, row by row.
+            let layout = Arc::new(match bidi_wrap::paragraph_direction(text.as_ref()) {
+                Some(rtl) => {
+                    let (layout, wrap_boundaries, bidi) = bidi_wrap::wrap(
+                        text.as_ref(),
+                        rtl,
+                        font_size,
+                        runs,
+                        wrap_width,
+                        max_lines,
+                        &unwrapped_layout,
+                        &*self.platform_text_system,
+                    );
+                    WrappedLineLayout {
+                        unwrapped_layout: Arc::new(layout),
+                        wrap_boundaries,
+                        wrap_width,
+                        bidi: Some(bidi),
+                    }
+                }
+                None => {
+                    let wrap_boundaries = if let Some(wrap_width) = wrap_width {
+                        unwrapped_layout.compute_wrap_boundaries(
+                            text.as_ref(),
+                            wrap_width,
+                            max_lines,
+                            &mut self.wrap_scratch.borrow_mut(),
+                        )
+                    } else {
+                        SmallVec::new()
+                    };
+                    WrappedLineLayout {
+                        unwrapped_layout,
+                        wrap_boundaries,
+                        wrap_width,
+                        bidi: None,
+                    }
+                }
             });
             let key = Arc::new(CacheKey {
                 text,

@@ -5659,6 +5659,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "gpui",
+ "gpui_wgpu",
  "image",
  "smallvec",
  "tracing",
