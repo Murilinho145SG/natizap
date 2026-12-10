@@ -11,8 +11,8 @@ use gpui::{
     px, rgb, rgba,
 };
 use natizap_protocol::{ChatId, LinkKind, Mark};
-use natizap_ui::code_block;
 use natizap_ui::theme::{MONO_FONT, Theme, base_font};
+use natizap_ui::{code_block, is_right_to_left};
 
 use crate::items::Text;
 use crate::selection::TextHit;
@@ -79,7 +79,7 @@ pub(crate) fn rich_text(
     // bubble's wrapping row squeezes it to one letter per line.
     if blocks.is_empty() {
         return match shown.prose(0, text, 0..text.text.len(), theme) {
-            Some((element, hit)) => (element.into_any_element(), vec![hit]),
+            Some((element, hit)) => (element, vec![hit]),
             None => (div().into_any_element(), Vec::new()),
         };
     }
@@ -119,7 +119,7 @@ impl Shown<'_> {
         text: &Text,
         range: Range<usize>,
         theme: Theme,
-    ) -> Option<(InteractiveText, TextHit)> {
+    ) -> Option<(AnyElement, TextHit)> {
         let slice = &text.text[range.clone()];
         let start = range.start + (slice.len() - slice.trim_start_matches('\n').len());
         let end = range.end - (slice.len() - slice.trim_end_matches('\n').len());
@@ -164,6 +164,7 @@ impl Shown<'_> {
         let runs = runs(shown.len(), &marks, &lit, theme);
         let (ranges, targets) = targets(text, &shown, &marks, start..end);
         let view = self.view.clone();
+        let rtl = is_right_to_left(&shown);
         let styled = StyledText::new(shown.clone()).with_runs(runs);
         let hit = TextHit::new(
             self.id.to_owned().into(),
@@ -197,6 +198,13 @@ impl Shown<'_> {
                 let key = hover_key.clone();
                 let _ = hover_view.update(cx, |view, cx| view.hover_link(&key, link, cx));
             });
+        // Text written right to left reads from the bubble's right edge, as
+        // on the phone.
+        let element = if rtl {
+            div().text_right().child(element).into_any_element()
+        } else {
+            element.into_any_element()
+        };
         Some((element, hit))
     }
 }
