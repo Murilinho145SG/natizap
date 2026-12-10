@@ -1,0 +1,22 @@
+# Labels each pull request with the areas its changed files belong to
+# (.github/labeler.yml).
+name: Label pull requests
+
+on:
+  # pull_request_target gives the token write access to labels even for
+  # pull requests from forks; the action reads only the list of changed
+  # files and never checks out the pull request's code.
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: false

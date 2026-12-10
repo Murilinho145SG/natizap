@@ -78,6 +78,23 @@ like.
 You sign it once: when you open your first pull request, a bot comments with
 a sentence to post as a reply, and records your signature.
 
+## Labels
+
+Issues and pull requests are sorted with these labels:
+
+- **Kind:** `bug`, `feature`, `performance`, `documentation`, `question`,
+  `dependencies`, `ci`.
+- **Area:** `area: …`, the part of natizap involved. A pull request gets
+  them from the crates it changes (`.github/labeler.yml`). `accessibility`
+  marks a barrier for people with disabilities, wherever it is.
+- **System:** `platform: linux`, `platform: windows`, `platform: macos`, when
+  only one is affected.
+- **State:** `needs triage` until a maintainer has looked; `needs info` while
+  waiting for the reporter; `confirmed`; `blocked`; `upstream` when the cause
+  is in WhatsApp, GPUI or another dependency.
+- **Closed without a change:** `duplicate`, `invalid`, `wontfix`.
+- **For newcomers:** `good first issue`, `help wanted`.
+
 ## License
 
 natizap is published under the

@@ -1,0 +1,16 @@
+name: Feature
+description: Something natizap should do, or do better.
+labels: [feature, needs triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What natizap should do
+      description: Describe what you want to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: phone
+    attributes:
+      label: How the phone app does it
+      description: If WhatsApp on the phone already does this, how does it behave there?

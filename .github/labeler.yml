@@ -1,0 +1,103 @@
+# Areas pull requests touch, by the crates and folders they change.
+# Every crate belongs to one area; keep this in step with crates/.
+
+"area: calls":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-calls/**
+
+"area: messages":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-messages/**
+          - crates/natizap-outbox/**
+          - crates/natizap-stickers/**
+
+"area: chats":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-chats/**
+          - crates/natizap-contacts/**
+          - crates/natizap-profiles/**
+
+"area: groups":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-groups/**
+          - crates/natizap-channels/**
+          - crates/natizap-status/**
+
+"area: media":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-playback/**
+          - crates/natizap-player/**
+
+"area: protocol":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-protocol/**
+          - crates/natizap-session/**
+          - crates/natizap-accounts/**
+
+"area: notifications":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-notifications/**
+          - crates/natizap-tray/**
+          - crates/natizap-launcher/**
+
+"area: ui":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-ui/**
+          - crates/natizap-themes/**
+          - crates/natizap-layout/**
+
+"area: local ai":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-speech/**
+          - crates/natizap-ocr/**
+          - crates/natizap-translate/**
+          - crates/natizap-spelling/**
+
+"area: agents":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-mcp/**
+
+"area: privacy":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-lock/**
+          - crates/natizap-backup/**
+
+"area: calendar":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-calendar/**
+
+"area: updates":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/natizap-update/**
+
+"area: packaging":
+  - changed-files:
+      - any-glob-to-any-file:
+          - packaging/**
+          - scripts/**
+          - patches/**
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '*.md'
+          - docs/**
+          - crates/*/README.md

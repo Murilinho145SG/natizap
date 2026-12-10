@@ -1,0 +1,51 @@
+name: Bug
+description: Something in natizap does not work as it should.
+labels: [bug, needs triage]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Never paste real names, phone numbers, messages or screenshots of a
+        real account. Blur them or use made-up data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what natizap did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open a group chat
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: natizap version
+      description: The release you installed, as on its GitHub release page.
+      placeholder: "0.10.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: System
+      multiple: true
+      options: [Linux, Windows, macOS]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System details
+      description: Distribution or version, and on Linux the desktop and whether it runs Wayland or X11.
+      placeholder: Ubuntu 26.04, GNOME, Wayland
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Run natizap with `RUST_LOG=natizap=debug` and paste what it printed around the problem, with personal data removed.
+      render: text
