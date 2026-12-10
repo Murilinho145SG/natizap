@@ -6,6 +6,7 @@ use gpui::{
     Window, WrappedLine, fill, point, px, rgb, size,
 };
 
+use crate::direction::is_right_to_left;
 use crate::input::TextInput;
 use crate::theme::Theme;
 
@@ -20,11 +21,26 @@ struct Paragraph {
     /// Distance from the top of the text to its first row.
     top: Pixels,
     line: WrappedLine,
+    /// Right for a paragraph written right to left, so it reads from the
+    /// right edge as it is typed.
+    align: TextAlign,
 }
 
 impl Paragraph {
     fn height(&self, line_height: Pixels) -> Pixels {
         self.line.size(line_height).height
+    }
+
+    /// How far its alignment moves the row `y` below its top right, in a
+    /// field `width` wide.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a row's number, from a distance held at or below the text's top"
+    )]
+    fn row_offset(&self, y: Pixels, line_height: Pixels, width: Pixels) -> Pixels {
+        let row = (y / line_height).max(0.).floor() as usize;
+        self.line.row_offset(row, self.align, width)
     }
 }
 
@@ -131,9 +147,11 @@ impl TextLayout {
     fn local_position(&self, index: usize) -> Point<Pixels> {
         self.paragraph_at(index)
             .and_then(|paragraph| {
-                let within = paragraph
+                let mut within = paragraph
                     .line
                     .position_for_index(index - paragraph.start, self.line_height)?;
+                within.x +=
+                    paragraph.row_offset(within.y, self.line_height, self.bounds.size.width);
                 Some(within + point(px(0.), paragraph.top))
             })
             .unwrap_or_default()
@@ -188,9 +206,10 @@ impl TextLayout {
         // not its end; clamp onto its rows.
         let last_row = paragraph.height(self.line_height) - self.line_height * 0.5;
         let y = (local.y - paragraph.top).clamp(px(0.), last_row.max(px(0.)));
+        let x = local.x - paragraph.row_offset(y, self.line_height, self.bounds.size.width);
         let within = paragraph
             .line
-            .closest_index_for_position(point(local.x, y), self.line_height)
+            .closest_index_for_position(point(x, y), self.line_height)
             .unwrap_or_else(|index| index);
         paragraph.start + within
     }
@@ -218,18 +237,27 @@ impl TextLayout {
         )
     }
 
-    /// The selection's highlight, one rectangle per row it covers.
+    /// The selection's highlight, one rectangle per row it covers. Rows
+    /// read from the right in a paragraph written right to left, so there
+    /// the selection runs from its start to the row's left edge.
     pub(crate) fn selection(&self, start: usize, end: usize, theme: Theme) -> Vec<PaintQuad> {
+        let rtl = self
+            .paragraph_at(start)
+            .is_some_and(|paragraph| paragraph.align == TextAlign::Right);
         let start = self.position_for_index(start);
         let end = self.position_for_index(end);
         let (left, right) = (self.bounds.left(), self.bounds.right());
+        let (line_start, line_end) = if rtl { (right, left) } else { (left, right) };
         let mut rows = Vec::new();
         let mut top = start.y;
         while top <= end.y {
-            let from = if top == start.y { start.x } else { left };
-            let to = if top >= end.y { end.x } else { right };
+            let from = if top == start.y { start.x } else { line_start };
+            let to = if top >= end.y { end.x } else { line_end };
             rows.push(fill(
-                Bounds::from_corners(point(from, top), point(to, top + self.line_height)),
+                Bounds::from_corners(
+                    point(from.min(to), top),
+                    point(from.max(to), top + self.line_height),
+                ),
                 theme.selection,
             ));
             top += self.line_height;
@@ -244,7 +272,7 @@ impl TextLayout {
             if let Err(error) =
                 paragraph
                     .line
-                    .paint(origin, self.line_height, TextAlign::Left, None, window, cx)
+                    .paint(origin, self.line_height, paragraph.align, None, window, cx)
             {
                 tracing::error!(%error, "could not paint text input");
             }
@@ -296,7 +324,20 @@ fn shape(
     let paragraphs = lines
         .into_iter()
         .map(|line| {
-            let paragraph = Paragraph { start, top, line };
+            // A field that scrolls sideways keeps its text at the left edge,
+            // where its scroll starts.
+            let rtl = wrap_width.is_some() && is_right_to_left(&text[start..start + line.len()]);
+            let align = if rtl {
+                TextAlign::Right
+            } else {
+                TextAlign::Left
+            };
+            let paragraph = Paragraph {
+                start,
+                top,
+                line,
+                align,
+            };
             start += paragraph.line.len() + 1;
             top += paragraph.height(line_height);
             paragraph
