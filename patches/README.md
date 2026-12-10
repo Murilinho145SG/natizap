@@ -19,3 +19,10 @@ older patch as a version mismatch, so the collection never syncs again
 and the client retries forever (`patch version mismatch: expected N+1,
 got M`). The copy skips patches the state already went through instead:
 nothing from them is applied, so they still cannot roll the state back.
+
+## gpui
+
+From [Zed](https://github.com/zed-industries/zed) at the commit the root
+`Cargo.toml` pins, Apache-2.0 licensed; its manifest is written out from
+Zed's workspace with the Git dependencies pinned to the same commit, and
+the examples, benches and tests are left out.
