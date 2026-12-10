@@ -549,9 +549,11 @@ fn paint_line(
         let padding_top = (line_height - layout.ascent - layout.descent) / 2.;
         let baseline_offset = point(px(0.), padding_top + layout.ascent);
         let underline_y_offset = underline_y_offset(line_height, layout.ascent, layout.descent);
-        let mut decoration_runs = decoration_runs.iter();
+        // natizap: right-to-left glyphs come in falling byte order, so each
+        // glyph finds its run by its byte instead of walking the runs forward.
+        let run_starts = decoration_starts(decoration_runs);
+        let mut current_run = usize::MAX;
         let mut wraps = wrap_boundaries.iter().peekable();
-        let mut run_end = 0;
         let mut color = black();
         let mut current_underline: Option<(Point<Pixels>, UnderlineStyle, Range<usize>)> = None;
         let mut current_strikethrough: Option<(Point<Pixels>, StrikethroughStyle)> = None;
@@ -569,6 +571,7 @@ fn paint_line(
         );
         let mut prev_glyph_position = Point::default();
         let mut max_glyph_size = size(px(0.), px(0.));
+        // natizap: where the row being painted starts, the last one's at the end.
         let mut first_glyph_x = origin.x;
         for (run_ix, run) in layout.runs.iter().enumerate() {
             max_glyph_size = text_system.bounding_box(run.font_id, layout.font_size).size;
@@ -581,6 +584,16 @@ fn paint_line(
 
                 if wraps.peek() == Some(&&WrapBoundary { run_ix, glyph_ix }) {
                     wraps.next();
+                    // natizap: an aligned row starts where its alignment puts it,
+                    // not at the element's left edge.
+                    let row_start_x = aligned_origin_x(
+                        origin,
+                        align_width.unwrap_or(layout.width),
+                        glyph.position.x,
+                        &align,
+                        layout,
+                        wraps.peek(),
+                    );
                     if let Some((underline_origin, underline_style, underline_range)) =
                         current_underline.as_mut()
                     {
@@ -594,8 +607,8 @@ fn paint_line(
                             underline_style,
                             window,
                         );
-                        if glyph.index < run_end {
-                            underline_origin.x = origin.x;
+                        if decoration_at(&run_starts, decoration_runs, glyph.index) == current_run {
+                            underline_origin.x = row_start_x;
                             underline_origin.y += line_height;
                         } else {
                             current_underline = None;
@@ -612,22 +625,16 @@ fn paint_line(
                             glyph_origin.x - strikethrough_origin.x,
                             strikethrough_style,
                         );
-                        if glyph.index < run_end {
-                            strikethrough_origin.x = origin.x;
+                        if decoration_at(&run_starts, decoration_runs, glyph.index) == current_run {
+                            strikethrough_origin.x = row_start_x;
                             strikethrough_origin.y += line_height;
                         } else {
                             current_strikethrough = None;
                         }
                     }
 
-                    glyph_origin.x = aligned_origin_x(
-                        origin,
-                        align_width.unwrap_or(layout.width),
-                        glyph.position.x,
-                        &align,
-                        layout,
-                        wraps.peek(),
-                    );
+                    glyph_origin.x = row_start_x;
+                    first_glyph_x = row_start_x;
                     glyph_origin.y += line_height;
                 }
                 prev_glyph_position = glyph.position;
@@ -635,20 +642,11 @@ fn paint_line(
                 let mut finished_underline: Option<(Point<Pixels>, UnderlineStyle, Range<usize>)> =
                     None;
                 let mut finished_strikethrough: Option<(Point<Pixels>, StrikethroughStyle)> = None;
-                if glyph.index >= run_end {
-                    let mut style_run = decoration_runs.next();
-
-                    // ignore style runs that apply to a partial glyph
-                    while let Some(run) = style_run {
-                        if glyph.index < run_end + (run.len as usize) {
-                            break;
-                        }
-                        run_end += run.len as usize;
-                        style_run = decoration_runs.next();
-                    }
-
-                    if let Some(style_run) = style_run {
-                        let style_run_start = run_end;
+                let run_ix = decoration_at(&run_starts, decoration_runs, glyph.index);
+                if run_ix != current_run {
+                    current_run = run_ix;
+                    if let Some(style_run) = decoration_runs.get(run_ix) {
+                        let style_run_start = run_starts[run_ix];
                         if let Some((_, underline_style, underline_range)) = &mut current_underline
                         {
                             if style_run.underline.as_ref() != Some(underline_style) {
@@ -687,10 +685,8 @@ fn paint_line(
                             ));
                         }
 
-                        run_end += style_run.len as usize;
                         color = style_run.color;
                     } else {
-                        run_end = layout.len;
                         finished_underline = current_underline.take();
                         finished_strikethrough = current_strikethrough.take();
                     }
@@ -789,6 +785,30 @@ fn paint_line(
     })
 }
 
+/// natizap: where each decoration run starts.
+fn decoration_starts(runs: &[DecorationRun]) -> SmallVec<[usize; 8]> {
+    let mut start = 0;
+    runs.iter()
+        .map(|run| {
+            let run_start = start;
+            start += run.len as usize;
+            run_start
+        })
+        .collect()
+}
+
+/// natizap: the run holding byte `index`, or `runs.len()` past them all. A
+/// glyph standing for several bytes takes the run of its first.
+fn decoration_at(starts: &[usize], runs: &[DecorationRun], index: usize) -> usize {
+    match starts
+        .partition_point(|start| *start <= index)
+        .checked_sub(1)
+    {
+        Some(ix) if index < starts[ix] + runs[ix].len as usize => ix,
+        _ => runs.len(),
+    }
+}
+
 /// Painting backgrounds walks every glyph and opens a layer, so callers skip it when there's
 /// nothing to paint.
 fn has_background(decoration_runs: &[DecorationRun]) -> bool {
@@ -809,9 +829,11 @@ fn paint_line_background(
     cx: &mut App,
 ) -> Result<()> {
     window.paint_layer(|window| {
-        let mut decoration_runs = decoration_runs.iter();
+        // natizap: right-to-left glyphs come in falling byte order, so each
+        // glyph finds its run by its byte instead of walking the runs forward.
+        let run_starts = decoration_starts(decoration_runs);
+        let mut current_run = usize::MAX;
         let mut wraps = wrap_boundaries.iter().peekable();
-        let mut run_end = 0;
         let mut current_background: Option<(Point<Pixels>, Hsla)> = None;
         let text_system = cx.text_system().clone();
         let mut glyph_origin = point(
@@ -825,6 +847,8 @@ fn paint_line_background(
             ),
             origin.y,
         );
+        // natizap: where the row being painted starts, the last one's at the end.
+        let mut line_start_x = glyph_origin.x;
         let mut prev_glyph_position = Point::default();
         let mut max_glyph_size = size(px(0.), px(0.));
         for (run_ix, run) in layout.runs.iter().enumerate() {
@@ -835,6 +859,16 @@ fn paint_line_background(
 
                 if wraps.peek() == Some(&&WrapBoundary { run_ix, glyph_ix }) {
                     wraps.next();
+                    // natizap: an aligned row starts where its alignment puts it,
+                    // not at the element's left edge.
+                    let row_start_x = aligned_origin_x(
+                        origin,
+                        align_width.unwrap_or(layout.width),
+                        glyph.position.x,
+                        &align,
+                        layout,
+                        wraps.peek(),
+                    );
                     if let Some((background_origin, background_color)) = current_background.as_mut()
                     {
                         if glyph_origin.x == background_origin.x {
@@ -847,40 +881,25 @@ fn paint_line_background(
                             },
                             *background_color,
                         ));
-                        if glyph.index < run_end {
-                            background_origin.x = origin.x;
+                        if decoration_at(&run_starts, decoration_runs, glyph.index) == current_run {
+                            background_origin.x = row_start_x;
                             background_origin.y += line_height;
                         } else {
                             current_background = None;
                         }
                     }
 
-                    glyph_origin.x = aligned_origin_x(
-                        origin,
-                        align_width.unwrap_or(layout.width),
-                        glyph.position.x,
-                        &align,
-                        layout,
-                        wraps.peek(),
-                    );
+                    glyph_origin.x = row_start_x;
+                    line_start_x = row_start_x;
                     glyph_origin.y += line_height;
                 }
                 prev_glyph_position = glyph.position;
 
                 let mut finished_background: Option<(Point<Pixels>, Hsla)> = None;
-                if glyph.index >= run_end {
-                    let mut style_run = decoration_runs.next();
-
-                    // ignore style runs that apply to a partial glyph
-                    while let Some(run) = style_run {
-                        if glyph.index < run_end + (run.len as usize) {
-                            break;
-                        }
-                        run_end += run.len as usize;
-                        style_run = decoration_runs.next();
-                    }
-
-                    if let Some(style_run) = style_run {
+                let run_ix = decoration_at(&run_starts, decoration_runs, glyph.index);
+                if run_ix != current_run {
+                    current_run = run_ix;
+                    if let Some(style_run) = decoration_runs.get(run_ix) {
                         if let Some((_, background_color)) = &mut current_background
                             && style_run.background_color.as_ref() != Some(background_color)
                         {
@@ -892,9 +911,7 @@ fn paint_line_background(
                                 run_background,
                             ));
                         }
-                        run_end += style_run.len as usize;
                     } else {
-                        run_end = layout.len;
                         finished_background = current_background.take();
                     }
                 }
@@ -915,7 +932,7 @@ fn paint_line_background(
             }
         }
 
-        let mut last_line_end_x = origin.x + layout.width;
+        let mut last_line_end_x = line_start_x + layout.width;
         if let Some(boundary) = wrap_boundaries.last() {
             let run = &layout.runs[boundary.run_ix];
             let glyph = &run.glyphs[boundary.glyph_ix];
@@ -1271,6 +1288,7 @@ mod tests {
                             glyph_ix: 2,
                         }]),
                         wrap_width: Some(px(16.)),
+                        bidi: None,
                     }),
                     text: line.text,
                     decoration_runs: line.decoration_runs.into_vec(),

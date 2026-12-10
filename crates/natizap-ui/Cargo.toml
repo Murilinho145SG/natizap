@@ -16,5 +16,9 @@ smallvec.workspace = true
 tracing.workspace = true
 unicode-segmentation.workspace = true
 
+# The shaper Linux draws text with, which the right-to-left test drives.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_wgpu.workspace = true
+
 [lints]
 workspace = true
