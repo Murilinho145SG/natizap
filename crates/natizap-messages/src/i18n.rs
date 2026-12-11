@@ -355,6 +355,14 @@ pub const PT_BR: Catalog = &[
     ("Photos in chats", "Fotos nas conversas"),
     ("Stickers in chats", "Figurinhas nas conversas"),
     ("GIFs and short videos", "GIFs e vídeos curtos"),
+    ("Keep a copy in a folder", "Guardar uma cópia numa pasta"),
+    (
+        "Every file downloaded from now on, in a folder for each chat",
+        "Cada arquivo baixado daqui em diante, numa pasta para cada conversa",
+    ),
+    ("Choose folder…", "Escolher pasta…"),
+    ("Stop", "Parar"),
+    ("Copy downloads here", "Copiar downloads para cá"),
     (
         "GIFs, video notes and short videos",
         "GIFs, recados de vídeo e vídeos curtos",
