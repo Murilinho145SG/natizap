@@ -347,6 +347,18 @@ pub const PT_BR: Catalog = &[
         "Mostrar quem está digitando ao lado da foto",
     ),
     ("Undo send", "Desfazer envio"),
+    ("Automatic download", "Download automático"),
+    (
+        "What is off downloads when you click it.",
+        "O que estiver desligado baixa quando você clicar.",
+    ),
+    ("Photos in chats", "Fotos nas conversas"),
+    ("Stickers in chats", "Figurinhas nas conversas"),
+    ("GIFs and short videos", "GIFs e vídeos curtos"),
+    (
+        "GIFs, video notes and short videos",
+        "GIFs, recados de vídeo e vídeos curtos",
+    ),
     ("Check spelling", "Verificar ortografia"),
     (
         "Underline misspelled words, in Portuguese and English",

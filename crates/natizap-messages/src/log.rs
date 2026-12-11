@@ -60,7 +60,7 @@ pub(crate) use downloads::Download;
 use downloads::{Background, Failed, Running, Then};
 pub(crate) use members::Mentionable;
 use prefs::ChatPrefs;
-pub(crate) use prefs::{Backdrop, SpeechLanguage};
+pub(crate) use prefs::{AutoDownload, Backdrop, SpeechLanguage};
 pub use records::MessageRecord;
 pub(crate) use typing::Typer;
 pub use typing::TypingLook;
@@ -468,7 +468,8 @@ impl MessageLog {
                     shown = true;
                 }
                 if shown {
-                    for fetch in fetch {
+                    let taken = self.prefs.auto_download;
+                    for fetch in fetch.into_iter().filter(|fetch| taken.takes(fetch.kind)) {
                         self.fetch(fetch, Then::Keep, cx);
                     }
                     for job in posters {
