@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use chrono::Local;
 use natizap_protocol::whatsapp_rust::prelude::Event;
-use natizap_protocol::{Account, Anchor, ChatId, ContentKind, Ringing, Unread};
+use natizap_protocol::{Account, Anchor, ChatId, ContentKind, PersonName, Ringing, Unread};
 
-use super::{Aside, Input, OpenChat, Output, Pane, Pinned, SHOWN_MESSAGES};
+use super::{Aside, Input, Older, OpenChat, Output, Pane, Pinned, SHOWN_MESSAGES};
 use crate::items::{Members, Summary, items};
 use crate::media::{fetch_on_sight, posters_on_sight};
 use crate::message::{Message, MessageChange};
@@ -23,12 +23,37 @@ struct Seat {
     /// How far back the chat shows, past its newest messages: to a message
     /// the user asked to go to.
     reach: Option<i64>,
+    /// Messages shown past the newest ones, as the user went back for them.
+    extra: usize,
+    /// Where the messages before those shown are.
+    older: Older,
+    /// The oldest message shown, which the phone is asked for those before.
+    oldest: Option<(ChatId, Anchor)>,
     members: Members,
     /// Just opened: its rows are read, and its unread messages
     /// acknowledged.
     opened: bool,
     /// Something in it changed: its rows are read again.
     refresh: bool,
+}
+
+impl Seat {
+    /// `chat`, just opened, its members named as `names` says.
+    fn new(chat: OpenChat, names: &Arc<HashMap<ChatId, PersonName>>) -> Self {
+        Self {
+            chat,
+            reach: None,
+            extra: 0,
+            older: Older::Stored,
+            oldest: None,
+            members: Members {
+                names: Arc::clone(names),
+                ..Members::default()
+            },
+            opened: true,
+            refresh: false,
+        }
+    }
 }
 
 /// Stores incoming changes and rebuilds the rows of the chats on screen,
@@ -51,6 +76,7 @@ pub(super) async fn sync(
 
     while let Ok(input) = inputs.recv().await {
         let mut arrived: Vec<(ChatId, Unread)> = Vec::new();
+        let mut shown = Vec::new();
         let mut next = Some(input);
         while let Some(input) = next.take() {
             match input {
@@ -68,20 +94,13 @@ pub(super) async fn sync(
                         seat.refresh = true;
                     }
                 }
+                Input::Older(pane) => {
+                    if let Some(seat) = seats.get_mut(&pane) {
+                        shown.extend(go_back(seat));
+                    }
+                }
                 Input::Open(pane, chat) => {
-                    seats.insert(
-                        pane,
-                        Seat {
-                            chat,
-                            reach: None,
-                            members: Members {
-                                names: Arc::clone(&names),
-                                ..Members::default()
-                            },
-                            opened: true,
-                            refresh: false,
-                        },
-                    );
+                    seats.insert(pane, Seat::new(chat, &names));
                 }
                 Input::Members(chat, known) => {
                     for seat in seats.values_mut().filter(|seat| seat.chat.id == chat) {
@@ -129,7 +148,6 @@ pub(super) async fn sync(
             next = inputs.try_recv().ok();
         }
 
-        let mut shown = Vec::new();
         for seat in seats.values_mut() {
             shown.extend(show(&store, seat, &mut arrived, &mut asked));
         }
@@ -172,7 +190,11 @@ fn show(
         });
     }
     if seat.opened || seat.refresh {
-        let (rows, resend) = thread(store, chat, &seat.members, seat.reach);
+        let (rows, resend, oldest) = thread(store, chat, &seat.members, seat.reach, seat.extra);
+        if let Output::Thread { older, .. } = &rows {
+            seat.older = *older;
+        }
+        seat.oldest = oldest;
         shown.push(rows);
         shown.extend(resend.filter(|_| asked.insert(chat.id.clone())));
     }
@@ -185,14 +207,40 @@ fn show(
 /// very top of the chat.
 const REACH_CONTEXT: usize = 20;
 
-/// The open chat's rows and what they need fetched, read from `store`, and
-/// the request for media its messages were filed without.
+/// The messages the phone sends back at a time.
+const PHONE_PAGE: u8 = 50;
+
+/// Shows `seat` the messages before those it shows: the next ones kept
+/// here, or else asks the phone for some, which arrive as a history sync.
+fn go_back(seat: &mut Seat) -> Option<Output> {
+    match seat.older {
+        Older::Stored => {
+            seat.extra += SHOWN_MESSAGES;
+            seat.refresh = true;
+            None
+        }
+        Older::OnPhone => {
+            let (chat, before) = seat.oldest.clone()?;
+            seat.extra += usize::from(PHONE_PAGE);
+            Some(Output::Resend {
+                chat,
+                before,
+                count: PHONE_PAGE,
+            })
+        }
+    }
+}
+
+/// The open chat's rows and what they need fetched, read from `store`,
+/// the request for media its messages were filed without, and its
+/// oldest message shown.
 fn thread(
     store: &MessageStore,
     chat: &OpenChat,
     members: &Members,
     reach: Option<i64>,
-) -> (Output, Option<Output>) {
+    extra: usize,
+) -> (Output, Option<Output>, Option<(ChatId, Anchor)>) {
     let reached = reach
         .and_then(|sent_at| {
             store
@@ -201,8 +249,9 @@ fn thread(
                 .ok()
         })
         .map_or(0, |count| count + REACH_CONTEXT);
+    let limit = SHOWN_MESSAGES.max(reached) + extra;
     let messages = store
-        .latest(&chat.addresses, SHOWN_MESSAGES.max(reached))
+        .latest(&chat.addresses, limit)
         .unwrap_or_else(|error| {
             tracing::error!(%error, "could not read messages");
             Vec::new()
@@ -233,14 +282,31 @@ fn thread(
             id: message.id.clone().into(),
             text: Summary::of(&message),
         });
+    // Fewer than asked for: the store holds no more of the chat.
+    let older = if messages.len() < limit {
+        Older::OnPhone
+    } else {
+        Older::Stored
+    };
+    let oldest = messages.first().map(|message| {
+        (
+            message.chat.clone(),
+            Anchor {
+                id: message.id.clone(),
+                from_me: message.from_me,
+                sent_at: message.sent_at,
+            },
+        )
+    });
     let thread = Output::Thread {
         chat: chat.id.clone(),
         items: rows,
         fetch,
         posters,
         pinned,
+        older,
     };
-    (thread, resend)
+    (thread, resend, oldest)
 }
 
 /// Asks for the messages from the oldest to the newest of `messages`
@@ -335,3 +401,6 @@ fn keep_aside(store: &MessageStore, aside: &Aside) {
     };
     log_error(kept, "could not keep what waits beside the messages");
 }
+
+#[cfg(test)]
+mod tests;
