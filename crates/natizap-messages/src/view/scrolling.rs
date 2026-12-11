@@ -75,6 +75,10 @@ impl ConversationView {
         let kept = (same_chat && self.away_from_end)
             .then(|| self.top_message())
             .flatten();
+        // A day's heading on top stays there, not only the message under it.
+        let top = self.messages.logical_scroll_top();
+        let day_on_top =
+            kept.is_some() && matches!(self.shown_items.get(top.item_ix), Some(Item::Day(_)));
         // The chat's messages are read after it opens; a place left in
         // older messages than those read is given up.
         let returning = if items.is_empty() {
@@ -92,9 +96,14 @@ impl ConversationView {
         {
             // Unread messages that start a day open under its heading, so
             // the day shows above the band rather than pinned over it.
-            let item_ix = match first_unread {
-                Some((ref first, _)) if *first == id => day_heading_above(&items, item_ix),
-                _ => item_ix,
+            let (item_ix, offset_in_item) = match first_unread {
+                Some((ref first, _)) if *first == id => {
+                    (day_heading_above(&items, item_ix), offset_in_item)
+                }
+                _ if day_on_top && day_heading_above(&items, item_ix) < item_ix => {
+                    (item_ix - 1, top.offset_in_item)
+                }
+                _ => (item_ix, offset_in_item),
             };
             self.messages.scroll_to(ListOffset {
                 item_ix,
