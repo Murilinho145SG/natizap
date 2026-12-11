@@ -239,7 +239,7 @@ fn copy_into(file: &Path, media: &Path) -> Option<String> {
 }
 
 /// `title` made safe as a file name on every system.
-fn file_name(title: &str) -> String {
+pub(crate) fn file_name(title: &str) -> String {
     let name: String = title
         .chars()
         .map(|c| {

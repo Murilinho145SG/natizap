@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use gpui::{AppContext as _, ClipboardItem, Context, Image, ImageFormat, Task};
 use natizap_playback::save_poster;
-use natizap_protocol::{ActionError, ContentKind, Received};
+use natizap_protocol::{ActionError, ChatId, ContentKind, Received};
 
 use super::{Input, MessageLog, SoundReady};
 use crate::first_page;
@@ -181,6 +181,7 @@ impl MessageLog {
         self.fetching.insert(fetch.message_id.clone(), vec![then]);
         let retry = background.then(|| fetch.clone());
         let path = fetch.path_in(&self.media_dir);
+        let copy = (fetch.origin.chat.clone(), fetch.save_name());
         let protocol = self.protocol.read(cx);
         // An expired link cannot serve the file; the phone that sent it is
         // asked to upload it again, as a tap does in the phone app.
@@ -230,7 +231,7 @@ impl MessageLog {
                     return;
                 }
                 match saved {
-                    Ok(direct_path) => log.saved(kind, &message_id, &path, direct_path, cx),
+                    Ok(direct_path) => log.saved(kind, &message_id, &path, direct_path, copy, cx),
                     // Stays in `fetching` so a failing file is not retried on
                     // every refresh, until the connection comes back; what
                     // waited on it is dropped.
@@ -267,16 +268,19 @@ impl MessageLog {
         cx.notify();
     }
 
-    /// Files message `message_id`'s attachment, downloaded to `path`, and
-    /// does what waited on it.
+    /// Files message `message_id`'s attachment, downloaded to `path` from
+    /// `chat`, copies it out under `name` when the user asked for copies,
+    /// and does what waited on it.
     fn saved(
         &mut self,
         kind: ContentKind,
         message_id: &str,
         path: &Path,
         direct_path: Option<String>,
+        (chat, name): (ChatId, String),
         cx: &mut Context<Self>,
     ) {
+        self.copy_out(&chat, kind, &name, path, cx);
         let waiting = self.fetching.remove(message_id).unwrap_or_default();
         self.send_input(Input::from(MessageChange::MediaSaved {
             message_id: message_id.to_owned(),

@@ -3,7 +3,11 @@
 //! messages.
 
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, rgb};
+use std::path::Path;
+
+use gpui::{
+    Context, Div, Entity, FontWeight, PathPromptOptions, SharedString, Window, div, px, rgb,
+};
 use natizap_ocr::MODELS_MEGABYTES;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
@@ -121,6 +125,60 @@ impl ChatSettings {
                     log.set_auto_download(taken, cx);
                 });
             }),
+            theme,
+        )
+    }
+
+    /// Asks for the folder downloads are copied into, then keeps it.
+    fn choose_copies_folder(&mut self, cx: &mut Context<Self>) {
+        let log = self.log.downgrade();
+        let picking = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(cx.tr("Copy downloads here").into()),
+        });
+        cx.spawn(async move |_, cx| {
+            let folder = match picking.await {
+                Ok(Ok(Some(mut paths))) if !paths.is_empty() => paths.swap_remove(0),
+                Ok(Ok(_)) | Err(_) => return,
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "could not ask where to copy downloads");
+                    return;
+                }
+            };
+            let _ = log.update(cx, |log, cx| log.set_media_copies(Some(folder), cx));
+        })
+        .detach();
+    }
+
+    /// Where downloads are copied, one folder per chat, and the way to
+    /// choose that folder or stop.
+    fn media_copies(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let folder = self.log.read(cx).media_copies().map(Path::to_owned);
+        let detail: SharedString = match &folder {
+            Some(folder) => folder.display().to_string().into(),
+            None => cx
+                .tr("Every file downloaded from now on, in a folder for each chat")
+                .into(),
+        };
+        let stop = folder.is_some().then(|| {
+            let log = self.log.clone();
+            Button::new("stop-copies")
+                .label(cx.tr("Stop"))
+                .variant(ButtonVariant::Ghost)
+                .on_click(move |_, _, cx| {
+                    log.update(cx, |log, cx| log.set_media_copies(None, cx));
+                })
+        });
+        let choose = Button::new("choose-copies")
+            .label(cx.tr("Choose folder…"))
+            .variant(ButtonVariant::Secondary)
+            .on_click(cx.listener(|this, _, _, cx| this.choose_copies_folder(cx)));
+        setting(
+            cx.tr("Keep a copy in a folder"),
+            detail,
+            div().flex().gap_2().children(stop).child(choose),
             theme,
         )
     }
@@ -285,6 +343,7 @@ impl Render for ChatSettings {
                     .child(cx.tr("What is off downloads when you click it.")),
             )
             .child(self.auto_download(theme, cx))
+            .child(self.media_copies(theme, cx))
             .child(heading(cx.tr("Voice notes"), theme))
             .child(setting(
                 cx.tr("Language"),

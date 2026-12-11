@@ -24,6 +24,7 @@ mod actions;
 mod backlog;
 pub(crate) use backlog::Seen;
 pub(crate) mod calls;
+mod copies;
 mod downloads;
 mod gifs;
 mod held;
