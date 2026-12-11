@@ -16,6 +16,7 @@ use natizap_ui::motion::rise_in;
 use natizap_ui::scrollbar;
 
 use super::backdrop::dot_grid;
+use super::earlier::above_first;
 use super::marking::Marking;
 use super::summing::sum_up_button;
 use super::unread::{UnreadBand, unread_band};
@@ -97,6 +98,13 @@ impl ConversationView {
         }
     }
 
+    fn close_tray(&mut self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.tray.is_open() {
+            self.tray.close();
+            cx.notify();
+        }
+    }
+
     pub(super) fn message_list(
         &mut self,
         chat: &ChatId,
@@ -115,9 +123,9 @@ impl ConversationView {
             .group(self.pane)
             .is_some_and(|group| group.community_announcements);
         let view = cx.weak_entity();
-        let reacting = self.reacting.clone();
-        let marking = self.marking.clone();
+        let (reacting, marking) = (self.reacting.clone(), self.marking.clone());
         let unread = self.unread.clone();
+        let earlier = log.earlier(self.pane);
         // Downloads move on between draws; their bars follow.
         if !shown.downloads.is_empty() {
             window.request_animation_frame();
@@ -151,15 +159,7 @@ impl ConversationView {
             .when(dotted, |pane| pane.child(dot_grid(theme)))
             // Clicking the conversation closes the emoji and stickers tray;
             // the quick reactions close themselves.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    if this.tray.is_open() {
-                        this.tray.close();
-                        cx.notify();
-                    }
-                }),
-            )
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::close_tray))
             .child(
                 list(self.messages.clone(), move |index, _, cx| {
                     let Some(item) = items.get(index) else {
@@ -185,6 +185,7 @@ impl ConversationView {
                         cx,
                     );
                     let shown = decorate(shown, item, &unread, marking.as_ref(), &view, theme, cx);
+                    let shown = above_first(shown, earlier.filter(|_| index == 0), &view, cx);
                     match item {
                         Item::Bubble(bubble) if arrivals.contains(&bubble.id) => rise_in(
                             SharedString::from(format!("arrive-{}", bubble.id)),

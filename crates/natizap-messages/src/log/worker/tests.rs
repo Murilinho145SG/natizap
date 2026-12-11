@@ -1,0 +1,112 @@
+use natizap_protocol::ContentKind;
+
+use super::*;
+use crate::message::Delivery;
+
+const CHAT: &str = "1@s.whatsapp.net";
+
+fn message(index: usize) -> Message {
+    Message {
+        chat: ChatId::new(CHAT),
+        id: format!("m{index}"),
+        from_me: false,
+        sender: None,
+        author: None,
+        sent_at: 1_000 + i64::try_from(index).unwrap_or_default(),
+        kind: ContentKind::Text,
+        text: Some("hi".into()),
+        edited: false,
+        deleted: false,
+        delivery: Delivery::Sent,
+        quote: None,
+        media: None,
+        media_file: None,
+        media_poster: None,
+        starred: false,
+        sender_phone: None,
+        extra: None,
+        forwarding: None,
+        link: None,
+        secret: None,
+        view_once: None,
+    }
+}
+
+/// A store holding `count` messages of one chat, and that chat opened.
+fn chat_of(count: usize) -> rusqlite::Result<(MessageStore, Seat)> {
+    let mut store = MessageStore::in_memory()?;
+    let changes: Vec<MessageChange> = (0..count)
+        .map(|index| MessageChange::Received(message(index)))
+        .collect();
+    store.apply(&changes)?;
+    let chat = OpenChat {
+        id: ChatId::new(CHAT),
+        verified: false,
+        addresses: vec![ChatId::new(CHAT)],
+        title: "Ana".into(),
+        unread: 0,
+        muted: false,
+    };
+    Ok((store, Seat::new(chat, &Arc::default())))
+}
+
+/// Reads `seat`'s rows as `show` does, and how many messages they hold.
+fn read(store: &MessageStore, seat: &mut Seat) -> usize {
+    seat.refresh = true;
+    let shown = show(store, seat, &mut Vec::new(), &mut HashSet::new());
+    shown
+        .iter()
+        .find_map(|output| match output {
+            Output::Thread { items, .. } => Some(
+                items
+                    .iter()
+                    .filter(|item| matches!(item, crate::items::Item::Bubble(_)))
+                    .count(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn going_back_shows_the_messages_kept_here_before_asking_the_phone() -> rusqlite::Result<()> {
+    let (store, mut seat) = chat_of(SHOWN_MESSAGES + 10)?;
+    assert_eq!(read(&store, &mut seat), SHOWN_MESSAGES);
+    assert_eq!(seat.older, Older::Stored);
+
+    assert!(
+        go_back(&mut seat).is_none(),
+        "the store has more: no asking"
+    );
+    assert_eq!(read(&store, &mut seat), SHOWN_MESSAGES + 10);
+    assert_eq!(seat.older, Older::OnPhone);
+    Ok(())
+}
+
+#[test]
+fn past_what_is_kept_the_phone_is_asked_for_those_before_the_oldest() -> rusqlite::Result<()> {
+    let (mut store, mut seat) = chat_of(3)?;
+    read(&store, &mut seat);
+    assert_eq!(seat.older, Older::OnPhone);
+
+    match go_back(&mut seat) {
+        Some(Output::Resend {
+            chat,
+            before,
+            count,
+        }) => {
+            assert_eq!(chat, ChatId::new(CHAT));
+            assert_eq!(before.id, "m0");
+            assert_eq!(count, PHONE_PAGE);
+        }
+        _ => panic!("the phone should be asked"),
+    }
+    // What the phone sends back shows without another step.
+    store.apply(&[MessageChange::Received(Message {
+        id: "older".into(),
+        sent_at: 10,
+        ..message(0)
+    })])?;
+    assert_eq!(read(&store, &mut seat), 4);
+    Ok(())
+}
