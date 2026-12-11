@@ -43,6 +43,10 @@ pub(super) struct Thread {
     pub(super) group: Option<GroupInfo>,
     /// Whether the person in it, a one-to-one chat, is around.
     pub(super) seen: Presence,
+    /// Where the messages before those shown are.
+    pub(super) older: super::Older,
+    /// The older messages asked for and not shown yet.
+    pub(super) going_back: Option<super::older::GoingBack>,
 }
 
 impl MessageLog {
@@ -114,6 +118,8 @@ impl MessageLog {
                 pinned: None,
                 group: None,
                 seen: Presence::default(),
+                older: super::Older::default(),
+                going_back: None,
             },
         );
         self.send_input(Input::Open(pane, chat));

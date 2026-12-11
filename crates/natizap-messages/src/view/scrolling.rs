@@ -53,9 +53,13 @@ impl ConversationView {
         // in the event is all that may be read, not the list itself.
         messages.set_scroll_handler(move |event, _, cx| {
             let away = event.visible_range.end < event.count;
+            let at_top = event.visible_range.start == 0 && event.count > 0;
             let _ = view.update(cx, |view, cx| {
                 if view.away_from_end != away {
                     view.away_from_end = away;
+                }
+                if at_top {
+                    view.reached_top(cx);
                 }
                 // The day pinned on top follows every scroll.
                 cx.notify();

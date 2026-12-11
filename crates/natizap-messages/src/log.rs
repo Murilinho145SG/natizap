@@ -28,7 +28,10 @@ mod downloads;
 mod gifs;
 mod held;
 mod members;
+mod older;
 use held::Held;
+pub(crate) use older::Earlier;
+use older::Older;
 mod pane;
 mod photos;
 pub(crate) use photos::PhotoReading;
@@ -108,6 +111,8 @@ enum Input {
     Refresh,
     /// Show a pane's chat back to messages sent at this Unix second.
     Reach(Pane, i64),
+    /// Show a pane's chat further back than it does.
+    Older(Pane),
     Apply(Box<MessageChange>),
     /// What the open group says about its members.
     Members(ChatId, Members),
@@ -149,13 +154,15 @@ enum Output {
         fetch: Vec<Fetch>,
         posters: Vec<PosterJob>,
         pinned: Option<Pinned>,
+        /// Where the messages before these are.
+        older: Older,
     },
     Unread {
         chat: ChatId,
         messages: Vec<Unread>,
     },
-    /// The open chat shows media messages filed without their media: the
-    /// phone is asked for them again.
+    /// The phone is asked for messages of a chat again: those on screen
+    /// filed without their media, or those before the oldest shown.
     Resend {
         chat: ChatId,
         before: Anchor,
@@ -460,11 +467,14 @@ impl MessageLog {
                 fetch,
                 posters,
                 pinned,
+                older,
             } => {
                 let mut shown = false;
                 for thread in self.threads_of(&chat) {
                     thread.items = Arc::clone(&items);
                     thread.pinned.clone_from(&pinned);
+                    thread.older = older;
+                    thread.settle_going_back();
                     shown = true;
                 }
                 if shown {
@@ -486,15 +496,16 @@ impl MessageLog {
                 tracing::info!(
                     chat = chat.as_str(),
                     count,
-                    "asking the phone for messages filed without media"
+                    "asking the phone for a chat's messages"
                 );
                 let asking = self
                     .protocol
                     .read(cx)
                     .resend_history(&chat, &before, count, cx);
-                cx.background_spawn(async move {
+                cx.spawn(async move |log, cx| {
                     if let Err(error) = asking.await {
                         tracing::warn!(%error, "could not ask for the chat's history again");
+                        let _ = log.update(cx, |log, cx| log.phone_refused(&chat, cx));
                     }
                 })
                 .detach();

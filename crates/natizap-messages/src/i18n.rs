@@ -147,6 +147,11 @@ pub const PT_BR: Catalog = &[
     ("1 unread message", "1 mensagem não lida"),
     ("{count} unread messages", "{count} mensagens não lidas"),
     ("Latest messages", "Mensagens mais recentes"),
+    (
+        "Load earlier messages from your phone",
+        "Carregar mensagens antigas do celular",
+    ),
+    ("Asking your phone…", "Pedindo ao celular…"),
     // The message's menu and its dialogs.
     ("Send again", "Enviar de novo"),
     ("Edit", "Editar"),
