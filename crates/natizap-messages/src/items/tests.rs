@@ -299,3 +299,33 @@ fn a_file_without_pages_says_only_its_type_and_size() {
     let detail = media_view(&apk).and_then(|media| media.detail);
     assert_eq!(detail.as_deref(), Some("APK · 4.0 MB"));
 }
+
+#[test]
+fn only_content_can_be_forwarded() {
+    let text = message(1_000, false, None);
+    let mut call = message(2_000, false, None);
+    call.kind = ContentKind::MissedVoiceCall;
+    call.text = None;
+    let mut deleted = message(3_000, false, None);
+    deleted.deleted = true;
+    let addons = Addons {
+        reactions: &HashMap::new(),
+        votes: &HashMap::new(),
+    };
+    let shown = items(&[text, call, deleted], &addons, "Ana", &Members::default());
+    let forwardable: Vec<(String, bool)> = shown
+        .iter()
+        .filter_map(|item| match item {
+            Item::Bubble(bubble) => Some((bubble.id.to_string(), bubble.forwardable())),
+            Item::Day(_) => None,
+        })
+        .collect();
+    assert_eq!(
+        forwardable,
+        [
+            ("1000".to_owned(), true),
+            ("2000".to_owned(), false),
+            ("3000".to_owned(), false),
+        ]
+    );
+}

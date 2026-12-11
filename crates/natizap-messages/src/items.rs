@@ -185,10 +185,11 @@ impl Bubble {
         }
     }
 
-    /// Whether it can be sent on: not deleted, and not something that opens
-    /// only once, which WhatsApp never lets go further.
+    /// Whether it can be sent on: only content is; a deleted message or a
+    /// call has nothing to send, and WhatsApp never lets what opens only
+    /// once go further.
     pub(crate) fn forwardable(&self) -> bool {
-        !matches!(self.body, Body::Deleted | Body::ViewOnce { .. })
+        matches!(self.body, Body::Content { .. })
     }
 
     /// Whether message `id` shows in this bubble: it is the bubble's own,
