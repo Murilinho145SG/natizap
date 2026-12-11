@@ -9,7 +9,7 @@ use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput, fill};
 
-use crate::log::{Backdrop, MessageLog, PhotoReading, SpeechLanguage, TypingLook};
+use crate::log::{AutoDownload, Backdrop, MessageLog, PhotoReading, SpeechLanguage, TypingLook};
 
 /// Shows and changes how `log`'s conversation shows who is typing.
 pub struct ChatSettings {
@@ -62,6 +62,64 @@ impl ChatSettings {
             detail,
             Switch::new("photo-text", on).on_toggle(move |on, _, cx| {
                 reader.update(cx, |log, cx| log.set_reads_photos(on, cx));
+            }),
+            theme,
+        )
+    }
+
+    /// A switch for each kind of media downloaded as soon as it shows.
+    fn auto_download(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let taken = self.log.read(cx).auto_download();
+        div()
+            .flex()
+            .flex_col()
+            .child(self.auto_switch(
+                ("auto-photos", "Photos", "Photos in chats"),
+                taken.photos,
+                |taken, on| taken.photos = on,
+                theme,
+                cx,
+            ))
+            .child(self.auto_switch(
+                ("auto-stickers", "Stickers", "Stickers in chats"),
+                taken.stickers,
+                |taken, on| taken.stickers = on,
+                theme,
+                cx,
+            ))
+            .child(self.auto_switch(
+                (
+                    "auto-videos",
+                    "GIFs and short videos",
+                    "GIFs, video notes and short videos",
+                ),
+                taken.videos,
+                |taken, on| taken.videos = on,
+                theme,
+                cx,
+            ))
+    }
+
+    /// The row of one kind of media: its switch's `id`, `title` and
+    /// `detail`, whether it is `on`, and how turning it changes the set.
+    fn auto_switch(
+        &self,
+        (id, title, detail): (&'static str, &'static str, &'static str),
+        on: bool,
+        turn: fn(&mut AutoDownload, bool),
+        theme: Theme,
+        cx: &Context<Self>,
+    ) -> Div {
+        let log = self.log.clone();
+        setting(
+            cx.tr(title),
+            cx.tr(detail),
+            Switch::new(id, on).on_toggle(move |on, _, cx| {
+                log.update(cx, |log, cx| {
+                    let mut taken = log.auto_download();
+                    turn(&mut taken, on);
+                    log.set_auto_download(taken, cx);
+                });
             }),
             theme,
         )
@@ -217,6 +275,16 @@ impl Render for ChatSettings {
                 }),
                 theme,
             ))
+            .child(heading(cx.tr("Automatic download"), theme))
+            .child(
+                div()
+                    .px_5()
+                    .pt_1()
+                    .text_size(px(12.5))
+                    .text_color(rgb(theme.muted))
+                    .child(cx.tr("What is off downloads when you click it.")),
+            )
+            .child(self.auto_download(theme, cx))
             .child(heading(cx.tr("Voice notes"), theme))
             .child(setting(
                 cx.tr("Language"),

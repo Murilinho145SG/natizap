@@ -7,7 +7,7 @@ use natizap_ui::Tr as _;
 
 use super::MessageLog;
 use super::Pane;
-use super::prefs::{Backdrop, SpeechLanguage};
+use super::prefs::{AutoDownload, Backdrop, SpeechLanguage};
 use natizap_protocol::Activity;
 
 /// How the conversation shows who is typing.
@@ -113,6 +113,18 @@ impl MessageLog {
     /// Holds messages back a moment from now on, or not, and keeps it.
     pub fn set_undo_send(&mut self, undo: bool, cx: &mut Context<Self>) {
         self.prefs.undo_send = undo;
+        self.keep_prefs(cx);
+    }
+
+    /// Which media downloads as soon as it shows in a chat.
+    #[must_use]
+    pub(crate) fn auto_download(&self) -> AutoDownload {
+        self.prefs.auto_download
+    }
+
+    /// Downloads `taken` as soon as it shows from now on, and keeps it.
+    pub(crate) fn set_auto_download(&mut self, taken: AutoDownload, cx: &mut Context<Self>) {
+        self.prefs.auto_download = taken;
         self.keep_prefs(cx);
     }
 
