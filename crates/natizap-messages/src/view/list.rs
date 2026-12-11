@@ -97,6 +97,13 @@ impl ConversationView {
         }
     }
 
+    fn close_tray(&mut self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.tray.is_open() {
+            self.tray.close();
+            cx.notify();
+        }
+    }
+
     pub(super) fn message_list(
         &mut self,
         chat: &ChatId,
@@ -151,15 +158,7 @@ impl ConversationView {
             .when(dotted, |pane| pane.child(dot_grid(theme)))
             // Clicking the conversation closes the emoji and stickers tray;
             // the quick reactions close themselves.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    if this.tray.is_open() {
-                        this.tray.close();
-                        cx.notify();
-                    }
-                }),
-            )
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::close_tray))
             .child(
                 list(self.messages.clone(), move |index, _, cx| {
                     let Some(item) = items.get(index) else {
