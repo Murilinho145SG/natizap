@@ -10,7 +10,8 @@ use super::QUICK_REACTIONS;
 use crate::items::Bubble;
 use crate::view::ConversationView;
 
-/// Reply and react buttons, shown while the pointer is over the bubble.
+/// React, reply and forward buttons, shown while the pointer is over the
+/// bubble; forward only for what the message menu would forward.
 pub(super) fn hover_actions(bubble: &Bubble, view: &WeakEntity<ConversationView>, cx: &App) -> Div {
     div()
         .flex()
@@ -30,6 +31,16 @@ pub(super) fn hover_actions(bubble: &Bubble, view: &WeakEntity<ConversationView>
                 move |_, _, cx| reply_to(&view, &bubble, cx)
             }),
         )
+        .when(bubble.forwardable(), |actions| {
+            actions.child(
+                hover_button("forward", Icon::Forward, cx.tr("Forward")).on_click({
+                    let (view, bubble) = (view.clone(), bubble.clone());
+                    move |_, _, cx| {
+                        let _ = view.update(cx, |view, cx| view.forward(&bubble, cx));
+                    }
+                }),
+            )
+        })
 }
 
 fn hover_button(id: &'static str, icon: Icon, name: &'static str) -> Button {
