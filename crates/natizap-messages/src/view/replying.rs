@@ -100,7 +100,15 @@ impl ConversationView {
     }
 
     pub(super) fn forward_chosen(&mut self, _: &ForwardChosen, cx: &mut Context<Self>) {
-        if let Some(bubble) = self.chosen(cx).filter(Bubble::forwardable) {
+        if let Some(bubble) = self.chosen(cx) {
+            self.forward(&bubble, cx);
+        }
+    }
+
+    /// Asks which chats to forward `bubble` to, if it can be forwarded.
+    pub(crate) fn forward(&mut self, bubble: &Bubble, cx: &mut Context<Self>) {
+        if bubble.forwardable() {
+            self.close_message_popup(cx);
             MessageLog::request_forward(&self.log, vec![bubble.forwarded()], cx);
         }
     }

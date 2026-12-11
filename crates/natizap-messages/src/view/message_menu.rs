@@ -12,8 +12,8 @@ use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 use super::ConversationView;
 use super::header::PINNED_HEIGHT;
 use crate::items::{Body, Bubble, Item};
+use crate::log::Pinned;
 use crate::log::Translation;
-use crate::log::{MessageLog, Pinned};
 use crate::message::Delivery;
 
 /// The message a menu or the delete question is about.
@@ -443,13 +443,9 @@ fn with_forward(
     if !bubble.forwardable() {
         return menu;
     }
-    let view = view.clone();
-    let forwarded = bubble.forwarded();
+    let (view, bubble) = (view.clone(), bubble.clone());
     menu.action(Icon::Forward, cx.tr("Forward"), move |_, cx| {
-        let _ = view.update(cx, |view, cx| {
-            view.close_message_popup(cx);
-            MessageLog::request_forward(&view.log, vec![forwarded.clone()], cx);
-        });
+        let _ = view.update(cx, |view, cx| view.forward(&bubble, cx));
     })
 }
 
