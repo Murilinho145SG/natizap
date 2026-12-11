@@ -2,7 +2,7 @@
 //! file as `key=value` lines, so a key this version does not know stays
 //! harmless.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use natizap_protocol::ContentKind;
 
@@ -124,7 +124,7 @@ impl AutoDownload {
 }
 
 /// Every chat setting, read and written together.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct ChatPrefs {
     pub(super) typing: TypingLook,
     pub(super) backdrop: Backdrop,
@@ -138,6 +138,8 @@ pub(super) struct ChatPrefs {
     pub(super) photo_text: bool,
     /// Which media downloads as soon as it shows.
     pub(super) auto_download: AutoDownload,
+    /// The folder every download is copied into, one folder per chat.
+    pub(super) media_copies: Option<PathBuf>,
 }
 
 impl ChatPrefs {
@@ -174,13 +176,16 @@ impl ChatPrefs {
             // Everything, as before the setting existed, until it is written.
             auto_download: value("autodownload")
                 .map_or_else(AutoDownload::default, |value| AutoDownload::parse(&value)),
+            media_copies: value("media_copies")
+                .filter(|folder| !folder.is_empty())
+                .map(PathBuf::from),
         }
     }
 
     /// The file's text.
-    pub(super) fn format(self) -> String {
+    pub(super) fn format(&self) -> String {
         format!(
-            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\nphoto_text={}\nautodownload={}\n",
+            "typing={}\nbackdrop={}\nundo={}\nspeech={}\nspelling={}\nphoto_text={}\nautodownload={}\nmedia_copies={}\n",
             self.typing.key(),
             self.backdrop.key(),
             if self.undo_send { "on" } else { "off" },
@@ -188,6 +193,9 @@ impl ChatPrefs {
             if self.spell_check { "on" } else { "off" },
             if self.photo_text { "on" } else { "off" },
             self.auto_download.key(),
+            self.media_copies
+                .as_deref()
+                .map_or_else(String::new, |folder| folder.display().to_string()),
         )
     }
 }
@@ -210,6 +218,7 @@ mod tests {
                 stickers: true,
                 videos: false,
             },
+            media_copies: Some(PathBuf::from("/home/ana/WhatsApp files=all")),
         };
         assert_eq!(ChatPrefs::parse(&prefs.format()), prefs);
         // Files written before the backdrop existed.
@@ -223,6 +232,7 @@ mod tests {
                 spell_check: true,
                 photo_text: false,
                 auto_download: AutoDownload::default(),
+                media_copies: None,
             }
         );
         // Every kind turned off is kept as such, not read back as the default.
