@@ -101,7 +101,7 @@ impl ConversationView {
             return;
         }
         if let Some(preview) = &self.sending {
-            preview.update(cx, |preview, cx| preview.add(paths, cx));
+            preview.update(cx, |preview, cx| preview.add(paths, as_document, cx));
             return;
         }
         let caption = self.composer.read(cx).text().trim().to_owned();
@@ -113,10 +113,10 @@ impl ConversationView {
             window,
             |this, _, sent: &PreviewSent, window, cx| {
                 let reply = this.replying.take().map(|replying| replying.reply);
-                let PreviewSent { files, send_as } = sent.clone();
+                let PreviewSent { files } = sent.clone();
                 let pane = this.pane;
                 this.log.update(cx, |log, cx| {
-                    log.send_files(pane, files, reply, send_as, cx);
+                    log.send_files(pane, files, reply, cx);
                 });
                 this.close_preview(window, cx);
             },

@@ -84,7 +84,7 @@ sonora = "0.3"
 ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 # Must match the version GPUI uses for RenderImage frames.
 hayro = "0.9"
-image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 # A RenderImage's frames, as GPUI takes them.
 smallvec = "1"
 # Lines and words drawn into a photo being edited. GPUI already builds it,

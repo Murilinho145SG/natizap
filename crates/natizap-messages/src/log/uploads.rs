@@ -21,12 +21,11 @@ impl MessageLog {
     pub(crate) fn send_files(
         &mut self,
         pane: Pane,
-        files: Vec<(PathBuf, Option<String>)>,
+        files: Vec<(PathBuf, Option<String>, SendAs)>,
         mut reply: Option<Reply>,
-        send_as: SendAs,
         cx: &mut Context<Self>,
     ) {
-        for (path, caption) in files {
+        for (path, caption, send_as) in files {
             let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
                 return;
             };

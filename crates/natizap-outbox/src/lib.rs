@@ -43,9 +43,13 @@ pub fn kind_of(path: &Path) -> (ContentKind, &'static str) {
         .and_then(|extension| extension.to_str())
         .map_or_default(str::to_ascii_lowercase);
     match extension.as_str() {
-        "jpg" | "jpeg" => (ContentKind::Photo, "image/jpeg"),
+        "jpg" | "jpeg" | "jfif" => (ContentKind::Photo, "image/jpeg"),
         "png" => (ContentKind::Photo, "image/png"),
         "webp" => (ContentKind::Photo, "image/webp"),
+        // Pasted pictures arrive as BMP or TIFF, which `prepare` turns
+        // into JPEG photos like any other picture.
+        "bmp" => (ContentKind::Photo, "image/bmp"),
+        "tif" | "tiff" => (ContentKind::Photo, "image/tiff"),
         // A GIF is made into a looping video, which is how WhatsApp sends
         // GIFs.
         "mp4" | "m4v" | "gif" => (ContentKind::Video, "video/mp4"),
@@ -234,6 +238,9 @@ mod tests {
         let kind = |name: &str| kind_of(Path::new(name)).0;
         assert_eq!(kind("beach.JPG"), ContentKind::Photo);
         assert_eq!(kind("screen.png"), ContentKind::Photo);
+        assert_eq!(kind("camera.jfif"), ContentKind::Photo);
+        assert_eq!(kind("pasted.bmp"), ContentKind::Photo);
+        assert_eq!(kind("scan.tiff"), ContentKind::Photo);
         assert_eq!(kind("clip.mp4"), ContentKind::Video);
         assert_eq!(kind("clip.mkv"), ContentKind::Document);
         assert_eq!(kind("dance.GIF"), ContentKind::Video);
@@ -257,6 +264,22 @@ mod tests {
         let preview = image::load_from_memory(&outgoing.thumbnail.ok_or("no preview")?)?;
         assert_eq!((preview.width(), preview.height()), (96, 48));
         assert_eq!(outgoing.caption.as_deref(), Some("look"));
+        Ok(())
+    }
+
+    #[test]
+    fn sends_a_bmp_as_a_jpeg_photo() -> TestResult {
+        let dir = std::env::temp_dir().join("natizap-outbox");
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join("pasted.bmp");
+        DynamicImage::ImageRgb8(image::RgbImage::from_pixel(30, 20, image::Rgb([40, 90, 160])))
+            .save(&path)?;
+
+        let outgoing = prepare(&path, None, false)?;
+        assert_eq!(outgoing.kind, ContentKind::Photo);
+        assert_eq!(outgoing.mime, "image/jpeg");
+        assert_eq!(image::guess_format(&outgoing.bytes)?, ImageFormat::Jpeg);
+        assert_eq!((outgoing.width, outgoing.height), (Some(30), Some(20)));
         Ok(())
     }
 

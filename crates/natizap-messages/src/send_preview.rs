@@ -37,11 +37,12 @@ pub(crate) enum SendAs {
     ViewOnce,
 }
 
-/// The user sent the files: each with its caption, as `send_as` says.
+/// The user sent the files: each with its caption and how it goes, as it
+/// was added — a picture pasted into a preview opened for documents goes
+/// as a photo, not a document with the rest.
 #[derive(Debug, Clone)]
 pub(crate) struct PreviewSent {
-    pub(crate) files: Vec<(PathBuf, Option<String>)>,
-    pub(crate) send_as: SendAs,
+    pub(crate) files: Vec<(PathBuf, Option<String>, SendAs)>,
 }
 
 /// The user closed the preview, or removed every file from it.
@@ -54,6 +55,8 @@ struct Staged {
     path: PathBuf,
     name: SharedString,
     kind: ContentKind,
+    /// Sent as a document, whatever it is, as chosen when it was added.
+    as_document: bool,
     caption: String,
     /// How big it is, once read.
     size: Option<u64>,
@@ -102,7 +105,7 @@ impl SendPreview {
             view_once: false,
             editing: None,
         };
-        preview.add(paths, cx);
+        preview.add(paths, as_document, cx);
         if let Some(first) = preview.files.first_mut() {
             first.caption = caption;
         }
@@ -158,16 +161,21 @@ impl SendPreview {
     }
 
     /// Adds `paths`, skipping files already here and any past
-    /// [`MOST_FILES`], and reads their sizes and video stills off the UI
-    /// thread.
-    pub(crate) fn add(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+    /// [`MOST_FILES`], each going as a document when `as_document`, and
+    /// reads their sizes and video stills off the UI thread.
+    pub(crate) fn add(
+        &mut self,
+        paths: Vec<PathBuf>,
+        as_document: bool,
+        cx: &mut Context<Self>,
+    ) {
         let staged: Vec<&Path> = self.files.iter().map(|file| file.path.as_path()).collect();
         let fresh = admitted(&staged, paths);
         if fresh.is_empty() {
             return;
         }
         for path in &fresh {
-            let kind = if self.as_document {
+            let kind = if as_document {
                 ContentKind::Document
             } else {
                 kind_of(path).0
@@ -178,12 +186,12 @@ impl SendPreview {
                     .map_or_default(|name| name.to_string_lossy().into_owned().into()),
                 path: path.clone(),
                 kind,
+                as_document,
                 caption: String::new(),
                 size: None,
                 still: None,
             });
         }
-        let as_document = self.as_document;
         cx.spawn(async move |this, cx| {
             let read = cx
                 .background_spawn(async move {
@@ -219,7 +227,7 @@ impl SendPreview {
                 .background_spawn(async move { write_pasted(&images) })
                 .await;
             paths.extend(written);
-            let _ = this.update(cx, |this, cx| this.add(paths, cx));
+            let _ = this.update(cx, |this, cx| this.add(paths, false, cx));
         })
         .detach();
     }
@@ -234,7 +242,10 @@ impl SendPreview {
         });
         cx.spawn(async move |this, cx| match picking.await {
             Ok(Ok(Some(paths))) => {
-                let _ = this.update(cx, |this, cx| this.add(paths, cx));
+                let _ = this.update(cx, |this, cx| {
+                    let as_document = this.as_document;
+                    this.add(paths, as_document, cx);
+                });
             }
             Ok(Ok(None)) | Err(_) => {}
             Ok(Err(error)) => tracing::warn!(%error, "could not ask for files"),
@@ -271,25 +282,27 @@ impl SendPreview {
 
     fn send(&mut self, cx: &mut Context<Self>) {
         self.keep_caption(cx);
+        let view_once = self.view_once && self.can_view_once();
         let files = self
             .files
             .iter()
             .map(|file| {
                 let caption = file.caption.trim();
+                let send_as = if file.as_document {
+                    SendAs::Document
+                } else if view_once {
+                    SendAs::ViewOnce
+                } else {
+                    SendAs::Media
+                };
                 (
                     file.path.clone(),
                     (!caption.is_empty()).then(|| caption.to_owned()),
+                    send_as,
                 )
             })
             .collect();
-        let send_as = if self.as_document {
-            SendAs::Document
-        } else if self.view_once && self.can_view_once() {
-            SendAs::ViewOnce
-        } else {
-            SendAs::Media
-        };
-        cx.emit(PreviewSent { files, send_as });
+        cx.emit(PreviewSent { files });
     }
 
     /// Whether what is about to go can be sent to be opened only once: a
@@ -365,16 +378,26 @@ pub(crate) fn write_pasted(images: &[Image]) -> Vec<PathBuf> {
         .iter()
         .enumerate()
         .filter_map(|(index, image)| {
-            let extension = match image.format() {
-                ImageFormat::Png => "png",
-                ImageFormat::Jpeg => "jpg",
-                ImageFormat::Webp => "webp",
-                ImageFormat::Gif => "gif",
-                ImageFormat::Bmp => "bmp",
-                ImageFormat::Tiff => "tiff",
-                ImageFormat::Svg => "svg",
-                ImageFormat::Ico => "ico",
-                ImageFormat::Pnm => "pnm",
+            // The bytes say what the picture is; a clipboard may hand over
+            // DIB pictures (as BMP) whatever it calls them.
+            let extension = match image::guess_format(image.bytes()).ok() {
+                Some(image::ImageFormat::Png) => "png",
+                Some(image::ImageFormat::Jpeg) => "jpg",
+                Some(image::ImageFormat::WebP) => "webp",
+                Some(image::ImageFormat::Gif) => "gif",
+                Some(image::ImageFormat::Bmp) => "bmp",
+                Some(image::ImageFormat::Tiff) => "tiff",
+                _ => match image.format() {
+                    ImageFormat::Png => "png",
+                    ImageFormat::Jpeg => "jpg",
+                    ImageFormat::Webp => "webp",
+                    ImageFormat::Gif => "gif",
+                    ImageFormat::Bmp => "bmp",
+                    ImageFormat::Tiff => "tiff",
+                    ImageFormat::Svg => "svg",
+                    ImageFormat::Ico => "ico",
+                    ImageFormat::Pnm => "pnm",
+                },
             };
             let path =
                 std::env::temp_dir().join(format!("natizap-pasted-{stamp}-{index}.{extension}"));
