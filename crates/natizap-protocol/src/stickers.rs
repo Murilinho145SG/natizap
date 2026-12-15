@@ -7,6 +7,7 @@
 //! `wacore-appstate` to decode. Reading leaves whatsapp-rust's own state
 //! of the collection untouched.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,12 +16,14 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use whatsapp_rust::Client;
 use whatsapp_rust::NodeBuilder;
-use whatsapp_rust::buffa::Message as _;
 use whatsapp_rust::download::DownloadLimits;
 use whatsapp_rust::jid_utils::server_jid;
+use whatsapp_rust::protobuf::Message as _;
 use whatsapp_rust::request::{InfoQuery, InfoQueryType};
 use whatsapp_rust::wacore::appstate::hash::HashState;
-use whatsapp_rust::wacore::appstate::patch_decode::{PatchList, parse_patch_list_ref};
+use whatsapp_rust::wacore::appstate::patch_decode::{
+    PatchList, PatchSnapshot, parse_patch_list_ref,
+};
 use whatsapp_rust::wacore::appstate::{
     AppStateError, ExpandedAppStateKeys, Mutation, expand_app_state_keys, process_patch,
     process_snapshot, schemas,
@@ -121,8 +124,9 @@ fn decode_page(
 ) -> Result<Vec<Mutation>, AppStateError> {
     let get_keys = |id: &[u8]| keys.get(id).cloned().ok_or(AppStateError::KeyNotFound);
     let mut mutations = Vec::new();
-    if let Some(snapshot) = &list.snapshot {
-        mutations.extend(process_snapshot(snapshot, state, get_keys, false, COLLECTION)?.mutations);
+    if let Some(snapshot) = list.snapshot.as_ref().map(owned) {
+        mutations
+            .extend(process_snapshot(&snapshot, state, get_keys, false, COLLECTION)?.mutations);
     }
     for patch in &list.patches {
         let processed = process_patch(patch, state, get_keys, |_| Ok(None), false, COLLECTION)?;
@@ -214,8 +218,9 @@ async fn inline_blobs(client: &Client, list: &mut PatchList) -> Result<(), Actio
             .download(&blob, DownloadLimits::default())
             .await
             .map_err(|error| rejected(&error))?;
-        list.snapshot =
-            Some(wa::SyncdSnapshot::decode_from_slice(&bytes).map_err(|error| rejected(&error))?);
+        let snapshot =
+            wa::SyncdSnapshot::decode_from_slice(&bytes).map_err(|error| rejected(&error))?;
+        list.snapshot = Some(snapshot.into());
     }
     for patch in &mut list.patches {
         if let Some(blob) = patch.external_mutations.as_option().cloned() {
@@ -255,18 +260,27 @@ async fn keys_for(
     Ok(keys)
 }
 
+/// A page's snapshot as a message: the server's answer holds one decoded
+/// already, a downloaded blob only a view of its bytes.
+fn owned(snapshot: &PatchSnapshot) -> Cow<'_, wa::SyncdSnapshot> {
+    match snapshot {
+        PatchSnapshot::Owned(snapshot) => Cow::Borrowed(snapshot),
+        PatchSnapshot::Downloaded(view) => Cow::Owned(view.to_owned_message()),
+    }
+}
+
 /// Every key id a page's snapshot and patches name.
 fn key_ids(list: &PatchList) -> Vec<Vec<u8>> {
-    let id_of = |key: &whatsapp_rust::buffa::MessageField<wa::KeyId>| {
+    let id_of = |key: &whatsapp_rust::protobuf::MessageField<wa::KeyId>| {
         key.as_option().and_then(|key| key.id.clone())
     };
-    let snapshot = list.snapshot.iter().flat_map(|snapshot| {
-        id_of(&snapshot.key_id).into_iter().chain(
-            snapshot
-                .records
-                .iter()
-                .filter_map(|record| id_of(&record.key_id)),
-        )
+    let snapshot = list.snapshot.iter().map(owned).flat_map(|snapshot| {
+        let records: Vec<_> = snapshot
+            .records
+            .iter()
+            .filter_map(|record| id_of(&record.key_id))
+            .collect();
+        id_of(&snapshot.key_id).into_iter().chain(records)
     });
     let patches = list.patches.iter().flat_map(|patch| {
         id_of(&patch.key_id).into_iter().chain(
@@ -476,7 +490,7 @@ mod tests {
                     key
                 }
                 .into();
-                proto
+                proto.into()
             }),
             snapshot_ref: None,
             error: None,

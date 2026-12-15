@@ -2,9 +2,9 @@
 //! library's leaves out the verification level, which decides the seal, and
 //! the cover photo.
 
+use std::convert::Infallible;
 use std::sync::Arc;
 
-use whatsapp_rust::anyhow;
 use whatsapp_rust::http::HttpRequest;
 use whatsapp_rust::prelude::Client;
 use whatsapp_rust::wacore::iq::business::{
@@ -14,7 +14,7 @@ use whatsapp_rust::wacore::iq::spec::IqSpec;
 use whatsapp_rust::wacore::request::InfoQuery;
 use whatsapp_rust::wacore_binary::NodeContent;
 use whatsapp_rust::wacore_binary::NodeRef;
-use whatsapp_rust::{Jid, NodeBuilder, Server};
+use whatsapp_rust::{IqError, Jid, NodeBuilder, Server};
 
 /// A business account's public details.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -73,6 +73,7 @@ struct Extras {
 
 impl IqSpec for FullProfile {
     type Response = Option<(BusinessProfile, Extras)>;
+    type Error = Infallible;
 
     fn build_iq(&self) -> InfoQuery<'static> {
         InfoQuery::get(
@@ -87,7 +88,7 @@ impl IqSpec for FullProfile {
         )
     }
 
-    fn parse_response(&self, response: &NodeRef<'_>) -> anyhow::Result<Self::Response> {
+    fn parse_response(&self, response: &NodeRef<'_>) -> Result<Self::Response, Infallible> {
         let Some(profile) = BusinessProfileSpec::new(&self.jid).parse_response(response)? else {
             return Ok(None);
         };
@@ -145,7 +146,7 @@ pub(crate) async fn business(
     client: &Arc<Client>,
     jid: &Jid,
     name: Option<String>,
-) -> anyhow::Result<Business> {
+) -> Result<Business, IqError> {
     Ok(business_if_any(client, jid, name.clone())
         .await?
         .unwrap_or(Business {
@@ -161,7 +162,7 @@ pub(crate) async fn business_if_any(
     client: &Arc<Client>,
     jid: &Jid,
     name: Option<String>,
-) -> anyhow::Result<Option<Business>> {
+) -> Result<Option<Business>, IqError> {
     let answer = match client.execute(FullProfile { jid: jid.clone() }).await {
         Ok(answer) => answer,
         Err(error) => {
