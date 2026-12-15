@@ -467,6 +467,9 @@ impl Render for Root {
                             .child(self.focus_badge.clone())
                     }),
             )
+            .when(locked.is_none(), |title| {
+                title.children(self.title_tabs(theme, cx).map(Styled::ml_3))
+            })
             .child(
                 div()
                     .flex_1()
