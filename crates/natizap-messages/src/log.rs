@@ -7,7 +7,7 @@ use natizap_ocr::TextModels;
 use natizap_protocol::whatsapp_rust::prelude::Event;
 use natizap_protocol::whatsapp_rust::types::events::EventKind;
 use natizap_protocol::{
-    Anchor, ChatId, ContentKind, Forward, PersonName, Protocol, Received, Typing, Unread,
+    Anchor, ChatId, ContentKind, PersonName, Protocol, Received, Typing, Unread,
 };
 use natizap_speech::SpeechModel;
 
@@ -26,7 +26,10 @@ pub(crate) use backlog::Seen;
 pub(crate) mod calls;
 mod copies;
 mod downloads;
+mod forwarding;
 mod gifs;
+pub use forwarding::ForwardRequested;
+pub(crate) use forwarding::Forwarded;
 mod held;
 mod members;
 mod older;
@@ -245,23 +248,6 @@ impl EventEmitter<ReminderDue> for MessageLog {}
 pub(crate) struct Pinned {
     pub(crate) id: SharedString,
     pub(crate) text: Summary,
-}
-
-/// The user wants to forward messages: the app asks which chats to send
-/// them to, then hands them to [`MessageLog::forward`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ForwardRequested {
-    /// The messages, in the order they go out.
-    messages: Vec<Forwarded>,
-}
-
-/// One message to forward.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Forwarded {
-    /// What to send again.
-    pub(crate) forward: Forward,
-    /// The file on disk, so forwarded copies show it at once.
-    pub(crate) file: Option<PathBuf>,
 }
 
 /// A voice note or audio file asked to play finished downloading.

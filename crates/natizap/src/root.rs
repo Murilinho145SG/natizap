@@ -303,16 +303,24 @@ impl Root {
             window,
             move |root, _, request: &ForwardRequested, window, cx| {
                 let picker = cx.new(|cx| {
-                    ChatPicker::new(
+                    let picker = ChatPicker::new(
                         cx.tr("Forward to"),
                         forward_chats.clone(),
                         forward_pictures.clone(),
                         window,
                         cx,
-                    )
+                    );
+                    match request.caption() {
+                        Some(caption) => picker.with_caption(caption, window, cx),
+                        None => picker,
+                    }
                 });
                 let (messages, request) = (forward_messages.clone(), request.clone());
-                cx.subscribe(&picker, move |root, _, ChatsPicked(chats), cx| {
+                cx.subscribe(&picker, move |root, picker, ChatsPicked(chats), cx| {
+                    let request = match picker.read(cx).caption(cx) {
+                        Some(caption) => request.clone().with_caption(&caption),
+                        None => request.clone(),
+                    };
                     messages.update(cx, |log, cx| log.forward(&request, chats.clone(), cx));
                     root.picker = None;
                     cx.notify();
