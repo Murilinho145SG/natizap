@@ -1,0 +1,131 @@
+# Checks the right-to-left text work: the DirectWrite copy in
+# `patches/gpui-windows`, the split fix in `patches/gpui`, and the test in
+# `crates/natizap-ui/tests/right_to_left.rs`. Debug builds only, so the
+# Windows shader compiler (`fxc.exe`, needed for release) is not required.
+#
+# The test jobs upload the Cargo.lock their build resolved, so a lock
+# update can be taken from the run's artifacts and committed; the `lock`
+# job then checks the committed lock matches the manifests (`--locked`).
+name: rtl
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["fix/arabic-rtl-windows"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lock:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
+
+      - name: Cargo.lock matches the manifests
+        run: cargo metadata --locked --no-deps --format-version 1 > /dev/null
+
+  fmt:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Format workspace
+        run: cargo fmt --all --check
+
+      - name: Format the patched files
+        run: |
+          rustfmt --edition 2024 --check \
+            patches/gpui-windows/src/direct_write.rs \
+            patches/gpui-windows/src/gpui_windows.rs \
+            patches/gpui/src/text_system/line_layout.rs
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev pkg-config \
+            libfontconfig-dev libfreetype-dev libwayland-dev \
+            libxkbcommon-dev libvulkan-dev
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Right-to-left text test (cosmic-text)
+        run: cargo test -p natizap-ui --test right_to_left
+
+      - name: Clippy (natizap-ui)
+        run: cargo clippy -p natizap-ui --all-targets -- -D warnings
+
+      - name: Upload the resolved Cargo.lock
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Cargo.lock-linux
+          path: Cargo.lock
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Right-to-left text test (DirectWrite)
+        run: cargo test -p natizap-ui --test right_to_left
+
+      - name: DirectWrite tests
+        run: cargo test -p gpui_windows
+
+      - name: Clippy (natizap-ui)
+        run: cargo clippy -p natizap-ui --all-targets -- -D warnings
+
+      # The patched crate carries upstream's code under its own (default)
+      # lints, as patches/README.md sets out, so warnings do not fail here.
+      - name: Clippy (gpui_windows)
+        run: cargo clippy -p gpui_windows --all-targets
+
+      - name: Upload the resolved Cargo.lock
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Cargo.lock-windows
+          path: Cargo.lock

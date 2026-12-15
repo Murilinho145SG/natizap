@@ -20,5 +20,9 @@ unicode-segmentation.workspace = true
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gpui_wgpu.workspace = true
 
+# The shaper Windows draws text with, which the same test drives there.
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+gpui_windows = { workspace = true, features = ["test-support"] }
+
 [lints]
 workspace = true
