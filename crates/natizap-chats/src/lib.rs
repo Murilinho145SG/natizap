@@ -24,6 +24,6 @@ pub use picker::{ChatPicker, ChatsPicked, PickerDismissed};
 pub use switcher::{ChatSwitcher, NewChat, PersonChosen, SwitchChat};
 pub use view::{
     ChatAt, ChatForgotten, ChatListView, ChatOpenedBeside, ChatOpenedInTab, ChatSelected, ChatStep,
-    DraggedChat, LetThroughToggled, LockedChatsRequested, NextChat, NextUnreadChat, PreviousChat,
-    QueryChanged, StatusRequested,
+    DraggedChat, EarlierRequested, LetThroughToggled, LockedChatsRequested, NextChat,
+    NextUnreadChat, PreviousChat, QueryChanged, StatusRequested,
 };

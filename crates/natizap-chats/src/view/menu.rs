@@ -9,7 +9,7 @@ use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, WeakEntity, Wi
 use natizap_protocol::{ChatAction, ChatId};
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, Tr as _, fill};
 
-use super::{ChatListView, ChatOpenedBeside, ChatOpenedInTab, Folder};
+use super::{ChatListView, ChatOpenedBeside, ChatOpenedInTab, EarlierRequested, Folder};
 use crate::actions::MAX_PINNED;
 use crate::list::ChatRow;
 
@@ -197,7 +197,20 @@ impl ChatListView {
                 act(ChatAction::MarkRead(false)),
             )
         };
+        let menu = Self::with_earlier(menu, row, cx);
         self.lasting(menu.separator(), row, cx)
+    }
+
+    /// Asking the phone for the chat's messages older than those kept
+    /// here.
+    fn with_earlier(menu: Menu, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
+        let (view, row) = (cx.weak_entity(), row.clone());
+        menu.action(Icon::Clock, cx.tr("Load earlier messages"), move |_, cx| {
+            let _ = view.update(cx, |this, cx| {
+                this.close_popup(cx);
+                cx.emit(EarlierRequested(row.clone()));
+            });
+        })
     }
 
     /// Muting the chat, and letting it through Do Not Disturb, or no

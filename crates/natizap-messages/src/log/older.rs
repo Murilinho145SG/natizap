@@ -2,6 +2,7 @@
 //! computer as the list reaches its top, then, once there are no more,
 //! those the phone still has, asked for with a click.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{Context, SharedString};
@@ -91,20 +92,37 @@ impl MessageLog {
         thread.going_back = Some(going.clone());
         self.send_input(Input::Older(pane));
         if going.asked == Older::OnPhone {
-            cx.spawn(async move |log, cx| {
-                cx.background_executor().timer(PHONE_WAIT).await;
-                let _ = log.update(cx, |log, cx| {
-                    let Some(thread) = log.threads.get_mut(&pane) else {
-                        return;
-                    };
-                    if thread.going_back.as_ref() == Some(&going) {
-                        thread.going_back = None;
-                        cx.notify();
-                    }
-                });
-            })
-            .detach();
+            wait_for_phone(pane, going, cx);
         }
+        cx.notify();
+    }
+
+    /// Asks the phone for a chat's messages before the oldest kept here,
+    /// the chat named by every one of its `addresses`, whether it is open
+    /// or not; panes showing it say the phone was asked until they come.
+    pub fn ask_phone_for_earlier(&mut self, addresses: Arc<[ChatId]>, cx: &mut Context<Self>) {
+        let showing: Vec<(Pane, GoingBack)> = self
+            .threads
+            .iter_mut()
+            .filter(|(_, thread)| {
+                thread.going_back.is_none()
+                    && addresses
+                        .iter()
+                        .any(|address| thread.open.addresses.contains(address))
+            })
+            .map(|(pane, thread)| {
+                let going = GoingBack {
+                    asked: Older::OnPhone,
+                    oldest: oldest_shown(&thread.items),
+                };
+                thread.going_back = Some(going.clone());
+                (*pane, going)
+            })
+            .collect();
+        for (pane, going) in showing {
+            wait_for_phone(pane, going, cx);
+        }
+        self.send_input(Input::FromPhone(addresses));
         cx.notify();
     }
 
@@ -122,6 +140,24 @@ impl MessageLog {
             }
         }
     }
+}
+
+/// Lets `pane` ask again once the phone had its time to answer `going`
+/// and did not.
+fn wait_for_phone(pane: Pane, going: GoingBack, cx: &mut Context<MessageLog>) {
+    cx.spawn(async move |log, cx| {
+        cx.background_executor().timer(PHONE_WAIT).await;
+        let _ = log.update(cx, |log, cx| {
+            let Some(thread) = log.threads.get_mut(&pane) else {
+                return;
+            };
+            if thread.going_back.as_ref() == Some(&going) {
+                thread.going_back = None;
+                cx.notify();
+            }
+        });
+    })
+    .detach();
 }
 
 fn oldest_shown(items: &[Item]) -> Option<SharedString> {

@@ -650,6 +650,7 @@ pub(crate) use scheduled::Scheduled;
 mod forget;
 mod gifs;
 mod library;
+mod oldest;
 mod rows;
 mod search;
 mod view_once;
