@@ -197,6 +197,12 @@ impl Bubble {
     pub(crate) fn holds(&self, id: &str) -> bool {
         self.id.as_ref() == id || self.album.iter().any(|media| media.fetch.message_id == id)
     }
+
+    /// Every picture and video the bubble shows: its own, then those of
+    /// its album.
+    pub(crate) fn album_media(&self) -> Vec<MediaView> {
+        self.media.iter().chain(&self.album).cloned().collect()
+    }
 }
 
 impl Text {

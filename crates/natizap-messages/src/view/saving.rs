@@ -3,7 +3,7 @@
 
 use gpui::Context;
 
-use gpui::App;
+use gpui::{App, PathPromptOptions};
 use natizap_ui::{Icon, Menu, Tr as _};
 
 use super::ConversationView;
@@ -38,6 +38,37 @@ impl ConversationView {
             let _ = this.update(cx, |this, cx| {
                 this.log
                     .update(cx, |log, cx| log.save_as(fetch, file.as_deref(), dest, cx));
+            });
+        })
+        .detach();
+    }
+
+    /// Asks for a folder, then saves every picture and video of an
+    /// album there, each under its own name, downloading those not here
+    /// yet.
+    pub(crate) fn save_album(album: Vec<MediaView>, cx: &mut Context<Self>) {
+        let picking = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(cx.tr("Save here").into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let folder = match picking.await {
+                Ok(Ok(Some(mut folders))) if !folders.is_empty() => folders.swap_remove(0),
+                Ok(Ok(_)) | Err(_) => return,
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "could not ask where to save an album");
+                    return;
+                }
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.log.update(cx, |log, cx| {
+                    for media in album {
+                        let dest = folder.join(media.fetch.save_name());
+                        log.save_as(media.fetch, media.file.as_deref(), dest, cx);
+                    }
+                });
             });
         })
         .detach();

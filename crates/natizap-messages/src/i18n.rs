@@ -162,6 +162,8 @@ pub const PT_BR: Catalog = &[
     ("Select", "Selecionar"),
     ("Copy image", "Copiar imagem"),
     ("Save as…", "Salvar como…"),
+    ("Save all…", "Salvar todas…"),
+    ("Save here", "Salvar aqui"),
     ("Show in folder", "Mostrar na pasta"),
     ("Open with default app", "Abrir no app padrão"),
     ("Forward", "Encaminhar"),
