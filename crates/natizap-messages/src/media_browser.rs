@@ -18,6 +18,7 @@ use natizap_ui::Tr as _;
 
 use crate::items::MediaView;
 use crate::library::{Library, SharedLink, Shelved, Starred};
+use crate::log::Outside;
 use crate::thumbs;
 use natizap_protocol::ChatId;
 
@@ -38,6 +39,7 @@ pub(crate) enum MediaUse {
     Open,
     SaveAs,
     CopyImage,
+    Outside(Outside),
 }
 
 /// The user asked to go to the message something in the window came in.

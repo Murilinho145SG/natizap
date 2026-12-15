@@ -88,6 +88,7 @@ impl ConversationView {
             MediaUse::Open => this.show_media(media, cx),
             MediaUse::SaveAs => Self::save_media_as(media, cx),
             MediaUse::CopyImage => this.copy_media_image(media, cx),
+            MediaUse::Outside(how) => this.open_media_outside(media, *how, cx),
         })
         .detach();
         cx.subscribe(&browser, |this, _, wanted: &MessageWanted, cx| {

@@ -28,6 +28,18 @@ pub(super) enum Then {
     SaveTo(PathBuf),
     /// Put the picture on the clipboard.
     CopyImage,
+    /// Hand it to the system, as the user asked.
+    Outside(Outside),
+}
+
+/// Where the system shows an attachment, when the user asks for it
+/// outside natizap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Outside {
+    /// The file manager, the file picked out in its folder.
+    Folder,
+    /// The app the system opens such files with.
+    App,
 }
 
 impl MessageLog {
@@ -52,6 +64,18 @@ impl MessageLog {
         cx: &mut Context<Self>,
     ) {
         self.when_on_disk(fetch, file, Then::SaveTo(dest), cx);
+    }
+
+    /// Shows an attachment outside natizap, downloading it first if
+    /// needed.
+    pub(crate) fn open_outside(
+        &mut self,
+        fetch: Fetch,
+        file: Option<&Path>,
+        how: Outside,
+        cx: &mut Context<Self>,
+    ) {
+        self.when_on_disk(fetch, file, Then::Outside(how), cx);
     }
 
     /// Puts a picture on the clipboard, downloading it first if needed.
@@ -89,6 +113,8 @@ impl MessageLog {
         match then {
             Then::Keep => {}
             Then::Open => Self::reveal(kind, message_id, file, cx),
+            Then::Outside(Outside::Folder) => cx.reveal_path(&file),
+            Then::Outside(Outside::App) => cx.open_with_system(&file),
             Then::SaveTo(dest) => {
                 cx.background_spawn(async move {
                     if let Err(error) = std::fs::copy(&file, &dest) {
