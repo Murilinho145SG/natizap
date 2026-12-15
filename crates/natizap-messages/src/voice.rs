@@ -143,33 +143,7 @@ impl Voices {
             .current
             .as_ref()
             .filter(|current| current.message_id == message_id)?;
-        let Some(playback) = &current.playback else {
-            return Some(VoiceState {
-                message_id: current.message_id.clone(),
-                position: Duration::ZERO,
-                progress: 0.0,
-                playing: false,
-                loading: true,
-            });
-        };
-        let status = playback.status();
-        if status.ended || status.error.is_some() {
-            return None;
-        }
-        let position = playback.position();
-        let progress = status
-            .duration
-            .filter(|total| !total.is_zero())
-            .map_or(0.0, |total| {
-                (position.as_secs_f32() / total.as_secs_f32()).clamp(0.0, 1.0)
-            });
-        Some(VoiceState {
-            message_id: current.message_id.clone(),
-            position,
-            progress,
-            playing: !current.paused,
-            loading: false,
-        })
+        shown(current)
     }
 
     /// The file of `message_id` is on disk: plays it if it is still the
@@ -267,36 +241,12 @@ impl Voices {
     /// end, or could not be played, stops here and shows as not playing,
     /// as on the phone.
     fn state(&mut self) -> Option<VoiceState> {
-        let current = self.current.as_ref()?;
-        let Some(playback) = &current.playback else {
-            return Some(VoiceState {
-                message_id: current.message_id.clone(),
-                position: Duration::ZERO,
-                progress: 0.0,
-                playing: false,
-                loading: true,
-            });
-        };
-        let status = playback.status();
+        let shown = shown(self.current.as_ref()?);
         // The decoder already logged why a file could not be played.
-        if status.ended || status.error.is_some() {
+        if shown.is_none() {
             self.current = None;
-            return None;
         }
-        let position = playback.position();
-        let progress = status
-            .duration
-            .filter(|total| !total.is_zero())
-            .map_or(0.0, |total| {
-                (position.as_secs_f32() / total.as_secs_f32()).clamp(0.0, 1.0)
-            });
-        Some(VoiceState {
-            message_id: current.message_id.clone(),
-            position,
-            progress,
-            playing: !current.paused,
-            loading: false,
-        })
+        shown
     }
 
     /// Whether what the bubble shows changes as time passes.
@@ -309,6 +259,38 @@ impl Voices {
     fn playback(&self) -> Option<&Playback> {
         self.current.as_ref()?.playback.as_ref()
     }
+}
+
+/// `current` as its bubble shows it, or `None` once it played to its end
+/// or could not be played.
+fn shown(current: &Current) -> Option<VoiceState> {
+    let Some(playback) = &current.playback else {
+        return Some(VoiceState {
+            message_id: current.message_id.clone(),
+            position: Duration::ZERO,
+            progress: 0.0,
+            playing: false,
+            loading: true,
+        });
+    };
+    let status = playback.status();
+    if status.ended || status.error.is_some() {
+        return None;
+    }
+    let position = playback.position();
+    let progress = status
+        .duration
+        .filter(|total| !total.is_zero())
+        .map_or(0.0, |total| {
+            (position.as_secs_f32() / total.as_secs_f32()).clamp(0.0, 1.0)
+        });
+    Some(VoiceState {
+        message_id: current.message_id.clone(),
+        position,
+        progress,
+        playing: !current.paused,
+        loading: false,
+    })
 }
 
 fn start(file: &Path, speed: Speed) -> Playback {

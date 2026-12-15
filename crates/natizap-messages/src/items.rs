@@ -424,9 +424,11 @@ fn attachment_view(message: &Message) -> Option<MediaView> {
     Some(MediaView {
         file,
         poster,
-        audio: (message.kind == ContentKind::Sticker)
-            .then(|| Fetch::audio_of(message))
-            .flatten(),
+        audio: if message.kind == ContentKind::Sticker {
+            Fetch::audio_of(message)
+        } else {
+            None
+        },
         audio_file: message
             .media_audio_file
             .clone()

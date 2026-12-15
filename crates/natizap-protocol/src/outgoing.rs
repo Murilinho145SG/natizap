@@ -361,14 +361,14 @@ pub(crate) fn media_message(
 /// The sound `media` describes, as an audio sticker carries it.
 fn audio_proto(media: &Media) -> wa::message::AudioMessage {
     let mut proto = wa::message::AudioMessage::default();
-    proto.mimetype = media.mime.clone();
+    proto.mimetype.clone_from(&media.mime);
     proto.file_sha256 = Some(media.file_sha256.clone());
     proto.file_length = media.size;
     proto.seconds = media.seconds;
     proto.media_key = Some(media.media_key.clone());
     proto.file_enc_sha256 = Some(media.file_enc_sha256.clone());
     proto.direct_path = Some(media.direct_path.clone());
-    proto.waveform = media.waveform.clone();
+    proto.waveform.clone_from(&media.waveform);
     proto
 }
 
