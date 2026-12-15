@@ -60,8 +60,8 @@ mod view_once;
 mod worker;
 
 pub use backlog::StoredStatus;
-pub(crate) use downloads::Download;
 use downloads::{Background, Failed, Running, Then};
+pub(crate) use downloads::{Download, Outside};
 pub(crate) use members::Mentionable;
 use prefs::ChatPrefs;
 pub(crate) use prefs::{AutoDownload, Backdrop, SpeechLanguage};

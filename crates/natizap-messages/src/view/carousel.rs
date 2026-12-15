@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use chrono::{Datelike as _, Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, AnyView, Context, Div, EventEmitter, ImageSource, KeyDownEvent, MouseButton,
+    AnyElement, AnyView, App, Context, Div, EventEmitter, ImageSource, KeyDownEvent, MouseButton,
     MouseDownEvent, ObjectFit, SharedString, Window, anchored, deferred, div, img, point, px, rgb,
     svg,
 };
@@ -20,6 +20,7 @@ use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Menu, fill};
 use natizap_ui::{PictureSize, pictures};
 
 use super::ConversationView;
+use super::saving::with_outside;
 use crate::carousel::{Carousel, Moved, Toward};
 use crate::items::MediaView;
 use crate::library::Library;
@@ -466,20 +467,28 @@ impl ConversationView {
                 });
             });
         }
-        let saving = view.clone();
-        let menu = menu
-            .action(Icon::Download, cx.tr("Save as…"), move |_, cx| {
+        let (saving, outside) = (view.clone(), view.clone());
+        let menu = menu.action(Icon::Download, cx.tr("Save as…"), {
+            let media = media.clone();
+            move |_, cx| {
                 let _ = saving.update(cx, |this, cx| {
                     close_menu(this);
                     Self::save_media_as(&media, cx);
                 });
-            })
-            .on_dismiss(move |_, cx| {
-                let _ = view.update(cx, |this, cx| {
-                    close_menu(this);
-                    cx.notify();
-                });
+            }
+        });
+        let opening = move |how, cx: &mut App| {
+            let _ = outside.update(cx, |this, cx| {
+                close_menu(this);
+                this.open_media_outside(&media, how, cx);
             });
+        };
+        let menu = with_outside(menu, opening, cx).on_dismiss(move |_, cx| {
+            let _ = view.update(cx, |this, cx| {
+                close_menu(this);
+                cx.notify();
+            });
+        });
         Some(
             deferred(
                 anchored()

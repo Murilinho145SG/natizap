@@ -432,7 +432,9 @@ Keep this table current when a crate is added, renamed or removed.
 - Media plays inside natizap: FFmpeg is compiled from source and linked
   statically (`ffmpeg-next`'s `build` feature), decoding runs on a dedicated
   thread, and sound goes through `cpal`. Never hand media to system players
-  or link system codec libraries.
+  on their own or link system codec libraries; the system gets a file only
+  when the user asks for it from the media's menu (Show in folder, Open
+  with default app).
 
 ### Visual design
 

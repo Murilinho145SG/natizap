@@ -11,6 +11,7 @@ use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 
 use super::ConversationView;
 use super::header::PINNED_HEIGHT;
+use super::saving::with_outside;
 use crate::items::{Body, Bubble, Item};
 use crate::log::Pinned;
 use crate::log::Translation;
@@ -425,13 +426,26 @@ fn with_saving(
             });
         });
     }
-    let view = view.clone();
-    menu.action(Icon::Download, cx.tr("Save as…"), move |_, cx| {
-        let _ = view.update(cx, |view, cx| {
-            view.close_message_popup(cx);
-            ConversationView::save_media_as(&media, cx);
-        });
-    })
+    let (saving, outside) = (view.clone(), view.clone());
+    let menu = menu.action(Icon::Download, cx.tr("Save as…"), {
+        let media = media.clone();
+        move |_, cx| {
+            let _ = saving.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                ConversationView::save_media_as(&media, cx);
+            });
+        }
+    });
+    with_outside(
+        menu,
+        move |how, cx| {
+            let _ = outside.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                view.open_media_outside(&media, how, cx);
+            });
+        },
+        cx,
+    )
 }
 
 fn with_forward(

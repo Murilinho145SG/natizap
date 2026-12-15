@@ -3,8 +3,12 @@
 
 use gpui::Context;
 
+use gpui::App;
+use natizap_ui::{Icon, Menu, Tr as _};
+
 use super::ConversationView;
 use crate::items::MediaView;
+use crate::log::Outside;
 
 impl ConversationView {
     /// Stops downloading `media`, as the ring around its button asked.
@@ -39,6 +43,20 @@ impl ConversationView {
         .detach();
     }
 
+    /// Shows `media`'s file in its folder or in the system's app for it,
+    /// downloading it first if it is not here yet.
+    pub(crate) fn open_media_outside(
+        &mut self,
+        media: &MediaView,
+        how: Outside,
+        cx: &mut Context<Self>,
+    ) {
+        let (fetch, file) = (media.fetch.clone(), media.file.clone());
+        self.log.update(cx, |log, cx| {
+            log.open_outside(fetch, file.as_deref(), how, cx);
+        });
+    }
+
     /// Puts `media`'s picture on the clipboard, downloading it first if it
     /// is not here yet.
     pub(crate) fn copy_media_image(&mut self, media: &MediaView, cx: &mut Context<Self>) {
@@ -46,4 +64,25 @@ impl ConversationView {
         self.log
             .update(cx, |log, cx| log.copy_image(fetch, file.as_deref(), cx));
     }
+}
+
+/// Show in folder and Open with the default app, each calling `act` with
+/// where the file is to go: natizap plays everything itself, so the system
+/// has it only when asked.
+pub(super) fn with_outside(
+    menu: Menu,
+    act: impl Fn(Outside, &mut App) + Clone + 'static,
+    cx: &App,
+) -> Menu {
+    let opening = act.clone();
+    menu.action(Icon::File, cx.tr("Show in folder"), move |_, cx| {
+        act(Outside::Folder, cx);
+    })
+    .action(
+        Icon::PopOut,
+        cx.tr("Open with default app"),
+        move |_, cx| {
+            opening(Outside::App, cx);
+        },
+    )
 }

@@ -12,6 +12,7 @@ use natizap_ui::{Icon, Menu};
 use natizap_protocol::ContentKind;
 
 use super::{MediaBrowser, MediaChosen, MediaUse, MessageWanted, Pick};
+use crate::log::Outside;
 
 impl MediaBrowser {
     /// The menu a right click opened, when one is open. It floats over the
@@ -46,11 +47,22 @@ impl MediaBrowser {
                     act(Action::Use(MediaUse::CopyImage)),
                 );
             }
-            menu = menu.action(
-                Icon::Download,
-                cx.tr("Save as…"),
-                act(Action::Use(MediaUse::SaveAs)),
-            );
+            menu = menu
+                .action(
+                    Icon::Download,
+                    cx.tr("Save as…"),
+                    act(Action::Use(MediaUse::SaveAs)),
+                )
+                .action(
+                    Icon::File,
+                    cx.tr("Show in folder"),
+                    act(Action::Use(MediaUse::Outside(Outside::Folder))),
+                )
+                .action(
+                    Icon::PopOut,
+                    cx.tr("Open with default app"),
+                    act(Action::Use(MediaUse::Outside(Outside::App))),
+                );
         }
         let menu = menu.on_dismiss(move |_, cx| {
             let _ = dismiss.update(cx, |this, cx| {
