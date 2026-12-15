@@ -14,8 +14,8 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use gpui::{
-    Font, FontWeight, PlatformTextSystem, Pixels, TextAlign, TextRun, TextSystem,
-    WindowTextSystem, WrappedLine, font, point, px,
+    Font, FontWeight, Pixels, PlatformTextSystem, TextAlign, TextRun, TextSystem, WindowTextSystem,
+    WrappedLine, font, point, px,
 };
 #[cfg(target_os = "linux")]
 use gpui_wgpu::CosmicTextSystem;
@@ -160,12 +160,23 @@ fn directwrite_draws_arabic_from_the_right() -> anyhow::Result<()> {
     })?;
     // "marhaba": five Arabic letters, two UTF-8 bytes each.
     let text = "\u{0645}\u{0631}\u{062D}\u{0628}\u{0627}";
-    let layout = platform.layout_line(text, FONT_SIZE, &[FontRun { len: text.len(), font_id }]);
+    let layout = platform.layout_line(
+        text,
+        FONT_SIZE,
+        &[FontRun {
+            len: text.len(),
+            font_id,
+        }],
+    );
     let glyphs: Vec<_> = layout.runs.iter().flat_map(|run| &run.glyphs).collect();
     let indices: Vec<usize> = glyphs.iter().map(|glyph| glyph.index).collect();
     let mut deduped = indices.clone();
     deduped.dedup();
-    assert_eq!(deduped, [8, 6, 4, 2, 0], "glyph bytes left to right: {indices:?}");
+    assert_eq!(
+        deduped,
+        [8, 6, 4, 2, 0],
+        "glyph bytes left to right: {indices:?}"
+    );
     let positions: Vec<_> = glyphs.iter().map(|glyph| glyph.position.x).collect();
     assert!(positions.is_sorted(), "glyph x positions: {positions:?}");
 
