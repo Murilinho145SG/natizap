@@ -1,3 +1,12 @@
 {
-   "signedContributors": []
+  "signedContributors": [
+    {
+      "name": "deutche042-ctrl",
+      "id": 280834510,
+      "comment_id": 7719555713,
+      "created_at": "2026-12-15T01:08:32Z",
+      "repoId": 1461185708,
+      "pullRequestNo": 12
+    }
+  ]
 }
