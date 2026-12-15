@@ -99,6 +99,7 @@ pub(super) async fn sync(
                         shown.extend(go_back(seat));
                     }
                 }
+                Input::FromPhone(chats) => shown.extend(before_kept(&store, &chats)),
                 Input::Open(pane, chat) => {
                     seats.insert(pane, Seat::new(chat, &names));
                 }
@@ -231,6 +232,33 @@ fn go_back(seat: &mut Seat) -> Option<Output> {
     }
 }
 
+/// Asks the phone for the messages of `chats`, by every address, before
+/// the oldest kept here; none when nothing is kept to count back from.
+fn before_kept(store: &MessageStore, chats: &[ChatId]) -> Option<Output> {
+    let oldest = store
+        .oldest(chats)
+        .inspect_err(|error| tracing::error!(%error, "could not read the oldest message"))
+        .ok()??;
+    let (chat, before) = anchor(&oldest);
+    Some(Output::Resend {
+        chat,
+        before,
+        count: PHONE_PAGE,
+    })
+}
+
+/// Where `message` sits, to count back from.
+fn anchor(message: &Message) -> (ChatId, Anchor) {
+    (
+        message.chat.clone(),
+        Anchor {
+            id: message.id.clone(),
+            from_me: message.from_me,
+            sent_at: message.sent_at,
+        },
+    )
+}
+
 /// The open chat's rows and what they need fetched, read from `store`,
 /// the request for media its messages were filed without, and its
 /// oldest message shown.
@@ -288,16 +316,7 @@ fn thread(
     } else {
         Older::Stored
     };
-    let oldest = messages.first().map(|message| {
-        (
-            message.chat.clone(),
-            Anchor {
-                id: message.id.clone(),
-                from_me: message.from_me,
-                sent_at: message.sent_at,
-            },
-        )
-    });
+    let oldest = messages.first().map(anchor);
     let thread = Output::Thread {
         chat: chat.id.clone(),
         items: rows,

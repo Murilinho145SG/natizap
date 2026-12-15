@@ -125,7 +125,10 @@ binary forwards to the chat list's preview. `ConversationView` emits
 a chat left with unsent text says so. A right click on a chat in the list
 archives, mutes, pins, marks it read or blocks through `ChatList`
 itself; clearing or deleting it emits `ChatForgotten`, which the binary
-answers with `MessageLog::forget`, closing the chat if it was open. Photos and videos open in the
+answers with `MessageLog::forget`, closing the chat if it was open;
+asking it for earlier messages emits `EarlierRequested`, which the
+binary answers by opening the chat and asking the phone for those before
+the oldest kept (`MessageLog::ask_phone_for_earlier`). Photos and videos open in the
 conversation's carousel; when it lands on a video, `ConversationView` emits
 `PlayRequested`, which the binary answers with a `PlayerView` handed back
 through `ConversationView::show_player`. Voice notes and audio files play

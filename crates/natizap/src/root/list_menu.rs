@@ -1,9 +1,10 @@
 //! What the chat list shows from the conversation, and what its
 //! right-click menu changes beyond the list: the messages of a chat
-//! cleared or deleted, and the open chat's header.
+//! cleared or deleted, older ones asked of the phone, and the open chat's
+//! header.
 
 use gpui::{Context, Entity};
-use natizap_chats::{ChatForgotten, ChatList, ChatListView};
+use natizap_chats::{ChatForgotten, ChatList, ChatListView, EarlierRequested};
 use natizap_messages::{ConversationView, DraftsChanged, MessageLog};
 
 use super::Root;
@@ -47,6 +48,15 @@ impl Root {
                     cx,
                 );
             }
+        })
+        .detach();
+
+        // Shown, so the messages asked for are seen arriving.
+        cx.subscribe(chat_list, |root, _, EarlierRequested(row), cx| {
+            root.open_chat(row, cx);
+            root.messages.update(cx, |log, cx| {
+                log.ask_phone_for_earlier(row.addresses.clone(), cx);
+            });
         })
         .detach();
 

@@ -85,6 +85,13 @@ pub struct ChatOpenedBeside(pub ChatRow);
 
 impl EventEmitter<ChatOpenedBeside> for ChatListView {}
 
+/// The user asked from a chat's menu for its messages older than those
+/// kept here, which only the phone may still have.
+#[derive(Debug, Clone)]
+pub struct EarlierRequested(pub ChatRow);
+
+impl EventEmitter<EarlierRequested> for ChatListView {}
+
 /// The user asked to read a chat in a new tab: a middle click on it, or
 /// Open in new tab from its menu.
 #[derive(Debug, Clone)]

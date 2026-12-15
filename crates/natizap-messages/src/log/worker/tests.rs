@@ -110,3 +110,24 @@ fn past_what_is_kept_the_phone_is_asked_for_those_before_the_oldest() -> rusqlit
     assert_eq!(read(&store, &mut seat), 4);
     Ok(())
 }
+
+#[test]
+fn asked_from_the_list_the_phone_counts_back_from_the_oldest_kept() -> rusqlite::Result<()> {
+    // More than a screenful is kept, and the chat is not open: the phone
+    // is asked for what comes before all of it, not before what shows.
+    let (store, _) = chat_of(SHOWN_MESSAGES + 5)?;
+    match before_kept(&store, &[ChatId::new(CHAT)]) {
+        Some(Output::Resend {
+            chat,
+            before,
+            count,
+        }) => {
+            assert_eq!(chat, ChatId::new(CHAT));
+            assert_eq!(before.id, "m0");
+            assert_eq!(count, PHONE_PAGE);
+        }
+        _ => panic!("the phone should be asked"),
+    }
+    assert!(before_kept(&store, &[ChatId::new("2@s.whatsapp.net")]).is_none());
+    Ok(())
+}

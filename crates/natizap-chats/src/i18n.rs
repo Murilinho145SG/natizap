@@ -4,6 +4,7 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("Load earlier messages", "Carregar mensagens antigas"),
     // The list.
     ("Chats", "Conversas"),
     ("Search", "Pesquisar"),

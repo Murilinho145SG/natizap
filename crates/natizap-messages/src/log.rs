@@ -114,6 +114,9 @@ enum Input {
     Reach(Pane, i64),
     /// Show a pane's chat further back than it does.
     Older(Pane),
+    /// Ask the phone for a chat's messages before the oldest kept here,
+    /// the chat named by every address.
+    FromPhone(Arc<[ChatId]>),
     Apply(Box<MessageChange>),
     /// What the open group says about its members.
     Members(ChatId, Members),
