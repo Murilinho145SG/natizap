@@ -10,6 +10,7 @@ mod filters;
 mod i18n;
 mod keys;
 mod list;
+mod lists;
 mod picker;
 mod store;
 mod switcher;

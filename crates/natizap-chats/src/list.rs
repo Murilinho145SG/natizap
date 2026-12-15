@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -7,12 +7,14 @@ use gpui::{App, AppContext as _, Context, Entity, SharedString, Task};
 use natizap_protocol::Protocol;
 use natizap_protocol::whatsapp_rust::prelude::Event;
 
-use natizap_protocol::{ChatId, ContentKind, Disappearing, Marked, PersonName, Typing};
+use natizap_protocol::{ChatId, ContentKind, Disappearing, Marked, PersonName, PhoneList, Typing};
 use natizap_ui::{Tr as _, fill};
 
 use crate::book::{Chat, ChatBook, ChatChange, Mute, Preview};
-use crate::store::ChatStore;
-use crate::sync::{CHAT_EVENTS, changes};
+use crate::lists::ListChip;
+use crate::sync::CHAT_EVENTS;
+
+mod worker;
 
 /// Time left between background business lookups, so they stay under
 /// the contacts service's rate limit.
@@ -59,6 +61,8 @@ pub struct ChatRow {
     pub(crate) business: bool,
     /// How long new messages last, when they disappear.
     pub disappearing: Option<Disappearing>,
+    /// The ids of the phone's lists that hold it.
+    pub(crate) lists: Arc<[SharedString]>,
 }
 
 impl ChatRow {
@@ -123,6 +127,7 @@ impl ChatRow {
             looked_up: book.looked_up(chat, aliases),
             business: book.business(chat, aliases),
             disappearing: chat.disappearing.and_then(Disappearing::from_seconds),
+            lists: Arc::default(),
         }
     }
 }
@@ -174,6 +179,7 @@ struct Snapshot {
     archived: Arc<[ChatRow]>,
     locked: Arc<[ChatRow]>,
     names: Arc<HashMap<ChatId, PersonName>>,
+    lists: Arc<[ListChip]>,
 }
 
 /// Requests to the sync worker, alongside protocol events.
@@ -181,6 +187,8 @@ pub(crate) enum Input {
     Event(Arc<Event>),
     Open(Option<ChatId>),
     Change(ChatChange),
+    /// The phone's lists, as it keeps them now.
+    Lists(Vec<PhoneList>),
 }
 
 /// The user's chats, kept in sync with WhatsApp and cached on disk.
@@ -201,7 +209,7 @@ pub struct ChatList {
     /// Everyone this account blocked, by every address they go by.
     pub(crate) blocked: HashSet<ChatId>,
     inputs: async_channel::Sender<Input>,
-    _tasks: [Task<()>; 5],
+    _tasks: [Task<()>; 6],
 }
 
 impl ChatList {
@@ -230,7 +238,7 @@ impl ChatList {
         })
         .detach();
         let (snapshots_tx, snapshots) = async_channel::unbounded();
-        let sync = cx.background_spawn(sync(cache_path, inputs, snapshots_tx));
+        let sync = cx.background_spawn(worker::sync(cache_path, inputs, snapshots_tx));
         let apply = cx.spawn(async move |this, cx| {
             while let Ok(mut snapshot) = snapshots.recv().await {
                 // Only the newest list matters if several queued up.
@@ -249,6 +257,7 @@ impl ChatList {
         });
         let typing = Self::follow_typing(protocol, cx);
         let blocks = Self::follow_connections(protocol, cx);
+        let lists = Self::follow_lists(protocol, cx);
         Self {
             protocol: protocol.clone(),
             asked: HashSet::new(),
@@ -257,8 +266,13 @@ impl ChatList {
             typing: Typing::default(),
             blocked: HashSet::new(),
             inputs: inputs_tx,
-            _tasks: [forward, sync, apply, typing, blocks],
+            _tasks: [forward, sync, apply, typing, blocks, lists],
         }
+    }
+
+    /// The phone's lists, in its order.
+    pub(crate) fn lists(&self) -> &Arc<[ListChip]> {
+        &self.snapshot.lists
     }
 
     /// Chats in display order; archived chats are left out.
@@ -502,94 +516,6 @@ impl ChatList {
         if self.inputs.try_send(input).is_err() {
             tracing::error!("chat list worker stopped");
         }
-    }
-}
-
-/// Folds protocol events and requests into the book and the cache, off the
-/// UI thread, and sends a fresh snapshot after each burst.
-async fn sync(
-    cache_path: PathBuf,
-    inputs: async_channel::Receiver<Input>,
-    snapshots: async_channel::Sender<Snapshot>,
-) {
-    let Some(mut store) = open_store(&cache_path) else {
-        return;
-    };
-    let mut book = store.load().unwrap_or_else(|error| {
-        tracing::error!(%error, "could not read the chat cache; starting empty");
-        ChatBook::default()
-    });
-    let mut names = Arc::new(book.names());
-    if snapshots.send(snapshot(&book, &names)).await.is_err() {
-        return;
-    }
-
-    while let Ok(input) = inputs.recv().await {
-        handle(&mut book, &mut store, input);
-        while let Ok(input) = inputs.try_recv() {
-            handle(&mut book, &mut store, input);
-        }
-        let dirty = book.take_dirty();
-        if let Err(error) = store.save(&book, &dirty) {
-            tracing::error!(%error, "could not update the chat cache");
-        }
-        if !dirty.people.is_empty() {
-            names = Arc::new(book.names());
-        }
-        if snapshots.send(snapshot(&book, &names)).await.is_err() {
-            return;
-        }
-    }
-}
-
-fn handle(book: &mut ChatBook, store: &mut ChatStore, input: Input) {
-    match input {
-        Input::Event(event) if matches!(*event, Event::LoggedOut(_)) => {
-            // Whoever links next may be a different account.
-            *book = ChatBook::default();
-            if let Err(error) = store.clear() {
-                tracing::error!(%error, "could not clear the chat cache");
-            }
-        }
-        Input::Event(event) => {
-            for change in changes(&event) {
-                book.apply(change);
-            }
-        }
-        Input::Open(id) => book.set_open(id.as_ref()),
-        Input::Change(change) => book.apply(change),
-    }
-}
-
-fn open_store(path: &Path) -> Option<ChatStore> {
-    ChatStore::open(path)
-        .or_else(|error| {
-            // The list still works without a cache; it just starts empty
-            // next time.
-            tracing::error!(%error, path = %path.display(), "could not open the chat cache");
-            ChatStore::in_memory()
-        })
-        .inspect_err(|error| tracing::error!(%error, "could not create an in-memory chat cache"))
-        .ok()
-}
-
-fn snapshot(book: &ChatBook, names: &Arc<HashMap<ChatId, PersonName>>) -> Snapshot {
-    let now = unix_now();
-    let addresses = book.addresses();
-    let rows = |chats: Vec<&Chat>| -> Arc<[ChatRow]> {
-        chats
-            .into_iter()
-            .map(|chat| {
-                let aliases = addresses.get(&chat.id).map_or(&[][..], Vec::as_slice);
-                ChatRow::new(book, chat, aliases, now)
-            })
-            .collect()
-    };
-    Snapshot {
-        rows: rows(book.listed()),
-        archived: rows(book.archived()),
-        locked: rows(book.locked()),
-        names: names.clone(),
     }
 }
 

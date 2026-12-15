@@ -227,12 +227,14 @@ impl Render for ChatListView {
         let list = self.list.read(cx);
         let source = self.folder.rows(list);
         let query = self.search.read(cx).text().to_owned();
+        let (every_row, lists) = (list.rows().clone(), list.lists().clone());
+        // A list the phone deleted leaves nothing to show by.
+        if let Filter::List(id) = &self.filter
+            && !lists.iter().any(|list| list.id == *id)
+        {
+            self.filter = Filter::All;
+        }
         let rows = self.shown_rows(cx);
-        let unread = list
-            .rows()
-            .iter()
-            .filter(|row| row.unread > 0 || row.marked_unread)
-            .count();
         let narrowing = !query.trim().is_empty() || self.filter != Filter::All;
 
         let nothing_yet = source.is_empty();
@@ -243,7 +245,7 @@ impl Render for ChatListView {
         } else if rows.is_empty() && !narrowing && self.folder == Folder::Chats {
             empty_state(theme, cx).into_any_element()
         } else if rows.is_empty() {
-            none_shown(self.filter, theme, cx).into_any_element()
+            none_shown(&self.filter, theme, cx).into_any_element()
         } else {
             let catching_up = self.filter == Filter::Unread && self.folder == Folder::Chats;
             div()
@@ -281,8 +283,9 @@ impl Render for ChatListView {
             .child(search_field(&self.search, theme))
             .when(self.folder == Folder::Chats, |panel| {
                 panel.child(div().pt_2p5().child(chips(
-                    self.filter,
-                    unread,
+                    &self.filter,
+                    &every_row,
+                    &lists,
                     move |filter, cx| {
                         let _ = view.update(cx, |view, cx| {
                             view.filter = filter;

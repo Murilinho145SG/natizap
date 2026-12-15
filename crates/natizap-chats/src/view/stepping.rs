@@ -80,7 +80,7 @@ impl ChatListView {
         let list = self.list.read(cx);
         narrowed(
             self.folder.rows(list),
-            self.filter,
+            &self.filter,
             self.search.read(cx).text(),
         )
     }
@@ -132,6 +132,7 @@ mod tests {
             verified: false,
             business: false,
             disappearing: None,
+            lists: Arc::default(),
         }
     }
 

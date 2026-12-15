@@ -4,6 +4,7 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("No chats in this list", "Nenhuma conversa nesta lista"),
     ("Add a caption", "Adicionar legenda"),
     ("Load earlier messages", "Carregar mensagens antigas"),
     // The list.
