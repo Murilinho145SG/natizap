@@ -146,25 +146,74 @@ impl LineLayout {
         let mut right_runs = Vec::new();
 
         for run in &self.runs {
-            let split_pos = run.glyphs.partition_point(|g| g.index < byte_index);
+            // natizap: a right-to-left run's glyphs are in descending byte
+            // order, and a mixed run is in neither order, so the split point
+            // is found for the run's own order instead of assuming bytes
+            // increase left to right. Rebasing only glyphs at or past the
+            // split keeps `index - byte_index` from underflowing.
+            let glyphs = &run.glyphs;
+            let mut ascending = true;
+            let mut descending = true;
+            for pair in glyphs.windows(2) {
+                match pair[0].index.cmp(&pair[1].index) {
+                    std::cmp::Ordering::Less => descending = false,
+                    std::cmp::Ordering::Greater => ascending = false,
+                    std::cmp::Ordering::Equal => {}
+                }
+            }
+            let (left_glyphs, right_glyphs): (Vec<ShapedGlyph>, Vec<ShapedGlyph>) = if ascending {
+                let split_pos = glyphs.partition_point(|g| g.index < byte_index);
+                (
+                    glyphs[..split_pos].to_vec(),
+                    glyphs[split_pos..]
+                        .iter()
+                        .map(|g| ShapedGlyph {
+                            id: g.id,
+                            position: point(g.position.x - x_offset, g.position.y),
+                            index: g.index - byte_index,
+                            is_emoji: g.is_emoji,
+                        })
+                        .collect(),
+                )
+            } else if descending {
+                let split_pos = glyphs.partition_point(|g| g.index >= byte_index);
+                (
+                    glyphs[split_pos..].to_vec(),
+                    glyphs[..split_pos]
+                        .iter()
+                        .map(|g| ShapedGlyph {
+                            id: g.id,
+                            position: point(g.position.x - x_offset, g.position.y),
+                            index: g.index - byte_index,
+                            is_emoji: g.is_emoji,
+                        })
+                        .collect(),
+                )
+            } else {
+                let mut left = Vec::new();
+                let mut right = Vec::new();
+                for glyph in glyphs.iter() {
+                    if glyph.index < byte_index {
+                        left.push(glyph.clone());
+                    } else {
+                        right.push(ShapedGlyph {
+                            id: glyph.id,
+                            position: point(glyph.position.x - x_offset, glyph.position.y),
+                            index: glyph.index - byte_index,
+                            is_emoji: glyph.is_emoji,
+                        });
+                    }
+                }
+                (left, right)
+            };
 
-            if split_pos > 0 {
+            if !left_glyphs.is_empty() {
                 left_runs.push(ShapedRun {
                     font_id: run.font_id,
-                    glyphs: run.glyphs[..split_pos].to_vec(),
+                    glyphs: left_glyphs,
                 });
             }
-
-            if split_pos < run.glyphs.len() {
-                let right_glyphs = run.glyphs[split_pos..]
-                    .iter()
-                    .map(|g| ShapedGlyph {
-                        id: g.id,
-                        position: point(g.position.x - x_offset, g.position.y),
-                        index: g.index - byte_index,
-                        is_emoji: g.is_emoji,
-                    })
-                    .collect();
+            if !right_glyphs.is_empty() {
                 right_runs.push(ShapedRun {
                     font_id: run.font_id,
                     glyphs: right_glyphs,
@@ -1039,6 +1088,56 @@ mod tests {
                     .collect::<SmallVec<[WrapBoundary; 1]>>(),
                 "{text:?}",
             );
+        }
+    }
+
+    // natizap: splitting a right-to-left (descending) or mixed run keeps
+    // every glyph's bytes on its own side of the split, in paint order.
+    #[test]
+    fn test_split_at_keeps_glyphs_on_their_side_of_the_byte() {
+        for indices in [&[6usize, 4, 2, 0][..], &[0, 6, 4, 2, 7][..], &[3, 1, 1, 0][..]] {
+            let source: Vec<_> = indices
+                .iter()
+                .enumerate()
+                .map(|(x, &index)| glyph_at(x as f32 * 10., index))
+                .collect();
+            let text_len = *indices.iter().max().unwrap_or(&0) + 1;
+            for split in 0..=text_len {
+                let mut layout = make_layout(source.clone());
+                layout.width = px(indices.len() as f32 * 10.);
+                layout.len = text_len;
+                let (left, right) = layout.split_at(split);
+                let left_indices: Vec<_> = left
+                    .runs
+                    .iter()
+                    .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index))
+                    .collect();
+                let right_indices: Vec<_> = right
+                    .runs
+                    .iter()
+                    .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index))
+                    .collect();
+                assert_eq!(
+                    left_indices,
+                    indices
+                        .iter()
+                        .copied()
+                        .filter(|index| *index < split)
+                        .collect::<Vec<_>>(),
+                    "indices={indices:?}, split={split}"
+                );
+                assert_eq!(
+                    right_indices,
+                    indices
+                        .iter()
+                        .copied()
+                        .filter(|index| *index >= split)
+                        .map(|index| index - split)
+                        .collect::<Vec<_>>(),
+                    "indices={indices:?}, split={split}"
+                );
+                assert_eq!(left.len + right.len, text_len);
+            }
         }
     }
 
