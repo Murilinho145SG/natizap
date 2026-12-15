@@ -7,6 +7,7 @@ use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, Tr as _, fill};
 
 use super::ConversationView;
 use super::message_menu::MessagePopup;
+use super::picking_time::Purpose;
 use super::scheduling::{later_choices, when};
 use crate::items::{Body, Bubble};
 
@@ -54,6 +55,19 @@ impl ConversationView {
         let mut dialog = AlertDialog::new(cx.tr("Remind me of this message"), close.clone())
             .description(cx.tr("natizap tells you, even with the window closed."))
             .action(cx.tr("Cancel"), ButtonVariant::Ghost, close);
+        let (picking, id) = (view.clone(), bubble.id.to_string());
+        let summed = summary.clone();
+        dialog = dialog.action(
+            cx.tr("Pick date and time…"),
+            ButtonVariant::Secondary,
+            move |_, cx| {
+                let _ = picking.update(cx, |view, cx| {
+                    view.close_message_popup(cx);
+                    let (id, summary) = (id.clone(), summed.clone());
+                    view.pick_time(Purpose::Reminder { id, summary }, cx);
+                });
+            },
+        );
         for (label, at) in later_choices(Local::now()) {
             let (view, id, summary) = (view.clone(), bubble.id.to_string(), summary.clone());
             dialog = dialog.action(cx.tr(label), ButtonVariant::Secondary, move |_, cx| {

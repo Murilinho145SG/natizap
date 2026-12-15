@@ -42,6 +42,7 @@ pub use components::button::{Button, ButtonSize, ButtonVariant};
 pub use components::code_block::code_block;
 pub use components::color_picker::{ColorPicked, ColorPicker, ColorPickerDismissed};
 pub use components::command_palette::{CommandChosen, CommandPalette, PaletteDismissed};
+pub use components::date_time_picker::DateTimePicker;
 pub use components::dialog::dialog;
 pub use components::drag_chip::DragChip;
 pub use components::empty_state::empty_state;

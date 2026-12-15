@@ -20,6 +20,7 @@ use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::code_block::code_block;
 use crate::components::color_picker::ColorPicker;
 use crate::components::command_palette::CommandPalette;
+use crate::components::date_time_picker::{DateTimePicker, date_time_picker_demo};
 use crate::components::empty_state::empty_state;
 use crate::components::keycaps::keycaps;
 use crate::components::menu::Menu;
@@ -46,6 +47,8 @@ pub struct Gallery {
     picker: Option<Entity<ColorPicker>>,
     /// The command palette on show, made at the first draw.
     palette: Option<Entity<CommandPalette>>,
+    /// The date and time picker on show, made at the first draw.
+    date_picker: Option<Entity<DateTimePicker>>,
     switch_on: bool,
     /// Where the demo slider stands.
     slider_value: f32,
@@ -124,6 +127,7 @@ impl Render for Gallery {
             ))
             .child(section("Dialogs", Self::dialog_buttons(cx), theme))
             .child(section("Color picker", row().child(picker), theme))
+            .child(self.date_picker(theme, cx))
             .child(section(
                 "Shortcuts sheet",
                 shortcuts_sample(theme, cx),
@@ -157,6 +161,15 @@ impl Render for Gallery {
 }
 
 impl Gallery {
+    /// The date and time picker's section, the picker made at the first draw.
+    fn date_picker(&mut self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let picker = self
+            .date_picker
+            .get_or_insert_with(|| date_time_picker_demo(cx))
+            .clone();
+        section("Date and time picker", row().child(picker), theme)
+    }
+
     /// The command palette on show, made at the first draw.
     fn palette(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<CommandPalette> {
         if let Some(palette) = &self.palette {

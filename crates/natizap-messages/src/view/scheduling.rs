@@ -9,12 +9,13 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Icon, Menu, Tr as _, fill};
 
 use super::ConversationView;
+use super::picking_time::Purpose;
 
 impl ConversationView {
     /// Sends what the composer holds at `at`, in Unix seconds, and
     /// empties it.
-    fn send_later(&mut self, at: i64, window: &mut Window, cx: &mut Context<Self>) {
-        self.later_at = None;
+    pub(super) fn send_later(&mut self, at: i64, window: &mut Window, cx: &mut Context<Self>) {
+        self.later = None;
         let text = self.composer.read(cx).text().trim().to_owned();
         if text.is_empty() {
             return;
@@ -28,13 +29,13 @@ impl ConversationView {
 
     /// The send button's menu of times to send later, while open.
     pub(super) fn later_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let position = self.later_at?;
+        let position = self.later_menu_at()?;
         let view = cx.weak_entity();
         let mut menu = Menu::new().on_dismiss({
             let view = view.clone();
             move |_, cx| {
                 let _ = view.update(cx, |this, cx| {
-                    this.later_at = None;
+                    this.later = None;
                     cx.notify();
                 });
             }
@@ -45,6 +46,15 @@ impl ConversationView {
                 let _ = view.update(cx, |this, cx| this.send_later(at, window, cx));
             });
         }
+        menu = menu.action(
+            Icon::Calendar,
+            cx.tr("Pick date and time…"),
+            move |_, cx| {
+                let _ = view.update(cx, |this, cx| {
+                    this.pick_time(Purpose::SendLater, cx);
+                });
+            },
+        );
         Some(menu.above(position))
     }
 
