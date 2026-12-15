@@ -22,7 +22,10 @@ mod wrapper;
 
 pub(crate) use clipboard::*;
 pub(crate) use destination_list::*;
-pub(crate) use direct_write::*;
+// natizap: only `DirectWriteTextSystem` is re-exported from `direct_write`
+// (see the `test-support` export below), not its whole surface.
+#[cfg(not(feature = "test-support"))]
+pub(crate) use direct_write::DirectWriteTextSystem;
 pub(crate) use directx_atlas::*;
 pub(crate) use directx_devices::*;
 pub(crate) use directx_renderer::*;
