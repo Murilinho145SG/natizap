@@ -1,20 +1,26 @@
 //! Text written right to left wraps in reading order, one row at a time,
 //! and is found where it is drawn (`patches/gpui`).
 //!
-//! It drives cosmic-text, the shaper GPUI draws with on Linux, with only
-//! the bundled Figtree loaded: it has no Arabic letters, so each shows as
-//! the same empty box, but the bidirectional algorithm orders them as it
-//! orders real ones, and the test does not hang on the system's fonts.
-#![cfg(target_os = "linux")]
+//! It drives cosmic-text on Linux and DirectWrite on Windows, the shapers
+//! GPUI draws with on each, with only the bundled Figtree loaded: it has
+//! no Arabic letters, so each shows as the same empty box, but the
+//! bidirectional algorithm orders them as it orders real ones, and the
+//! test does not hang on the system's fonts. A Windows-only case at the
+//! end shapes real Arabic in Segoe UI and checks the glyphs themselves
+//! run right to left.
+#![cfg(any(target_os = "linux", target_os = "windows"))]
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
 use gpui::{
-    Font, FontWeight, Pixels, TextAlign, TextRun, TextSystem, WindowTextSystem, WrappedLine, font,
-    point, px,
+    Font, FontWeight, PlatformTextSystem, Pixels, TextAlign, TextRun, TextSystem,
+    WindowTextSystem, WrappedLine, font, point, px,
 };
+#[cfg(target_os = "linux")]
 use gpui_wgpu::CosmicTextSystem;
+#[cfg(target_os = "windows")]
+use gpui_windows::DirectWriteTextSystem;
 
 const FIGTREE: &[u8] = include_bytes!("../assets/fonts/figtree/Figtree-Regular.ttf");
 const FIGTREE_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/figtree/Figtree-SemiBold.ttf");
@@ -36,8 +42,13 @@ fn shaped_in_runs(
     runs: &[(usize, FontWeight)],
     wrap_width: Option<Pixels>,
 ) -> WrappedLine {
-    let platform = CosmicTextSystem::new_without_system_fonts("Figtree");
-    let system = Arc::new(TextSystem::new(Arc::new(platform)));
+    #[cfg(target_os = "linux")]
+    let platform_system: Arc<dyn PlatformTextSystem> =
+        Arc::new(CosmicTextSystem::new_without_system_fonts("Figtree"));
+    #[cfg(target_os = "windows")]
+    let platform_system: Arc<dyn PlatformTextSystem> =
+        Arc::new(DirectWriteTextSystem::new().expect("DirectWrite loads"));
+    let system = Arc::new(TextSystem::new(platform_system));
     system
         .add_fonts(vec![
             Cow::Borrowed(FIGTREE),
@@ -132,4 +143,49 @@ fn a_change_of_font_keeps_the_reading_order() {
     ];
     let line = shaped_in_runs(text, &runs, Some(WIDTH * 3.));
     assert_eq!(rightmost(&line, 0), Ok(0));
+}
+
+/// On Windows the glyphs themselves must run right to left: drawn left to
+/// right, their bytes descend, which is how DirectWrite hands an Arabic
+/// run over. cosmic-text already does this on Linux.
+#[cfg(target_os = "windows")]
+#[test]
+fn directwrite_draws_arabic_from_the_right() -> anyhow::Result<()> {
+    use gpui::FontRun;
+
+    let platform = DirectWriteTextSystem::new()?;
+    let font_id = platform.font_id(&Font {
+        family: "Segoe UI".into(),
+        ..Default::default()
+    })?;
+    // "marhaba": five Arabic letters, two UTF-8 bytes each.
+    let text = "\u{0645}\u{0631}\u{062D}\u{0628}\u{0627}";
+    let layout = platform.layout_line(text, FONT_SIZE, &[FontRun { len: text.len(), font_id }]);
+    let glyphs: Vec<_> = layout.runs.iter().flat_map(|run| &run.glyphs).collect();
+    let indices: Vec<usize> = glyphs.iter().map(|glyph| glyph.index).collect();
+    let mut deduped = indices.clone();
+    deduped.dedup();
+    assert_eq!(deduped, [8, 6, 4, 2, 0], "glyph bytes left to right: {indices:?}");
+    let positions: Vec<_> = glyphs.iter().map(|glyph| glyph.position.x).collect();
+    assert!(positions.is_sorted(), "glyph x positions: {positions:?}");
+
+    // Splitting inside the run partitions by byte without panicking.
+    let split = "\u{0645}\u{0631}".len();
+    let (left, right) = layout.split_at(split);
+    assert!(
+        left.runs
+            .iter()
+            .flat_map(|run| &run.glyphs)
+            .all(|glyph| glyph.index < split),
+        "left of the split holds a later byte"
+    );
+    assert!(
+        right
+            .runs
+            .iter()
+            .flat_map(|run| &run.glyphs)
+            .all(|glyph| glyph.index < right.len),
+        "right of the split was not rebased"
+    );
+    Ok(())
 }

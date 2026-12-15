@@ -24,6 +24,8 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "482e7652
 ] }
 gpui_tokio = { git = "https://github.com/zed-industries/zed", rev = "482e76524bd33d8cbdfc352f1fef3eefbf2fad92" }
 gpui_wgpu = { git = "https://github.com/zed-industries/zed", rev = "482e76524bd33d8cbdfc352f1fef3eefbf2fad92" }
+# Only the right-to-left test drives it, on Windows; see patches/README.md.
+gpui_windows = { git = "https://github.com/zed-industries/zed", rev = "482e76524bd33d8cbdfc352f1fef3eefbf2fad92" }
 # Pinned to a commit of main: since 2026-12-07 WhatsApp's server refuses
 # the key fetch the 0.8.0 release makes before a group send, so messages
 # to groups fail with 400 bad-request (upstream #2233, fixed in #2234).
@@ -193,6 +195,7 @@ khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42
 # patches/README.md.
 [patch."https://github.com/zed-industries/zed"]
 gpui = { path = "patches/gpui" }
+gpui_windows = { path = "patches/gpui-windows" }
 
 # Skips app state patches already applied instead of failing on them; see
 # patches/README.md. Drop when whatsapp-rust ships the fix.
