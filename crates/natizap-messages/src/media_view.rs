@@ -420,7 +420,7 @@ fn sound_badge(
     view: &WeakEntity<ConversationView>,
     theme: Theme,
     cx: &App,
-) -> Div {
+) -> Stateful<Div> {
     let state = view
         .upgrade()
         .and_then(|view| view.read(cx).sticker_sound_state(&media.fetch.message_id));

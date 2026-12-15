@@ -81,16 +81,12 @@ jobs:
       - name: Right-to-left text test (cosmic-text)
         run: cargo test -p natizap-ui --test right_to_left
 
-      # natizap-messages is tested on Windows below: it pulls in PipeWire
-      # and FFmpeg, whose Linux build needs this runner's newer headers.
-      - name: Audio sticker and attachment tests
-        run: cargo test -p natizap-protocol -p natizap-outbox
-
+      # The protocol, outbox and messages tests run on Windows below:
+      # they pull in PipeWire and FFmpeg, whose Linux build needs this
+      # runner's newer headers, and the code they cover is not
+      # platform-specific.
       - name: Clippy (natizap-ui)
         run: cargo clippy -p natizap-ui --all-targets -- -D warnings
-
-      - name: Clippy (protocol, outbox)
-        run: cargo clippy -p natizap-protocol -p natizap-outbox --all-targets -- -D warnings
 
       - name: Upload the resolved Cargo.lock
         if: always()
@@ -141,8 +137,10 @@ jobs:
       - name: Clippy (natizap-ui)
         run: cargo clippy -p natizap-ui --all-targets -- -D warnings
 
+      # Libs only: linking the test binaries trips the linker-messages
+      # warning on FFmpeg's static libraries, which is not a lint here.
       - name: Clippy (protocol, outbox, messages)
-        run: cargo clippy -p natizap-protocol -p natizap-outbox -p natizap-messages --all-targets -- -D warnings
+        run: cargo clippy -p natizap-protocol -p natizap-outbox -p natizap-messages --lib -- -D warnings
 
       # The patched crate carries upstream's code under its own (default)
       # lints, as patches/README.md sets out, so warnings do not fail here.
