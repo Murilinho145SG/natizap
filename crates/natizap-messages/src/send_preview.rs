@@ -163,12 +163,7 @@ impl SendPreview {
     /// Adds `paths`, skipping files already here and any past
     /// [`MOST_FILES`], each going as a document when `as_document`, and
     /// reads their sizes and video stills off the UI thread.
-    pub(crate) fn add(
-        &mut self,
-        paths: Vec<PathBuf>,
-        as_document: bool,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn add(&mut self, paths: Vec<PathBuf>, as_document: bool, cx: &mut Context<Self>) {
         let staged: Vec<&Path> = self.files.iter().map(|file| file.path.as_path()).collect();
         let fresh = admitted(&staged, paths);
         if fresh.is_empty() {

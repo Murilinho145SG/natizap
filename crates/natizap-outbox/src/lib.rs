@@ -272,8 +272,12 @@ mod tests {
         let dir = std::env::temp_dir().join("natizap-outbox");
         std::fs::create_dir_all(&dir)?;
         let path = dir.join("pasted.bmp");
-        DynamicImage::ImageRgb8(image::RgbImage::from_pixel(30, 20, image::Rgb([40, 90, 160])))
-            .save(&path)?;
+        DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            30,
+            20,
+            image::Rgb([40, 90, 160]),
+        ))
+        .save(&path)?;
 
         let outgoing = prepare(&path, None, false)?;
         assert_eq!(outgoing.kind, ContentKind::Photo);

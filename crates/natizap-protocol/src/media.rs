@@ -98,20 +98,21 @@ impl HdThumbnail {
 /// sticker keeps its media in `FutureProofMessage -> Message ->
 /// StickerMessage`, as the phone sends it; a plain sticker carries it
 /// directly.
-pub(crate) fn sticker_of(
-    message: &wa::Message,
-) -> Option<&wa::message::StickerMessage> {
+pub(crate) fn sticker_of(message: &wa::Message) -> Option<&wa::message::StickerMessage> {
     message.sticker_message.as_option().or_else(|| {
-        [&message.lottie_sticker_message, &message.audio_sticker_message]
-            .into_iter()
-            .find_map(|wrapper| {
-                wrapper
-                    .as_option()?
-                    .message
-                    .as_option()?
-                    .sticker_message
-                    .as_option()
-            })
+        [
+            &message.lottie_sticker_message,
+            &message.audio_sticker_message,
+        ]
+        .into_iter()
+        .find_map(|wrapper| {
+            wrapper
+                .as_option()?
+                .message
+                .as_option()?
+                .sticker_message
+                .as_option()
+        })
     })
 }
 

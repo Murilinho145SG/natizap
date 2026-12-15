@@ -67,7 +67,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-dev pkg-config \
+          sudo apt-get install -y nasm clang libclang-dev pkg-config \
             libfontconfig-dev libfreetype-dev libwayland-dev \
             libxkbcommon-dev libvulkan-dev
 
@@ -81,14 +81,16 @@ jobs:
       - name: Right-to-left text test (cosmic-text)
         run: cargo test -p natizap-ui --test right_to_left
 
+      # natizap-messages is tested on Windows below: it pulls in PipeWire
+      # and FFmpeg, whose Linux build needs this runner's newer headers.
       - name: Audio sticker and attachment tests
-        run: cargo test -p natizap-protocol -p natizap-outbox -p natizap-messages
+        run: cargo test -p natizap-protocol -p natizap-outbox
 
       - name: Clippy (natizap-ui)
         run: cargo clippy -p natizap-ui --all-targets -- -D warnings
 
-      - name: Clippy (protocol, outbox, messages)
-        run: cargo clippy -p natizap-protocol -p natizap-outbox -p natizap-messages --all-targets -- -D warnings
+      - name: Clippy (protocol, outbox)
+        run: cargo clippy -p natizap-protocol -p natizap-outbox --all-targets -- -D warnings
 
       - name: Upload the resolved Cargo.lock
         if: always()
@@ -103,6 +105,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # natizap-messages builds FFmpeg from source, as the release does.
+      - name: Install FFmpeg build dependencies
+        shell: pwsh
+        run: |
+          if (-not (Test-Path C:\msys64)) { choco install msys2 -y --no-progress }
+          if (-not (Test-Path "C:\Program Files\LLVM")) { choco install llvm -y --no-progress }
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed nasm make diffutils perl
+          Remove-Item C:\msys64\usr\bin\link.exe -ErrorAction SilentlyContinue
+          "C:\msys64\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MSYSTEM_CARCH=x86_64" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:

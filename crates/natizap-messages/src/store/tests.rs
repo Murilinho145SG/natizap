@@ -218,7 +218,10 @@ fn keeps_an_audio_stickers_sound_and_where_it_was_saved() -> rusqlite::Result<()
         }
     }
     assert_eq!(stored.media, expected);
-    assert_eq!(stored.media_audio_file, Some(PathBuf::from("/tmp/s-audio.ogg")));
+    assert_eq!(
+        stored.media_audio_file,
+        Some(PathBuf::from("/tmp/s-audio.ogg"))
+    );
     Ok(())
 }
 

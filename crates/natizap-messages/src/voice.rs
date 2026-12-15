@@ -85,38 +85,55 @@ impl Voices {
     /// picture and sound start together. Returns whether its file has to
     /// be downloaded first; it starts once [`Self::downloaded`] reports it.
     pub(crate) fn play_sticker(&mut self, message_id: &SharedString, file: Option<&Path>) -> bool {
-        let mut current = self.current.take();
-        if let Some(current) = current
-            .as_mut()
-            .filter(|current| current.message_id == *message_id)
-        {
-            if current.playback.is_none() {
-                let waiting = current;
-                self.current = Some(waiting);
-                return true;
-            }
-            if current.paused {
-                if let Some(playback) = &current.playback {
-                    playback.seek(Duration::ZERO);
-                    playback.set_paused(false);
-                }
-                current.paused = false;
-                let restarted = current;
-                self.current = Some(restarted);
-            }
-            return false;
+        #[derive(Clone, Copy, PartialEq, Eq)]
+        enum Act {
+            Wait,
+            Restart,
+            Stop,
+            Start,
         }
-        let playback = file
-            .filter(|file| file.exists())
-            .map(|file| start(file, Speed::Normal));
-        let must_download = playback.is_none();
-        self.current = Some(Current {
-            message_id: message_id.clone(),
-            playback,
-            paused: false,
-            normal_speed: true,
-        });
-        must_download
+        let act = match self.current.as_ref() {
+            Some(current) if current.message_id == *message_id => {
+                if current.playback.is_none() {
+                    Act::Wait
+                } else if current.paused {
+                    Act::Restart
+                } else {
+                    Act::Stop
+                }
+            }
+            _ => Act::Start,
+        };
+        match act {
+            Act::Wait => true,
+            Act::Restart => {
+                if let Some(current) = self.current.as_mut() {
+                    if let Some(playback) = &current.playback {
+                        playback.seek(Duration::ZERO);
+                        playback.set_paused(false);
+                    }
+                    current.paused = false;
+                }
+                false
+            }
+            Act::Stop => {
+                self.current = None;
+                false
+            }
+            Act::Start => {
+                let playback = file
+                    .filter(|file| file.exists())
+                    .map(|file| start(file, Speed::Normal));
+                let must_download = playback.is_none();
+                self.current = Some(Current {
+                    message_id: message_id.clone(),
+                    playback,
+                    paused: false,
+                    normal_speed: true,
+                });
+                must_download
+            }
+        }
     }
 
     /// What playing `message_id` shows, without changing it: a sticker's

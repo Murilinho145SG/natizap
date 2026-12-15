@@ -399,7 +399,10 @@ fn sticker(
     cx: &App,
 ) -> AnyElement {
     let (media, view) = (media.clone(), view.clone());
-    let sound = media.audio.as_ref().map(|_| sound_badge(&media, &view, theme, cx));
+    let sound = media
+        .audio
+        .as_ref()
+        .map(|_| sound_badge(&media, &view, theme, cx));
     picture(&media, Corners::all(px(PICTURE_CORNER)), theme)
         .children(sound)
         .id("media")

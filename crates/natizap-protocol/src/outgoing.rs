@@ -319,9 +319,9 @@ pub(crate) fn media_message(
             proto.file_length = m.size;
             proto.media_key_timestamp = timestamp;
             if let Some(audio) = &m.audio {
-                proto.audio = Some(wa::message::sticker_message::Audio::AudioMessage(
-                    Box::new(audio_proto(audio)),
-                ));
+                proto.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(
+                    audio_proto(audio),
+                )));
             }
             let sticker = MessageField::some(proto);
             // An audio sticker goes in its wrapper, as the phone sends it.

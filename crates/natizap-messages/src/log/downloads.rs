@@ -94,7 +94,10 @@ impl MessageLog {
                             file: path.clone(),
                             direct_path,
                         }));
-                        cx.emit(SoundReady { message_id, file: path });
+                        cx.emit(SoundReady {
+                            message_id,
+                            file: path,
+                        });
                     }
                     Err(error) => {
                         tracing::warn!(%error, "could not download a sticker's sound");
