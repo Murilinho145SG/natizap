@@ -200,10 +200,7 @@ fn pictures(messages: &[Message]) -> Vec<(usize, Option<String>)> {
                 Body::Content { text, .. } => text.as_ref().map(|text| text.text.to_string()),
                 _ => None,
             };
-            (
-                usize::from(bubble.media.is_some()) + bubble.album.len(),
-                caption,
-            )
+            (bubble.album_media().len(), caption)
         })
         .collect()
 }

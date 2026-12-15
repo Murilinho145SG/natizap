@@ -427,7 +427,7 @@ fn with_saving(
         });
     }
     let (saving, outside) = (view.clone(), view.clone());
-    let menu = menu.action(Icon::Download, cx.tr("Save as…"), {
+    let mut menu = menu.action(Icon::Download, cx.tr("Save as…"), {
         let media = media.clone();
         move |_, cx| {
             let _ = saving.update(cx, |view, cx| {
@@ -436,6 +436,15 @@ fn with_saving(
             });
         }
     });
+    if !bubble.album.is_empty() {
+        let (saving, album) = (view.clone(), bubble.album_media());
+        menu = menu.action(Icon::Download, cx.tr("Save all…"), move |_, cx| {
+            let _ = saving.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                ConversationView::save_album(album.clone(), cx);
+            });
+        });
+    }
     with_outside(
         menu,
         move |how, cx| {
