@@ -404,6 +404,7 @@ mod tests {
             verified: false,
             business: false,
             disappearing: None,
+            lists: Arc::default(),
         }
     }
 

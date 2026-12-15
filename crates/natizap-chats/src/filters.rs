@@ -7,9 +7,10 @@ use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, TextInput, Tr as _};
 
 use crate::list::ChatRow;
+use crate::lists::ListChip;
 
 /// Which chats the list shows, as the chips above it choose.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) enum Filter {
     #[default]
     All,
@@ -17,32 +18,42 @@ pub(crate) enum Filter {
     /// The favorites the phone keeps.
     Favorites,
     Groups,
+    /// One of the lists the phone keeps, by its id.
+    List(SharedString),
 }
 
 impl Filter {
-    const ALL: [Self; 4] = [Self::All, Self::Unread, Self::Favorites, Self::Groups];
+    const BUILT_IN: [Self; 4] = [Self::All, Self::Unread, Self::Favorites, Self::Groups];
 
-    fn label(self) -> &'static str {
+    /// The built-in chip's name, in English.
+    fn label(&self) -> &'static str {
         match self {
             Self::All => "All",
             Self::Unread => "Unread",
             Self::Favorites => "Favorites",
             Self::Groups => "Groups",
+            Self::List(_) => "List",
         }
     }
 
-    fn keeps(self, row: &ChatRow) -> bool {
+    fn keeps(&self, row: &ChatRow) -> bool {
         match self {
             Self::All => true,
-            Self::Unread => row.unread > 0 || row.marked_unread,
+            Self::Unread => unread(row),
             Self::Favorites => row.favorite,
             Self::Groups => row.id.is_group(),
+            Self::List(id) => row.lists.contains(id),
         }
     }
 }
 
+/// Whether `row` has something to read.
+pub(crate) fn unread(row: &ChatRow) -> bool {
+    row.unread > 0 || row.marked_unread
+}
+
 /// The rows of `rows` that `filter` keeps and that answer `query`.
-pub(crate) fn narrowed(rows: &[ChatRow], filter: Filter, query: &str) -> Vec<ChatRow> {
+pub(crate) fn narrowed(rows: &[ChatRow], filter: &Filter, query: &str) -> Vec<ChatRow> {
     rows.iter()
         .filter(|row| filter.keeps(row) && row.matches(query))
         .cloned()
@@ -51,7 +62,7 @@ pub(crate) fn narrowed(rows: &[ChatRow], filter: Filter, query: &str) -> Vec<Cha
 
 /// What the list says when the chip in use leaves no chat in it, rather
 /// than showing nothing at all.
-pub(crate) fn none_shown(filter: Filter, theme: Theme, cx: &App) -> Div {
+pub(crate) fn none_shown(filter: &Filter, theme: Theme, cx: &App) -> Div {
     div()
         .pt_10()
         .px_6()
@@ -64,6 +75,7 @@ pub(crate) fn none_shown(filter: Filter, theme: Theme, cx: &App) -> Div {
             Filter::Unread => "You're all caught up",
             Filter::Favorites => "No favorites: add them on your phone",
             Filter::Groups => "No groups",
+            Filter::List(_) => "No chats in this list",
         }))
 }
 
@@ -89,14 +101,39 @@ pub(crate) fn search_field(input: &Entity<TextInput>, theme: Theme) -> Div {
         .child(div().flex_1().min_w_0().child(input.clone()))
 }
 
-/// The filter chips, `chosen` lit; `unread` counts the chats to read.
+/// The filter chips, `chosen` lit: the built-in ones, then the phone's
+/// lists, each with how many of its chats have something to read.
 pub(crate) fn chips(
-    chosen: Filter,
-    unread: usize,
+    chosen: &Filter,
+    rows: &[ChatRow],
+    lists: &[ListChip],
     on_choose: impl Fn(Filter, &mut App) + Clone + 'static,
     theme: Theme,
     cx: &App,
 ) -> Stateful<Div> {
+    let counted = |filter: &Filter, name: &str| -> SharedString {
+        let count = match filter {
+            Filter::Unread | Filter::List(_) => rows
+                .iter()
+                .filter(|row| unread(row) && filter.keeps(row))
+                .count(),
+            _ => 0,
+        };
+        if count > 0 {
+            format!("{name} {count}").into()
+        } else {
+            SharedString::from(name.to_owned())
+        }
+    };
+    let built_in = Filter::BUILT_IN.map(|filter| {
+        let label = counted(&filter, cx.tr(filter.label()));
+        (filter, label)
+    });
+    let lists = lists.iter().map(|list| {
+        let filter = Filter::List(list.id.clone());
+        let label = counted(&filter, &list.name);
+        (filter, label)
+    });
     // Scrolls sideways once the column is too narrow for every chip.
     div()
         .id("filter-chips")
@@ -104,41 +141,46 @@ pub(crate) fn chips(
         .flex()
         .gap_1p5()
         .overflow_x_scroll()
-        .children(Filter::ALL.into_iter().map(|filter| {
-            let on = filter == chosen;
-            let label: SharedString = match filter {
-                Filter::Unread if unread > 0 => {
-                    format!("{} {unread}", cx.tr(filter.label())).into()
-                }
-                _ => cx.tr(filter.label()).into(),
-            };
-            let on_choose = on_choose.clone();
-            div()
-                .id(filter.label())
-                .flex_none()
-                .px_3()
-                .h(px(28.0))
-                .flex()
-                .items_center()
-                .rounded_full()
-                .border_1()
-                .text_size(px(13.0))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .map(|chip| {
-                    if on {
-                        chip.bg(rgb(theme.accent))
-                            .border_color(rgb(theme.accent))
-                            .text_color(rgb(theme.accent_ink))
-                    } else {
-                        chip.border_color(rgb(theme.line))
-                            .text_color(rgb(theme.muted))
-                            .hover(|chip| chip.text_color(rgb(theme.text)))
-                    }
-                })
-                .on_click(move |_, _, cx| on_choose(filter, cx))
-                .child(label)
-        }))
+        .children(
+            built_in
+                .into_iter()
+                .chain(lists)
+                .enumerate()
+                .map(|(index, (filter, label))| {
+                    let on = filter == *chosen;
+                    let on_choose = on_choose.clone();
+                    chip(index, label, on, theme)
+                        .on_click(move |_, _, cx| on_choose(filter.clone(), cx))
+                }),
+        )
+}
+
+/// One filter chip, filled in the accent while `on`.
+fn chip(index: usize, label: SharedString, on: bool, theme: Theme) -> Stateful<Div> {
+    div()
+        .id(("filter-chip", index))
+        .flex_none()
+        .px_3()
+        .h(px(28.0))
+        .flex()
+        .items_center()
+        .rounded_full()
+        .border_1()
+        .text_size(px(13.0))
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+        .map(|chip| {
+            if on {
+                chip.bg(rgb(theme.accent))
+                    .border_color(rgb(theme.accent))
+                    .text_color(rgb(theme.accent_ink))
+            } else {
+                chip.border_color(rgb(theme.line))
+                    .text_color(rgb(theme.muted))
+                    .hover(|chip| chip.text_color(rgb(theme.text)))
+            }
+        })
+        .child(label)
 }
 
 #[cfg(test)]
@@ -167,18 +209,21 @@ mod tests {
             verified: false,
             business: false,
             disappearing: None,
+            lists: Arc::default(),
         }
     }
 
     #[test]
     fn narrows_by_chip_name_and_number() {
+        let mut padaria = row("5541988776655@s.whatsapp.net", "Padaria", 1);
+        padaria.lists = Arc::from([SharedString::from("7")]);
         let rows = [
             row("5511987654321@s.whatsapp.net", "Bruno", 0),
             row("120363@g.us", "Família", 2),
-            row("5541988776655@s.whatsapp.net", "Padaria", 1),
+            padaria,
         ];
         let titles = |filter, query| -> Vec<String> {
-            narrowed(&rows, filter, query)
+            narrowed(&rows, &filter, query)
                 .iter()
                 .map(|row| row.title.to_string())
                 .collect()
@@ -188,5 +233,7 @@ mod tests {
         assert_eq!(titles(Filter::All, "FAMÍ"), ["Família"]);
         assert_eq!(titles(Filter::All, "11 98765"), ["Bruno"]);
         assert_eq!(titles(Filter::Unread, "bruno"), Vec::<String>::new());
+        assert_eq!(titles(Filter::List("7".into()), ""), ["Padaria"]);
+        assert_eq!(titles(Filter::List("8".into()), ""), Vec::<String>::new());
     }
 }

@@ -25,6 +25,7 @@ mod group;
 mod group_admin;
 mod i18n;
 mod link;
+mod lists;
 mod live_call;
 mod markup;
 mod media;
@@ -58,6 +59,7 @@ pub use group::{GroupInfo, Member, Role};
 pub use group_admin::{GROUP_DESCRIPTION_LIMIT, GROUP_NAME_LIMIT, GroupRule, MemberChange};
 pub use i18n::PT_BR;
 pub use link::LinkPreview;
+pub use lists::PhoneList;
 pub use live_call::{
     CallEnd, CallProgress, LiveCall, MediaCounts, Ring, RingChange, Rings, VOICE_FRAME, VOICE_RATE,
     Voice,

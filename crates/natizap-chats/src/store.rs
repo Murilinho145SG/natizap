@@ -52,7 +52,20 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE chats ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0;",
     // Locked on this computer, behind the app lock's password.
     "ALTER TABLE chats ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;",
+    // The lists the phone keeps, each with its chats.
+    "CREATE TABLE lists (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL
+    );
+    CREATE TABLE list_chats (
+        list TEXT NOT NULL,
+        chat TEXT NOT NULL,
+        PRIMARY KEY (list, chat)
+    );",
 ];
+
+mod lists;
 
 /// `muted_until` value for [`Mute::Forever`].
 const MUTED_FOREVER: i64 = -1;
@@ -120,8 +133,10 @@ impl ChatStore {
 
     /// Forgets every chat.
     pub(crate) fn clear(&mut self) -> rusqlite::Result<()> {
-        self.connection
-            .execute_batch("DELETE FROM chats; DELETE FROM aliases; DELETE FROM people;")
+        self.connection.execute_batch(
+            "DELETE FROM chats; DELETE FROM aliases; DELETE FROM people;
+                 DELETE FROM lists; DELETE FROM list_chats;",
+        )
     }
 
     /// Writes what changed in `book`, in one transaction.

@@ -20,6 +20,7 @@ use crate::answer::{self, Answer};
 use crate::content::Extra;
 use crate::fanout::Fanout;
 use crate::group::{self, GroupInfo};
+use crate::lists::{self, PhoneList};
 use crate::live_call::AnsweredHere;
 use crate::media::{self, Media, MediaOrigin, Received};
 use crate::outgoing::{self, Forward, Outgoing, SentMedia};
@@ -285,6 +286,11 @@ impl Protocol {
             let id = outgoing::forward(client, to, forward).await?;
             Ok(Sent { id, secret: None })
         })
+    }
+
+    /// The chat lists the phone keeps, in its order, with their chats.
+    pub fn chat_lists(&self, cx: &App) -> Task<Result<Vec<PhoneList>, ActionError>> {
+        self.connection.run(cx, lists::lists)
     }
 
     /// The account's favorite stickers, as its other devices keep them.
