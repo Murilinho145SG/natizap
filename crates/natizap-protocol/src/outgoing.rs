@@ -200,6 +200,9 @@ pub(crate) async fn upload(
         pages: None,
         gif: outgoing.gif,
         round: outgoing.round,
+        // A fresh upload carries no sound yet: sending a sticker whose
+        // sound is not here uploads only its picture (see `send_again`).
+        audio: None,
         direct_path: upload.direct_path.clone(),
         media_key: upload.media_key.to_vec(),
         file_sha256: upload.file_sha256.to_vec(),
@@ -304,20 +307,33 @@ pub(crate) fn media_message(
             });
         }
         ContentKind::Sticker => {
-            message.sticker_message = MessageField::some({
-                let mut proto = wa::message::StickerMessage::default();
-                proto.url = url;
-                proto.file_sha256 = Some(m.file_sha256);
-                proto.file_enc_sha256 = Some(m.file_enc_sha256);
-                proto.media_key = Some(m.media_key);
-                proto.mimetype = m.mime;
-                proto.height = m.height;
-                proto.width = m.width;
-                proto.direct_path = Some(m.direct_path);
-                proto.file_length = m.size;
-                proto.media_key_timestamp = timestamp;
-                proto
-            });
+            let mut proto = wa::message::StickerMessage::default();
+            proto.url = url;
+            proto.file_sha256 = Some(m.file_sha256);
+            proto.file_enc_sha256 = Some(m.file_enc_sha256);
+            proto.media_key = Some(m.media_key);
+            proto.mimetype = m.mime;
+            proto.height = m.height;
+            proto.width = m.width;
+            proto.direct_path = Some(m.direct_path);
+            proto.file_length = m.size;
+            proto.media_key_timestamp = timestamp;
+            if let Some(audio) = &m.audio {
+                proto.audio = Some(wa::message::sticker_message::Audio::AudioMessage(
+                    Box::new(audio_proto(audio)),
+                ));
+            }
+            let sticker = MessageField::some(proto);
+            // An audio sticker goes in its wrapper, as the phone sends it.
+            if m.audio.is_some() {
+                let mut inner = wa::Message::default();
+                inner.sticker_message = sticker;
+                let mut wrapper = wa::message::FutureProofMessage::default();
+                wrapper.message = MessageField::some(inner);
+                message.audio_sticker_message = MessageField::some(wrapper);
+            } else {
+                message.sticker_message = sticker;
+            }
         }
         // Anything else goes as a document, which takes any file.
         _ => {
@@ -340,6 +356,20 @@ pub(crate) fn media_message(
         }
     }
     message
+}
+
+/// The sound `media` describes, as an audio sticker carries it.
+fn audio_proto(media: &Media) -> wa::message::AudioMessage {
+    let mut proto = wa::message::AudioMessage::default();
+    proto.mimetype = media.mime.clone();
+    proto.file_sha256 = Some(media.file_sha256.clone());
+    proto.file_length = media.size;
+    proto.seconds = media.seconds;
+    proto.media_key = Some(media.media_key.clone());
+    proto.file_enc_sha256 = Some(media.file_enc_sha256.clone());
+    proto.direct_path = Some(media.direct_path.clone());
+    proto.waveform = media.waveform.clone();
+    proto
 }
 
 /// The video `m` describes, with `caption`, and what only a fresh upload

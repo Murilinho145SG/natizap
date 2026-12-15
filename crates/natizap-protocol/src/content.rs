@@ -5,7 +5,7 @@ use crate::call_log::CallOutcome;
 
 use crate::ChatId;
 use crate::buttons::{self, Buttons};
-use crate::media::Media;
+use crate::media::{Media, sticker_of};
 use crate::place::Place;
 
 /// What a message carries, as far as the interface needs to know.
@@ -314,6 +314,7 @@ pub(crate) fn context_info(message: &wa::Message) -> Option<&wa::ContextInfo> {
             .as_option()
             .map(|m| &m.context_info),
         message.sticker_message.as_option().map(|m| &m.context_info),
+        sticker_of(message).map(|m| &m.context_info),
         message
             .location_message
             .as_option()
@@ -358,7 +359,7 @@ impl Content {
             || attached.document_with_caption_message.is_set()
         {
             ContentKind::Document
-        } else if attached.sticker_message.is_set() {
+        } else if sticker_of(attached).is_some() {
             ContentKind::Sticker
         } else if attached.location_message.is_set() || attached.live_location_message.is_set() {
             ContentKind::Location
@@ -426,6 +427,41 @@ mod tests {
         let read = Content::of(&sent);
         assert_eq!(read.as_ref().map(|c| c.kind), Some(ContentKind::Video));
         assert!(read.and_then(|c| c.media).is_some_and(|media| media.round));
+    }
+
+    #[test]
+    fn sends_an_audio_sticker_as_one_and_reads_it_back_with_its_sound() {
+        let sound = Media {
+            mime: Some("audio/ogg; codecs=opus".into()),
+            size: Some(1234),
+            seconds: Some(3),
+            direct_path: "/v/sound".into(),
+            media_key: vec![3; 32],
+            file_sha256: vec![4; 32],
+            file_enc_sha256: vec![5; 32],
+            ..Media::default()
+        };
+        let sticker = Media {
+            mime: Some("image/webp".into()),
+            direct_path: "/v/sticker".into(),
+            media_key: vec![1; 32],
+            file_sha256: vec![1; 32],
+            file_enc_sha256: vec![2; 32],
+            audio: Some(Box::new(sound)),
+            ..Media::default()
+        };
+        let sent = crate::outgoing::media_message(ContentKind::Sticker, &sticker, None, None);
+        assert!(sent.audio_sticker_message.is_set() && !sent.sticker_message.is_set());
+        let read = Content::of(&sent).expect("an audio sticker is read as one");
+        assert_eq!(read.kind, ContentKind::Sticker);
+        let audio = read
+            .media
+            .as_ref()
+            .and_then(|media| media.audio.as_deref())
+            .expect("the sound is kept");
+        assert_eq!(audio.mime.as_deref(), Some("audio/ogg; codecs=opus"));
+        assert_eq!(audio.direct_path, "/v/sound");
+        assert_eq!(audio.seconds, Some(3));
     }
 
     #[test]

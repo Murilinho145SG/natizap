@@ -43,6 +43,9 @@ pub struct Media {
     /// A video note: a short round video, recorded with the camera, that
     /// plays inside a circle.
     pub round: bool,
+    /// The sound an audio sticker carries, told the same way: where it
+    /// lives and what plays it. Only a sticker's media has one.
+    pub audio: Option<Box<Self>>,
     /// Where the encrypted file lives on WhatsApp's servers.
     pub direct_path: String,
     /// Key to decrypt the file.
@@ -89,6 +92,47 @@ impl HdThumbnail {
             enc_sha256: video.thumbnail_enc_sha256.clone()?,
         })
     }
+}
+
+/// The sticker `message` carries, when it has one. A Lottie or audio
+/// sticker keeps its media in `FutureProofMessage -> Message ->
+/// StickerMessage`, as the phone sends it; a plain sticker carries it
+/// directly.
+pub(crate) fn sticker_of(
+    message: &wa::Message,
+) -> Option<&wa::message::StickerMessage> {
+    message.sticker_message.as_option().or_else(|| {
+        [&message.lottie_sticker_message, &message.audio_sticker_message]
+            .into_iter()
+            .find_map(|wrapper| {
+                wrapper
+                    .as_option()?
+                    .message
+                    .as_option()?
+                    .sticker_message
+                    .as_option()
+            })
+    })
+}
+
+/// The sound `sticker` carries, when it is an audio sticker and says where
+/// the sound lives.
+fn sticker_audio(sticker: &wa::message::StickerMessage) -> Option<Media> {
+    let audio = match sticker.audio.as_ref()? {
+        wa::message::sticker_message::Audio::AudioMessage(audio) => audio,
+        _ => return None,
+    };
+    Some(Media {
+        mime: audio.mimetype.clone(),
+        size: audio.file_length,
+        seconds: audio.seconds,
+        waveform: audio.waveform.clone(),
+        direct_path: audio.direct_path.clone()?,
+        media_key: audio.media_key.clone()?,
+        file_sha256: audio.file_sha256.clone()?,
+        file_enc_sha256: audio.file_enc_sha256.clone()?,
+        ..Media::default()
+    })
 }
 
 impl Media {
@@ -170,11 +214,12 @@ impl Media {
                 pages: m.page_count,
                 ..locator!(m)
             })
-        } else if let Some(m) = message.sticker_message.as_option() {
+        } else if let Some(m) = sticker_of(message) {
             Some(Self {
                 width: m.width,
                 height: m.height,
                 thumbnail: m.png_thumbnail.clone(),
+                audio: sticker_audio(m).map(Box::new),
                 ..locator!(m)
             })
         } else {
