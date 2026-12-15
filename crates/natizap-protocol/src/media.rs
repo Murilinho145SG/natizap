@@ -119,8 +119,8 @@ pub(crate) fn sticker_of(message: &wa::Message) -> Option<&wa::message::StickerM
 /// The sound `sticker` carries, when it is an audio sticker and says where
 /// the sound lives.
 fn sticker_audio(sticker: &wa::message::StickerMessage) -> Option<Media> {
-    let wa::message::sticker_message::Audio::AudioMessage(audio) = sticker.audio.as_ref()?
-    else {
+    let wrapped = sticker.audio.as_ref()?;
+    let wa::message::sticker_message::Audio::AudioMessage(audio) = wrapped else {
         return None;
     };
     Some(Media {

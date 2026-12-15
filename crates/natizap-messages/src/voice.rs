@@ -241,12 +241,12 @@ impl Voices {
     /// end, or could not be played, stops here and shows as not playing,
     /// as on the phone.
     fn state(&mut self) -> Option<VoiceState> {
-        let shown = shown(self.current.as_ref()?);
+        let state = shown(self.current.as_ref()?);
         // The decoder already logged why a file could not be played.
-        if shown.is_none() {
+        if state.is_none() {
             self.current = None;
         }
-        shown
+        state
     }
 
     /// Whether what the bubble shows changes as time passes.
