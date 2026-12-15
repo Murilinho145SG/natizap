@@ -15,6 +15,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, FilesPasted, Icon};
 
 use super::ConversationView;
+use super::picking_time::Later;
 use crate::quote::quote_block;
 use crate::send_preview::{PreviewClosed, PreviewSent, SendPreview, write_pasted};
 use crate::text_pill::text_pill;
@@ -347,7 +348,8 @@ impl ConversationView {
                         MouseButton::Right,
                         cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                             if !this.composer.read(cx).text().trim().is_empty() {
-                                this.later_at = Some(event.position - point(px(160.0), px(12.0)));
+                                this.later =
+                                    Some(Later::Menu(event.position - point(px(160.0), px(12.0))));
                                 cx.notify();
                             }
                         }),

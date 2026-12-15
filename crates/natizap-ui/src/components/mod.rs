@@ -7,6 +7,7 @@ pub(crate) mod button;
 pub(crate) mod code_block;
 pub(crate) mod color_picker;
 pub(crate) mod command_palette;
+pub(crate) mod date_time_picker;
 pub(crate) mod dialog;
 pub(crate) mod drag_chip;
 pub(crate) mod empty_state;

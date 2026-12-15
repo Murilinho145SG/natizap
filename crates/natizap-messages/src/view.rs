@@ -53,6 +53,7 @@ mod mentions;
 mod message_menu;
 mod note_recorder;
 mod notes;
+mod picking_time;
 mod plans;
 mod quick;
 mod reacting;
@@ -153,8 +154,9 @@ pub struct ConversationView {
     reaction_emojis: Entity<EmojiPicker>,
     /// Where the plus button's menu is open.
     attach_at: Option<Point<Pixels>>,
-    /// Where the send button's menu of times to send later is open.
-    later_at: Option<Point<Pixels>>,
+    /// Choosing when: the send button's menu of times to send later, or
+    /// a moment being picked, to send later or to be reminded.
+    later: Option<picking_time::Later>,
     spelling: Spellcheck,
     /// The message whose info shows.
     info: Option<MessageInfo>,
@@ -359,7 +361,7 @@ impl ConversationView {
             message_popup: None,
             reaction_picker: None,
             attach_at: None,
-            later_at: None,
+            later: None,
             spelling: Spellcheck::new(spelling),
             info: None,
             quick_lit: 0,
@@ -484,7 +486,7 @@ impl ConversationView {
     pub(crate) fn close_popups(&mut self, cx: &mut Context<Self>) {
         let menu_was_open = self.voices.close_speed_menu();
         let picker_was_open = self.reaction_picker.take().is_some();
-        let attach_was_open = self.attach_at.take().is_some() | self.later_at.take().is_some();
+        let attach_was_open = self.attach_at.take().is_some() | self.close_later_menu();
         if self.reacting.is_some()
             || self.tray.is_open()
             || menu_was_open
@@ -521,6 +523,7 @@ impl ConversationView {
             || self.browsing.take().is_some()
             || self.sending.take().is_some()
             || self.info.take().is_some()
+            || self.drop_time_pick()
         {
             cx.notify();
         } else if self.message_popup.is_some() {
@@ -531,7 +534,7 @@ impl ConversationView {
             || self.tray.is_open()
             || self.reaction_picker.is_some()
             || self.attach_at.is_some()
-            || self.later_at.is_some()
+            || self.later_menu_at().is_some()
         {
             self.close_popups(cx);
         } else if self.end_marking(cx)
@@ -632,6 +635,7 @@ impl Render for ConversationView {
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
             .children(self.later_menu(cx))
+            .children(self.time_pick_dialog(window, cx))
             .children(self.corrections_menu(cx))
             .children(self.poll_dialog(window, cx))
             .children(self.votes_dialog(window, cx))

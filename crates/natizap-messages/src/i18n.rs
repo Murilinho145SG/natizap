@@ -169,6 +169,10 @@ pub const PT_BR: Catalog = &[
     ("Remind me", "Lembrar-me"),
     ("Cancel reminder ({when})", "Cancelar lembrete ({when})"),
     ("Remind me of this message", "Lembrar desta mensagem"),
+    ("Pick date and time…", "Escolher data e hora…"),
+    ("Set reminder", "Criar lembrete"),
+    ("Schedule message", "Agendar mensagem"),
+    ("Send later", "Enviar mais tarde"),
     (
         "natizap tells you, even with the window closed.",
         "O natizap avisa, mesmo com a janela fechada.",
