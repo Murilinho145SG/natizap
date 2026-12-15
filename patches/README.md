@@ -45,11 +45,35 @@ order, shapes each row on its own as a line of the paragraph's direction,
 and lays the rows side by side in one layout. Paragraphs with no
 right-to-left letter take GPUI's own path, unchanged.
 
-It is checked on Linux, where GPUI shapes with cosmic-text
+It is checked on Linux, where GPUI shapes with cosmic-text, and on
+Windows, where it shapes with DirectWrite and the copy below
 (`crates/natizap-ui/tests/right_to_left.rs`); macOS's CoreText path has
-not been tried. On Windows, GPUI's DirectWrite shaper at this commit also
-reverses right-to-left runs; Zed fixed that later
-(zed-industries/zed#67281), and bumping the pin brings it.
+not been tried.
 
 Bumping the GPUI pin means copying the new `crates/gpui` here and carrying
 the `natizap:` changes over, until GPUI wraps bidirectional text itself.
+
+## gpui-windows
+
+From [Zed](https://github.com/zed-industries/zed) at the commit the root
+`Cargo.toml` pins, Apache-2.0 licensed; its manifest is written out from
+Zed's workspace with the Git dependencies pinned to the same commit. The
+only change is in `src/direct_write.rs`, with `DirectWriteTextSystem`
+widened to `pub` and re-exported under `test-support` in
+`src/gpui_windows.rs` so the right-to-left test can drive it, all marked
+`natizap:`.
+
+At this commit the DirectWrite shaper ignores the run's baseline origin
+and lays glyphs out left to right in byte order, so an Arabic or Hebrew
+run comes out reversed, letters and numbers alike, everywhere text is
+drawn: messages, statuses, contact and group names. The copy places
+right-to-left glyphs leftwards from the baseline origin, orders each
+run's glyphs by x, orders the runs themselves left to right when a style
+boundary delivers them rightmost first, and converts UTF-16 offsets to
+byte offsets in any order. It is the fix Zed made later
+(zed-industries/zed#67281), adapted to this commit: `ShapedRun.glyphs`
+stays a `Vec`, so the layout split in `gpui` above is taught the run's
+byte order instead. Caret movement, selection and split widths inside a
+right-to-left span are still approximate, as upstream's are.
+
+Remove the copy and its patch entry when a pin bump brings Zed's fix.

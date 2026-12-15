@@ -406,9 +406,11 @@ Keep this table current when a crate is added, renamed or removed.
   with `entity.update`, followed by `cx.notify()`. Never block the UI thread
   on protocol, storage or network work.
 - GPUI comes from Zed's Git repository pinned to one commit. The root
-  `[patch.crates-io]` mirrors the patches Zed applies at that commit, and
+  `[patch.crates-io]` mirrors the patches Zed applies at that commit,
   `patches/gpui` is GPUI itself at that commit, wrapping right-to-left
-  text; update all three together when bumping the pin.
+  text, and `patches/gpui-windows` is its Windows platform crate at that
+  commit, drawing right-to-left glyphs in reading order; update all of
+  them together when bumping the pin.
 - `whatsapp-rust` comes from upstream's Git repository pinned to one commit
   of main: the 0.8.0 release cannot send to groups since WhatsApp's server
   changed on 2026-12-07. Move to a release once one carries that fix. It
