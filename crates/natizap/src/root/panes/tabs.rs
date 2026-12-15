@@ -136,15 +136,43 @@ impl Root {
         }
     }
 
-    /// The row of `id`'s tabs, while it holds any, ending in a button
-    /// opening another: a click shows a tab, a double click keeps a
-    /// passing one, a middle click or its button closes it.
+    /// The row of `id`'s tabs over the pane, while the chat area is split:
+    /// a lone pane's tabs sit in the title strip instead, as a browser's.
     pub(in crate::root) fn tab_bar(
         &self,
         id: PaneId,
         theme: Theme,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
+        if !self.panes.tree.is_split() {
+            return None;
+        }
+        Some(
+            div()
+                .flex_none()
+                .px_3()
+                .pt(px(6.0))
+                .child(self.tabs_of(id, theme, cx)?),
+        )
+    }
+
+    /// The lone pane's tabs, for the title strip. A press on them is
+    /// theirs: left to the strip, dragging a tab would move the window.
+    pub(in crate::root) fn title_tabs(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        if self.panes.tree.is_split() {
+            return None;
+        }
+        let tabs = self.tabs_of(self.panes.tree.focused(), theme, cx)?;
+        Some(
+            tabs.min_w_0()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
+        )
+    }
+
+    /// `id`'s tabs, while it holds any, ending in a button opening
+    /// another: a click shows a tab, a double click keeps a passing one,
+    /// a middle click or its button closes it.
+    fn tabs_of(&self, id: PaneId, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let tabs = self.panes.tabs.get(&id).filter(|tabs| !tabs.is_empty())?;
         let unread: Vec<u32> = {
             let list = self.chats.read(cx);
@@ -219,9 +247,6 @@ impl Root {
             }));
         Some(
             div()
-                .flex_none()
-                .px_3()
-                .pt(px(6.0))
                 .flex()
                 .items_center()
                 .gap_1()

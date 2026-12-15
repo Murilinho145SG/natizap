@@ -100,7 +100,8 @@ them dragged to resize them (a double click evens them out). A chat
 dragged from the list (`DraggedChat`) opens in the pane it is let go in,
 or in one split off the edge it is let go on; one already on screen
 moves its pane there. Each pane holds its chats as tabs (the layout's
-`Tabs`), headed by a row of them: a click in the list shows the chat
+`Tabs`), headed by a row of them (a lone pane's sits in the title
+strip, as a browser's): a click in the list shows the chat
 in the pane's passing tab, which the next click takes over, until a
 message sent there (`MessageSent`) or a double click keeps it; the
 list's `ChatOpenedInTab` (a middle click, or Open in new tab) and Ctrl+T
