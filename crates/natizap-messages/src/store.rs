@@ -544,6 +544,10 @@ fn star(tx: &rusqlite::Transaction<'_>, message_id: &str, starred: bool) -> rusq
 /// Files a message. A copy already there keeps what it holds, and only
 /// gains the media details it lacks: messages filed before natizap read
 /// media come again when the phone resends their history.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one row's columns, each written once in the statement and its params"
+)]
 fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result<()> {
     let quote = message.quote.as_ref();
     let media = message.media.as_ref();
