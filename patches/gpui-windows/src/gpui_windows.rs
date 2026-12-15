@@ -40,4 +40,9 @@ pub(crate) use wrapper::*;
 
 pub use platform::WindowsPlatform;
 
+// natizap: exported only for tests, so natizap-ui's right-to-left test can
+// drive DirectWrite on Windows as it drives cosmic-text on Linux.
+#[cfg(feature = "test-support")]
+pub use direct_write::DirectWriteTextSystem;
+
 pub(crate) use windows::Win32::Foundation::HWND;
