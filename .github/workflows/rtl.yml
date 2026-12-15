@@ -33,7 +33,7 @@ jobs:
           toolchain: stable
 
       - name: Cargo.lock matches the manifests
-        run: cargo metadata --locked --no-deps --format-version 1 > /dev/null
+        run: cargo metadata --locked --format-version 1 > /dev/null
 
   fmt:
     runs-on: ubuntu-22.04
