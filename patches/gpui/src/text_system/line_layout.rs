@@ -1095,7 +1095,11 @@ mod tests {
     // every glyph's bytes on its own side of the split, in paint order.
     #[test]
     fn test_split_at_keeps_glyphs_on_their_side_of_the_byte() {
-        for indices in [&[6usize, 4, 2, 0][..], &[0, 6, 4, 2, 7][..], &[3, 1, 1, 0][..]] {
+        for indices in [
+            &[6usize, 4, 2, 0][..],
+            &[0, 6, 4, 2, 7][..],
+            &[3, 1, 1, 0][..],
+        ] {
             let source: Vec<_> = indices
                 .iter()
                 .enumerate()
