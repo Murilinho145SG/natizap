@@ -4,7 +4,7 @@
 use gpui::Focusable as _;
 use gpui::prelude::*;
 use gpui::{
-    Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg,
+    App, Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg,
     uniform_list,
 };
 use natizap_profiles::ProfilePictures;
@@ -47,6 +47,8 @@ pub struct ChatPicker {
     list: Entity<ChatList>,
     pictures: Entity<ProfilePictures>,
     search: Entity<TextInput>,
+    /// What goes with what is sent, when it takes a caption.
+    caption: Option<Entity<TextInput>>,
     chosen: Vec<ChatId>,
 }
 
@@ -100,8 +102,32 @@ impl ChatPicker {
             list,
             pictures,
             search,
+            caption: None,
             chosen: Vec::new(),
         }
+    }
+
+    /// Lets the caption of what is sent be changed, added or taken away
+    /// on the way, starting from `caption`.
+    #[must_use]
+    pub fn with_caption(
+        mut self,
+        caption: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let field = cx.new(|cx| TextInput::new("Add a caption", cx).wrapping());
+        field.update(cx, |field, cx| field.insert(caption, window, cx));
+        self.caption = Some(field);
+        self
+    }
+
+    /// The caption as the user left it, when the picker offers one.
+    #[must_use]
+    pub fn caption(&self, cx: &App) -> Option<String> {
+        self.caption
+            .as_ref()
+            .map(|field| field.read(cx).text().to_owned())
     }
 
     /// The chats that answer what was typed.
@@ -261,6 +287,7 @@ impl Render for ChatPicker {
                     .px_2()
                     .child(list),
             )
+            .children(self.caption_field(theme))
             .child(self.footer(cx));
         let picker = cx.weak_entity();
         dialog(
@@ -275,6 +302,23 @@ impl Render for ChatPicker {
 }
 
 impl ChatPicker {
+    /// The caption going with what is sent, over the send button.
+    fn caption_field(&self, theme: Theme) -> Option<impl IntoElement + use<>> {
+        let field = self.caption.clone()?;
+        Some(
+            div()
+                .flex_none()
+                .mx_4()
+                .mb_2()
+                .px_4()
+                .py_2()
+                .rounded_2xl()
+                .bg(rgb(theme.raised))
+                .text_color(rgb(theme.text))
+                .child(field),
+        )
+    }
+
     /// How many are chosen, and send once there is one.
     fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
