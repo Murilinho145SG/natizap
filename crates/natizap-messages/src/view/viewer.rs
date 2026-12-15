@@ -24,6 +24,16 @@ impl ConversationView {
             let fetch = media.fetch.clone();
             self.log.update(cx, |log, cx| log.download(fetch, cx));
         }
+        // An audio sticker's sound plays as it opens large, as on the
+        // phone, unless it already plays or is on its way.
+        if media.audio.is_some()
+            && !self
+                .voices
+                .peek(&media.fetch.message_id)
+                .is_some_and(|state| state.playing || state.loading)
+        {
+            self.toggle_sticker_sound(media, cx);
+        }
         self.viewing = Some(media.clone());
         cx.notify();
     }

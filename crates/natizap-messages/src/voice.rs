@@ -46,6 +46,9 @@ struct Current {
     /// `None` while the file downloads.
     playback: Option<Playback>,
     paused: bool,
+    /// A sticker's sound: played as recorded, whatever speed voice notes
+    /// are set to, and stopped rather than paused by its tap.
+    normal_speed: bool,
 }
 
 impl Voices {
@@ -72,8 +75,84 @@ impl Voices {
             message_id: message_id.clone(),
             playback,
             paused: false,
+            normal_speed: false,
         });
         must_download
+    }
+
+    /// Plays a sticker's sound from the start, stopping it when it is
+    /// already playing: a tap toggles the sound itself, not a pause, so
+    /// picture and sound start together. Returns whether its file has to
+    /// be downloaded first; it starts once [`Self::downloaded`] reports it.
+    pub(crate) fn play_sticker(&mut self, message_id: &SharedString, file: Option<&Path>) -> bool {
+        let mut current = self.current.take();
+        if let Some(current) = current
+            .as_mut()
+            .filter(|current| current.message_id == *message_id)
+        {
+            if current.playback.is_none() {
+                let waiting = current;
+                self.current = Some(waiting);
+                return true;
+            }
+            if current.paused {
+                if let Some(playback) = &current.playback {
+                    playback.seek(Duration::ZERO);
+                    playback.set_paused(false);
+                }
+                current.paused = false;
+                let restarted = current;
+                self.current = Some(restarted);
+            }
+            return false;
+        }
+        let playback = file
+            .filter(|file| file.exists())
+            .map(|file| start(file, Speed::Normal));
+        let must_download = playback.is_none();
+        self.current = Some(Current {
+            message_id: message_id.clone(),
+            playback,
+            paused: false,
+            normal_speed: true,
+        });
+        must_download
+    }
+
+    /// What playing `message_id` shows, without changing it: a sticker's
+    /// speaker knows whether its sound loads, plays, or is silent.
+    pub(crate) fn peek(&self, message_id: &str) -> Option<VoiceState> {
+        let current = self
+            .current
+            .as_ref()
+            .filter(|current| current.message_id == message_id)?;
+        let Some(playback) = &current.playback else {
+            return Some(VoiceState {
+                message_id: current.message_id.clone(),
+                position: Duration::ZERO,
+                progress: 0.0,
+                playing: false,
+                loading: true,
+            });
+        };
+        let status = playback.status();
+        if status.ended || status.error.is_some() {
+            return None;
+        }
+        let position = playback.position();
+        let progress = status
+            .duration
+            .filter(|total| !total.is_zero())
+            .map_or(0.0, |total| {
+                (position.as_secs_f32() / total.as_secs_f32()).clamp(0.0, 1.0)
+            });
+        Some(VoiceState {
+            message_id: current.message_id.clone(),
+            position,
+            progress,
+            playing: !current.paused,
+            loading: false,
+        })
     }
 
     /// The file of `message_id` is on disk: plays it if it is still the
@@ -85,6 +164,12 @@ impl Voices {
             .as_mut()
             .filter(|current| current.message_id == message_id && current.playback.is_none())
         {
+            // A sticker's sound plays as recorded, in the speed its tap chose.
+            let speed = if current.normal_speed {
+                Speed::Normal
+            } else {
+                speed
+            };
             current.playback = Some(start(file, speed));
         }
     }
@@ -93,6 +178,15 @@ impl Voices {
     pub(crate) fn set_speed(&mut self, speed: Speed) {
         self.speed = speed;
         self.speed_menu = None;
+        // A sticker's sound is not a voice note: changing the voice speed
+        // does not change it while it plays.
+        if self
+            .current
+            .as_ref()
+            .is_some_and(|current| current.normal_speed)
+        {
+            return;
+        }
         if let Some(playback) = self.playback() {
             playback.set_speed(speed);
         }
@@ -247,6 +341,28 @@ mod tests {
         voices.toggle(&"b".into(), None);
         let ui = voices.ui();
         assert_eq!((ui.speed, ui.speed_menu), (Speed::Fast, None));
+    }
+
+    #[test]
+    fn a_sticker_sound_waits_for_its_download_and_peeks_as_loading() {
+        let mut voices = Voices::default();
+        let id = SharedString::from("s");
+        assert!(voices.play_sticker(&id, None));
+        // A second tap while it downloads keeps waiting for the same sound.
+        assert!(voices.play_sticker(&id, None));
+        let peeked = voices.peek("s").map(|state| (state.loading, state.playing));
+        assert_eq!(peeked, Some((true, false)));
+        assert_eq!(voices.peek("other"), None);
+    }
+
+    #[test]
+    fn a_newer_sticker_sound_takes_the_place_of_the_older_download() {
+        let mut voices = Voices::default();
+        voices.play_sticker(&"a".into(), None);
+        voices.play_sticker(&"b".into(), None);
+        voices.downloaded("a", Path::new("/nonexistent/a.ogg"));
+        assert_eq!(voices.peek("a"), None);
+        assert!(voices.peek("b").is_some_and(|state| state.loading));
     }
 
     #[test]

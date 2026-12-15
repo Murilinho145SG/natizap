@@ -7,7 +7,7 @@ use gpui::{Context, SharedString};
 
 use super::ConversationView;
 use crate::items::{Item, MediaView};
-use crate::voice::blip;
+use crate::voice::{VoiceState, blip};
 use natizap_playback::Speed;
 use natizap_protocol::ContentKind;
 
@@ -29,10 +29,53 @@ impl ConversationView {
         self.keep_ticking(cx);
     }
 
+    /// Plays or stops a sticker's sound from its speaker, fetching the
+    /// sound first when it is not here yet. It sends no played receipt and
+    /// is not part of the run of voice notes, as on the phone.
+    pub(crate) fn toggle_sticker_sound(&mut self, media: &MediaView, cx: &mut Context<Self>) {
+        let Some(audio) = &media.audio else {
+            return;
+        };
+        let id = SharedString::from(media.fetch.message_id.clone());
+        // One sound at a time: a video note playing stops.
+        self.stop_note(cx);
+        if self.voices.play_sticker(&id, media.audio_file.as_deref()) {
+            let fetch = audio.clone();
+            self.log
+                .update(cx, |log, cx| log.download_sticker_audio(fetch, cx));
+        }
+        self.keep_ticking(cx);
+    }
+
+    /// What a sticker's speaker shows for `message_id`: loading, playing,
+    /// or nothing playing.
+    pub(crate) fn sticker_sound_state(&self, message_id: &str) -> Option<VoiceState> {
+        self.voices.peek(message_id)
+    }
+
     /// Plays the voice note right after `ended` in the chat, with a blip
     /// between them, as the phone does; nothing when the next message is
     /// not a voice note.
     fn play_next_voice(&mut self, ended: &str, cx: &mut Context<Self>) {
+        // A sticker's sound ending does not start the next voice note.
+        let is_sticker = self
+            .log
+            .read(cx)
+            .items(self.pane)
+            .iter()
+            .any(|item| match item {
+                Item::Bubble(bubble) => {
+                    bubble.id.as_ref() == ended
+                        && bubble
+                            .media
+                            .as_ref()
+                            .is_some_and(|media| media.fetch.kind == ContentKind::Sticker)
+                }
+                Item::Day(_) => false,
+            });
+        if is_sticker {
+            return;
+        }
         // A voice message that opens only once is heard to its end once.
         let sealed = self
             .log

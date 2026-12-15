@@ -33,6 +33,37 @@ impl Fetch {
         })
     }
 
+    /// The sound of `message`'s sticker, to fetch and play on a tap, when
+    /// the sticker carries one.
+    pub(crate) fn audio_of(message: &Message) -> Option<Self> {
+        let media = message.media.as_ref()?;
+        Some(Self {
+            message_id: message.id.clone(),
+            kind: ContentKind::Audio,
+            media: (*media.audio.clone()?),
+            origin: MediaOrigin {
+                chat: message.chat.clone(),
+                message_id: message.id.clone(),
+                from_me: message.from_me,
+                sender: message.sender.clone(),
+            },
+        })
+    }
+
+    /// Where a sticker's sound goes inside `dir`, beside the sticker's own
+    /// file, which keeps the message's id.
+    pub(crate) fn audio_path_in(&self, dir: &Path) -> PathBuf {
+        let id: String = self
+            .message_id
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect();
+        dir.join(format!(
+            "{id}-audio.{}",
+            extension(self.media.mime.as_deref(), self.kind)
+        ))
+    }
+
     /// Where a still of the video goes inside `dir`.
     pub(crate) fn poster_path_in(&self, dir: &Path) -> PathBuf {
         let id: String = self

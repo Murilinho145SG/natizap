@@ -43,6 +43,69 @@ impl MessageLog {
         }
     }
 
+    /// Downloads an audio sticker's sound to the media folder, then tells
+    /// the conversation with `SoundReady`, as a voice note's file does, so
+    /// a tap that asked for it plays it once it lands. Its fetching entry
+    /// keeps the sticker's picture download apart from the sound's.
+    pub(crate) fn download_sticker_audio(&mut self, fetch: Fetch, cx: &mut Context<Self>) {
+        let key = format!("{}-audio", fetch.message_id);
+        let path = fetch.audio_path_in(&self.media_dir);
+        if path.exists() {
+            cx.emit(SoundReady {
+                message_id: fetch.message_id.clone(),
+                file: path,
+            });
+            return;
+        }
+        // Asked for again after a failure: tried again, as a tap does.
+        self.failed.fetches.remove(&key);
+        if self.fetching.contains_key(&key) {
+            return;
+        }
+        self.fetching.insert(key.clone(), Vec::new());
+        let protocol = self.protocol.read(cx);
+        let downloading: Task<Result<Downloaded, ActionError>> = if fetch.media.link_expired() {
+            let recovering = protocol.recover(fetch.kind, fetch.media, fetch.origin, cx);
+            cx.background_spawn(async move {
+                let (bytes, media) = recovering.await?;
+                Ok((bytes, Some(media.direct_path)))
+            })
+        } else {
+            let downloading =
+                protocol.download_tracked(fetch.kind, fetch.media, Received::default(), cx);
+            cx.background_spawn(async move { Ok((downloading.await?, None)) })
+        };
+        let message_id = fetch.message_id.clone();
+        cx.spawn(async move |this, cx| {
+            let saved = match downloading.await {
+                Ok((bytes, direct_path)) => {
+                    let path = path.clone();
+                    cx.background_spawn(async move { save(&path, &bytes).map(|()| direct_path) })
+                        .await
+                }
+                Err(error) => Err(error.to_string()),
+            };
+            let _ = this.update(cx, |log, cx| {
+                log.fetching.remove(&key);
+                match saved {
+                    Ok(direct_path) => {
+                        log.send_input(Input::from(MessageChange::AudioSaved {
+                            message_id: message_id.clone(),
+                            file: path.clone(),
+                            direct_path,
+                        }));
+                        cx.emit(SoundReady { message_id, file: path });
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "could not download a sticker's sound");
+                        log.failed.fetches.insert(key);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Copies an attachment to `dest`, downloading it first if needed.
     pub(crate) fn save_as(
         &mut self,

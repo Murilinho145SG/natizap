@@ -119,6 +119,10 @@ pub(crate) struct MediaView {
     pub(crate) file: Option<PathBuf>,
     /// A still of a downloaded video.
     pub(crate) poster: Option<PathBuf>,
+    /// A sticker's sound, to fetch and play on a tap, when it carries one.
+    pub(crate) audio: Option<Fetch>,
+    /// Where that sound was downloaded, when it is here.
+    pub(crate) audio_file: Option<PathBuf>,
     /// The inline preview, shown until the file is downloaded.
     pub(crate) preview: Option<Arc<Image>>,
     /// Display size in pixels, for photos, videos and stickers.
@@ -420,6 +424,11 @@ fn attachment_view(message: &Message) -> Option<MediaView> {
     Some(MediaView {
         file,
         poster,
+        audio: (message.kind == ContentKind::Sticker).then(|| Fetch::audio_of(message)).flatten(),
+        audio_file: message
+            .media_audio_file
+            .clone()
+            .filter(|file| file.exists()),
         preview,
         size,
         name: media.file_name.clone().map(Into::into),

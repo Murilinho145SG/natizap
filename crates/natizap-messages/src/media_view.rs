@@ -81,7 +81,7 @@ fn attachment(
                 }
             })
             .into_any_element(),
-        ContentKind::Sticker => sticker(media, view, theme),
+        ContentKind::Sticker => sticker(media, view, theme, cx),
         ContentKind::Video if media.fetch.media.round => video_note(media, view, theme, cx),
         ContentKind::Video if media.fetch.media.gif => gif(media, view, corners, theme, cx),
         ContentKind::Video => video(media, view, corners, theme),
@@ -390,10 +390,18 @@ fn pressable(media: Stateful<Div>) -> Stateful<Div> {
 }
 
 /// A sticker: a click shows it large, downloading it first if it is not
-/// here yet, as on the phone.
-fn sticker(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -> AnyElement {
+/// here yet, as on the phone. An audio sticker also carries its speaker in
+/// the corner: a tap there plays or stops its sound instead.
+fn sticker(
+    media: &MediaView,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> AnyElement {
     let (media, view) = (media.clone(), view.clone());
+    let sound = media.audio.as_ref().map(|_| sound_badge(&media, &view, theme, cx));
     picture(&media, Corners::all(px(PICTURE_CORNER)), theme)
+        .children(sound)
         .id("media")
         .map(pressable)
         .on_click(move |_, _, cx| {
@@ -401,6 +409,49 @@ fn sticker(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme)
         })
         .into_any_element()
 }
+
+/// The speaker over an audio sticker's top left corner: muted until its
+/// sound plays, a download arrow while it comes, sounding while it plays.
+fn sound_badge(
+    media: &MediaView,
+    view: &WeakEntity<ConversationView>,
+    theme: Theme,
+    cx: &App,
+) -> Div {
+    let state = view
+        .upgrade()
+        .and_then(|view| view.read(cx).sticker_sound_state(&media.fetch.message_id));
+    let icon = match state {
+        Some(state) if state.loading => Icon::Download,
+        Some(state) if state.playing => Icon::Volume,
+        _ => Icon::Muted,
+    };
+    let toggle = {
+        let (media, view) = (media.clone(), view.clone());
+        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut App| {
+            // The picture under it would open large on the same click.
+            cx.stop_propagation();
+            let _ = view.update(cx, |view, cx| view.toggle_sticker_sound(&media, cx));
+        }
+    };
+    disc(SOUND_BADGE, theme)
+        .id("sticker-sound")
+        .absolute()
+        .top(px(CAPSULE_INSET))
+        .left(px(CAPSULE_INSET))
+        .cursor_pointer()
+        .hover(|disc| disc.opacity(0.85))
+        .on_click(toggle)
+        .child(
+            svg()
+                .path(icon.path())
+                .size(px(SOUND_BADGE * 0.5))
+                .text_color(rgb(theme.text)),
+        )
+}
+
+/// Side of an audio sticker's speaker badge.
+const SOUND_BADGE: f32 = 28.0;
 
 /// Whether `media`'s file is downloaded.
 fn on_disk(media: &MediaView) -> bool {

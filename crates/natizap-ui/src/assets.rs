@@ -163,6 +163,8 @@ icons! {
     More => "more.svg",
     /// Notifications silenced.
     Muted => "muted.svg",
+    /// Sound playing.
+    Volume => "volume.svg",
     /// Chooses where something shows in the window.
     Layout => "layout.svg",
     /// A voice call that came in.
