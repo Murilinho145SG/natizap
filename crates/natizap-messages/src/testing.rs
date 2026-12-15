@@ -27,6 +27,7 @@ pub(crate) fn text_message(id: &str, sent_at: i64, from_me: bool, text: &str) ->
         media: None,
         media_file: None,
         media_poster: None,
+        media_audio_file: None,
         starred: false,
         sender_phone: None,
         extra: None,

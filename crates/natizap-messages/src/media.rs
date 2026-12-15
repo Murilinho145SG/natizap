@@ -299,6 +299,7 @@ mod tests {
             media: Some(Media::default()),
             media_file: file,
             media_poster: poster,
+            media_audio_file: None,
             starred: false,
             sender_phone: None,
             extra: None,

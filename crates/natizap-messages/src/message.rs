@@ -121,6 +121,8 @@ pub(crate) struct Message {
     pub(crate) media_file: Option<PathBuf>,
     /// A still taken from a downloaded video, shown until it plays.
     pub(crate) media_poster: Option<PathBuf>,
+    /// Where a sticker's sound was saved once downloaded.
+    pub(crate) media_audio_file: Option<PathBuf>,
     /// Starred by this account.
     pub(crate) starred: bool,
     /// The sender's phone-number address, in groups where `sender` is a
@@ -188,6 +190,13 @@ pub(crate) enum MessageChange {
     },
     /// A still of a message's video was saved to `file`. Matched by id.
     PosterSaved { message_id: String, file: PathBuf },
+    /// An audio sticker's sound was downloaded to `file`, from `direct_path`
+    /// when its sender's phone had to upload it again. Matched by id.
+    AudioSaved {
+        message_id: String,
+        file: PathBuf,
+        direct_path: Option<String>,
+    },
     /// Someone pinned a message for everyone until `until` (Unix seconds),
     /// or unpinned it (`None`). Matched by id.
     Pinned {
@@ -249,6 +258,7 @@ impl MessageChange {
             Self::Progressed { .. }
             | Self::MediaSaved { .. }
             | Self::PosterSaved { .. }
+            | Self::AudioSaved { .. }
             | Self::Starred { .. }
             | Self::Pinned { .. }
             | Self::Voted { .. }

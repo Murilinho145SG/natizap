@@ -48,6 +48,7 @@ mod tests {
             }),
             media_file: Some(PathBuf::from("/tmp/once.jpg")),
             media_poster: None,
+            media_audio_file: None,
             starred: false,
             sender_phone: None,
             extra: None,

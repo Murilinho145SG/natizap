@@ -342,6 +342,7 @@ pub(super) fn outgoing_message(
         media: None,
         media_file: None,
         media_poster: None,
+        media_audio_file: None,
         starred: false,
         sender_phone: None,
         extra: None,

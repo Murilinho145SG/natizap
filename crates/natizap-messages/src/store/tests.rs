@@ -21,6 +21,7 @@ fn message(chat: &str, id: &str, sent_at: i64, text: &str) -> Message {
         media: None,
         media_file: None,
         media_poster: None,
+        media_audio_file: None,
         starred: false,
         sender_phone: None,
         extra: None,
@@ -174,6 +175,50 @@ fn keeps_the_link_a_file_was_uploaded_again_to() -> rusqlite::Result<()> {
         Some("/v/fresh")
     );
     assert_eq!(stored.media_file, Some(PathBuf::from("/tmp/s.webp")));
+    Ok(())
+}
+
+#[test]
+fn keeps_an_audio_stickers_sound_and_where_it_was_saved() -> rusqlite::Result<()> {
+    let mut store = MessageStore::in_memory()?;
+    let chat = ChatId::new("1@lid");
+    let mut sticker = message("1@lid", "s", 10, "");
+    sticker.kind = ContentKind::Sticker;
+    sticker.media = Some(Media {
+        mime: Some("image/webp".into()),
+        width: Some(512),
+        height: Some(512),
+        direct_path: "/v/sticker".into(),
+        media_key: vec![1],
+        audio: Some(Box::new(Media {
+            mime: Some("audio/ogg; codecs=opus".into()),
+            size: Some(1234),
+            seconds: Some(3),
+            waveform: Some(vec![0, 50, 100]),
+            direct_path: "/v/sound?oe=5F000000".into(),
+            media_key: vec![2],
+            file_sha256: vec![3],
+            file_enc_sha256: vec![4],
+            ..Media::default()
+        })),
+        ..Media::default()
+    });
+    store.apply(&[MessageChange::Received(sticker.clone())])?;
+    store.apply(&[MessageChange::AudioSaved {
+        message_id: "s".into(),
+        file: PathBuf::from("/tmp/s-audio.ogg"),
+        direct_path: Some("/v/sound-fresh".into()),
+    }])?;
+
+    let stored = store.latest(std::slice::from_ref(&chat), 1)?.remove(0);
+    let mut expected = sticker.media.clone();
+    if let Some(media) = expected.as_mut() {
+        if let Some(audio) = media.audio.as_mut() {
+            audio.direct_path = "/v/sound-fresh".into();
+        }
+    }
+    assert_eq!(stored.media, expected);
+    assert_eq!(stored.media_audio_file, Some(PathBuf::from("/tmp/s-audio.ogg")));
     Ok(())
 }
 

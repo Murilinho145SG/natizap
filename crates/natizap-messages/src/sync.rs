@@ -180,6 +180,7 @@ fn live_change(inbound: &InboundMessage) -> Option<MessageChange> {
         view_once: view_once(content.view_once, source.is_from_me),
         media_file: None,
         media_poster: None,
+        media_audio_file: None,
         starred: false,
         sender_phone: in_group
             .then_some(source.sender_alt.as_ref())
@@ -240,6 +241,7 @@ fn kept_on_phone(unavailable: &UndecryptableMessage) -> Option<MessageChange> {
         }),
         media_file: None,
         media_poster: None,
+        media_audio_file: None,
         starred: false,
         sender_phone: None,
         edited: false,
@@ -418,6 +420,7 @@ fn history_content(chat: &ChatId, info: &wa::WebMessageInfo) -> Option<MessageCh
         view_once: view_once(content.view_once, from_me),
         media_file: None,
         media_poster: None,
+        media_audio_file: None,
         starred: false,
         sender_phone: None,
         edited: false,

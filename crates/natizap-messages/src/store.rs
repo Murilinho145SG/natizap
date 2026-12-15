@@ -179,6 +179,17 @@ const MIGRATIONS: &[&str] = &[
      CREATE TABLE gif_favorites (message_id TEXT PRIMARY KEY, at INTEGER NOT NULL);",
     // Video notes: short round videos, played inside a circle.
     "ALTER TABLE messages ADD COLUMN media_round INTEGER;",
+    // Audio stickers: the sound the sticker carries, told apart from the
+    // picture, and where its downloaded copy is.
+    "ALTER TABLE messages ADD COLUMN media_audio_mime TEXT;
+     ALTER TABLE messages ADD COLUMN media_audio_size INTEGER;
+     ALTER TABLE messages ADD COLUMN media_audio_seconds INTEGER;
+     ALTER TABLE messages ADD COLUMN media_audio_direct_path TEXT;
+     ALTER TABLE messages ADD COLUMN media_audio_key BLOB;
+     ALTER TABLE messages ADD COLUMN media_audio_sha256 BLOB;
+     ALTER TABLE messages ADD COLUMN media_audio_enc_sha256 BLOB;
+     ALTER TABLE messages ADD COLUMN media_audio_waveform BLOB;
+     ALTER TABLE messages ADD COLUMN media_audio_file TEXT;",
 ];
 
 /// Every message natizap has seen, on disk.
@@ -279,6 +290,11 @@ impl MessageStore {
                 MessageChange::PosterSaved { message_id, file } => {
                     save_poster(&tx, message_id, file)?;
                 }
+                MessageChange::AudioSaved {
+                    message_id,
+                    file,
+                    direct_path,
+                } => save_audio_media(&tx, message_id, file, direct_path.as_deref())?,
                 MessageChange::Reacted {
                     message_id,
                     reactor,
@@ -532,6 +548,7 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
     let quote = message.quote.as_ref();
     let media = message.media.as_ref();
     let hd = media.and_then(|media| media.hd_thumbnail.as_ref());
+    let audio = media.and_then(|media| media.audio.as_deref());
     let link = message.link.as_ref();
     tx.prepare_cached(
         "INSERT INTO messages (chat, id, from_me, sender, author, sent_at,
@@ -542,10 +559,14 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
              media_hd_thumbnail_path, media_hd_thumbnail_sha256,
              media_hd_thumbnail_enc_sha256, sender_phone, extra, forwarding, media_pages,
              link_url, link_title, link_description, link_thumbnail, secret, view_once,
-             media_gif, media_round)
+             media_gif, media_round, media_audio_mime, media_audio_size,
+             media_audio_seconds, media_audio_direct_path, media_audio_key,
+             media_audio_sha256, media_audio_enc_sha256, media_audio_waveform,
+             media_audio_file)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
              ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28,
-             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42)
+             ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42,
+             ?43, ?44, ?45, ?46, ?47, ?48, ?49, ?50, ?51)
              ON CONFLICT (chat, id) DO UPDATE SET
                  media_mime = coalesce(media_mime, excluded.media_mime),
                  media_name = coalesce(media_name, excluded.media_name),
@@ -572,7 +593,16 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
                  link_thumbnail = coalesce(link_thumbnail, excluded.link_thumbnail),
                  secret = coalesce(secret, excluded.secret),
                  view_once = coalesce(view_once, excluded.view_once),
-                 media_gif = coalesce(media_gif, excluded.media_gif), media_round = coalesce(media_round, excluded.media_round)",
+                 media_gif = coalesce(media_gif, excluded.media_gif), media_round = coalesce(media_round, excluded.media_round),
+                 media_audio_mime = coalesce(media_audio_mime, excluded.media_audio_mime),
+                 media_audio_size = coalesce(media_audio_size, excluded.media_audio_size),
+                 media_audio_seconds = coalesce(media_audio_seconds, excluded.media_audio_seconds),
+                 media_audio_direct_path = coalesce(media_audio_direct_path, excluded.media_audio_direct_path),
+                 media_audio_key = coalesce(media_audio_key, excluded.media_audio_key),
+                 media_audio_sha256 = coalesce(media_audio_sha256, excluded.media_audio_sha256),
+                 media_audio_enc_sha256 = coalesce(media_audio_enc_sha256, excluded.media_audio_enc_sha256),
+                 media_audio_waveform = coalesce(media_audio_waveform, excluded.media_audio_waveform),
+                 media_audio_file = coalesce(media_audio_file, excluded.media_audio_file)",
     )?
     .execute(params![
         message.chat.as_str(),
@@ -627,6 +657,17 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
         message.view_once.map(ViewOnce::code),
         media.map(|media| media.gif).filter(|gif| *gif),
         media.map(|media| media.round).filter(|round| *round),
+        audio.and_then(|audio| audio.mime.as_ref()),
+        audio
+            .and_then(|audio| audio.size)
+            .and_then(|size| i64::try_from(size).ok()),
+        audio.and_then(|audio| audio.seconds),
+        audio.map(|audio| &audio.direct_path),
+        audio.map(|audio| &audio.media_key),
+        audio.map(|audio| &audio.file_sha256),
+        audio.map(|audio| &audio.file_enc_sha256),
+        audio.and_then(|audio| audio.waveform.as_ref()),
+        message.media_audio_file.as_ref().map(|file| file.to_string_lossy()),
     ])?;
 
     Ok(())
@@ -681,6 +722,22 @@ fn progress(
         progress.execute(params![delivery.name(), id])?;
     }
     Ok(())
+}
+
+/// Records where an audio sticker's sound was downloaded to, and the link
+/// it now lives at when it had to be uploaded again.
+fn save_audio_media(
+    tx: &rusqlite::Transaction<'_>,
+    message_id: &str,
+    file: &Path,
+    direct_path: Option<&str>,
+) -> rusqlite::Result<()> {
+    tx.prepare_cached(
+        "UPDATE messages SET media_audio_file = ?2, \
+         media_audio_direct_path = COALESCE(?3, media_audio_direct_path) WHERE id = ?1",
+    )?
+    .execute(params![message_id, file.to_string_lossy(), direct_path])
+    .map(drop)
 }
 
 /// Records where a still of `message_id`'s video was saved.

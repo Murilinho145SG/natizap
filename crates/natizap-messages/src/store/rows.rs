@@ -27,6 +27,7 @@ fn media_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
         gif: row.get::<_, Option<bool>>("media_gif")?.unwrap_or(false),
         round: row.get::<_, Option<bool>>("media_round")?.unwrap_or(false),
         hd_thumbnail: hd_thumbnail_from_row(row)?,
+        audio: audio_from_row(row)?.map(Box::new),
         direct_path,
         media_key: row
             .get::<_, Option<Vec<u8>>>("media_key")?
@@ -37,6 +38,32 @@ fn media_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
         file_enc_sha256: row
             .get::<_, Option<Vec<u8>>>("media_enc_sha256")?
             .unwrap_or_default(),
+    }))
+}
+
+/// The sound a sticker carries, as the store kept it.
+fn audio_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
+    let Some(direct_path) = row.get::<_, Option<String>>("media_audio_direct_path")? else {
+        return Ok(None);
+    };
+    Ok(Some(Media {
+        mime: row.get("media_audio_mime")?,
+        size: row
+            .get::<_, Option<i64>>("media_audio_size")?
+            .and_then(|size| u64::try_from(size).ok()),
+        seconds: row.get("media_audio_seconds")?,
+        waveform: row.get("media_audio_waveform")?,
+        direct_path,
+        media_key: row
+            .get::<_, Option<Vec<u8>>>("media_audio_key")?
+            .unwrap_or_default(),
+        file_sha256: row
+            .get::<_, Option<Vec<u8>>>("media_audio_sha256")?
+            .unwrap_or_default(),
+        file_enc_sha256: row
+            .get::<_, Option<Vec<u8>>>("media_audio_enc_sha256")?
+            .unwrap_or_default(),
+        ..Media::default()
     }))
 }
 
@@ -98,6 +125,10 @@ pub(super) fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
             .filter(|_| shown),
         media_poster: row
             .get::<_, Option<String>>("media_poster")?
+            .map(PathBuf::from)
+            .filter(|_| shown),
+        media_audio_file: row
+            .get::<_, Option<String>>("media_audio_file")?
             .map(PathBuf::from)
             .filter(|_| shown),
         starred: row.get("starred")?,
