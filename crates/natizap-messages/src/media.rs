@@ -213,6 +213,7 @@ fn extension(mime: Option<&str>, kind: ContentKind) -> &'static str {
     match (base, kind) {
         ("image/jpeg", _) => "jpg",
         ("image/png", _) => "png",
+        ("application/was", _) => "was",
         ("image/webp", _) | (_, ContentKind::Sticker) => "webp",
         ("video/mp4", _) | (_, ContentKind::Video) => "mp4",
         ("audio/ogg", _) | (_, ContentKind::VoiceMessage) => "ogg",

@@ -131,7 +131,8 @@ magnitude, not a race. natizap's come from the benchmarks below.
   GIF sent and received, favorites first, found by caption or sender.
   Nothing is looked up online.
 - **Places** shown on an OpenStreetMap map, kept on disk once seen.
-- **Stickers**: favorites synced with the phone, sent from the emoji tray.
+- **Stickers**: favorites synced with the phone, sent from the emoji tray;
+  animated ones play, Lottie included.
 - **Sending**: text, voice notes, video notes, contacts, polls, and up to 30
   files, photos and documents dropped, pasted or picked, previewed first with
   captions. A photo can be cropped, turned, drawn and written on, or have parts

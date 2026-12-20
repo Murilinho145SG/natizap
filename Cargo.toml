@@ -88,6 +88,11 @@ ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 # Must match the version GPUI uses for RenderImage frames.
 hayro = "0.9"
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+# Draws Lottie stickers. All Rust: anyone can send one, and a memory bug in
+# a C++ renderer would be theirs to use.
+rasterlottie = { version = "0.3", default-features = false, features = ["images"] }
+# The zip a Lottie sticker comes in; already in the tree.
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # A RenderImage's frames, as GPUI takes them.
 smallvec = "1"
 # Lines and words drawn into a photo being edited. GPUI already builds it,

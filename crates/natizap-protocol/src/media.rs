@@ -12,6 +12,9 @@ use whatsapp_rust::wacore_binary::JidExt as _;
 use crate::actions::{jid, message_ref};
 use crate::{ActionError, ChatId, ContentKind};
 
+/// The MIME type of a Lottie sticker: a zip holding the animation.
+pub(crate) const LOTTIE: &str = "application/was";
+
 /// A photo, video, voice note, audio file, document or sticker attached to a
 /// message: what it is, a preview, and what is needed to download it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -92,6 +95,15 @@ impl HdThumbnail {
 }
 
 impl Media {
+    /// Whether it is a sticker that is a Lottie animation rather than a
+    /// WebP picture.
+    #[must_use]
+    pub fn is_lottie(&self) -> bool {
+        self.mime
+            .as_deref()
+            .is_some_and(|mime| [LOTTIE, "application/x-lottie"].contains(&mime))
+    }
+
     /// Whether the link to the file on WhatsApp's servers has expired. The
     /// file cannot be downloaded through it any more, and every try makes
     /// the client ask for a new media connection, which WhatsApp
@@ -175,6 +187,11 @@ impl Media {
                 width: m.width,
                 height: m.height,
                 thumbnail: m.png_thumbnail.clone(),
+                mime: if m.is_lottie == Some(true) {
+                    Some(LOTTIE.to_owned())
+                } else {
+                    m.mimetype.clone()
+                },
                 ..locator!(m)
             })
         } else {

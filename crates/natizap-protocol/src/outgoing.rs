@@ -78,7 +78,7 @@ pub(crate) async fn forward(
     };
     message.set_context_info(context);
     let sent = client
-        .send_message(to, message)
+        .send_message(to, wrap_lottie(message))
         .await
         .map_err(|error| ActionError::Rejected(error.to_string()))?;
     Ok(sent.message_id.into_string())
@@ -101,7 +101,7 @@ pub(crate) async fn send(
         message = seal_once(message);
     }
     let sent = client
-        .send_message(to, message)
+        .send_message(to, wrap_lottie(message))
         .await
         .map_err(|error| rejected(&error))?;
     Ok(SentMedia {
@@ -123,7 +123,7 @@ pub(crate) async fn send_again(
     file: Option<std::path::PathBuf>,
 ) -> Result<SentMedia, ActionError> {
     if !media.link_expired() {
-        let message = media_message(kind, &media, None, None);
+        let message = wrap_lottie(media_message(kind, &media, None, None));
         return client
             .send_message(to, message)
             .await
@@ -234,6 +234,23 @@ fn seal_once(mut message: wa::Message) -> wa::Message {
     sealed
 }
 
+/// `message` in the wrapper Lottie stickers go in, when it is one; any
+/// other as it is. Its context goes in before, on the sticker itself.
+fn wrap_lottie(message: wa::Message) -> wa::Message {
+    let lottie = message
+        .sticker_message
+        .as_option()
+        .is_some_and(|sticker| sticker.is_lottie == Some(true));
+    if !lottie {
+        return message;
+    }
+    let mut inside = wa::message::FutureProofMessage::default();
+    inside.message = MessageField::some(message);
+    let mut wrapped = wa::Message::default();
+    wrapped.lottie_sticker_message = MessageField::some(inside);
+    wrapped
+}
+
 /// What only a fresh upload knows; a forwarded file goes without.
 pub(crate) struct Fresh {
     url: String,
@@ -306,6 +323,8 @@ pub(crate) fn media_message(
         ContentKind::Sticker => {
             message.sticker_message = MessageField::some({
                 let mut proto = wa::message::StickerMessage::default();
+                proto.is_lottie = m.is_lottie().then_some(true);
+                proto.is_animated = proto.is_lottie;
                 proto.url = url;
                 proto.file_sha256 = Some(m.file_sha256);
                 proto.file_enc_sha256 = Some(m.file_enc_sha256);
@@ -366,4 +385,45 @@ fn video_proto(
     proto.streaming_sidecar = sidecar;
     proto.gif_playback = m.gif.then_some(true);
     proto
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sticker(mime: &str) -> Media {
+        Media {
+            mime: Some(mime.to_owned()),
+            direct_path: "/v/sticker".into(),
+            media_key: vec![1; 32],
+            file_sha256: vec![2; 32],
+            file_enc_sha256: vec![3; 32],
+            ..Media::default()
+        }
+    }
+
+    #[test]
+    fn a_lottie_sticker_goes_out_wrapped_and_reads_back_as_one() {
+        let sent = wrap_lottie(media_message(
+            ContentKind::Sticker,
+            &sticker("application/was"),
+            None,
+            None,
+        ));
+        assert!(sent.sticker_message.as_option().is_none());
+        let read = Media::of(sent.get_base_message());
+        assert!(read.is_some_and(|media| media.is_lottie()));
+    }
+
+    #[test]
+    fn a_webp_sticker_goes_out_bare() {
+        let sent = wrap_lottie(media_message(
+            ContentKind::Sticker,
+            &sticker("image/webp"),
+            None,
+            None,
+        ));
+        let sticker = sent.sticker_message.as_option();
+        assert!(sticker.is_some_and(|sticker| sticker.is_lottie.is_none()));
+    }
 }

@@ -24,7 +24,7 @@ const LONGEST_PAUSE: Duration = Duration::from_secs(300);
 pub struct Favorite {
     /// The sticker.
     pub sticker: Sticker,
-    /// Where its file is, once here; Lottie stickers have none to show.
+    /// Where its file is, once here.
     pub file: Option<PathBuf>,
 }
 
@@ -303,7 +303,7 @@ impl StickerShelf {
             .favorites
             .iter()
             .rev()
-            .filter(|favorite| favorite.file.is_none() && !favorite.sticker.lottie)
+            .filter(|favorite| favorite.file.is_none())
             .filter(|favorite| !favorite.sticker.media.link_expired())
             .map(|favorite| favorite.sticker.clone())
             .filter(|sticker| self.fetching.insert(sticker.hash.clone()))

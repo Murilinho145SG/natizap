@@ -32,6 +32,7 @@ use whatsapp_rust::wacore_binary::NodeContent;
 use whatsapp_rust::waproto::whatsapp as wa;
 
 use crate::actions::now_ms;
+use crate::media::LOTTIE;
 use crate::outgoing::{self, SentMedia};
 use crate::{ActionError, ContentKind, Media};
 
@@ -60,7 +61,7 @@ impl Sticker {
     pub fn of(media: Media) -> Self {
         Self {
             hash: BASE64.encode(&media.file_sha256),
-            lottie: media.mime.as_deref() == Some("application/x-lottie"),
+            lottie: media.is_lottie(),
             media,
         }
     }
@@ -329,16 +330,10 @@ fn sticker(hash: &str, action: &wa::sync_action_value::StickerAction) -> Option<
         hash: hash.to_owned(),
         lottie,
         media: Media {
-            mime: action.mimetype.clone().or_else(|| {
-                Some(
-                    if lottie {
-                        "application/x-lottie"
-                    } else {
-                        "image/webp"
-                    }
-                    .to_owned(),
-                )
-            }),
+            mime: action
+                .mimetype
+                .clone()
+                .or_else(|| Some(if lottie { LOTTIE } else { "image/webp" }.to_owned())),
             width: action.width,
             height: action.height,
             size: action.file_length,
