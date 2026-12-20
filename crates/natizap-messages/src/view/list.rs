@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
+use gpui::Focusable as _;
 use gpui::prelude::*;
 use gpui::{
     AnimationElement, AnyElement, App, Context, Div, Hsla, MouseButton, MouseDownEvent, Pixels,
@@ -98,10 +99,17 @@ impl ConversationView {
         }
     }
 
-    fn close_tray(&mut self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// A press on the conversation closes the emoji and stickers tray and
+    /// leaves the keyboard in the composer, so typing goes on there. Let
+    /// be, the press would reach the window, which takes the keyboard.
+    fn pressed(&mut self, _: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.tray.is_open() {
             self.tray.close();
             cx.notify();
+        }
+        if self.marking.is_none() && self.sending.is_none() && !window.default_prevented() {
+            window.focus(&self.composer.focus_handle(cx), cx);
+            window.prevent_default();
         }
     }
 
@@ -157,9 +165,8 @@ impl ConversationView {
                 }
             }))
             .when(dotted, |pane| pane.child(dot_grid(theme)))
-            // Clicking the conversation closes the emoji and stickers tray;
-            // the quick reactions close themselves.
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::close_tray))
+            // The quick reactions close themselves.
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::pressed))
             .child(
                 list(self.messages.clone(), move |index, _, cx| {
                     let Some(item) = items.get(index) else {
