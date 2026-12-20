@@ -56,6 +56,21 @@ pub(crate) fn answer(
             })
             .detach();
         }
+        Ask::SendFile {
+            chat,
+            path,
+            caption,
+            reply,
+        } => {
+            let sending = messages.update(cx, |log, cx| {
+                log.send_file_to(chat.clone(), path.clone(), caption.clone(), cx)
+            });
+            let reply = reply.clone();
+            cx.background_spawn(async move {
+                reply.send(sending.await.map_err(|error| error.to_string()));
+            })
+            .detach();
+        }
     }
 }
 

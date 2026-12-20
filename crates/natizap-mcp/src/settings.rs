@@ -2,9 +2,12 @@
 //! natizap and send from it, who is connected, and how to add natizap to
 //! the agents people use most.
 
+use std::path::PathBuf;
+
 use gpui::prelude::*;
 use gpui::{
-    ClipboardItem, Context, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb,
+    ClipboardItem, Context, Div, Entity, FontWeight, PathPromptOptions, SharedString, Stateful,
+    Window, div, px, rgb,
 };
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{
@@ -71,12 +74,95 @@ impl AgentSettings {
             .child(Switch::new(id, on).on_toggle(move |on, _, cx| {
                 let _ = this.update(cx, |this, cx| {
                     this.server.update(cx, |server, cx| {
-                        let mut access = server.access();
+                        let mut access = server.access().clone();
                         change(&mut access, on);
                         server.set_access(access, cx);
                     });
                 });
             }))
+    }
+
+    /// Which folder agents may send files from, and the way to choose it
+    /// or stop.
+    fn files_row(&self, cx: &mut Context<Self>) -> Div {
+        let theme = *cx.theme();
+        let folder = self.server.read(cx).access().files.clone();
+        let detail: SharedString = match &folder {
+            Some(folder) => folder.display().to_string().into(),
+            None => cx
+                .tr(
+                    "Only files in the folder you choose can be sent, so an agent never sends \
+                     anything else on this computer.",
+                )
+                .into(),
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_5()
+            .py_3()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .child(cx.tr("Let agents send files from a folder"))
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(rgb(theme.muted))
+                            .child(detail),
+                    ),
+            )
+            .when(folder.is_some(), |row| {
+                row.child(
+                    Button::new("stop-files")
+                        .label(cx.tr("Stop"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(|this, _, _, cx| this.set_files(None, cx))),
+                )
+            })
+            .child(
+                Button::new("choose-files")
+                    .label(cx.tr("Choose folder…"))
+                    .variant(ButtonVariant::Secondary)
+                    .on_click(cx.listener(|_, _, _, cx| Self::choose_files_folder(cx))),
+            )
+    }
+
+    fn set_files(&self, folder: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.server.update(cx, |server, cx| {
+            let access = Access {
+                files: folder,
+                ..server.access().clone()
+            };
+            server.set_access(access, cx);
+        });
+    }
+
+    /// Asks for the folder agents may send files from, then keeps it.
+    fn choose_files_folder(cx: &mut Context<Self>) {
+        let picking = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(cx.tr("Choose folder").into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let folder = match picking.await {
+                Ok(Ok(Some(mut paths))) if !paths.is_empty() => paths.swap_remove(0),
+                Ok(Ok(_)) | Err(_) => return,
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "could not ask where agents may send files from");
+                    return;
+                }
+            };
+            let _ = this.update(cx, |this, cx| this.set_files(Some(folder), cx));
+        })
+        .detach();
     }
 
     /// Who is connected now.
@@ -183,7 +269,7 @@ impl AgentSettings {
 impl Render for AgentSettings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let access = self.server.read(cx).access();
+        let access = self.server.read(cx).access().clone();
         div()
             .flex()
             .flex_col()
@@ -210,6 +296,7 @@ impl Render for AgentSettings {
                     |access, on| access.sending = on,
                     cx,
                 ))
+                .when(access.sending, |page| page.child(self.files_row(cx)))
                 .child(self.connected(cx))
             })
             .child(div().px_5().py_1().child(separator(theme)))

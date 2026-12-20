@@ -331,7 +331,8 @@ journalctl --user -u natizap -f -o cat
 
 Agents stay out until you let them in, which on a server means writing
 `agents=on` to `~/.local/share/natizap/mcp.conf` and restarting the
-service (`systemctl --user restart natizap`). An agent on another machine
+service (`systemctl --user restart natizap`). To let them send files too, add
+`files=` with the folder they may send from. An agent on another machine
 reaches it through ssh: `ssh you@server ~/.local/lib/natizap/natizap mcp`.
 
 ## Building

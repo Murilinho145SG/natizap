@@ -3,7 +3,8 @@
 
 use serde_json::{Value, json};
 
-use crate::tools::{self, Tool};
+use crate::catalog;
+use crate::tools::Tool;
 
 /// The newest MCP revision natizap speaks, offered to clients asking for
 /// one it does not know.
@@ -56,7 +57,7 @@ pub(crate) fn step(line: &str) -> Step {
                 .to_owned(),
         },
         "ping" => Step::Answer(result(&id, &json!({}))),
-        "tools/list" => Step::Answer(result(&id, &json!({ "tools": tools::catalog() }))),
+        "tools/list" => Step::Answer(result(&id, &json!({ "tools": catalog::catalog() }))),
         "tools/call" => match Tool::parse(params) {
             Ok(tool) => Step::Run { id, tool },
             Err(why) => Step::Answer(error(&id, INVALID_PARAMS, &why)),
