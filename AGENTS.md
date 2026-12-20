@@ -124,8 +124,8 @@ the window is too narrow for it and two panes; `MessageLog` emits `MessageSent`,
 binary forwards to the chat list's preview. `ConversationView` emits
 `DraftsChanged`, which the binary hands to `ChatListView::set_drafts`, so
 a chat left with unsent text says so. A right click on a chat in the list
-archives, mutes, pins, marks it read or blocks through `ChatList`
-itself; clearing or deleting it emits `ChatForgotten`, which the binary
+archives, mutes, pins, marks it read, blocks or puts it in the phone's
+lists through `ChatList` itself; clearing or deleting it emits `ChatForgotten`, which the binary
 answers with `MessageLog::forget`, closing the chat if it was open;
 asking it for earlier messages emits `EarlierRequested`, which the
 binary answers by opening the chat and asking the phone for those before

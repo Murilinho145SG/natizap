@@ -10,7 +10,7 @@ use natizap_protocol::{ChatId, PersonName, PhoneList};
 
 use super::{ChatRow, Input, Snapshot, unix_now};
 use crate::book::{Chat, ChatBook};
-use crate::lists::{ListChip, lists_of};
+use crate::lists::{ListChip, lists_of, set_listed};
 use crate::store::ChatStore;
 use crate::sync::changes;
 
@@ -81,12 +81,24 @@ fn handle(book: &mut ChatBook, store: &mut ChatStore, lists: &mut Vec<PhoneList>
         Input::Open(id) => book.set_open(id.as_ref()),
         Input::Change(change) => book.apply(change),
         Input::Lists(fresh) if fresh != *lists => {
-            if let Err(error) = store.save_lists(&fresh) {
-                tracing::error!(%error, "could not keep the chat lists");
-            }
             *lists = fresh;
+            keep_lists(store, lists);
         }
         Input::Lists(_) => {}
+        Input::Listed {
+            list,
+            addresses,
+            listed,
+        } => {
+            set_listed(lists, &list, &addresses, listed);
+            keep_lists(store, lists);
+        }
+    }
+}
+
+fn keep_lists(store: &mut ChatStore, lists: &[PhoneList]) {
+    if let Err(error) = store.save_lists(lists) {
+        tracing::error!(%error, "could not keep the chat lists");
     }
 }
 

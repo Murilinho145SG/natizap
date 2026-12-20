@@ -19,6 +19,9 @@ use crate::list::ChatRow;
 pub(super) enum ChatPopup {
     /// The right-click menu, where the click happened.
     Menu(ChatId, Point<Pixels>),
+    /// The phone's lists, to put the chat in or take it out of, where the
+    /// menu was.
+    Lists(ChatId, Point<Pixels>),
     /// Asking before something that cannot be taken back.
     Asking(ChatId, Question),
     /// Saying why one more chat cannot be pinned.
@@ -88,7 +91,14 @@ impl ChatListView {
                 .cloned()
         };
         Some(match self.popup.as_ref()? {
-            ChatPopup::Menu(chat, at) => self.menu(&row(chat, cx)?, cx).at(*at).into_any_element(),
+            ChatPopup::Menu(chat, at) => self
+                .menu(&row(chat, cx)?, *at, cx)
+                .at(*at)
+                .into_any_element(),
+            ChatPopup::Lists(chat, at) => self
+                .lists_menu(&row(chat, cx)?, cx)
+                .at(*at)
+                .into_any_element(),
             ChatPopup::Asking(chat, question) => {
                 ask(*question, row(chat, cx)?, cx).into_any_element()
             }
@@ -98,7 +108,7 @@ impl ChatListView {
 
     /// Archive, mute, pin and mark read as on the phone, then blocking,
     /// clearing and deleting, which ask first.
-    fn menu(&self, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
+    fn menu(&self, row: &ChatRow, at: Point<Pixels>, cx: &mut Context<Self>) -> Menu {
         let can_pin = self.list.read(cx).can_pin();
         let unread = row.unread > 0 || row.marked_unread;
         let (archived, locked) = (
@@ -197,8 +207,48 @@ impl ChatListView {
                 act(ChatAction::MarkRead(false)),
             )
         };
+        menu = self.lists_item(menu, row, at, cx);
         let menu = Self::with_earlier(menu, row, cx);
         self.lasting(menu.separator(), row, cx)
+    }
+
+    /// Adds what opens the phone's lists, when it has any.
+    fn lists_item(&self, menu: Menu, row: &ChatRow, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
+        if self.list.read(cx).lists().is_empty() {
+            return menu;
+        }
+        menu.action(
+            Icon::List,
+            cx.tr("Lists…"),
+            show(&cx.weak_entity(), ChatPopup::Lists(row.id.clone(), at)),
+        )
+    }
+
+    /// The phone's lists, those holding the chat ticked. It stays open as
+    /// they are picked, so a chat can go in several.
+    fn lists_menu(&self, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
+        let view = cx.weak_entity();
+        let menu = Menu::new().on_dismiss({
+            let view = view.clone();
+            move |_, cx| {
+                let _ = view.update(cx, ChatListView::close_popup);
+            }
+        });
+        let lists = self.list.read(cx).lists().clone();
+        lists.iter().fold(menu, |menu, list| {
+            let listed = row.lists.contains(&list.id);
+            let (view, row, id) = (view.clone(), row.clone(), list.id.clone());
+            menu.action(
+                if listed { Icon::Check } else { Icon::Plus },
+                list.name.clone(),
+                move |_, cx| {
+                    let _ = view.update(cx, |this, cx| {
+                        this.list
+                            .update(cx, |list, cx| list.set_in_list(&row, &id, !listed, cx));
+                    });
+                },
+            )
+        })
     }
 
     /// Asking the phone for the chat's messages older than those kept
