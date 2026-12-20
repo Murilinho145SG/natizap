@@ -135,6 +135,8 @@ icons! {
     Forward => "forward.svg",
     /// A web link.
     Link => "link.svg",
+    /// The lists a chat is in.
+    List => "list.svg",
     /// Leaves a group.
     Leave => "leave.svg",
     /// End-to-end encryption.

@@ -189,6 +189,12 @@ pub(crate) enum Input {
     Change(ChatChange),
     /// The phone's lists, as it keeps them now.
     Lists(Vec<PhoneList>),
+    /// A chat the user put in the phone's list `list`, or took out.
+    Listed {
+        list: String,
+        addresses: Vec<ChatId>,
+        listed: bool,
+    },
 }
 
 /// The user's chats, kept in sync with WhatsApp and cached on disk.

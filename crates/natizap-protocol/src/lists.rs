@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use whatsapp_rust::{ChatLabel, ChatLabelsView, Client};
+use whatsapp_rust::{ChatLabel, ChatLabelChange, ChatLabelsView, Client, Jid};
 
+use crate::actions::jid;
 use crate::{ActionError, ChatId};
 
 /// `LabelEditAction.ListType.PREDEFINED`: a business's labels, such as
@@ -37,6 +38,54 @@ pub(crate) async fn lists(client: Arc<Client>) -> Result<Vec<PhoneList>, ActionE
         .await
         .map_err(|error| ActionError::refused(&error))?;
     Ok(shown(&view))
+}
+
+/// Puts the chat known by `addresses`, the one it is filed under first,
+/// in the list `id`, or takes it out, on all the account's devices.
+pub(crate) async fn set_in_list(
+    client: Arc<Client>,
+    id: String,
+    addresses: Vec<ChatId>,
+    listed: bool,
+) -> Result<(), ActionError> {
+    let labels = client
+        .labels()
+        .guard()
+        .map_err(|error| ActionError::refused(&error))?;
+    let view = labels
+        .view_all()
+        .await
+        .map_err(|error| ActionError::refused(&error))?;
+    let held: Vec<Jid> = view
+        .chats_for_label(&id)
+        .filter(|jid| addresses.contains(&ChatId::new(&jid.to_string())))
+        .cloned()
+        .collect();
+    let chats = match (listed, held.is_empty(), addresses.first()) {
+        // Its phone-number and LID addresses may both be in the list.
+        (false, _, _) => held,
+        (true, true, Some(chat)) => vec![jid(chat)?],
+        (true, _, _) => Vec::new(),
+    };
+    let changes: Vec<ChatLabelChange<'_>> = chats
+        .iter()
+        .map(|chat_jid| {
+            let label_id = id.as_str();
+            if listed {
+                ChatLabelChange::Add { label_id, chat_jid }
+            } else {
+                ChatLabelChange::Remove { label_id, chat_jid }
+            }
+        })
+        .collect();
+    if changes.is_empty() {
+        return Ok(());
+    }
+    labels
+        .apply_chat_labels(&changes)
+        .await
+        .map_err(|error| ActionError::refused(&error))?;
+    Ok(())
 }
 
 /// The lists of `view` the phone shows over the chat list.

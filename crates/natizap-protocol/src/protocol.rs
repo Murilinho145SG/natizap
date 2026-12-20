@@ -293,6 +293,21 @@ impl Protocol {
         self.connection.run(cx, lists::lists)
     }
 
+    /// Puts a chat in the phone's list `list`, or takes it out, on all of
+    /// this account's devices. `addresses` are all the chat goes by, the
+    /// one it is filed under first.
+    pub fn set_in_list(
+        &self,
+        list: String,
+        addresses: Vec<ChatId>,
+        listed: bool,
+        cx: &App,
+    ) -> Task<Result<(), ActionError>> {
+        self.connection.run(cx, move |client| {
+            lists::set_in_list(client, list, addresses, listed)
+        })
+    }
+
     /// The account's favorite stickers, as its other devices keep them.
     pub fn favorite_stickers(&self, cx: &App) -> Task<Result<Vec<Sticker>, ActionError>> {
         self.connection.run(cx, stickers::favorites)
