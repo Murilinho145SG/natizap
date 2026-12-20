@@ -2,6 +2,7 @@
 //! what the app answers.
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use gpui::AsyncApp;
 use natizap_protocol::{ChatId, PersonName};
@@ -10,18 +11,22 @@ use serde_json::{Value, json};
 
 use crate::access::Access;
 use crate::activity::{Doing, Summary};
-use crate::directory::{self, Chat, Message};
+use crate::directory::{self, Chat, Message, Target};
 use crate::server::Asker;
 
 /// Chats listed when the agent does not say how many.
-const CHATS_LISTED: usize = 50;
+pub(crate) const CHATS_LISTED: usize = 50;
 /// Contacts listed when the agent does not say how many.
-const CONTACTS_LISTED: usize = 100;
+pub(crate) const CONTACTS_LISTED: usize = 100;
 /// Messages read or found when the agent does not say how many.
-const MESSAGES_READ: usize = 50;
+pub(crate) const MESSAGES_READ: usize = 50;
 /// The most messages one call reads or finds, so an answer stays a size an
 /// agent can take in.
 const MOST_MESSAGES: usize = 500;
+
+/// What an agent sending a file is told until the user chooses a folder.
+pub(crate) const NO_FILES: &str = "natizap lets agents send no files yet: choose the folder they \
+     may send from in Settings → Agents";
 
 /// A tool call, with its arguments.
 #[derive(Debug, Deserialize)]
@@ -32,6 +37,7 @@ pub(crate) enum Tool {
     ReadMessages(ReadMessages),
     SearchMessages(SearchMessages),
     SendMessage(SendMessage),
+    SendFile(SendFile),
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,6 +76,26 @@ pub(crate) struct SendMessage {
     text: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub(crate) struct SendFile {
+    chat: String,
+    path: String,
+    caption: Option<String>,
+}
+
+impl SendFile {
+    /// What it sends, as the activity card shows it.
+    fn shown(&self) -> String {
+        let name = Path::new(&self.path)
+            .file_name()
+            .map_or_else(|| self.path.clone().into(), |name| name.to_string_lossy());
+        match &self.caption {
+            Some(caption) => format!("{name}: {caption}"),
+            None => name.into_owned(),
+        }
+    }
+}
+
 impl Tool {
     /// The tool `tools/call`'s `params` name, with its arguments.
     ///
@@ -86,11 +112,13 @@ impl Tool {
     }
 
     /// Why `access` does not let this tool run, if it does not.
-    pub(crate) fn refused(&self, access: Access) -> Option<&'static str> {
+    pub(crate) fn refused(&self, access: &Access) -> Option<&'static str> {
         if !access.agents {
             Some("AI agents are turned off in natizap: turn them on in Settings → Agents")
-        } else if matches!(self, Self::SendMessage(_)) && !access.sending {
+        } else if matches!(self, Self::SendMessage(_) | Self::SendFile(_)) && !access.sending {
             Some("natizap lets agents read but not send: allow sending in Settings → Agents")
+        } else if matches!(self, Self::SendFile(_)) && access.files.is_none() {
+            Some(NO_FILES)
         } else {
             None
         }
@@ -118,6 +146,11 @@ impl Tool {
                 title: args.chat.clone(),
                 text: args.text.clone(),
             },
+            Self::SendFile(args) => Doing::Sending {
+                chat: None,
+                title: args.chat.clone(),
+                text: args.shown(),
+            },
         }
     }
 
@@ -139,62 +172,8 @@ impl Tool {
                     ("{count} contact", "{count} contacts"),
                 ))
             }
-            Self::ReadMessages(args) => {
-                let (chats, names) = (asker.chats(cx).await?, asker.names(cx).await?);
-                let target =
-                    directory::find(&args.chat, &chats, &names).map_err(|why| why.to_string())?;
-                asker.clarify(
-                    Doing::Reading {
-                        chat: Some(target.id.clone()),
-                        title: target.title.clone(),
-                    },
-                    cx,
-                );
-                let limit = args.limit.unwrap_or(MESSAGES_READ).min(MOST_MESSAGES);
-                let messages = asker
-                    .history(target.addresses.clone(), args.before, limit, cx)
-                    .await?;
-                // A full page may have older messages behind it.
-                let older = (messages.len() == limit)
-                    .then(|| messages.first().map(|message| message.sent_at))
-                    .flatten();
-                let summary =
-                    Summary::counted(("{count} message", "{count} messages"), messages.len());
-                let value = json!({
-                    "chat": target.id.as_str(),
-                    "title": target.title,
-                    "messages": messages
-                        .iter()
-                        .map(|message| directory::message_entry(message, &target.title, &names))
-                        .collect::<Vec<_>>(),
-                    "older_before": older,
-                });
-                Ok(Ran { value, summary })
-            }
-            Self::SearchMessages(args) => {
-                let (chats, names) = (asker.chats(cx).await?, asker.names(cx).await?);
-                let within = match &args.chat {
-                    Some(chat) => {
-                        let target =
-                            directory::find(chat, &chats, &names).map_err(|why| why.to_string())?;
-                        asker.clarify(
-                            Doing::Searching {
-                                query: args.query.clone(),
-                                within: Some((Some(target.id.clone()), target.title.clone())),
-                            },
-                            cx,
-                        );
-                        Some(target.addresses)
-                    }
-                    None => None,
-                };
-                let limit = args.limit.unwrap_or(MESSAGES_READ).min(MOST_MESSAGES);
-                let found = asker.search(within, args.query, limit, cx).await?;
-                Ok(Ran::new(
-                    search_hits(&found, &chats, &names),
-                    ("{count} found", "{count} found"),
-                ))
-            }
+            Self::ReadMessages(args) => read(args, asker, cx).await,
+            Self::SearchMessages(args) => search(args, asker, cx).await,
             Self::SendMessage(args) => {
                 if args.text.trim().is_empty() {
                     return Err("the message is empty".into());
@@ -211,10 +190,26 @@ impl Tool {
                     cx,
                 );
                 let id = asker.send(target.id.clone(), args.text, cx).await?;
-                Ok(Ran {
-                    value: json!({ "sent": true, "id": id, "chat": target.id.as_str(), "title": target.title }),
-                    summary: Summary::said("Sent"),
-                })
+                Ok(sent(&id, &target))
+            }
+            Self::SendFile(args) => {
+                let file = asker.sendable(&args.path, cx).await?;
+                let (chats, names) = (asker.chats(cx).await?, asker.names(cx).await?);
+                let target =
+                    directory::find(&args.chat, &chats, &names).map_err(|why| why.to_string())?;
+                asker.clarify(
+                    Doing::Sending {
+                        chat: Some(target.id.clone()),
+                        title: target.title.clone(),
+                        text: args.shown(),
+                    },
+                    cx,
+                );
+                let caption = args.caption.filter(|caption| !caption.trim().is_empty());
+                let id = asker
+                    .send_file(target.id.clone(), file, caption, cx)
+                    .await?;
+                Ok(sent(&id, &target))
             }
         }
     }
@@ -237,6 +232,76 @@ impl Ran {
             summary: Summary::counted(words, count),
         }
     }
+}
+
+/// What sending gave: the id WhatsApp gave the message, and its chat.
+fn sent(id: &str, target: &Target) -> Ran {
+    Ran {
+        value: json!({
+            "sent": true,
+            "id": id,
+            "chat": target.id.as_str(),
+            "title": target.title,
+        }),
+        summary: Summary::said("Sent"),
+    }
+}
+
+/// A page of a chat's messages.
+async fn read(args: ReadMessages, asker: &Asker, cx: &mut AsyncApp) -> Result<Ran, String> {
+    let (chats, names) = (asker.chats(cx).await?, asker.names(cx).await?);
+    let target = directory::find(&args.chat, &chats, &names).map_err(|why| why.to_string())?;
+    asker.clarify(
+        Doing::Reading {
+            chat: Some(target.id.clone()),
+            title: target.title.clone(),
+        },
+        cx,
+    );
+    let limit = args.limit.unwrap_or(MESSAGES_READ).min(MOST_MESSAGES);
+    let messages = asker
+        .history(target.addresses.clone(), args.before, limit, cx)
+        .await?;
+    // A full page may have older messages behind it.
+    let older = (messages.len() == limit)
+        .then(|| messages.first().map(|message| message.sent_at))
+        .flatten();
+    let summary = Summary::counted(("{count} message", "{count} messages"), messages.len());
+    let value = json!({
+        "chat": target.id.as_str(),
+        "title": target.title,
+        "messages": messages
+            .iter()
+            .map(|message| directory::message_entry(message, &target.title, &names))
+            .collect::<Vec<_>>(),
+        "older_before": older,
+    });
+    Ok(Ran { value, summary })
+}
+
+/// The messages holding a text, in one chat or all.
+async fn search(args: SearchMessages, asker: &Asker, cx: &mut AsyncApp) -> Result<Ran, String> {
+    let (chats, names) = (asker.chats(cx).await?, asker.names(cx).await?);
+    let within = match &args.chat {
+        Some(chat) => {
+            let target = directory::find(chat, &chats, &names).map_err(|why| why.to_string())?;
+            asker.clarify(
+                Doing::Searching {
+                    query: args.query.clone(),
+                    within: Some((Some(target.id.clone()), target.title.clone())),
+                },
+                cx,
+            );
+            Some(target.addresses)
+        }
+        None => None,
+    };
+    let limit = args.limit.unwrap_or(MESSAGES_READ).min(MOST_MESSAGES);
+    let found = asker.search(within, args.query, limit, cx).await?;
+    Ok(Ran::new(
+        search_hits(&found, &chats, &names),
+        ("{count} found", "{count} found"),
+    ))
 }
 
 fn list_contacts(args: &ListContacts, names: &HashMap<ChatId, PersonName>) -> Value {
@@ -300,101 +365,10 @@ fn list_chats(args: &ListChats, chats: &[Chat]) -> Value {
     )
 }
 
-/// What `tools/list` answers: each tool's name, what it is for and the
-/// arguments it takes, as JSON Schema.
-pub(crate) fn catalog() -> Value {
-    let chat = json!({
-        "type": "string",
-        "description": "The chat: its id from list_chats or list_contacts, a phone \
-            number with country code, or a chat's or contact's name.",
-    });
-    let limit = |default: usize| json!({ "type": "integer", "minimum": 1, "description": format!("At most this many; {default} by default.") });
-    json!([
-        {
-            "name": "list_chats",
-            "title": "List chats",
-            "description": "The user's WhatsApp chats, most recent first, with unread \
-                counts and each one's latest message.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "query": { "type": "string", "description": "Only chats whose name holds this." },
-                    "unread_only": { "type": "boolean", "description": "Only chats with unread messages." },
-                    "include_archived": { "type": "boolean", "description": "Archived chats too." },
-                    "limit": limit(CHATS_LISTED),
-                },
-            },
-            "annotations": { "readOnlyHint": true },
-        },
-        {
-            "name": "list_contacts",
-            "title": "List contacts",
-            "description": "People the user knows on WhatsApp, with the name saved in \
-                their address book, the name each chose, and their phone number.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "query": { "type": "string", "description": "Only people whose name or number holds this." },
-                    "limit": limit(CONTACTS_LISTED),
-                },
-            },
-            "annotations": { "readOnlyHint": true },
-        },
-        {
-            "name": "read_messages",
-            "title": "Read messages",
-            "description": "A chat's messages, oldest first, ending with the newest. \
-                To read further back, call again with `before` set to the \
-                `older_before` the previous page gave. Attachments natizap \
-                downloaded name their `file`.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "chat": chat,
-                    "limit": limit(MESSAGES_READ),
-                    "before": { "type": "integer", "description": "Only messages sent before this Unix time, in seconds." },
-                },
-                "required": ["chat"],
-            },
-            "annotations": { "readOnlyHint": true },
-        },
-        {
-            "name": "search_messages",
-            "title": "Search messages",
-            "description": "Messages holding a text, whatever its case, newest first, \
-                in one chat or in all of them.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "query": { "type": "string", "description": "The text to look for." },
-                    "chat": chat,
-                    "limit": limit(MESSAGES_READ),
-                },
-                "required": ["query"],
-            },
-            "annotations": { "readOnlyHint": true },
-        },
-        {
-            "name": "send_message",
-            "title": "Send a message",
-            "description": "Sends a text message from the user's WhatsApp to a chat or \
-                contact. WhatsApp formatting works: *bold*, _italic_, ~strike~.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "chat": chat,
-                    "text": { "type": "string", "description": "What to send." },
-                },
-                "required": ["chat", "text"],
-            },
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": true },
-        },
-    ])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::catalog;
 
     /// Every tool listed is one natizap runs, given the arguments its
     /// schema requires.
@@ -402,7 +376,7 @@ mod tests {
     fn every_listed_tool_parses_with_its_required_arguments() {
         let catalog = catalog();
         let tools = catalog.as_array().map_or(&[][..], Vec::as_slice);
-        assert_eq!(tools.len(), 5);
+        assert_eq!(tools.len(), 6);
         for tool in tools {
             let required = tool["inputSchema"]["required"]
                 .as_array()
@@ -428,21 +402,31 @@ mod tests {
         let send = Tool::parse(
             json!({ "name": "send_message", "arguments": { "chat": "x", "text": "hi" } }),
         )?;
+        let file = Tool::parse(
+            json!({ "name": "send_file", "arguments": { "chat": "x", "path": "notes.pdf" } }),
+        )?;
         let closed = Access::default();
         let reading = Access {
             agents: true,
             sending: false,
+            files: Some("/to-send".into()),
         };
-        assert!(list.refused(closed).is_some());
-        assert!(list.refused(reading).is_none());
-        assert!(send.refused(reading).is_some());
-        assert!(
-            send.refused(Access {
-                agents: true,
-                sending: true
-            })
-            .is_none()
-        );
+        let texting = Access {
+            agents: true,
+            sending: true,
+            files: None,
+        };
+        let sending = Access {
+            files: reading.files.clone(),
+            ..texting.clone()
+        };
+        assert!(list.refused(&closed).is_some());
+        assert!(list.refused(&reading).is_none());
+        assert!(send.refused(&reading).is_some());
+        assert!(send.refused(&texting).is_none());
+        assert!(file.refused(&reading).is_some());
+        assert!(file.refused(&texting).is_some());
+        assert!(file.refused(&sending).is_none());
         Ok(())
     }
 
@@ -451,6 +435,7 @@ mod tests {
         assert!(
             Tool::parse(json!({ "name": "send_message", "arguments": { "chat": "x" } })).is_err()
         );
+        assert!(Tool::parse(json!({ "name": "send_file", "arguments": { "chat": "x" } })).is_err());
     }
 
     #[test]

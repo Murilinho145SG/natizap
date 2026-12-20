@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/Murilinho145SG/natizap/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Murilinho145SG/natizap?color=ff7a1a&label=release"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-ff7a1a"></a>
+  <a href="https://discord.gg/UQyfh4qqHT"><img alt="Join the Discord server" src="https://img.shields.io/badge/chat-Discord-ff7a1a?logo=discord&logoColor=white"></a>
   <img alt="Platforms: Linux, Windows and macOS" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-1a1d22">
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-1a1d22">
 </p>
@@ -24,7 +25,8 @@
   <a href="#benchmarks">Benchmarks</a> &nbsp;·&nbsp;
   <a href="#installing">Install</a> &nbsp;·&nbsp;
   <a href="#building">Build</a> &nbsp;·&nbsp;
-  <a href="#contributing">Contribute</a>
+  <a href="#contributing">Contribute</a> &nbsp;·&nbsp;
+  <a href="https://discord.gg/UQyfh4qqHT">Discord</a>
 </p>
 
 <p align="center">
@@ -329,7 +331,8 @@ journalctl --user -u natizap -f -o cat
 
 Agents stay out until you let them in, which on a server means writing
 `agents=on` to `~/.local/share/natizap/mcp.conf` and restarting the
-service (`systemctl --user restart natizap`). An agent on another machine
+service (`systemctl --user restart natizap`). To let them send files too, add
+`files=` with the folder they may send from. An agent on another machine
 reaches it through ssh: `ssh you@server ~/.local/lib/natizap/natizap mcp`.
 
 ## Building
@@ -372,6 +375,8 @@ architecture and the rules every change follows.
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before
 opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Questions, ideas and help with natizap are on
+[Discord](https://discord.gg/UQyfh4qqHT), in English and Portuguese.
 
 ## License
 

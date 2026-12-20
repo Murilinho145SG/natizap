@@ -16,7 +16,9 @@ use natizap_ui::Tr as _;
 use crate::access::Access;
 use crate::activity::{Doing, Journal, LINGER, Progress, agent_name};
 use crate::directory::{Chat, Message};
+use crate::files;
 use crate::rpc::{self, Step};
+use crate::tools::NO_FILES;
 
 /// Serves agents connected through `natizap mcp`, asking the app with
 /// [`AgentAsked`] for what their tool calls need, as far as the user's
@@ -76,6 +78,14 @@ pub enum Ask {
         text: String,
         reply: Reply<Result<String, String>>,
     },
+    /// Send the file at `path` to `chat`, as the kind of message its type
+    /// makes; the reply is as for `Send`.
+    SendFile {
+        chat: ChatId,
+        path: PathBuf,
+        caption: Option<String>,
+        reply: Reply<Result<String, String>>,
+    },
 }
 
 /// Where the app answers an [`Ask`]; the first answer counts.
@@ -112,15 +122,15 @@ impl McpServer {
 
     /// What agents may do.
     #[must_use]
-    pub fn access(&self) -> Access {
-        self.access
+    pub fn access(&self) -> &Access {
+        &self.access
     }
 
     /// Changes what agents may do, at once for those connected, and keeps
     /// it.
     pub fn set_access(&mut self, access: Access, cx: &mut Context<Self>) {
-        self.access = access;
         let (path, text) = (self.path.clone(), access.format());
+        self.access = access;
         cx.background_spawn(async move {
             if let Err(error) = std::fs::write(&path, text) {
                 tracing::error!(%error, "could not keep what agents may do");
@@ -178,17 +188,18 @@ impl McpServer {
                             let at = chrono::Local::now().timestamp();
                             let activity = server.journal.begin(&agent, tool.first_look(), at);
                             server.journal_changed(cx);
-                            (server.access, activity)
+                            (server.access.clone(), activity)
                         }) else {
                             break;
                         };
                         let asker = Asker {
                             server: server.clone(),
                             activity,
+                            files: access.files.clone(),
                         };
                         let answers = answers.clone();
                         cx.spawn(async move |cx| {
-                            let outcome = match tool.refused(access) {
+                            let outcome = match tool.refused(&access) {
                                 Some(why) => Err(why.to_owned()),
                                 None => tool.run(&asker, cx).await,
                             };
@@ -276,6 +287,8 @@ pub(crate) struct Asker {
     server: WeakEntity<McpServer>,
     /// The tool call's entry in the journal.
     activity: u64,
+    /// The folder whose files agents may send, if any.
+    files: Option<PathBuf>,
 }
 
 impl Asker {
@@ -366,5 +379,30 @@ impl Asker {
     ) -> Result<String, String> {
         self.ask(cx, |reply| Ask::Send { chat, text, reply })
             .await?
+    }
+
+    /// The file an agent named by `path`, when it may send it.
+    pub(crate) async fn sendable(&self, path: &str, cx: &AsyncApp) -> Result<PathBuf, String> {
+        let folder = self.files.clone().ok_or(NO_FILES)?;
+        let path = PathBuf::from(path);
+        cx.background_spawn(async move { files::within(&folder, &path) })
+            .await
+            .map_err(|why| why.to_string())
+    }
+
+    pub(crate) async fn send_file(
+        &self,
+        chat: ChatId,
+        path: PathBuf,
+        caption: Option<String>,
+        cx: &mut AsyncApp,
+    ) -> Result<String, String> {
+        self.ask(cx, |reply| Ask::SendFile {
+            chat,
+            path,
+            caption,
+            reply,
+        })
+        .await?
     }
 }

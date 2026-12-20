@@ -260,7 +260,10 @@ with the secret written beside the port (`natizap.port`, readable by the
 user alone). There the `Shell`'s `McpServer` speaks the protocol and emits
 `AgentAsked` for what each tool needs, which the binary answers from
 `ChatList` and from `MessageLog::history`, `MessageLog::find` and
-`MessageLog::send_to`, window or not. Agents are kept out until the
+`MessageLog::send_to`, window or not. A file an agent sends goes through
+`MessageLog::send_file_to`, and only from the one folder the user chose:
+an agent misled by a message must not be able to send their private files
+away. Agents are kept out until the
 user lets them in on the settings' Agents page (`AgentSettings`), which
 also shows how to add natizap to the agents people use most. While an
 agent works, the chats it works in say so, as someone typing does: the

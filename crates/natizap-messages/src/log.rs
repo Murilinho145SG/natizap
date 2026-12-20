@@ -71,6 +71,7 @@ pub(crate) use prefs::{AutoDownload, Backdrop, SpeechLanguage};
 pub use records::MessageRecord;
 pub(crate) use typing::Typer;
 pub use typing::TypingLook;
+pub use uploads::FileNotSent;
 
 use worker::sync;
 

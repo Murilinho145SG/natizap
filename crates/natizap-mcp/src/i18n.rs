@@ -36,6 +36,19 @@ pub const PT_BR: Catalog = &[
         "Desativado, os agentes apenas leem. Seu agente ainda pode pedir sua confirmação antes de \
          cada mensagem que enviar.",
     ),
+    (
+        "Let agents send files from a folder",
+        "Permitir que agentes enviem arquivos de uma pasta",
+    ),
+    (
+        "Only files in the folder you choose can be sent, so an agent never sends anything else on \
+         this computer.",
+        "Só os arquivos da pasta que você escolher podem ser enviados; assim, um agente nunca \
+         envia outra coisa deste computador.",
+    ),
+    ("Choose folder…", "Escolher pasta…"),
+    ("Choose folder", "Escolher pasta"),
+    ("Stop", "Parar"),
     ("Run in a terminal:", "Execute em um terminal:"),
     (
         "Add to %APPDATA%\\Claude\\claude_desktop_config.json (Settings → Developer → Edit Config), \
