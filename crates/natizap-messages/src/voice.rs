@@ -89,6 +89,12 @@ impl Voices {
         }
     }
 
+    /// The file of `message_id` could not be had: stops waiting for it.
+    pub(crate) fn give_up(&mut self, message_id: &str) {
+        self.current
+            .take_if(|current| current.message_id == message_id && current.playback.is_none());
+    }
+
     /// Plays this note and the ones after it at `speed`, closing the menu.
     pub(crate) fn set_speed(&mut self, speed: Speed) {
         self.speed = speed;
@@ -223,6 +229,16 @@ mod tests {
             .map(|state| (state.message_id, state.loading));
         assert_eq!(state, Some((id, true)));
         assert!(voices.is_running());
+    }
+
+    #[test]
+    fn a_note_whose_download_failed_stops_waiting() {
+        let mut voices = Voices::default();
+        voices.toggle(&SharedString::from("a"), None);
+        voices.give_up("b");
+        assert!(voices.is_running());
+        voices.give_up("a");
+        assert!(!voices.is_running());
     }
 
     #[test]

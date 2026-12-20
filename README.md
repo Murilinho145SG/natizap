@@ -132,7 +132,7 @@ magnitude, not a race. natizap's come from the benchmarks below.
   Nothing is looked up online.
 - **Places** shown on an OpenStreetMap map, kept on disk once seen.
 - **Stickers**: favorites synced with the phone, sent from the emoji tray;
-  animated ones play, Lottie included.
+  animated ones play, Lottie included, and so do those with a sound.
 - **Sending**: text, voice notes, video notes, contacts, polls, and up to 30
   files, photos and documents dropped, pasted or picked, previewed first with
   captions. A photo can be cropped, turned, drawn and written on, or have parts

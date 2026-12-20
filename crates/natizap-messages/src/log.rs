@@ -56,6 +56,7 @@ pub(crate) use translate::Translation;
 mod scheduled;
 use scheduled::Schedule;
 mod sending;
+mod sounds;
 mod summing;
 mod typing;
 mod uploads;

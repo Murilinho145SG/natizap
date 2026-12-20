@@ -149,6 +149,8 @@ pub enum Extra {
     Call(CallDetails),
     /// A location, fixed or live.
     Place(Place),
+    /// The sound a sticker plays, an attachment of its own.
+    Sound(Box<Media>),
 }
 
 /// How a call went, as its chat shows it.
@@ -244,6 +246,9 @@ impl Extra {
         }
         if let Some((place, _)) = Place::of(message) {
             return Some(Self::Place(place));
+        }
+        if let Some(sound) = Media::sticker_sound(message) {
+            return Some(Self::Sound(Box::new(sound)));
         }
         if let Some(contact) = message.contact_message.as_option() {
             return Some(Self::Cards(vec![Card::of(contact)]));
@@ -488,6 +493,43 @@ mod tests {
             content.and_then(|c| c.extra),
             Some(Extra::Buttons(buttons)) if buttons.buttons.len() == 1
         ));
+    }
+
+    #[test]
+    fn reads_a_stickers_sound_beside_its_picture() {
+        let mut audio = wa::message::AudioMessage::default();
+        audio.direct_path = Some("/v/sound".into());
+        audio.media_key = Some(vec![4; 32]);
+        audio.file_sha256 = Some(vec![5; 32]);
+        audio.file_enc_sha256 = Some(vec![6; 32]);
+        let mut sticker = wa::message::StickerMessage::default();
+        sticker.direct_path = Some("/v/picture".into());
+        sticker.media_key = Some(vec![1; 32]);
+        sticker.file_sha256 = Some(vec![2; 32]);
+        sticker.file_enc_sha256 = Some(vec![3; 32]);
+        sticker.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(
+            audio,
+        )));
+        let mut inside = wa::Message::default();
+        inside.sticker_message = MessageField::some(sticker);
+        let mut wrapper = wa::message::FutureProofMessage::default();
+        wrapper.message = MessageField::some(inside);
+        let mut message = wa::Message::default();
+        message.audio_sticker_message = MessageField::some(wrapper);
+
+        let content = Content::of(&message);
+        assert_eq!(content.as_ref().map(|c| c.kind), Some(ContentKind::Sticker));
+        let paths = content.map(|content| {
+            let sound = match content.extra {
+                Some(Extra::Sound(sound)) => Some(sound.direct_path),
+                _ => None,
+            };
+            (content.media.map(|media| media.direct_path), sound)
+        });
+        assert_eq!(
+            paths,
+            Some((Some("/v/picture".into()), Some("/v/sound".into())))
+        );
     }
 
     #[test]

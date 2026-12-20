@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use natizap_protocol::{ContentKind, Media, MediaOrigin};
+use natizap_protocol::{ContentKind, Extra, Media, MediaOrigin};
 
 use crate::first_page;
 use crate::message::Message;
@@ -30,6 +30,20 @@ impl Fetch {
                 from_me: message.from_me,
                 sender: message.sender.clone(),
             },
+        })
+    }
+
+    /// The sound of the sticker `message` is, if it has one. It goes by an
+    /// id of its own, so it is never taken for the sticker's picture.
+    pub(crate) fn sound_of(message: &Message) -> Option<Self> {
+        let Some(Extra::Sound(sound)) = &message.extra else {
+            return None;
+        };
+        Some(Self {
+            message_id: format!("{}-sound", message.id),
+            kind: ContentKind::Audio,
+            media: (**sound).clone(),
+            ..Self::of(message)?
         })
     }
 

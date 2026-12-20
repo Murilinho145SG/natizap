@@ -2,7 +2,8 @@
 //! bubble, albums of them in a grid, and stickers with no bubble at all.
 
 use gpui::prelude::*;
-use gpui::{App, Corners, Div, Edges, FontWeight, Pixels, WeakEntity, div, px, rgb};
+use gpui::{App, Corners, Div, Edges, FontWeight, Pixels, WeakEntity, div, px, rgb, svg};
+use natizap_ui::Icon;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 
 use super::mosaic::{self, Tile};
@@ -50,6 +51,17 @@ pub(super) fn sticker_bubble(
                     theme,
                     cx,
                 ))
+                // Says it has a sound, which opening it plays.
+                .when(media.sound.is_some(), |sticker| {
+                    sticker.child(
+                        capsule(theme).absolute().top_0().right_0().child(
+                            svg()
+                                .path(Icon::Waveform.path())
+                                .size(px(14.0))
+                                .text_color(rgb(theme.text)),
+                        ),
+                    )
+                })
                 .child(time_capsule(meta, theme).bottom_0().right_0()),
         )
 }
