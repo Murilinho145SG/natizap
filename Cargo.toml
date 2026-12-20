@@ -30,8 +30,10 @@ gpui_windows = { git = "https://github.com/zed-industries/zed", rev = "482e76524
 # the key fetch the 0.8.0 release makes before a group send, so messages
 # to groups fail with 400 bad-request (upstream #2233, fixed in #2234).
 # Default features minus `signal` (the GUI owns shutdown), plus calls with
-# the pure-Rust MLOW voice codec over the native relay.
+# the pure-Rust MLOW voice codec over the native relay. `ring` is what its
+# TLS runs on: without it natizap builds but never connects.
 whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "ff402d712d30221b71c89c4c6fc7485042f9dd2c", default-features = false, features = [
+    "ring",
     "sqlite-storage",
     "tokio-native",
     "tokio-runtime",

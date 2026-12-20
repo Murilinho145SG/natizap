@@ -704,3 +704,15 @@ async fn discard_store(path: &std::path::Path) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use whatsapp_rust::transport::default_tls_connector;
+
+    /// The TLS the connection runs on comes from a feature of
+    /// whatsapp-rust's: left out, natizap builds, opens and never connects.
+    #[test]
+    fn has_the_tls_whatsapp_is_reached_over() {
+        assert!(default_tls_connector().is_ok());
+    }
+}
