@@ -29,6 +29,8 @@ use image::imageops::FilterType;
 use image::{AnimationDecoder, DynamicImage, Frame, ImageFormat, RgbaImage};
 use smallvec::{SmallVec, smallvec};
 
+use crate::lottie;
+
 /// How big pictures are drawn, which sets how big they are decoded and
 /// how much of them is kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -363,8 +365,19 @@ fn bytes_of(image: &RenderImage) -> usize {
 }
 
 /// `bytes` as GPUI draws a picture, no side longer than `side`: animated
-/// GIF and WebP pictures keep every frame.
+/// GIF and WebP pictures keep every frame, and Lottie stickers are drawn.
 fn decode(bytes: &[u8], side: u32) -> Result<Arc<RenderImage>, ImageCacheError> {
+    if lottie::is_lottie(bytes) {
+        let frames = lottie::frames(bytes, side)
+            .map_err(|error| ImageCacheError::Other(Arc::new(error.into())))?
+            .into_iter()
+            .map(|frame| {
+                let delay = frame.delay();
+                Frame::from_parts(bgra(frame.into_buffer()), 0, 0, delay)
+            })
+            .collect::<SmallVec<[Frame; 1]>>();
+        return Ok(Arc::new(RenderImage::new(frames)));
+    }
     let format = image::guess_format(bytes)?;
     let frames = match format {
         ImageFormat::Gif => animated(GifDecoder::new(Cursor::new(bytes))?, side)?,

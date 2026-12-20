@@ -326,10 +326,10 @@ fn picture(media: &MediaView, corners: Corners<Pixels>, theme: Theme) -> Div {
                 .then(|| download_badge(media, theme)),
         )
         .children(source.map(|source| {
-            let (fit, size) = if media.fetch.kind == ContentKind::Sticker {
-                (ObjectFit::Contain, PictureSize::Sticker)
+            let (fit, size, undrawn) = if media.fetch.kind == ContentKind::Sticker {
+                (ObjectFit::Contain, PictureSize::Sticker, Icon::Sticker)
             } else {
-                (ObjectFit::Cover, PictureSize::Inline)
+                (ObjectFit::Cover, PictureSize::Inline, Icon::Camera)
             };
             // Rounded on the image itself: the frame's overflow clips to
             // its rectangle, not its rounded corners.
@@ -346,7 +346,23 @@ fn picture(media: &MediaView, corners: Corners<Pixels>, theme: Theme) -> Div {
                     .size_full()
                     .aspect_ratio(width / height)
                     .map(|image| round(image, corners))
-                    .object_fit(fit),
+                    .object_fit(fit)
+                    // A picture natizap cannot draw, such as a Lottie
+                    // sticker using what its renderer lacks.
+                    .with_fallback(move || {
+                        div()
+                            .size_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                svg()
+                                    .path(undrawn.path())
+                                    .size(px(32.0))
+                                    .text_color(rgb(theme.muted)),
+                            )
+                            .into_any_element()
+                    }),
             )
         }))
 }

@@ -114,8 +114,7 @@ fn cell(index: usize, favorite: Favorite, cx: &mut Context<StickerPicker>) -> St
         .p_1()
         .rounded_lg()
         .child(shown.unwrap_or_else(|| {
-            // Still downloading, a Lottie sticker natizap cannot draw, or
-            // one only the phone still has.
+            // Still downloading, or one only the phone still has.
             svg()
                 .path(Icon::Sticker.path())
                 .size(px(24.0))

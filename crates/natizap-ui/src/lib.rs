@@ -25,6 +25,7 @@ mod input_handler;
 mod input_keys;
 mod input_layout;
 mod input_marks;
+mod lottie;
 pub mod motion;
 mod pictures;
 mod shortcut;

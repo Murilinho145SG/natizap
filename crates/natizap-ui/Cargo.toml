@@ -12,9 +12,12 @@ chrono.workspace = true
 anyhow.workspace = true
 gpui.workspace = true
 image.workspace = true
+rasterlottie.workspace = true
 smallvec.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 unicode-segmentation.workspace = true
+zip.workspace = true
 
 # The shaper Linux draws text with, which the right-to-left test drives.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
