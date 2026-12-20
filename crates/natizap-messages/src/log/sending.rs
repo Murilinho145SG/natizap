@@ -136,6 +136,7 @@ impl MessageLog {
             Extra::Poll(_) => ContentKind::Poll,
             Extra::Buttons(_) => ContentKind::Text,
             Extra::Place(_) => ContentKind::Location,
+            Extra::Sound(_) => ContentKind::Sticker,
             // Never sent: a call in a chat is natizap's record of it.
             Extra::Call(_) => ContentKind::VoiceCall,
         };

@@ -24,6 +24,9 @@ impl ConversationView {
             let fetch = media.fetch.clone();
             self.log.update(cx, |log, cx| log.download(fetch, cx));
         }
+        if let Some(sound) = &media.sound {
+            self.play_sticker_sound(sound, cx);
+        }
         self.viewing = Some(media.clone());
         cx.notify();
     }

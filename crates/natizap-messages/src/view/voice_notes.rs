@@ -7,6 +7,7 @@ use gpui::{Context, SharedString};
 
 use super::ConversationView;
 use crate::items::{Item, MediaView};
+use crate::media::Fetch;
 use crate::voice::blip;
 use natizap_playback::Speed;
 use natizap_protocol::ContentKind;
@@ -25,6 +26,38 @@ impl ConversationView {
             let fetch = media.fetch.clone();
             self.log
                 .update(cx, |log, cx| log.open_media(fetch, None, cx));
+        }
+        self.keep_ticking(cx);
+    }
+
+    /// Plays a sticker's sound from its start. One WhatsApp no longer holds
+    /// and that is not on disk stays silent.
+    pub(super) fn play_sticker_sound(&mut self, sound: &Fetch, cx: &mut Context<Self>) {
+        let file = self.log.read(cx).saved_file(sound);
+        if file.is_none() && sound.media.link_expired() {
+            return;
+        }
+        self.stop_note(cx);
+        self.voices.stop();
+        let id = SharedString::from(sound.message_id.clone());
+        if self.voices.toggle(&id, file.as_deref()) {
+            let fetching = self
+                .log
+                .update(cx, |log, cx| log.fetch_sound(sound.clone(), cx));
+            cx.spawn(async move |this, cx| {
+                let fetched = fetching.await;
+                let _ = this.update(cx, |view, cx| {
+                    match fetched {
+                        Ok(file) => view.voices.downloaded(&id, &file),
+                        Err(error) => {
+                            tracing::warn!(%error, "could not download a sticker's sound");
+                            view.voices.give_up(&id);
+                        }
+                    }
+                    view.keep_ticking(cx);
+                });
+            })
+            .detach();
         }
         self.keep_ticking(cx);
     }

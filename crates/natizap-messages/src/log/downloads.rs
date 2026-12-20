@@ -493,7 +493,7 @@ fn picture_format(bytes: &[u8]) -> Option<ImageFormat> {
     }
 }
 
-fn save(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn save(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     }

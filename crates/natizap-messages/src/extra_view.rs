@@ -45,8 +45,9 @@ pub(crate) fn render_extra(
         Extra::Poll(question) => {
             poll_view(id, question, poll, &shown.faces, view, theme, cx).into_any_element()
         }
-        // Buttons sit under the text, and a call's bubble draws it whole.
-        Extra::Buttons(_) | Extra::Call(_) => return None,
+        // Buttons sit under the text, a call's bubble draws it whole and a
+        // sticker's sound plays when it is opened.
+        Extra::Buttons(_) | Extra::Call(_) | Extra::Sound(_) => return None,
     })
 }
 

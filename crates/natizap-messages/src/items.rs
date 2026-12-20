@@ -130,6 +130,8 @@ pub(crate) struct MediaView {
     /// A paged document's pages, named before its detail where drawn
     /// ([`MediaView::detail_in`]).
     pub(crate) pages: Option<u32>,
+    /// The sound a sticker plays when opened.
+    pub(crate) sound: Option<Fetch>,
 }
 
 impl MediaView {
@@ -434,6 +436,7 @@ fn attachment_view(message: &Message) -> Option<MediaView> {
         pages: media
             .pages
             .filter(|pages| *pages > 0 && message.kind == ContentKind::Document),
+        sound: Fetch::sound_of(message),
         fetch,
     })
 }

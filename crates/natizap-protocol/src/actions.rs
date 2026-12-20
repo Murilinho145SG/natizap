@@ -201,6 +201,11 @@ pub(crate) async fn send_extra(
                 "natizap does not share locations".into(),
             ));
         }
+        Extra::Sound(_) => {
+            return Err(ActionError::Rejected(
+                "a sticker's sound goes with its sticker".into(),
+            ));
+        }
         // A call in a chat is natizap's record of it, not a message.
         Extra::Call(_) => {
             return Err(ActionError::Rejected(

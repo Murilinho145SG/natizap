@@ -131,6 +131,31 @@ impl Media {
         })
     }
 
+    /// The sound `audio` describes, if it can be downloaded.
+    fn of_audio(audio: &wa::message::AudioMessage) -> Option<Self> {
+        Some(Self {
+            mime: audio.mimetype.clone(),
+            size: audio.file_length,
+            seconds: audio.seconds,
+            waveform: audio.waveform.clone(),
+            direct_path: audio.direct_path.clone()?,
+            media_key: audio.media_key.clone()?,
+            file_sha256: audio.file_sha256.clone()?,
+            file_enc_sha256: audio.file_enc_sha256.clone()?,
+            ..Self::default()
+        })
+    }
+
+    /// The sound the sticker in `message` plays, if it has one.
+    pub(crate) fn sticker_sound(message: &wa::Message) -> Option<Self> {
+        use wa::message::sticker_message::Audio;
+
+        match message.sticker_message.as_option()?.audio.as_ref()? {
+            Audio::AudioMessage(audio) => Self::of_audio(audio),
+            _ => None,
+        }
+    }
+
     /// The attachment of `message`, if it has a downloadable one.
     pub(crate) fn of(message: &wa::Message) -> Option<Self> {
         macro_rules! locator {
@@ -170,11 +195,7 @@ impl Media {
                 ..locator!(m)
             })
         } else if let Some(m) = message.audio_message.as_option() {
-            Some(Self {
-                seconds: m.seconds,
-                waveform: m.waveform.clone(),
-                ..locator!(m)
-            })
+            Self::of_audio(m)
         } else if let Some(m) = message.document_message.as_option() {
             Some(Self {
                 file_name: m.file_name.clone(),

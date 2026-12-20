@@ -1,10 +1,11 @@
-//! How a message's shared contacts, poll, buttons, call or place are kept
-//! in the `extra` column: one line per entry, fields split by tabs.
+//! How a message's shared contacts, poll, buttons, call, place or sticker's
+//! sound are kept in the `extra` column: one line per entry, fields split by tabs.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use natizap_protocol::{
-    Answer, Button, ButtonAction, Buttons, CallDetails, CallOutcome, Card, Extra, Place, Poll,
+    Answer, Button, ButtonAction, Buttons, CallDetails, CallOutcome, Card, Extra, Media, Place,
+    Poll,
 };
 
 pub(super) fn encode(extra: &Extra) -> String {
@@ -25,6 +26,20 @@ pub(super) fn encode(extra: &Extra) -> String {
                 .thumbnail
                 .as_deref()
                 .map_or_else(String::new, |jpeg| BASE64.encode(jpeg)),
+        ),
+        Extra::Sound(sound) => format!(
+            "sound\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            clean(&sound.direct_path),
+            BASE64.encode(&sound.media_key),
+            BASE64.encode(&sound.file_sha256),
+            BASE64.encode(&sound.file_enc_sha256),
+            clean(sound.mime.as_deref().unwrap_or_default()),
+            sound
+                .size
+                .map_or_else(String::new, |bytes| bytes.to_string()),
+            sound
+                .seconds
+                .map_or_else(String::new, |seconds| seconds.to_string()),
         ),
         Extra::Call(call) => format!(
             "call\t{}\t{}\t{}",
@@ -109,6 +124,18 @@ pub(super) fn decode(stored: &str) -> Option<Extra> {
                 .ok()
                 .filter(|jpeg| !jpeg.is_empty()),
         })),
+        ["sound", path, key, sha256, enc_sha256, mime, size, seconds] => {
+            Some(Extra::Sound(Box::new(Media {
+                direct_path: (*path).to_owned(),
+                media_key: BASE64.decode(key).ok()?,
+                file_sha256: BASE64.decode(sha256).ok()?,
+                file_enc_sha256: BASE64.decode(enc_sha256).ok()?,
+                mime: filled(mime),
+                size: size.parse().ok(),
+                seconds: seconds.parse().ok(),
+                ..Media::default()
+            })))
+        }
         ["call", incoming, outcome, seconds] => Some(Extra::Call(CallDetails {
             incoming: *incoming == "1",
             outcome: CallOutcome::from_key(outcome)?,
@@ -269,5 +296,20 @@ mod tests {
         ] {
             assert_eq!(decode(&encode(&Extra::Call(call))), Some(Extra::Call(call)));
         }
+    }
+
+    #[test]
+    fn a_stickers_sound_survives_being_stored() {
+        let sound = Extra::Sound(Box::new(Media {
+            mime: Some("audio/ogg; codecs=opus".into()),
+            size: Some(4096),
+            seconds: Some(2),
+            direct_path: "/v/sound?oe=1".into(),
+            media_key: vec![1; 32],
+            file_sha256: vec![2; 32],
+            file_enc_sha256: vec![3; 32],
+            ..Media::default()
+        }));
+        assert_eq!(decode(&encode(&sound)), Some(sound));
     }
 }
