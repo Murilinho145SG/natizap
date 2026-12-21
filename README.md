@@ -202,7 +202,9 @@ when you agree.
   following the theme. The rail, the chat list, the header and the composer
   float as glass, thinner, thicker or opaque as you like, and motion can be
   turned off.
-- **Tray**: closing the window keeps natizap running, connected and notifying.
+- **Tray**: closing the window keeps natizap running, connected and notifying,
+  even on a desktop with no tray, such as plain GNOME: opening natizap again
+  brings the window back, and Ctrl+Q quits.
 - **Channels** and **communities**: follow, read and react; open or join a
   community's groups.
 - **Keyboard first**: Ctrl+K to switch chats, Ctrl+Shift+P for every command,

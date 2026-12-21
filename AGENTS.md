@@ -329,7 +329,9 @@ The binary builds the features once per run and keeps them in its `Shell`,
 not in the window: closing the window leaves natizap running in the tray
 (`natizap-tray`'s `Tray`, whose `TrayAction`s reopen it or quit), still
 connected and notifying, and opening it again builds a fresh `Root` on the
-same features. Without a tray, closing quits. Only one natizap runs per
+same features. A desktop with no tray (GNOME without an extension) changes
+nothing: opening natizap again brings the window back, and Ctrl+Q, the
+launcher entry's Quit or `natizap quit` ends it. Only one natizap runs per
 data directory: a later launch asks the running one to show itself and
 exits.
 

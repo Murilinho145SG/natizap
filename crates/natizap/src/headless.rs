@@ -45,6 +45,7 @@ pub(crate) fn run(data_dir: PathBuf, executable: PathBuf, asked: async_channel::
                         tracing::info!("asked to show, but natizap runs without a window");
                     }
                     Asked::Mcp(stream) => mcp.update(cx, |server, cx| server.serve(stream, cx)),
+                    Asked::Quit => cx.update(|cx| cx.quit()),
                 }
             }
         })

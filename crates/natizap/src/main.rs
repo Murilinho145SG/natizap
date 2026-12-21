@@ -1,6 +1,7 @@
 //! Entry point of the `natizap` binary: opens the main window and wires the
 //! feature crates together. `natizap headless` runs it without one, and
-//! `natizap mcp` relays an agent to the natizap running.
+//! `natizap mcp` relays an agent to the natizap running, which `natizap quit`
+//! ends.
 
 // A Windows release opens without a console window behind it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -40,8 +41,8 @@ use natizap_update::Updater;
 use tracing_subscriber::EnvFilter;
 
 use crate::accounts::{Account, Shared};
-use crate::instance::{Asked, Claim, Instance, ask_to_show, reach_mcp};
-use crate::keys::{OpenComponents, Restart};
+use crate::instance::{Asked, Claim, Instance, ask_to_quit, ask_to_show, reach_mcp};
+use crate::keys::{OpenComponents, Quit, Restart};
 use crate::shell::Shell;
 
 /// jemalloc in place of glibc's allocator, whose per-thread arenas kept
@@ -67,6 +68,9 @@ fn main() -> anyhow::Result<()> {
     let command = std::env::args_os().nth(1);
     if command.as_deref().is_some_and(|command| command == "mcp") {
         return serve_mcp(&data_dir);
+    }
+    if command.as_deref().is_some_and(|command| command == "quit") {
+        return ask_to_quit(&data_dir).context("natizap is not running");
     }
     let headless = command
         .as_deref()
@@ -112,6 +116,11 @@ fn main() -> anyhow::Result<()> {
         cx.set_app_identity("natizap", "natizap");
         bind_text_input_keys(cx);
         cx.set_restart_path(executable.clone());
+        // Closing the window leaves natizap connected and notifying, with a
+        // tray icon to come back by or without one, as on GNOME: opening
+        // natizap again shows it, and `Quit` ends it.
+        cx.set_quit_mode(gpui::QuitMode::Explicit);
+        cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_action(|_: &Restart, cx| cx.restart());
         cx.on_action(|_: &OpenComponents, cx| {
             if let Err(error) = open_components_window(cx) {
@@ -141,6 +150,7 @@ fn main() -> anyhow::Result<()> {
                 asking.update(cx, |shell, cx| match ask {
                     Asked::Show => shell.show(None, cx),
                     Asked::Mcp(stream) => shell.serve_agent(stream, cx),
+                    Asked::Quit => cx.quit(),
                 });
             }
         })

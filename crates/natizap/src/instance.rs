@@ -1,6 +1,7 @@
 //! One natizap at a time: two would both speak for the same linked device
 //! and write the same local stores. A later launch asks the running one to
-//! show itself, then leaves; `natizap mcp` asks it to serve an agent.
+//! show itself, then leaves; `natizap mcp` asks it to serve an agent, and
+//! `natizap quit` to end.
 //!
 //! The running one holds a lock on a file in the data directory, released
 //! by the system when it exits, crashes included, and listens on a local
@@ -17,6 +18,7 @@ use std::time::Duration;
 
 const SHOW: &str = "show";
 const MCP: &str = "mcp";
+const QUIT: &str = "quit";
 /// The longest first line a launch sends: a request and the secret.
 const LONGEST_HELLO: usize = 128;
 /// How long a launch has to say what it wants, so a silent one does not
@@ -37,6 +39,8 @@ pub(crate) enum Asked {
     Show,
     /// Serve the agent at the other end, through `natizap mcp`.
     Mcp(TcpStream),
+    /// End natizap, as `natizap quit` asks.
+    Quit,
 }
 
 /// The running natizap's hold on the data directory.
@@ -106,8 +110,8 @@ impl Instance {
     }
 }
 
-/// What `stream` asks, if it asks anything natizap does; an agent only
-/// with the secret.
+/// What `stream` asks, if it asks anything natizap does; serving an agent
+/// and quitting take the secret.
 fn hear(mut stream: TcpStream, secret: &str) -> Option<Asked> {
     stream.set_read_timeout(Some(HELLO_TIME)).ok()?;
     let hello = read_hello(&mut stream).ok()?;
@@ -115,6 +119,7 @@ fn hear(mut stream: TcpStream, secret: &str) -> Option<Asked> {
     match hello.split_once(' ') {
         None if hello == SHOW => Some(Asked::Show),
         Some((MCP, given)) if given == secret => Some(Asked::Mcp(stream)),
+        Some((QUIT, given)) if given == secret => Some(Asked::Quit),
         _ => {
             tracing::warn!("a local program asked natizap something it does not answer");
             None
@@ -146,6 +151,16 @@ fn read_hello(stream: &mut TcpStream) -> io::Result<String> {
 pub(crate) fn ask_to_show(dir: &Path) -> io::Result<()> {
     let (mut stream, _) = reach(dir)?;
     writeln!(stream, "{SHOW}")
+}
+
+/// Asks the natizap running from `dir` to quit.
+///
+/// # Errors
+///
+/// Fails when no natizap runs from `dir` or it does not answer.
+pub(crate) fn ask_to_quit(dir: &Path) -> io::Result<()> {
+    let (mut stream, secret) = reach(dir)?;
+    writeln!(stream, "{QUIT} {secret}")
 }
 
 /// A connection to the MCP server of the natizap running from `dir`.
@@ -223,6 +238,19 @@ mod tests {
         let asked = first.listen();
         ask_to_show(&dir)?;
         assert!(matches!(asked.recv_blocking(), Ok(Asked::Show)));
+        std::fs::remove_dir_all(&dir)
+    }
+
+    #[test]
+    fn quits_only_when_asked_with_the_secret() -> io::Result<()> {
+        let (dir, first) = claimed("quit")?;
+        let asked = first.listen();
+        let (mut stranger, _) = reach(&dir)?;
+        writeln!(stranger, "{QUIT} guessed")?;
+        ask_to_show(&dir)?;
+        assert!(matches!(asked.recv_blocking(), Ok(Asked::Show)));
+        ask_to_quit(&dir)?;
+        assert!(matches!(asked.recv_blocking(), Ok(Asked::Quit)));
         std::fs::remove_dir_all(&dir)
     }
 

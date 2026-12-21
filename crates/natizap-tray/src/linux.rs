@@ -70,7 +70,13 @@ pub(crate) fn show(
         labels,
         actions,
     };
-    let spawning = gpui_tokio::Tokio::spawn(cx, async move { item.spawn().await });
+    // A desktop with no tray now may get one while natizap runs: GNOME's
+    // comes with an extension, and any may start after natizap at login.
+    let spawning =
+        gpui_tokio::Tokio::spawn(
+            cx,
+            async move { item.assume_sni_available(true).spawn().await },
+        );
     cx.background_spawn(async move {
         match spawning.await {
             Ok(Ok(icon)) => Ok(icon),

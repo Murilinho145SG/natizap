@@ -151,9 +151,10 @@ fn entry(image: Option<&Path>, icon: &Path) -> String {
     let mut entry =
         String::from("# Written by natizap so the dock shows its icon in the theme in use.\n");
     for line in ENTRY.lines() {
-        if let (Some(image), true) = (image, line.starts_with("Exec=")) {
+        if let (Some(image), Some(arguments)) = (image, line.strip_prefix("Exec=natizap")) {
             entry.push_str("Exec=");
             entry.push_str(&exec_argument(image));
+            entry.push_str(arguments);
         } else if let (Some(image), true) = (image, line.starts_with("TryExec=")) {
             entry.push_str("TryExec=");
             entry.push_str(&escape(&image.to_string_lossy()));
@@ -275,6 +276,7 @@ mod tests {
             Path::new("/icons/natizap-1.png"),
         );
         assert!(entry.contains("\nExec=\"/home/me/Apps/natizap 1.AppImage\"\n"));
+        assert!(entry.contains("\nExec=\"/home/me/Apps/natizap 1.AppImage\" quit\n"));
         assert!(entry.contains("\nTryExec=/home/me/Apps/natizap 1.AppImage\n"));
         assert_eq!(entry.matches("Exec=natizap").count(), 0);
     }

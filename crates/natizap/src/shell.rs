@@ -295,9 +295,8 @@ impl Shell {
         Ok(window)
     }
 
-    /// Puts natizap in the tray: from then on, closing the window leaves
-    /// natizap running there. Without a tray, closing still quits, so
-    /// natizap never runs where nothing shows it.
+    /// Puts natizap in the tray, to be opened again or quit from there while
+    /// its window is closed.
     pub(crate) fn start_tray(&self, cx: &mut Context<Self>) {
         let themes = self.shared.themes.clone();
         let starting = Tray::start(themes.read(cx).theme(), cx);
@@ -305,7 +304,7 @@ impl Shell {
             let tray = match starting.await {
                 Ok(tray) => tray,
                 Err(error) => {
-                    tracing::warn!(%error, "no tray icon; closing the window quits");
+                    tracing::warn!(%error, "no tray icon; opening natizap again shows its window");
                     return;
                 }
             };
@@ -320,7 +319,6 @@ impl Shell {
                     drawn.update(cx, |tray, cx| tray.set_theme(*theme, cx));
                 })
                 .detach();
-                cx.set_quit_mode(gpui::QuitMode::Explicit);
                 shell.tray = Some(tray);
             });
         })

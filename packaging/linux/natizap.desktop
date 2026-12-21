@@ -10,3 +10,9 @@ Terminal=false
 Categories=Network;InstantMessaging;Chat;
 Keywords=WhatsApp;chat;messages;
 StartupWMClass=natizap
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit natizap
+Name[pt_BR]=Sair do natizap
+Exec=natizap quit

@@ -2,9 +2,9 @@
 //! window is closed, and offers to open it again or to quit.
 //!
 //! GPUI has no tray of its own. On Linux the icon is a `StatusNotifierItem`
-//! over D-Bus (GNOME shows it with the `AppIndicator` extension, which
-//! Ubuntu ships on); on Windows it is a notification-area icon, and on
-//! macOS a menu bar extra.
+//! over D-Bus (GNOME shows it only with the `AppIndicator` extension,
+//! which Ubuntu ships on; the icon waits for one turned on later); on
+//! Windows it is a notification-area icon, and on macOS a menu bar extra.
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
 use natizap_ui::theme::Theme;
@@ -42,7 +42,7 @@ pub enum TrayAction {
 /// Why the tray icon could not show.
 #[derive(Debug, thiserror::Error)]
 pub enum TrayError {
-    /// The desktop has no tray, or refused the icon.
+    /// The system refused the icon.
     #[error("the system tray is unavailable: {0}")]
     Unavailable(String),
 }
@@ -67,7 +67,8 @@ impl Tray {
     ///
     /// # Errors
     ///
-    /// The task fails when the desktop has no tray to show it in.
+    /// The task fails when the system refuses the icon. A Linux desktop
+    /// with no tray is no error: the icon shows once it has one.
     pub fn start(theme: Theme, cx: &mut App) -> Task<Result<Entity<Self>, TrayError>> {
         let (actions, heard) = async_channel::unbounded();
         let labels = Labels {
