@@ -17,6 +17,12 @@ use crate::pane::CallChatRequested;
 use crate::person_menu::{peer_marks, person_menu};
 use crate::quality::Quality;
 
+/// The widest the other end's name is shown in the pill.
+const MOST_NAME: f32 = 160.0;
+/// The widest what the call is doing is shown, as its clock or why it
+/// ended.
+const MOST_PHASE: f32 = 220.0;
+
 /// The user asked for the call in a window of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallPoppedOut;
@@ -76,7 +82,7 @@ impl Render for CallBar {
         div()
             .id("call-bar")
             .h(px(32.0))
-            .max_w_full()
+            .flex_none()
             .flex()
             .items_center()
             .gap_2()
@@ -94,7 +100,7 @@ impl Render for CallBar {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .min_w_0()
+                    .flex_none()
                     .pr_1()
                     .cursor_pointer()
                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -115,8 +121,10 @@ impl Render for CallBar {
                         call.speaking,
                         theme,
                     ))
+                    // A long name is cut, so the pill keeps to its room.
                     .child(
                         div()
+                            .max_w(px(MOST_NAME))
                             .truncate()
                             .text_size(px(13.5))
                             .font_weight(FontWeight::MEDIUM)
@@ -149,6 +157,7 @@ impl CallBar {
         let layout = self.desk.read(cx).layout();
         let call = call.clone();
         div()
+            .flex_none()
             .flex()
             .items_center()
             .gap_0p5()
@@ -214,6 +223,7 @@ pub(crate) fn phase_line(call: &CallShown, cx: &App) -> impl IntoElement + use<>
         Phase::Ended(end) => (ended(end, cx), theme.alert),
     };
     div()
+        .flex_none()
         .flex()
         .items_center()
         .gap_1p5()
@@ -227,7 +237,9 @@ pub(crate) fn phase_line(call: &CallShown, cx: &App) -> impl IntoElement + use<>
                     .text_color(rgb(theme.muted)),
             )
         })
-        .child(text)
+        // A failure's reason can run long: it is cut, and the stage
+        // shows it whole.
+        .child(div().max_w(px(MOST_PHASE)).truncate().child(text))
         .when_some(
             call.quality
                 .filter(|_| matches!(call.phase, Phase::Live { .. })),

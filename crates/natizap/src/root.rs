@@ -470,10 +470,12 @@ impl Render for Root {
             .when(locked.is_none(), |title| {
                 title.children(self.title_tabs(theme, cx).map(Styled::ml_3))
             })
+            // Never narrower than the call needs: the tabs beside it give
+            // way, scrolling, rather than squeezing its controls together.
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .flex_shrink_0()
                     .px_4()
                     .flex()
                     .justify_center()
