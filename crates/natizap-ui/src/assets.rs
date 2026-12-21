@@ -83,6 +83,8 @@ icons! {
     Channel => "channel.svg",
     /// A community, which gathers groups.
     Community => "community.svg",
+    /// Discord's own mark, for links to it.
+    Discord => "discord.svg",
     /// Waiting, e.g. a message still sending.
     Clock => "clock.svg",
     /// A photo.

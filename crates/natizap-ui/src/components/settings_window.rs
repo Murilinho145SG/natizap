@@ -2,7 +2,9 @@
 //! beside them. Each feature brings its page; the window only arranges.
 
 use gpui::prelude::*;
-use gpui::{AnyView, Context, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg};
+use gpui::{
+    AnyView, App, Context, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg,
+};
 
 use crate::assets::Icon;
 use crate::components::button::{Button, ButtonVariant};
@@ -40,10 +42,19 @@ impl SettingsPage {
     }
 }
 
+/// A place outside natizap, at the sidebar's foot.
+struct SettingsLink {
+    icon: Icon,
+    title: SharedString,
+    place: SharedString,
+    url: SharedString,
+}
+
 /// Every feature's settings, one category at a time; emits
 /// [`SettingsClosed`].
 pub struct SettingsWindow {
     pages: Vec<SettingsPage>,
+    link: Option<SettingsLink>,
     shown: usize,
 }
 
@@ -61,12 +72,36 @@ impl SettingsWindow {
     /// Shows `pages`, the first one open.
     #[must_use]
     pub fn new(pages: Vec<SettingsPage>) -> Self {
-        Self { pages, shown: 0 }
+        Self {
+            pages,
+            link: None,
+            shown: 0,
+        }
+    }
+
+    /// Puts a link at the sidebar's foot, under the categories: `title`,
+    /// marked by `icon`, opens `url` in the browser. `place` names where it
+    /// leads.
+    #[must_use]
+    pub fn link(
+        mut self,
+        icon: Icon,
+        title: impl Into<SharedString>,
+        place: impl Into<SharedString>,
+        url: impl Into<SharedString>,
+    ) -> Self {
+        self.link = Some(SettingsLink {
+            icon,
+            title: title.into(),
+            place: place.into(),
+            url: url.into(),
+        });
+        self
     }
 }
 
 impl SettingsWindow {
-    /// The categories, the open one lit.
+    /// The categories, the open one lit, and the link under them.
     fn sidebar(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
         div()
             .w(px(200.0))
@@ -86,11 +121,30 @@ impl SettingsWindow {
                     .font_weight(FontWeight::BOLD)
                     .child(cx.tr("Settings")),
             )
-            .children(self.pages.iter().enumerate().map(|(index, page)| {
+            .child(
+                div()
+                    .id("settings-pages")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .children(self.categories(theme, cx)),
+            )
+            .children(self.link.as_ref().map(|link| foot_link(link, theme, cx)))
+    }
+
+    fn categories(&self, theme: Theme, cx: &mut Context<Self>) -> Vec<gpui::Stateful<gpui::Div>> {
+        self.pages
+            .iter()
+            .enumerate()
+            .map(|(index, page)| {
                 let on = index == self.shown;
                 div()
                     .id(("settings-page", index))
                     .h(px(34.0))
+                    .flex_none()
                     .px_2()
                     .flex()
                     .items_center()
@@ -115,7 +169,8 @@ impl SettingsWindow {
                             .text_color(rgb(if on { theme.accent } else { theme.muted })),
                     )
                     .child(SharedString::from(cx.tr_text(&page.title).to_owned()))
-            }))
+            })
+            .collect()
     }
 
     /// The open category: its title, a close button, and its page.
@@ -175,6 +230,53 @@ impl SettingsWindow {
                     })),
             )
     }
+}
+
+fn foot_link(link: &SettingsLink, theme: Theme, cx: &App) -> gpui::Stateful<gpui::Div> {
+    let url = link.url.clone();
+    div()
+        .id("settings-link")
+        .flex_none()
+        .mt_2()
+        .px_2()
+        .py_1p5()
+        .flex()
+        .items_center()
+        .gap_2p5()
+        .rounded_lg()
+        .cursor_pointer()
+        .hover(|link| link.bg(theme.hover))
+        .on_click(move |_, _, cx| cx.open_url(&url))
+        .child(
+            svg()
+                .path(link.icon.path())
+                .size(px(16.0))
+                .flex_none()
+                .text_color(rgb(theme.muted)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(13.5))
+                        .child(SharedString::from(cx.tr_text(&link.title).to_owned())),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(rgb(theme.muted))
+                        .child(SharedString::from(cx.tr_text(&link.place).to_owned())),
+                ),
+        )
+        .child(
+            svg()
+                .path(Icon::PopOut.path())
+                .size(px(13.0))
+                .flex_none()
+                .text_color(rgb(theme.muted)),
+        )
 }
 
 impl Render for SettingsWindow {

@@ -22,6 +22,9 @@ use natizap_ui::{
 use super::brand::mark;
 use super::{Place, Root};
 
+/// The invite to natizap's Discord server; it never expires.
+const COMMUNITY: &str = "https://discord.gg/UQyfh4qqHT";
+
 /// The places the rail leads to, in its order, with their buttons' ids
 /// and icons.
 const PLACES: [(Place, &str, Icon); 6] = [
@@ -179,7 +182,9 @@ impl Root {
                 cx.new(|cx| LockSettings::new(lock, cx)),
             ),
         ];
-        let settings = cx.new(|_| SettingsWindow::new(pages));
+        let settings = cx.new(|_| {
+            SettingsWindow::new(pages).link(Icon::Discord, "Community", "Discord", COMMUNITY)
+        });
         cx.subscribe(&settings, |root, _, _: &SettingsClosed, cx| {
             root.settings = None;
             cx.notify();

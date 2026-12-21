@@ -41,6 +41,7 @@ const PT_BR: Catalog = &[
     ("Calendar", "Agenda"),
     ("Channels", "Canais"),
     ("Communities", "Comunidades"),
+    ("Community", "Comunidade"),
     (
         "Pick a group to open its chat",
         "Escolha um grupo para abrir a conversa",

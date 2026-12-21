@@ -169,7 +169,8 @@ categories whose pages each feature brings: the themes' `ThemeSettings`,
 the notifications' `NotificationSettings` and `FocusSettings`, the messages'
 `ChatSettings`, the calls' `CallSettings`, the accounts'
 `AccountSettings`, the agents' `AgentSettings`, the backups'
-`BackupSettings` and the lock's `LockSettings`, and
+`BackupSettings` and the lock's `LockSettings`, over a link to natizap's
+Discord at the sidebar's foot, and
 your avatar opens the contacts' `OwnProfile` in place of the chat list,
 which emits `OwnProfileClosed` to go back. Its Status button shows the
 status' `StatusPane` there instead; the pane's `StatusOpened` and the chat

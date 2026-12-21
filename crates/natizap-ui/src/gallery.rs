@@ -215,7 +215,14 @@ impl Gallery {
                 cx.new(|_| DemoPage("How natizap tells you")),
             ),
         ];
-        let settings = cx.new(|_| SettingsWindow::new(pages));
+        let settings = cx.new(|_| {
+            SettingsWindow::new(pages).link(
+                Icon::Discord,
+                "Community",
+                "Discord",
+                "https://discord.com",
+            )
+        });
         cx.subscribe(&settings, |this, _, _: &SettingsClosed, cx| {
             this.settings = None;
             cx.notify();
