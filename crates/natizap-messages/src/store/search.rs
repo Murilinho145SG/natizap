@@ -2,12 +2,13 @@
 //! the trigram index (`messages_fts`).
 
 use natizap_protocol::ChatId;
-use rusqlite::params_from_iter;
+use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::Value;
+use rusqlite::{Connection, params_from_iter};
 
 use super::{MessageStore, message_from_row};
 use crate::message::Message;
-use crate::text_search::{Case, Kind, folded};
+use crate::text_search::{Case, Kind, folded, loosened, needs_loosening};
 
 /// The fewest characters the trigram index can look up; shorter queries
 /// read the chat's messages one by one.
@@ -47,7 +48,18 @@ impl MessageStore {
             return Ok(Vec::new());
         }
         let mut values: Vec<Value> = Vec::new();
-        let (source, matching) = if query.chars().count() >= TRIGRAM {
+        let (source, matching) = if case == Case::Insensitive && needs_loosening(query) {
+            // The index matches letters exactly, and Arabic is written with
+            // or without its marks: every message is read loosened instead.
+            let loose = loosened(query);
+            values.extend([Value::from(loose.clone()), Value::from(loose)]);
+            (
+                "messages",
+                "(instr(loosened(messages.text), ?) > 0
+                  OR instr(loosened(messages.media_name), ?) > 0)"
+                    .to_owned(),
+            )
+        } else if query.chars().count() >= TRIGRAM {
             // A quoted FTS5 string: the query as one run of characters.
             values.push(Value::from(format!("\"{}\"", query.replace('"', "\"\""))));
             (
@@ -142,6 +154,17 @@ impl MessageStore {
     }
 }
 
+/// Lets the store's SQL loosen text as search compares it
+/// (`loosened(text)`, NULL for NULL).
+pub(super) fn define_loosened(connection: &Connection) -> rusqlite::Result<()> {
+    connection.create_scalar_function(
+        "loosened",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |context: &Context<'_>| Ok(context.get::<Option<String>>(0)?.as_deref().map(loosened)),
+    )
+}
+
 /// The SQL test keeping messages in `chats` when given, else in every chat
 /// but status updates; its values go on `values`.
 fn scope(chats: Option<&[ChatId]>, values: &mut Vec<Value>) -> String {
@@ -155,5 +178,40 @@ fn scope(chats: Option<&[ChatId]>, values: &mut Vec<Value>) -> String {
             format!("messages.chat IN ({})", vec!["?"; chats.len()].join(", "))
         }
         None => "messages.chat NOT LIKE '%@broadcast'".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{ids, message};
+    use super::*;
+    use crate::message::MessageChange;
+
+    #[test]
+    fn finds_arabic_with_or_without_its_marks() -> rusqlite::Result<()> {
+        let mut store = MessageStore::in_memory()?;
+        store.apply(&[
+            MessageChange::Received(message("1@lid", "a", 10, "سنلتقي غدًا في المكتبة")),
+            MessageChange::Received(message("1@lid", "b", 20, "اتصل بأحمد")),
+            MessageChange::Received(message("1@lid", "c", 30, "لا شيء هنا")),
+        ])?;
+        let found = |store: &MessageStore, query| {
+            store
+                .search(None, query, Case::Insensitive, Kind::Any, 10)
+                .map(|found| {
+                    ids(&found)
+                        .into_iter()
+                        .map(str::to_owned)
+                        .collect::<Vec<_>>()
+                })
+        };
+        assert_eq!(found(&store, "غدا")?, ["a"]);
+        assert_eq!(found(&store, "المكتبه")?, ["a"]);
+        assert_eq!(found(&store, "باحمد")?, ["b"]);
+        assert_eq!(
+            ids(&store.search(None, "غدا", Case::Sensitive, Kind::Any, 10)?),
+            Vec::<&str>::new()
+        );
+        Ok(())
     }
 }

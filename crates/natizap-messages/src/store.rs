@@ -203,6 +203,7 @@ impl MessageStore {
         // the version is read and the migrations run under one write lock,
         // which the other waits for, or both would migrate.
         connection.busy_timeout(Duration::from_secs(10))?;
+        search::define_loosened(&connection)?;
         let migrating = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let version: i64 = migrating.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         let applied = usize::try_from(version).unwrap_or(0);

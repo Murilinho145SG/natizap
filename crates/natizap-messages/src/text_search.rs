@@ -71,6 +71,41 @@ pub(crate) fn folded(text: &str) -> String {
         .collect()
 }
 
+/// `ch` as a search that ignores capitals looks for it, or `None` for a
+/// mark it skips. Arabic is mostly written without its vowel marks, and
+/// with hamza and other letters spelled more than one way, so "احمد" finds
+/// "أحمد" and "غدا" finds "غدًا", as search does on the phone.
+fn loose(ch: char) -> Option<char> {
+    match ch {
+        // Harakat, tanwin, shadda, sukun, the dagger alif, Quranic marks
+        // and the tatweel that only stretches a word.
+        '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{06D6}'..='\u{06ED}' | '\u{0640}' => None,
+        'أ' | 'إ' | 'آ' | 'ٱ' => Some('ا'),
+        'ة' => Some('ه'),
+        'ى' | 'ئ' => Some('ي'),
+        'ؤ' => Some('و'),
+        other => Some(other),
+    }
+}
+
+/// `text` as a search that ignores capitals compares it: in small letters,
+/// Arabic loosened (see [`loose`]). The store looks messages up by it.
+pub(crate) fn loosened(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .filter_map(loose)
+        .collect()
+}
+
+/// Whether `query` is written in Arabic, whose messages the trigram index
+/// would miss when their marks or spellings differ, matching letters
+/// exactly.
+pub(crate) fn needs_loosening(query: &str) -> bool {
+    query
+        .chars()
+        .any(|ch| matches!(ch, '\u{0600}'..='\u{06FF}'))
+}
+
 /// Where `query` is in `text`, as byte ranges of `text`, left to right
 /// and not overlapping.
 pub(crate) fn occurrences(text: &str, query: &str, case: Case) -> Vec<Range<usize>> {
@@ -84,18 +119,38 @@ pub(crate) fn occurrences(text: &str, query: &str, case: Case) -> Vec<Range<usiz
             .collect(),
         Case::Insensitive => {
             // Lowering can change a letter's length (İ, ẞ), so each byte
-            // of the lowered text remembers the letter it came from.
+            // of the lowered text remembers the letter it came from; a
+            // skipped mark joins the letter before it.
             let mut lowered = String::with_capacity(text.len());
             let mut origin: Vec<Range<usize>> = Vec::with_capacity(text.len());
             for (start, ch) in text.char_indices() {
-                let letter = start..start + ch.len_utf8();
+                let end = start + ch.len_utf8();
+                let letter = start..end;
                 for low in ch.to_lowercase() {
-                    lowered.push(low);
-                    origin.extend(std::iter::repeat_n(letter.clone(), low.len_utf8()));
+                    match loose(low) {
+                        Some(kept) => {
+                            lowered.push(kept);
+                            origin.extend(std::iter::repeat_n(letter.clone(), kept.len_utf8()));
+                        }
+                        None => {
+                            if let Some(before) = origin.last().map(|last| last.start) {
+                                for each in origin.iter_mut().rev() {
+                                    if each.start != before {
+                                        break;
+                                    }
+                                    each.end = end;
+                                }
+                            }
+                        }
+                    }
                 }
             }
+            let query = loosened(query);
+            if query.is_empty() {
+                return Vec::new();
+            }
             lowered
-                .match_indices(&query.to_lowercase())
+                .match_indices(&query)
                 .filter_map(|(start, found)| {
                     let first = origin.get(start)?;
                     let last = origin.get(start + found.len() - 1)?;
@@ -137,5 +192,25 @@ mod tests {
             ["b"]
         );
         assert!(Case::Insensitive.finds(text, "İ"));
+    }
+
+    #[test]
+    fn finds_arabic_written_with_or_without_its_marks() {
+        let text = "سنلتقي غدًا مع أحمد في المكتبة";
+        let found = |query| {
+            occurrences(text, query, Case::Insensitive)
+                .into_iter()
+                .map(|range| &text[range])
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found("غدا"), ["غدًا"]);
+        assert_eq!(found("احمد"), ["أحمد"]);
+        assert_eq!(found("المكتبه"), ["المكتبة"]);
+        assert_eq!(found("ًً"), Vec::<&str>::new());
+        assert_eq!(
+            occurrences(text, "غدا", Case::Sensitive),
+            Vec::<Range<usize>>::new()
+        );
+        assert_eq!(loosened("أحمـــد"), "احمد");
     }
 }

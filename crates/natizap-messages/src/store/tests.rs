@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use natizap_protocol::{ContentKind, Extra, HdThumbnail, LinkPreview, Poll};
 
-fn message(chat: &str, id: &str, sent_at: i64, text: &str) -> Message {
+pub(super) fn message(chat: &str, id: &str, sent_at: i64, text: &str) -> Message {
     Message {
         chat: ChatId::new(chat),
         id: id.into(),
@@ -466,7 +466,7 @@ fn keeps_each_voters_latest_vote_on_a_poll() -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn ids(messages: &[Message]) -> Vec<&str> {
+pub(super) fn ids(messages: &[Message]) -> Vec<&str> {
     messages.iter().map(|m| m.id.as_str()).collect()
 }
 
