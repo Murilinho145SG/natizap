@@ -5506,7 +5506,7 @@ dependencies = [
 
 [[package]]
 name = "natizap"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5548,7 +5548,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-accounts"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "natizap-ui",
@@ -5558,7 +5558,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-backup"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "age",
  "chrono",
@@ -5573,7 +5573,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-calendar"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -5586,7 +5586,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-calls"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -5604,7 +5604,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-channels"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "chrono",
  "gpui",
@@ -5616,7 +5616,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-chats"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -5630,7 +5630,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-contacts"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "chrono",
  "gpui",
@@ -5642,7 +5642,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-groups"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "natizap-profiles",
@@ -5654,7 +5654,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-launcher"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "dirs",
  "gpui",
@@ -5666,7 +5666,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-layout"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "natizap-ui",
@@ -5676,7 +5676,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-lock"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "argon2",
  "gpui",
@@ -5686,7 +5686,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-mcp"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -5701,7 +5701,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-messages"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "base64 0.22.1",
@@ -5729,7 +5729,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-notifications"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "chrono",
  "gpui",
@@ -5741,7 +5741,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-ocr"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "image",
  "ocrs",
@@ -5753,7 +5753,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-outbox"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "image",
  "natizap-playback",
@@ -5764,7 +5764,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-playback"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "ashpd 0.14.1",
  "async-channel",
@@ -5782,7 +5782,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-player"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "image",
@@ -5793,7 +5793,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-profiles"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "image",
@@ -5803,7 +5803,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-protocol"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "base64 0.22.1",
@@ -5819,7 +5819,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-session"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "natizap-protocol",
@@ -5831,7 +5831,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-speech"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.21",
@@ -5842,7 +5842,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-spelling"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "sha2 0.10.9",
@@ -5855,7 +5855,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-status"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -5873,7 +5873,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-stickers"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "natizap-protocol",
@@ -5884,7 +5884,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-themes"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gpui",
  "natizap-ui",
@@ -5893,7 +5893,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-translate"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -5907,7 +5907,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-tray"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "async-channel",
  "gpui",
@@ -5921,7 +5921,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-ui"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5939,7 +5939,7 @@ dependencies = [
 
 [[package]]
 name = "natizap-update"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "flate2",
  "gpui",
