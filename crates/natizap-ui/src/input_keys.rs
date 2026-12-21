@@ -25,6 +25,8 @@ actions!(
         SelectAll,
         Home,
         End,
+        SelectToHome,
+        SelectToEnd,
         Paste,
         Cut,
         Copy,
@@ -59,7 +61,7 @@ pub fn bind_text_input_keys(cx: &mut App) {
         (format!("{word}-shift-left"), Box::new(SelectWordLeft)),
         (format!("{word}-shift-right"), Box::new(SelectWordRight)),
     ];
-    let bindings: [(&str, Box<dyn Action>); 16] = [
+    let bindings: [(&str, Box<dyn Action>); 18] = [
         ("backspace", Box::new(Backspace)),
         ("delete", Box::new(Delete)),
         ("left", Box::new(Left)),
@@ -75,6 +77,8 @@ pub fn bind_text_input_keys(cx: &mut App) {
         ("secondary-x", Box::new(Cut)),
         ("home", Box::new(Home)),
         ("end", Box::new(End)),
+        ("shift-home", Box::new(SelectToHome)),
+        ("shift-end", Box::new(SelectToEnd)),
         ("enter", Box::new(Submit)),
         ("shift-enter", Box::new(Newline)),
     ];

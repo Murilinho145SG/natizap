@@ -20,6 +20,7 @@ mod gallery;
 mod hotkeys;
 pub mod i18n;
 mod input;
+mod input_arrows;
 mod input_element;
 mod input_handler;
 mod input_keys;

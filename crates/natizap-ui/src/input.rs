@@ -17,9 +17,8 @@ use crate::copied_files::copied_paths;
 use crate::i18n::Tr as _;
 use crate::input_element::TextElement;
 use crate::input_keys::{
-    Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Down, End, Home, KEY_CONTEXT,
-    Left, Newline, Paste, Right, SelectAll, SelectLeft, SelectRight, SelectWordLeft,
-    SelectWordRight, Submit, Up, WordLeft, WordRight,
+    Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Down, KEY_CONTEXT, Newline,
+    Paste, SelectAll, Submit, Up,
 };
 use crate::input_layout::TextLayout;
 use crate::text_boundary::{next_grapheme, next_word, previous_grapheme, previous_word};
@@ -170,80 +169,6 @@ impl TextInput {
         }
     }
 
-    fn left(&mut self, _: &Left, window: &mut Window, cx: &mut Context<Self>) {
-        if self.selected_range.is_empty() {
-            self.move_to(
-                previous_grapheme(&self.content, self.cursor_offset()),
-                window,
-                cx,
-            );
-        } else {
-            self.move_to(self.selected_range.start, window, cx);
-        }
-    }
-
-    fn right(&mut self, _: &Right, window: &mut Window, cx: &mut Context<Self>) {
-        if self.selected_range.is_empty() {
-            self.move_to(
-                next_grapheme(&self.content, self.selected_range.end),
-                window,
-                cx,
-            );
-        } else {
-            self.move_to(self.selected_range.end, window, cx);
-        }
-    }
-
-    fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
-        self.select_to(
-            previous_grapheme(&self.content, self.cursor_offset()),
-            window,
-            cx,
-        );
-    }
-
-    fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
-        self.select_to(
-            next_grapheme(&self.content, self.cursor_offset()),
-            window,
-            cx,
-        );
-    }
-
-    fn word_left(&mut self, _: &WordLeft, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(
-            previous_word(&self.content, self.cursor_offset()),
-            window,
-            cx,
-        );
-    }
-
-    fn word_right(&mut self, _: &WordRight, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(next_word(&self.content, self.cursor_offset()), window, cx);
-    }
-
-    fn select_word_left(
-        &mut self,
-        _: &SelectWordLeft,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.select_to(
-            previous_word(&self.content, self.cursor_offset()),
-            window,
-            cx,
-        );
-    }
-
-    fn select_word_right(
-        &mut self,
-        _: &SelectWordRight,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.select_to(next_word(&self.content, self.cursor_offset()), window, cx);
-    }
-
     /// Moves the caret one wrapped line up or down, keeping its column. A
     /// one-line field leaves the keys to its owner, such as a list below a
     /// search field.
@@ -269,14 +194,6 @@ impl TextInput {
     fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
         self.move_to(0, window, cx);
         self.select_to(self.content.len(), window, cx);
-    }
-
-    fn home(&mut self, _: &Home, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(0, window, cx);
-    }
-
-    fn end(&mut self, _: &End, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(self.content.len(), window, cx);
     }
 
     fn backspace(&mut self, _: &Backspace, window: &mut Window, cx: &mut Context<Self>) {
@@ -469,14 +386,14 @@ impl TextInput {
         }
     }
 
-    fn move_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
+    pub(crate) fn move_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
         self.selected_range = offset..offset;
         self.selection_reversed = false;
         window.notify_text_selection_changed(&self.focus_handle);
         cx.notify();
     }
 
-    fn select_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
+    pub(crate) fn select_to(&mut self, offset: usize, window: &Window, cx: &mut Context<Self>) {
         if self.selection_reversed {
             self.selected_range.start = offset;
         } else {
@@ -565,19 +482,10 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::delete))
             .on_action(cx.listener(Self::delete_word_left))
             .on_action(cx.listener(Self::delete_word_right))
-            .on_action(cx.listener(Self::left))
-            .on_action(cx.listener(Self::right))
-            .on_action(cx.listener(Self::word_left))
-            .on_action(cx.listener(Self::word_right))
+            .map(|field| Self::arrow_keys(field, cx))
             .on_action(cx.listener(Self::up))
             .on_action(cx.listener(Self::down))
-            .on_action(cx.listener(Self::select_left))
-            .on_action(cx.listener(Self::select_right))
-            .on_action(cx.listener(Self::select_word_left))
-            .on_action(cx.listener(Self::select_word_right))
             .on_action(cx.listener(Self::select_all))
-            .on_action(cx.listener(Self::home))
-            .on_action(cx.listener(Self::end))
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::copy))
