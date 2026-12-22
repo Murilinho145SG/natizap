@@ -9,6 +9,7 @@
 mod files;
 mod square;
 
+pub use files::{save as save_picture, scan as scan_pictures};
 pub use square::square_jpeg;
 
 use std::collections::{HashMap, VecDeque};

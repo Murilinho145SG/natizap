@@ -12,7 +12,7 @@ use gpui::{
     Window, div, img, list, px, rgb,
 };
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, verified_seal};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar, verified_seal};
 
 use crate::book::ChannelBook;
 use crate::pane::followers;
@@ -169,6 +169,7 @@ impl ChannelFeed {
     fn header(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
         let theme = *cx.theme();
         let channel = self.book.read(cx).open_channel()?.clone();
+        let picture = self.book.read(cx).picture(&channel.id);
         let (muting, leaving) = (channel.id.clone(), channel.id.clone());
         let muted = channel.muted;
         Some(
@@ -182,6 +183,12 @@ impl ChannelFeed {
                 .bg(rgb(theme.panel))
                 .border_b_1()
                 .border_color(rgb(theme.line))
+                .child(avatar(
+                    channel.id.as_str(),
+                    &channel.name,
+                    picture,
+                    px(36.0),
+                ))
                 .child(
                     div()
                         .flex_1()

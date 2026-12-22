@@ -85,8 +85,14 @@ impl Account {
         })
         .detach();
         guard_locked_chats(&shared.lock, &chats, &notifier, cx);
-        let channels =
-            cx.new(|cx| ChannelBook::new(protocol.clone(), &path.join("channels.db"), cx));
+        let channels = cx.new(|cx| {
+            ChannelBook::new(
+                protocol.clone(),
+                &path.join("channels.db"),
+                path.join("channel-pictures"),
+                cx,
+            )
+        });
         let communities =
             cx.new(|cx| CommunityBook::new(protocol.clone(), &path.join("communities.db"), cx));
         let desk = cx.new(|cx| {

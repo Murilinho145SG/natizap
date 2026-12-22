@@ -9,7 +9,7 @@ use natizap_protocol::ChatId;
 
 /// The pictures in `dir`, newest per chat. Unreadable entries are skipped:
 /// a missing picture is fetched again.
-pub(crate) fn scan(dir: &Path) -> Vec<(ChatId, PathBuf)> {
+pub fn scan(dir: &Path) -> Vec<(ChatId, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -31,7 +31,7 @@ pub(crate) fn scan(dir: &Path) -> Vec<(ChatId, PathBuf)> {
 }
 
 /// Writes `chat`'s picture to `dir` under a new name and removes older ones.
-pub(crate) fn save(dir: &Path, chat: &ChatId, bytes: &[u8]) -> std::io::Result<PathBuf> {
+pub fn save(dir: &Path, chat: &ChatId, bytes: &[u8]) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dir)?;
     let saved = SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -135,6 +135,8 @@ impl Store {
                     verified: row.get("verified")?,
                     invite: row.get("invite")?,
                     muted: row.get("muted")?,
+                    // Its picture is kept on disk, named after the channel.
+                    picture: None,
                 })
             })?
             .collect()
@@ -222,6 +224,7 @@ mod tests {
             verified: true,
             invite: Some("0029Va".into()),
             muted: false,
+            picture: None,
         }
     }
 
