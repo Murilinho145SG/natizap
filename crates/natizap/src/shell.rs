@@ -33,6 +33,9 @@ pub(crate) struct Shell {
     /// The account the window shows.
     active: AccountId,
     window: Option<WindowHandle<Root>>,
+    /// Whether the window has shown once in this run; a window reopened from
+    /// the tray skips the startup splash then, since natizap was open.
+    shown: bool,
     /// The tray icon, once it shows.
     tray: Option<Entity<Tray>>,
     /// The window answering a notification, while it is open.
@@ -77,6 +80,7 @@ impl Shell {
             accounts,
             active: AccountId::FIRST,
             window: None,
+            shown: false,
             tray: None,
             reply: None,
         };
@@ -192,9 +196,8 @@ impl Shell {
             .update(cx, |book, cx| book.set_active(id, cx));
         if let Some(window) = self.window {
             let _ = window.update(cx, |_, window, cx| {
-                window
-                    .replace_root(cx, |window, cx| Root::new(features, window, cx))
-                    .update(cx, Root::skip_opening);
+                let _ =
+                    window.replace_root(cx, |window, cx| Root::new(features, window, cx, false));
             });
         }
     }
@@ -288,9 +291,13 @@ impl Shell {
             .cloned()
             .ok_or_else(|| anyhow::anyhow!("the account shown is gone"))?;
         let options = main_window_options(cx);
+        // The splash belongs to the start; a window reopened from the tray
+        // shows right away, as natizap was open all along.
+        let opening = !self.shown;
         let window = cx.open_window(options, |window, cx| {
-            cx.new(|cx| Root::new(features, window, cx))
+            cx.new(|cx| Root::new(features, window, cx, opening))
         })?;
+        self.shown = true;
         self.window = Some(window);
         Ok(window)
     }

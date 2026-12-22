@@ -173,7 +173,12 @@ impl Root {
         .detach();
     }
 
-    pub(crate) fn new(features: Features, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        features: Features,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        opening: bool,
+    ) -> Self {
         let Features {
             shared,
             session,
@@ -272,7 +277,7 @@ impl Root {
             notifier,
             agents,
             focus_badge,
-            opening: Some(Opening::start(cx)),
+            opening: opening.then(|| Opening::start(cx)),
             locking,
         }
     }
