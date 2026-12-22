@@ -249,6 +249,7 @@ impl MessageLog {
                     local_id,
                     id: sent.id.clone(),
                     media: Some(sent.media.clone()),
+                    sound: None,
                     secret: None,
                 },
                 Err(error) => {

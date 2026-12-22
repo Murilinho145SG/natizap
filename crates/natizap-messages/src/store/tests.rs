@@ -231,6 +231,7 @@ fn a_sent_message_takes_its_real_id_once_accepted() -> rusqlite::Result<()> {
         local_id: "local-1".into(),
         id: "3EB0".into(),
         media: None,
+        sound: None,
         secret: None,
     }])?;
 
@@ -270,6 +271,7 @@ fn a_sent_file_records_where_it_was_uploaded() -> rusqlite::Result<()> {
         local_id: "local-2".into(),
         id: "3EB1".into(),
         media: Some(uploaded),
+        sound: None,
         secret: None,
     }])?;
 
@@ -284,6 +286,37 @@ fn a_sent_file_records_where_it_was_uploaded() -> rusqlite::Result<()> {
         ),
         ("/v/up", vec![9], Some(1234), Some(400))
     );
+    Ok(())
+}
+
+#[test]
+fn a_sent_stickers_sound_records_where_it_was_uploaded() -> rusqlite::Result<()> {
+    let mut store = MessageStore::in_memory()?;
+    let chat = ChatId::new("1@lid");
+    let sound = |path: &str| Media {
+        direct_path: path.into(),
+        ..Media::default()
+    };
+    let mut outgoing = message("1@lid", "local-3", 10, "");
+    outgoing.kind = ContentKind::Sticker;
+    outgoing.media = Some(Media::default());
+    outgoing.extra = Some(Extra::Sound(Box::new(sound("/v/expired"))));
+    store.apply(&[
+        MessageChange::Sending(outgoing),
+        MessageChange::Accepted {
+            chat: chat.clone(),
+            local_id: "local-3".into(),
+            id: "3EB2".into(),
+            media: None,
+            sound: Some(sound("/v/fresh")),
+            secret: None,
+        },
+    ])?;
+    let stored = store.latest(std::slice::from_ref(&chat), 1)?.remove(0);
+    let Some(Extra::Sound(kept)) = stored.extra else {
+        return Err(rusqlite::Error::QueryReturnedNoRows);
+    };
+    assert_eq!(kept.direct_path, "/v/fresh");
     Ok(())
 }
 

@@ -1,5 +1,6 @@
 //! Sending photos, videos, voice notes, audio, documents and stickers.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use whatsapp_rust::Jid;
@@ -48,6 +49,8 @@ pub struct SentMedia {
     pub id: String,
     /// Where the file now lives, as a received message would describe it.
     pub media: Media,
+    /// The sound that went with it, for a sticker that has one.
+    pub sound: Option<Media>,
 }
 
 /// A message to send again to another chat.
@@ -59,6 +62,8 @@ pub struct Forward {
     pub text: Option<String>,
     /// Its file, already on WhatsApp's servers; `None` for text.
     pub media: Option<Media>,
+    /// The sound a sticker plays, on WhatsApp's servers too.
+    pub sound: Option<Media>,
 }
 
 /// Sends `forward` to `to`, marked as forwarded. A file is not uploaded
@@ -77,8 +82,11 @@ pub(crate) async fn forward(
         None => wa::Message::text(forward.text.unwrap_or_default()),
     };
     message.set_context_info(context);
+    if let Some(sound) = forward.sound {
+        add_sound(&mut message, &sound, None);
+    }
     let sent = client
-        .send_message(to, wrap_lottie(message))
+        .send_message(to, wrap_sticker(message))
         .await
         .map_err(|error| ActionError::Rejected(error.to_string()))?;
     Ok(sent.message_id.into_string())
@@ -101,37 +109,72 @@ pub(crate) async fn send(
         message = seal_once(message);
     }
     let sent = client
-        .send_message(to, wrap_lottie(message))
+        .send_message(to, wrap_sticker(message))
         .await
         .map_err(|error| rejected(&error))?;
     Ok(SentMedia {
         id: sent.message_id.into_string(),
         media,
+        sound: None,
     })
 }
 
-/// Sends the file `media` describes to `to` again, as a `kind` message of
-/// this account's own, not marked as forwarded. The file is not uploaded
-/// again while WhatsApp's servers still hold it; once its link expired it
-/// goes up again from `file`, this computer's copy, so the answer says
+/// A file already sent or received, to send again: what WhatsApp's servers
+/// hold, and this computer's copy.
+pub(crate) struct Kept {
+    pub(crate) media: Media,
+    pub(crate) file: Option<PathBuf>,
+}
+
+/// Sends `kept` to `to` again, as a `kind` message of this account's own,
+/// not marked as forwarded; a sticker takes its `sound` along. A file is
+/// not uploaded again while WhatsApp's servers still hold it; once its link
+/// expired it goes up again from this computer's copy, so the answer says
 /// where it now lives.
 pub(crate) async fn send_again(
     client: Arc<Client>,
     to: Jid,
     kind: ContentKind,
-    media: Media,
-    file: Option<std::path::PathBuf>,
+    kept: Kept,
+    sound: Option<Kept>,
 ) -> Result<SentMedia, ActionError> {
+    let (media, fresh) = standing(&client, kind, kept).await?;
+    let mut message = media_message(kind, &media, None, fresh);
+    let sound = match sound {
+        Some(sound) => match standing(&client, ContentKind::Audio, sound).await {
+            Ok((sound, fresh)) => {
+                add_sound(&mut message, &sound, fresh);
+                Some(sound)
+            }
+            // The picture is still worth sending.
+            Err(error) => {
+                tracing::warn!(%error, "a sticker goes without its sound");
+                None
+            }
+        },
+        None => None,
+    };
+    let sent = client
+        .send_message(to, wrap_sticker(message))
+        .await
+        .map_err(|error| ActionError::Rejected(error.to_string()))?;
+    Ok(SentMedia {
+        id: sent.message_id.into_string(),
+        media,
+        sound,
+    })
+}
+
+/// `kept` where WhatsApp's servers hold it: as it is while its link works,
+/// uploaded again from this computer's copy once it expired.
+async fn standing(
+    client: &Client,
+    kind: ContentKind,
+    kept: Kept,
+) -> Result<(Media, Option<Fresh>), ActionError> {
+    let Kept { media, file } = kept;
     if !media.link_expired() {
-        let message = wrap_lottie(media_message(kind, &media, None, None));
-        return client
-            .send_message(to, message)
-            .await
-            .map(|sent| SentMedia {
-                id: sent.message_id.into_string(),
-                media,
-            })
-            .map_err(|error| ActionError::Rejected(error.to_string()));
+        return Ok((media, None));
     }
     // Files kept for long point at copies WhatsApp's servers no longer
     // hold: the phone shows them from its own copy, anyone else could not
@@ -143,25 +186,27 @@ pub(crate) async fn send_again(
     let outgoing = Outgoing {
         kind,
         bytes,
-        mime: media.mime.clone().unwrap_or_else(|| {
+        mime: media.mime.unwrap_or_else(|| {
             match kind {
                 ContentKind::Sticker => "image/webp",
+                ContentKind::Audio => "audio/ogg; codecs=opus",
                 _ => "video/mp4",
             }
             .to_owned()
         }),
         file_name: None,
         caption: None,
-        thumbnail: media.thumbnail.clone(),
+        thumbnail: media.thumbnail,
         width: media.width,
         height: media.height,
         seconds: media.seconds,
-        waveform: None,
+        waveform: media.waveform,
         view_once: false,
         gif: media.gif,
         round: media.round,
     };
-    send(client, to, outgoing, None).await
+    let (media, fresh) = upload(client, outgoing).await?;
+    Ok((media, Some(fresh)))
 }
 
 /// Why a file whose link expired cannot be sent without its copy here.
@@ -234,20 +279,37 @@ fn seal_once(mut message: wa::Message) -> wa::Message {
     sealed
 }
 
-/// `message` in the wrapper Lottie stickers go in, when it is one; any
-/// other as it is. Its context goes in before, on the sticker itself.
-fn wrap_lottie(message: wa::Message) -> wa::Message {
-    let lottie = message
-        .sticker_message
-        .as_option()
-        .is_some_and(|sticker| sticker.is_lottie == Some(true));
-    if !lottie {
+/// Gives the sticker in `message` the sound it plays when opened; any other
+/// message has none to give it to.
+fn add_sound(message: &mut wa::Message, sound: &Media, fresh: Option<Fresh>) {
+    let audio = media_message(ContentKind::Audio, sound, None, fresh)
+        .audio_message
+        .into_option();
+    if let Some(sticker) = message.sticker_message.as_option_mut() {
+        sticker.audio =
+            audio.map(|audio| wa::message::sticker_message::Audio::AudioMessage(Box::new(audio)));
+    }
+}
+
+/// `message` in the wrapper stickers with a sound, or Lottie ones, go in,
+/// when it is one; any other as it is. Its context goes in before, on the
+/// sticker itself.
+fn wrap_sticker(message: wa::Message) -> wa::Message {
+    let Some(sticker) = message.sticker_message.as_option() else {
+        return message;
+    };
+    let (sounds, lottie) = (sticker.audio.is_some(), sticker.is_lottie == Some(true));
+    if !sounds && !lottie {
         return message;
     }
     let mut inside = wa::message::FutureProofMessage::default();
     inside.message = MessageField::some(message);
     let mut wrapped = wa::Message::default();
-    wrapped.lottie_sticker_message = MessageField::some(inside);
+    if sounds {
+        wrapped.audio_sticker_message = MessageField::some(inside);
+    } else {
+        wrapped.lottie_sticker_message = MessageField::some(inside);
+    }
     wrapped
 }
 
@@ -404,7 +466,7 @@ mod tests {
 
     #[test]
     fn a_lottie_sticker_goes_out_wrapped_and_reads_back_as_one() {
-        let sent = wrap_lottie(media_message(
+        let sent = wrap_sticker(media_message(
             ContentKind::Sticker,
             &sticker("application/was"),
             None,
@@ -417,7 +479,7 @@ mod tests {
 
     #[test]
     fn a_webp_sticker_goes_out_bare() {
-        let sent = wrap_lottie(media_message(
+        let sent = wrap_sticker(media_message(
             ContentKind::Sticker,
             &sticker("image/webp"),
             None,
@@ -425,5 +487,30 @@ mod tests {
         ));
         let sticker = sent.sticker_message.as_option();
         assert!(sticker.is_some_and(|sticker| sticker.is_lottie.is_none()));
+    }
+
+    #[test]
+    fn a_stickers_sound_goes_out_with_it_and_reads_back() {
+        for mime in ["image/webp", "application/was"] {
+            let mut sent = media_message(ContentKind::Sticker, &sticker(mime), None, None);
+            let sound = Media {
+                mime: Some("audio/ogg; codecs=opus".into()),
+                seconds: Some(2),
+                direct_path: "/v/sound".into(),
+                ..sticker(mime)
+            };
+            add_sound(&mut sent, &sound, None);
+            let sent = wrap_sticker(sent);
+            assert!(sent.audio_sticker_message.as_option().is_some());
+            let read = crate::Content::of(&sent);
+            assert_eq!(
+                read.as_ref().map(|read| read.kind),
+                Some(ContentKind::Sticker)
+            );
+            assert_eq!(
+                read.and_then(|read| read.extra),
+                Some(crate::Extra::Sound(Box::new(sound)))
+            );
+        }
     }
 }

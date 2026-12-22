@@ -163,6 +163,8 @@ pub(crate) enum MessageChange {
         local_id: String,
         id: String,
         media: Option<Media>,
+        /// Where a sticker's sound now lives, when it went with one.
+        sound: Option<Media>,
         /// A poll's secret, chosen as it was sent.
         secret: Option<Vec<u8>>,
     },

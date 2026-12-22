@@ -23,7 +23,7 @@ use crate::group::{self, GroupInfo};
 use crate::lists::{self, PhoneList};
 use crate::live_call::AnsweredHere;
 use crate::media::{self, Media, MediaOrigin, Received};
-use crate::outgoing::{self, Forward, Outgoing, SentMedia};
+use crate::outgoing::{self, Forward, Kept, Outgoing, SentMedia};
 use crate::profile::{self, Profile};
 use crate::stickers::{self, Sticker};
 
@@ -326,21 +326,24 @@ impl Protocol {
         })
     }
 
-    /// Sends `sticker` to `chat`. A sticker whose link expired goes up
-    /// again from `file`, so the answer says where it now lives.
+    /// Sends `sticker` to `chat`, with its sound. One whose link expired
+    /// goes up again from `file`, and its sound from `sound_file`, so the
+    /// answer says where they now live.
     pub fn send_sticker(
         &self,
         chat: &ChatId,
         sticker: Sticker,
         file: Option<PathBuf>,
+        sound_file: Option<PathBuf>,
         cx: &App,
     ) -> Task<Result<SentMedia, ActionError>> {
         let to = match actions::jid(chat) {
             Ok(to) => to,
             Err(error) => return Task::ready(Err(error)),
         };
-        self.connection
-            .run(cx, move |client| stickers::send(client, to, sticker, file))
+        self.connection.run(cx, move |client| {
+            stickers::send(client, to, sticker, file, sound_file)
+        })
     }
 
     /// Sends the GIF `media` to `chat`. One whose link expired goes up
@@ -358,7 +361,7 @@ impl Protocol {
         };
         let media = Media { gif: true, ..media };
         self.connection.run(cx, move |client| {
-            outgoing::send_again(client, to, ContentKind::Video, media, file)
+            outgoing::send_again(client, to, ContentKind::Video, Kept { media, file }, None)
         })
     }
 

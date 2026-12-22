@@ -8,7 +8,8 @@ use rusqlite::{Connection, Row, params};
 
 /// Schema history: `MIGRATIONS[n]` upgrades the store from version `n` to
 /// `n + 1`; stores are migrated, never rebuilt.
-const MIGRATIONS: &[&str] = &["CREATE TABLE favorites (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE favorites (
         hash TEXT PRIMARY KEY,
         position INTEGER NOT NULL,
         mime TEXT,
@@ -20,7 +21,20 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE favorites (
         file_sha256 BLOB NOT NULL,
         file_enc_sha256 BLOB NOT NULL,
         lottie INTEGER NOT NULL
-    );"];
+    );",
+    // The sounds favorites play, apart from them: WhatsApp's list, which
+    // replaces the favorites, does not say them.
+    "CREATE TABLE sounds (
+        hash TEXT PRIMARY KEY,
+        sound_mime TEXT,
+        sound_size INTEGER,
+        sound_seconds INTEGER,
+        sound_direct_path TEXT NOT NULL,
+        sound_media_key BLOB NOT NULL,
+        sound_sha256 BLOB NOT NULL,
+        sound_enc_sha256 BLOB NOT NULL
+    );",
+];
 
 /// The favorites on disk.
 #[derive(Debug)]
@@ -54,12 +68,13 @@ impl StickerStore {
     /// The favorites, in order.
     pub(crate) fn load(&self) -> rusqlite::Result<Vec<Sticker>> {
         self.connection
-            .prepare("SELECT * FROM favorites ORDER BY position")?
+            .prepare("SELECT * FROM favorites LEFT JOIN sounds USING (hash) ORDER BY position")?
             .query_map([], sticker_from_row)?
             .collect()
     }
 
-    /// Replaces the favorites with `stickers`, in their order.
+    /// Replaces the favorites with `stickers`, in their order. One that
+    /// comes without its sound keeps the sound known here.
     pub(crate) fn save(&mut self, stickers: &[Sticker]) -> rusqlite::Result<()> {
         let tx = self.connection.transaction()?;
         tx.execute("DELETE FROM favorites", [])?;
@@ -83,7 +98,26 @@ impl StickerStore {
                     sticker.lottie,
                 ],
             )?;
+            if let Some(sound) = &sticker.sound {
+                tx.execute(
+                    "INSERT OR REPLACE INTO sounds VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        sticker.hash,
+                        sound.mime,
+                        sound.size.and_then(|size| i64::try_from(size).ok()),
+                        sound.seconds,
+                        sound.direct_path,
+                        sound.media_key,
+                        sound.file_sha256,
+                        sound.file_enc_sha256,
+                    ],
+                )?;
+            }
         }
+        tx.execute(
+            "DELETE FROM sounds WHERE hash NOT IN (SELECT hash FROM favorites)",
+            [],
+        )?;
         tx.commit()
     }
 }
@@ -105,7 +139,27 @@ fn sticker_from_row(row: &Row<'_>) -> rusqlite::Result<Sticker> {
             file_enc_sha256: row.get("file_enc_sha256")?,
             ..Media::default()
         },
+        sound: sound_from_row(row)?,
     })
+}
+
+/// The sound joined to a favorite's row, if it has one.
+fn sound_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
+    let Some(direct_path) = row.get("sound_direct_path")? else {
+        return Ok(None);
+    };
+    Ok(Some(Media {
+        mime: row.get("sound_mime")?,
+        size: row
+            .get::<_, Option<i64>>("sound_size")?
+            .and_then(|size| u64::try_from(size).ok()),
+        seconds: row.get("sound_seconds")?,
+        direct_path,
+        media_key: row.get("sound_media_key")?,
+        file_sha256: row.get("sound_sha256")?,
+        file_enc_sha256: row.get("sound_enc_sha256")?,
+        ..Media::default()
+    }))
 }
 
 #[cfg(test)]
@@ -130,6 +184,26 @@ mod tests {
         let mut store = StickerStore::in_memory()?;
         store.save(&[sticker(2), sticker(1)])?;
         assert_eq!(store.load()?, [sticker(2), sticker(1)]);
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_a_sound_the_phones_list_does_not_say() -> rusqlite::Result<()> {
+        let mut store = StickerStore::in_memory()?;
+        let sounding = Sticker {
+            sound: Some(Media {
+                seconds: Some(2),
+                ..sticker(9).media
+            }),
+            ..sticker(1)
+        };
+        store.save(std::slice::from_ref(&sounding))?;
+        store.save(&[sticker(1), sticker(2)])?;
+        assert_eq!(store.load()?, [sounding, sticker(2)]);
+
+        store.save(&[sticker(2)])?;
+        store.save(&[sticker(1)])?;
+        assert_eq!(store.load()?, [sticker(1)]);
         Ok(())
     }
 

@@ -33,8 +33,8 @@ use whatsapp_rust::waproto::whatsapp as wa;
 
 use crate::actions::now_ms;
 use crate::media::LOTTIE;
-use crate::outgoing::{self, SentMedia};
-use crate::{ActionError, ContentKind, Media};
+use crate::outgoing::{self, Kept, SentMedia};
+use crate::{ActionError, Content, ContentKind, Extra, Media};
 
 /// The app state collection favorite stickers live in.
 const COLLECTION: &str = "regular_low";
@@ -53,6 +53,9 @@ pub struct Sticker {
     pub media: Media,
     /// A Lottie animation rather than a WebP image.
     pub lottie: bool,
+    /// The sound it plays when opened. WhatsApp's favorites do not say it:
+    /// only a message carrying the sticker does.
+    pub sound: Option<Media>,
 }
 
 impl Sticker {
@@ -63,7 +66,24 @@ impl Sticker {
             hash: BASE64.encode(&media.file_sha256),
             lottie: media.is_lottie(),
             media,
+            sound: None,
         }
+    }
+
+    /// The sticker `content` is, with its sound, when it is one.
+    #[must_use]
+    pub fn in_content(content: Content) -> Option<Self> {
+        if content.kind != ContentKind::Sticker {
+            return None;
+        }
+        let sound = match content.extra {
+            Some(Extra::Sound(sound)) => Some(*sound),
+            _ => None,
+        };
+        Some(Self {
+            sound,
+            ..Self::of(content.media?)
+        })
     }
 
     /// The stickers the phone sent lately, as a history sync lists them
@@ -89,6 +109,7 @@ impl Sticker {
                         file_enc_sha256: recent.file_enc_sha256.clone()?,
                         ..Media::default()
                     },
+                    sound: None,
                 })
             })
             .collect()
@@ -169,15 +190,25 @@ pub(crate) async fn set_favorite(
         .map_err(|error| ActionError::Rejected(error.to_string()))
 }
 
-/// Sends `sticker` to `to`, pointing at the copy already on WhatsApp's
-/// servers, or going up again from `file` once its link expired.
+/// Sends `sticker` to `to` with its sound, pointing at the copies already
+/// on WhatsApp's servers, or going up again from `file` and `sound_file`
+/// once their links expired.
 pub(crate) async fn send(
     client: Arc<Client>,
     to: whatsapp_rust::Jid,
     sticker: Sticker,
     file: Option<PathBuf>,
+    sound_file: Option<PathBuf>,
 ) -> Result<SentMedia, ActionError> {
-    outgoing::send_again(client, to, ContentKind::Sticker, sticker.media, file).await
+    let picture = Kept {
+        media: sticker.media,
+        file,
+    };
+    let sound = sticker.sound.map(|media| Kept {
+        media,
+        file: sound_file,
+    });
+    outgoing::send_again(client, to, ContentKind::Sticker, picture, sound).await
 }
 
 /// One page of the collection: its snapshot and the patches after it on
@@ -343,6 +374,7 @@ fn sticker(hash: &str, action: &wa::sync_action_value::StickerAction) -> Option<
             file_enc_sha256: action.file_enc_sha256.clone()?,
             ..Media::default()
         },
+        sound: None,
     })
 }
 

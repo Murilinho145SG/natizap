@@ -53,7 +53,10 @@ impl ConversationView {
             .filter(|file| file.exists())
             .or_else(|| self.log.read(cx).saved_file(&media.fetch));
         let toggled = StickerFavoriteToggled {
-            sticker: Sticker::of(media.fetch.media.clone()),
+            sticker: Sticker {
+                sound: media.sound.as_ref().map(|sound| sound.media.clone()),
+                ..Sticker::of(media.fetch.media.clone())
+            },
             file,
             favorite: !self.is_favorite(media),
         };

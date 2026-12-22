@@ -34,7 +34,7 @@ impl Root {
                 .file
                 .unwrap_or_else(|| files.read(cx).file_for(&favorite.sticker));
             sending.update(cx, |log, cx| {
-                log.send_sticker(pane, favorite.sticker, Some(file), cx);
+                log.send_sticker(pane, favorite.sticker, Some(file), favorite.sound_file, cx);
             });
         })
         .detach();

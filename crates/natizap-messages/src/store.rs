@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-use natizap_protocol::{ChatId, Forwarding, Media, Unread};
+use natizap_protocol::{ChatId, Extra, Forwarding, Media, Unread};
 use rusqlite::types::Value;
 use rusqlite::{Connection, TransactionBehavior, params, params_from_iter};
 
@@ -244,6 +244,7 @@ impl MessageStore {
                     local_id,
                     id,
                     media,
+                    sound,
                     secret,
                 } => {
                     tx.prepare_cached(
@@ -254,6 +255,13 @@ impl MessageStore {
                     .execute(params![chat.as_str(), local_id, id, secret])?;
                     if let Some(media) = media {
                         record_upload(&tx, chat, id, media)?;
+                    }
+                    if let Some(sound) = sound {
+                        let sound = extra::encode(&Extra::Sound(Box::new(sound.clone())));
+                        tx.prepare_cached(
+                            "UPDATE messages SET extra = ?3 WHERE chat = ?1 AND id = ?2",
+                        )?
+                        .execute(params![chat.as_str(), id, sound])?;
                     }
                 }
                 MessageChange::Progressed {

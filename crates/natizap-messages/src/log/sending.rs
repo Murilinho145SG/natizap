@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use chrono::Local;
 use gpui::{App, AppContext as _, Context, Entity, Task};
 use natizap_protocol::{
-    ActionError, Answer, ChatId, ContentKind, Extra, Forward, Quote, Reply, Sent, Sticker,
+    ActionError, Answer, ChatId, ContentKind, Extra, Forward, Media, Quote, Reply, Sent, Sticker,
 };
 
 use super::Pane;
@@ -170,6 +170,7 @@ impl MessageLog {
                     local_id,
                     id: sent.id.clone(),
                     media: None,
+                    sound: None,
                     secret: sent.secret.clone(),
                 },
                 Err(error) => {
@@ -226,6 +227,7 @@ impl MessageLog {
                     message.kind = forwarded.forward.kind;
                     message.text.clone_from(&forwarded.forward.text);
                     message.media.clone_from(&forwarded.forward.media);
+                    message.extra = forwarded.forward.sound.clone().map(sound_extra);
                     message.media_file.clone_from(&forwarded.file);
                     self.file_sending(message, cx);
                     cx.emit(MessageSent {
@@ -251,6 +253,7 @@ impl MessageLog {
                             local_id,
                             id: sent.id,
                             media: None,
+                            sound: None,
                             secret: sent.secret,
                         },
                         Err(error) => {
@@ -270,12 +273,13 @@ impl MessageLog {
     }
 
     /// Sends `sticker` to the open chat, showing it at once from `file`,
-    /// where it already is on disk.
+    /// where it already is on disk; `sound_file` is where its sound is.
     pub fn send_sticker(
         &mut self,
         pane: Pane,
         sticker: Sticker,
         file: Option<PathBuf>,
+        sound_file: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) {
         let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
@@ -284,6 +288,7 @@ impl MessageLog {
         let mut message = outgoing_message(&chat, &local_id, sent_at, None);
         message.kind = ContentKind::Sticker;
         message.media = Some(sticker.media.clone());
+        message.extra = sticker.sound.clone().map(sound_extra);
         message.media_file.clone_from(&file);
         self.file_sending(message, cx);
         cx.emit(MessageSent {
@@ -295,7 +300,7 @@ impl MessageLog {
         let sending = self
             .protocol
             .read(cx)
-            .send_sticker(&chat, sticker, file, cx);
+            .send_sticker(&chat, sticker, file, sound_file, cx);
         let inputs = self.inputs.clone();
         cx.background_spawn(async move {
             let change = match sending.await {
@@ -306,6 +311,7 @@ impl MessageLog {
                     local_id,
                     id: sent.id,
                     media: Some(sent.media),
+                    sound: sent.sound,
                     secret: None,
                 },
                 Err(error) => {
@@ -318,6 +324,11 @@ impl MessageLog {
         })
         .detach();
     }
+}
+
+/// The sound a sticker's message carries.
+fn sound_extra(sound: Media) -> Extra {
+    Extra::Sound(Box::new(sound))
 }
 
 /// A message this computer is sending, as it shows until WhatsApp accepts

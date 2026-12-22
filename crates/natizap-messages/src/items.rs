@@ -182,6 +182,11 @@ impl Bubble {
                     .map_or(ContentKind::Text, |media| media.fetch.kind),
                 text: self.source_text.clone(),
                 media: self.media.as_ref().map(|media| media.fetch.media.clone()),
+                sound: self
+                    .media
+                    .as_ref()
+                    .and_then(|media| media.sound.as_ref())
+                    .map(|sound| sound.media.clone()),
             },
             file: self.media.as_ref().and_then(|media| media.file.clone()),
         }

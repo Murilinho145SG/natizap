@@ -70,6 +70,7 @@ impl MessageLog {
                     local_id,
                     id: sent.id,
                     media: Some(sent.media),
+                    sound: None,
                     secret: None,
                 },
                 Err(error) => {

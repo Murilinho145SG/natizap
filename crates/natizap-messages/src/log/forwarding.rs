@@ -68,6 +68,7 @@ mod tests {
                         kind: *kind,
                         text: text.map(str::to_owned),
                         media: (*kind != ContentKind::Text).then(Media::default),
+                        sound: None,
                     },
                     file: None,
                 })
