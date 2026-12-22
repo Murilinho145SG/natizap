@@ -37,6 +37,16 @@ pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat};
 const ROW_HEIGHT: f32 = 68.0;
 const AVATAR_SIZE: f32 = 44.0;
 
+/// The status behind `addresses`, and whether it holds anything unseen: the
+/// address the status is filed under, which is not always the chat's own id
+/// (a chat can be keyed by its phone number while its status is under its
+/// LID).
+fn status_behind(addresses: &[ChatId], rings: &HashMap<ChatId, bool>) -> Option<(ChatId, bool)> {
+    addresses
+        .iter()
+        .find_map(|address| rings.get(address).map(|&unseen| (address.clone(), unseen)))
+}
+
 /// The chat list column: heading, archive entry and the scrollable chats.
 #[derive(Debug)]
 pub struct ChatListView {
@@ -358,13 +368,9 @@ impl ChatListView {
                             .pictures
                             .update(cx, |pictures, cx| pictures.picture(&row.id, cx));
                         let face = avatar(row.id.as_str(), &row.title, picture, px(AVATAR_SIZE));
-                        let ring = row
-                            .addresses
-                            .iter()
-                            .find_map(|address| this.rings.get(address).copied());
+                        let ring = status_behind(&row.addresses, &this.rings);
                         let face = match ring {
-                            Some(unseen) => {
-                                let poster = row.id.clone();
+                            Some((poster, unseen)) => {
                                 status_ring(face, Some(unseen), theme)
                                     .id(SharedString::from(format!("ring-{}", row.id.as_str())))
                                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -508,4 +514,26 @@ fn empty_state(theme: Theme, cx: &App) -> Div {
                 .text_color(rgb(theme.muted))
                 .child(cx.tr("Messages you send or receive on your phone will show up here.")),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_the_status_under_the_address_that_holds_it() {
+        let phone = ChatId::new("5511999999999@s.whatsapp.net");
+        let lid = ChatId::new("123456789@lid");
+        let rings = HashMap::from([(lid.clone(), true)]);
+        assert_eq!(
+            status_behind(&[phone, lid.clone()], &rings),
+            Some((lid, true))
+        );
+    }
+
+    #[test]
+    fn a_chat_without_a_status_has_no_ring() {
+        let chat = ChatId::new("5511999999999@s.whatsapp.net");
+        assert_eq!(status_behind(&[chat], &HashMap::new()), None);
+    }
 }
