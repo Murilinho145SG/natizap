@@ -101,6 +101,16 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A status that went before the press opens nothing, rather than
+        // someone else's.
+        let known = {
+            let book = self.status.read(cx);
+            book.mine().is_some_and(|mine| mine.poster == *chat)
+                || book.others().iter().any(|poster| poster.poster == *chat)
+        };
+        if !known {
+            return;
+        }
         let (book, pictures) = (self.status.clone(), self.pictures.clone());
         let viewer = cx.new(|cx| StatusViewer::new(book, pictures, chat, window, cx));
         cx.subscribe(&viewer, |root, _, _: &StatusClosed, cx| {
