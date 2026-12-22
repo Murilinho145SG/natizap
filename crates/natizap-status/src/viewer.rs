@@ -125,17 +125,7 @@ impl StatusViewer {
     ) -> Self {
         let (mine, queue) = {
             let book = book.read(cx);
-            if let Some(mine) = book.mine().filter(|mine| mine.poster == *start) {
-                (true, vec![mine.poster])
-            } else {
-                let others: Vec<ChatId> = book
-                    .others()
-                    .into_iter()
-                    .map(|poster| poster.poster)
-                    .collect();
-                let from = others.iter().position(|chat| chat == start).unwrap_or(0);
-                (false, others[from..].to_vec())
-            }
+            starting_queue(book.mine(), book.others(), start)
         };
         let reply = cx.new(|cx| TextInput::new("Reply…", cx));
         cx.subscribe_in(&reply, window, |viewer, _, Submitted(text), window, cx| {
@@ -478,6 +468,23 @@ impl StatusViewer {
     }
 }
 
+/// The posters a viewer walks through: your own alone when `start` is you,
+/// else everyone from `start` on. Empty when `start` has no status any more,
+/// so a stale press opens nothing instead of someone else's.
+fn starting_queue(
+    mine: Option<Poster>,
+    others: Vec<Poster>,
+    start: &ChatId,
+) -> (bool, Vec<ChatId>) {
+    if let Some(mine) = mine.filter(|mine| mine.poster == *start) {
+        return (true, vec![mine.poster]);
+    }
+    let chats: Vec<ChatId> = others.into_iter().map(|poster| poster.poster).collect();
+    let from = chats.iter().position(|chat| chat == start);
+    let queue = from.map_or_else(Vec::new, |from| chats[from..].to_vec());
+    (false, queue)
+}
+
 /// Where the status leads, as the phone offers it under the poster's
 /// name: a button when it opens something, else a note.
 fn link_button(link: StatusLink) -> AnyElement {
@@ -489,5 +496,56 @@ fn link_button(link: StatusLink) -> AnyElement {
             .on_click(move |_, _, cx| cx.open_url(&url))
             .into_any_element(),
         None => div().child(link.label).into_any_element(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn poster(id: &str) -> Poster {
+        Poster {
+            poster: ChatId::new(id),
+            posts: vec![Post {
+                poster: ChatId::new(id),
+                id: format!("{id}-post"),
+                sent_at: 1,
+                kind: ContentKind::Text,
+                text: Some("hi".into()),
+                background: None,
+                author: None,
+                media: None,
+                file: None,
+                seen: false,
+                mine: false,
+                link: None,
+            }],
+        }
+    }
+
+    #[test]
+    fn your_own_status_opens_alone_even_when_others_are_newer() {
+        let (own, queue) = starting_queue(
+            Some(poster("me@lid")),
+            vec![poster("a@lid"), poster("b@lid")],
+            &ChatId::new("me@lid"),
+        );
+        assert!(own);
+        assert_eq!(queue, [ChatId::new("me@lid")]);
+
+        let (own, queue) = starting_queue(
+            None,
+            vec![poster("a@lid"), poster("b@lid")],
+            &ChatId::new("b@lid"),
+        );
+        assert!(!own);
+        assert_eq!(queue, [ChatId::new("b@lid")]);
+    }
+
+    #[test]
+    fn a_status_that_is_gone_opens_nothing() {
+        let (own, queue) = starting_queue(None, vec![poster("a@lid")], &ChatId::new("b@lid"));
+        assert!(!own);
+        assert!(queue.is_empty());
     }
 }

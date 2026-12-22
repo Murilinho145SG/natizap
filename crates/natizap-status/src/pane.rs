@@ -124,6 +124,9 @@ impl StatusPane {
         let theme = *cx.theme();
         let (me, name) = self.me.clone()?;
         let mine = self.book.read(cx).mine();
+        // WhatsApp files this account's own statuses under its LID, not the
+        // phone-number address `me` carries, so open them by the poster's.
+        let own = mine.as_ref().map(|mine| mine.poster.clone());
         let picture = self
             .pictures
             .update(cx, |pictures, cx| pictures.picture(&me, cx));
@@ -131,7 +134,7 @@ impl StatusPane {
             || cx.tr("Tap to add a status update").to_owned(),
             |mine| when(mine.latest(), cx),
         );
-        let posted = mine.is_some();
+        let posted = own.is_some();
         Some(
             div()
                 .id("status-mine")
@@ -145,8 +148,8 @@ impl StatusPane {
                 .cursor_pointer()
                 .hover(|row| row.bg(theme.hover))
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    if posted {
-                        cx.emit(StatusOpened(me.clone()));
+                    if let Some(poster) = &own {
+                        cx.emit(StatusOpened(poster.clone()));
                     } else {
                         cx.emit(PostRequested);
                     }
