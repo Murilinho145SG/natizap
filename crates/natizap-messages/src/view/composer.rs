@@ -257,6 +257,17 @@ impl ConversationView {
             .px_4()
             .pt_1()
             .pb_3()
+            // A press in the composer closes the tray as a press on the
+            // messages does. The tray and its button stop their own presses.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.tray.is_open() {
+                        this.tray.close();
+                        cx.notify();
+                    }
+                }),
+            )
             .map(|composer| Self::with_edit_key(composer, cx))
             .map(|composer| Self::with_quick_keys(composer, cx))
             .map(|composer| Self::with_mention_keys(composer, cx))
@@ -307,21 +318,27 @@ impl ConversationView {
                     })),
             )
             .child(
-                Button::new("emoji")
-                    .icon(Icon::Emoji)
-                    .variant(ButtonVariant::Ghost)
-                    .size(ButtonSize::Large)
-                    .round()
-                    .selected(self.tray.is_open())
-                    .tooltip(cx.tr(if self.sticker_picker.is_some() {
-                        "Emoji and stickers"
-                    } else {
-                        "Emoji"
-                    }))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.tray.toggle();
-                        cx.notify();
-                    })),
+                // Pressing this toggles the tray itself, so the press must not
+                // reach the composer, which closes the tray on a press.
+                div()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        Button::new("emoji")
+                            .icon(Icon::Emoji)
+                            .variant(ButtonVariant::Ghost)
+                            .size(ButtonSize::Large)
+                            .round()
+                            .selected(self.tray.is_open())
+                            .tooltip(cx.tr(if self.sticker_picker.is_some() {
+                                "Emoji and stickers"
+                            } else {
+                                "Emoji"
+                            }))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.tray.toggle();
+                                cx.notify();
+                            })),
+                    ),
             )
             .child(self.dictate_button(cx))
             .child(

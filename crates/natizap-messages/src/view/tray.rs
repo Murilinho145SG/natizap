@@ -3,7 +3,9 @@
 //! emoji button.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, SharedString, deferred, div, px, relative, rgb, svg};
+use gpui::{
+    AnyElement, Context, Div, MouseButton, SharedString, deferred, div, px, relative, rgb, svg,
+};
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Icon, Tooltip, Tr as _};
@@ -112,6 +114,9 @@ impl ConversationView {
                 .left_4()
                 .mb_2()
                 .occlude()
+                // A press on the tray is not a press outside it, so the
+                // composer must not close the tray under it.
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(rise_in(
                     "tray-in",
                     div()
