@@ -97,13 +97,13 @@ pub(crate) fn loosened(text: &str) -> String {
         .collect()
 }
 
-/// Whether `query` is written in Arabic, whose messages the trigram index
-/// would miss when their marks or spellings differ, matching letters
-/// exactly.
-pub(crate) fn needs_loosening(query: &str) -> bool {
-    query
-        .chars()
-        .any(|ch| matches!(ch, '\u{0600}'..='\u{06FF}'))
+/// Whether `text` holds Arabic letters or their marks, which an index
+/// matching letters exactly would miss when the marks or the spelling
+/// differ. Digits and punctuation are written one way only.
+pub(crate) fn needs_loosening(text: &str) -> bool {
+    text.chars().any(|ch| {
+        matches!(ch, '\u{0600}'..='\u{06FF}') && (ch.is_alphabetic() || loose(ch) != Some(ch))
+    })
 }
 
 /// Where `query` is in `text`, as byte ranges of `text`, left to right

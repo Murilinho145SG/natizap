@@ -171,4 +171,14 @@ pub(super) const MIGRATIONS: &[&str] = &[
      CREATE TABLE gif_favorites (message_id TEXT PRIMARY KEY, at INTEGER NOT NULL);",
     // Video notes: short round videos, played inside a circle.
     "ALTER TABLE messages ADD COLUMN media_round INTEGER;",
+    // A second search index, of the messages in Arabic alone, loosened as
+    // search compares them: `messages_fts` matches letters exactly, and
+    // Arabic is written with or without its marks. It keeps no text of its
+    // own; `search::follow_arabic` keeps it in step.
+    "CREATE VIRTUAL TABLE messages_arabic USING fts5(
+        text, media_name, content = '', contentless_delete = 1, tokenize = 'trigram'
+     );
+     INSERT INTO messages_arabic (rowid, text, media_name)
+        SELECT rowid, arabic(text), arabic(media_name) FROM messages
+        WHERE arabic(text) IS NOT NULL OR arabic(media_name) IS NOT NULL;",
 ];

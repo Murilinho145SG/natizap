@@ -1,5 +1,5 @@
 //! Finding messages by their text, in one chat or in every chat, through
-//! the trigram index (`messages_fts`).
+//! the trigram indexes: `messages_fts`, and `messages_arabic` for Arabic.
 
 use natizap_protocol::ChatId;
 use rusqlite::functions::{Context, FunctionFlags};
@@ -10,9 +10,14 @@ use super::{MessageStore, message_from_row};
 use crate::message::Message;
 use crate::text_search::{Case, Kind, folded, loosened, needs_loosening};
 
-/// The fewest characters the trigram index can look up; shorter queries
+/// The fewest characters a trigram index can look up; shorter queries
 /// read the chat's messages one by one.
 const TRIGRAM: usize = 3;
+
+/// `query` as an FTS5 string: one run of characters, whatever it holds.
+fn run_of(query: &str) -> Value {
+    Value::from(format!("\"{}\"", query.replace('"', "\"\"")))
+}
 
 /// Every way of writing `query` with each letter small or capital.
 fn spellings(query: &str) -> Vec<String> {
@@ -49,19 +54,25 @@ impl MessageStore {
         }
         let mut values: Vec<Value> = Vec::new();
         let (source, matching) = if case == Case::Insensitive && needs_loosening(query) {
-            // The index matches letters exactly, and Arabic is written with
-            // or without its marks: every message is read loosened instead.
             let loose = loosened(query);
-            values.extend([Value::from(loose.clone()), Value::from(loose)]);
-            (
-                "messages",
-                "(instr(loosened(messages.text), ?) > 0
-                  OR instr(loosened(messages.media_name), ?) > 0)"
-                    .to_owned(),
-            )
+            if loose.chars().count() >= TRIGRAM {
+                values.push(run_of(&loose));
+                (
+                    "messages_arabic JOIN messages ON messages.rowid = messages_arabic.rowid",
+                    "messages_arabic MATCH ?".to_owned(),
+                )
+            } else {
+                // Too short for the index: every message is read loosened.
+                values.extend([Value::from(loose.clone()), Value::from(loose)]);
+                (
+                    "messages",
+                    "(instr(arabic(messages.text), ?) > 0
+                      OR instr(arabic(messages.media_name), ?) > 0)"
+                        .to_owned(),
+                )
+            }
         } else if query.chars().count() >= TRIGRAM {
-            // A quoted FTS5 string: the query as one run of characters.
-            values.push(Value::from(format!("\"{}\"", query.replace('"', "\"\""))));
+            values.push(run_of(query));
             (
                 "messages_fts JOIN messages ON messages.rowid = messages_fts.rowid",
                 "messages_fts MATCH ?".to_owned(),
@@ -154,14 +165,47 @@ impl MessageStore {
     }
 }
 
-/// Lets the store's SQL loosen text as search compares it
-/// (`loosened(text)`, NULL for NULL).
-pub(super) fn define_loosened(connection: &Connection) -> rusqlite::Result<()> {
+/// Defines what the store's SQL calls: `arabic(text)`, the text loosened as
+/// search compares it when it holds Arabic, else NULL.
+pub(super) fn define_functions(connection: &Connection) -> rusqlite::Result<()> {
     connection.create_scalar_function(
-        "loosened",
+        "arabic",
         1,
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
-        |context: &Context<'_>| Ok(context.get::<Option<String>>(0)?.as_deref().map(loosened)),
+        |context: &Context<'_>| {
+            let text = context.get_raw(0).as_str_or_null()?;
+            Ok(text.filter(|text| needs_loosening(text)).map(loosened))
+        },
+    )
+}
+
+/// Keeps `messages_arabic` in step with every write `connection` makes.
+/// The triggers are the connection's own, not the file's: they call
+/// `arabic`, which an older natizap opening the same file lacks, and its
+/// writes would fail.
+pub(super) fn follow_arabic(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute_batch(
+        "CREATE TEMP TRIGGER messages_arabic_insert AFTER INSERT ON main.messages
+         WHEN arabic(new.text) IS NOT NULL OR arabic(new.media_name) IS NOT NULL BEGIN
+            INSERT OR REPLACE INTO messages_arabic (rowid, text, media_name)
+                VALUES (new.rowid, arabic(new.text), arabic(new.media_name));
+         END;
+         CREATE TEMP TRIGGER messages_arabic_delete AFTER DELETE ON main.messages
+         WHEN arabic(old.text) IS NOT NULL OR arabic(old.media_name) IS NOT NULL BEGIN
+            DELETE FROM messages_arabic WHERE rowid = old.rowid;
+         END;
+         CREATE TEMP TRIGGER messages_arabic_update AFTER UPDATE OF text, media_name
+         ON main.messages
+         WHEN arabic(new.text) IS NOT NULL OR arabic(new.media_name) IS NOT NULL BEGIN
+            INSERT OR REPLACE INTO messages_arabic (rowid, text, media_name)
+                VALUES (new.rowid, arabic(new.text), arabic(new.media_name));
+         END;
+         CREATE TEMP TRIGGER messages_arabic_left AFTER UPDATE OF text, media_name
+         ON main.messages
+         WHEN arabic(new.text) IS NULL AND arabic(new.media_name) IS NULL
+            AND (arabic(old.text) IS NOT NULL OR arabic(old.media_name) IS NOT NULL) BEGIN
+            DELETE FROM messages_arabic WHERE rowid = old.rowid;
+         END;",
     )
 }
 
@@ -212,6 +256,94 @@ mod tests {
             ids(&store.search(None, "غدا", Case::Sensitive, Kind::Any, 10)?),
             Vec::<&str>::new()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn arabic_digits_and_short_words_are_found() -> rusqlite::Result<()> {
+        let mut store = MessageStore::in_memory()?;
+        store.apply(&[
+            MessageChange::Received(message("1@lid", "a", 10, "الموعد ٢٠٢٦ مساءً")),
+            MessageChange::Received(message("1@lid", "b", 20, "٢٠٢٦")),
+            MessageChange::Received(message("1@lid", "c", 30, "hello")),
+        ])?;
+        let found = |query| store.search(None, query, Case::Insensitive, Kind::Any, 10);
+        assert_eq!(ids(&found("٢٠٢٦")?), ["b", "a"]);
+        assert_eq!(ids(&found("ما")?), Vec::<&str>::new());
+        assert_eq!(ids(&found("سا")?), ["a"]);
+        Ok(())
+    }
+
+    #[test]
+    fn arabic_edits_and_deletions_change_what_is_found() -> rusqlite::Result<()> {
+        let mut store = MessageStore::in_memory()?;
+        let edited = |id: &str, text: &str| MessageChange::Edited {
+            chat: ChatId::new("1@lid"),
+            id: id.into(),
+            text: Some(text.into()),
+        };
+        store.apply(&[
+            MessageChange::Received(message("1@lid", "a", 10, "سنلتقي غدًا")),
+            MessageChange::Received(message("1@lid", "b", 20, "hello")),
+            MessageChange::Received(message("1@lid", "c", 30, "غدًا")),
+            edited("a", "tomorrow"),
+            edited("b", "إلى الغَد"),
+            edited("b", "إلى المدرسة"),
+            MessageChange::Deleted {
+                chat: ChatId::new("1@lid"),
+                id: "c".into(),
+            },
+        ])?;
+        let found = |query| store.search(None, query, Case::Insensitive, Kind::Any, 10);
+        assert_eq!(ids(&found("غدا")?), Vec::<&str>::new());
+        assert_eq!(ids(&found("الغد")?), Vec::<&str>::new());
+        assert_eq!(ids(&found("المدرسه")?), ["b"]);
+        assert_eq!(ids(&found("tomorrow")?), ["a"]);
+        // The index itself forgets them, not only the search's last look.
+        let indexed: i64 = store.connection.query_row(
+            "SELECT count(*) FROM messages_arabic WHERE messages_arabic MATCH '\"غدا\"'",
+            [],
+            |row| row.get(0),
+        )?;
+        assert_eq!(indexed, 0);
+        Ok(())
+    }
+
+    #[test]
+    fn arabic_kept_before_the_index_is_found() -> rusqlite::Result<()> {
+        use super::super::schema::MIGRATIONS;
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|migration| migration.contains("messages_arabic"))
+            .unwrap_or_default();
+        let connection = Connection::open_in_memory()?;
+        for migration in &MIGRATIONS[..before] {
+            connection.execute_batch(migration)?;
+        }
+        connection.pragma_update(None, "user_version", i64::try_from(before).unwrap_or(0))?;
+        connection.execute(
+            "INSERT INTO messages (chat, id, from_me, sent_at, kind, text, edited, deleted, delivery)
+             VALUES ('1@lid', 'a', 0, 10, 'Text', 'سنلتقي غدًا', 0, 0, 'none')",
+            [],
+        )?;
+        let store = MessageStore::init(connection)?;
+        let found = store.search(None, "غدا", Case::Insensitive, Kind::Any, 10)?;
+        assert_eq!(ids(&found), ["a"]);
+        Ok(())
+    }
+
+    #[test]
+    fn nothing_kept_in_the_file_needs_this_natizap() -> rusqlite::Result<()> {
+        // An older natizap knows no `arabic`: a trigger calling it would
+        // make it lose every message it receives.
+        let store = MessageStore::in_memory()?;
+        let calling: i64 = store.connection.query_row(
+            "SELECT count(*) FROM main.sqlite_schema WHERE sql LIKE '%arabic(%'",
+            [],
+            |row| row.get(0),
+        )?;
+        assert_eq!(calling, 0);
         Ok(())
     }
 }
