@@ -4,6 +4,7 @@
 //! pushed like chat messages.
 
 use gpui::{App, Task};
+use whatsapp_rust::http::HttpRequest;
 use whatsapp_rust::{NewsletterMessage, NewsletterMetadata, NewsletterVerification};
 
 use crate::actions::jid;
@@ -26,6 +27,9 @@ pub struct Channel {
     pub invite: Option<String>,
     /// The account muted its updates.
     pub muted: bool,
+    /// The path of its picture on WhatsApp's picture server, the small
+    /// preview when there is one; `None` when it has no picture.
+    pub picture: Option<String>,
 }
 
 impl Channel {
@@ -38,6 +42,7 @@ impl Channel {
             verified: metadata.verification == NewsletterVerification::Verified,
             invite: metadata.invite_code,
             muted: metadata.muted.unwrap_or(false),
+            picture: metadata.preview_url.or(metadata.picture_url),
         }
     }
 }
@@ -81,12 +86,44 @@ impl Protocol {
     /// The channels the account follows.
     pub fn channels(&self, cx: &App) -> Task<Result<Vec<Channel>, ActionError>> {
         self.connection.run(cx, |client| async move {
-            client
+            let listed = client
                 .newsletter()
                 .list_subscribed()
                 .await
-                .map(|channels| channels.into_iter().map(Channel::of).collect())
-                .map_err(|error| ActionError::Rejected(error.to_string()))
+                .map_err(|error| ActionError::Rejected(error.to_string()))?;
+            // The list WhatsApp answers with leaves out the subscriber count,
+            // which only the single-channel metadata carries.
+            let detailed = futures::future::join_all(listed.iter().map(|metadata| {
+                let newsletter = client.newsletter();
+                let jid = metadata.jid.clone();
+                async move { newsletter.get_metadata(&jid).await.ok() }
+            }))
+            .await;
+            Ok(listed
+                .into_iter()
+                .zip(detailed)
+                .map(|(listed, detail)| Channel::of(detail.unwrap_or(listed)))
+                .collect())
+        })
+    }
+
+    /// Downloads a channel's picture at `path`, the location its metadata
+    /// carries. Channel pictures are not end-to-end encrypted and are served
+    /// from WhatsApp's picture host.
+    pub fn channel_picture(&self, path: String, cx: &App) -> Task<Result<Vec<u8>, ActionError>> {
+        self.connection.run(cx, move |client| async move {
+            let response = client
+                .http_client()
+                .execute(HttpRequest::get(format!("https://pps.whatsapp.net{path}")))
+                .await
+                .map_err(|error| ActionError::Rejected(error.to_string()))?;
+            if !(200..300).contains(&response.status_code) {
+                return Err(ActionError::Rejected(format!(
+                    "the picture server answered {}",
+                    response.status_code
+                )));
+            }
+            Ok(response.body)
         })
     }
 

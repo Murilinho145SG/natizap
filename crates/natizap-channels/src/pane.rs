@@ -7,6 +7,8 @@ use natizap_protocol::Channel;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{Icon, Submitted, TextInput, Tr as _, avatar, fill, verified_seal};
 
+use std::path::PathBuf;
+
 use crate::book::{ChannelBook, FollowError};
 
 /// The channels followed, in place of the chat list.
@@ -59,7 +61,12 @@ impl ChannelsPane {
         .detach();
     }
 
-    fn row(channel: &Channel, open: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn row(
+        channel: &Channel,
+        picture: Option<PathBuf>,
+        open: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let theme = *cx.theme();
         let id = channel.id.clone();
         let followers = followers(channel.followers, cx);
@@ -81,7 +88,12 @@ impl ChannelsPane {
             .on_click(cx.listener(move |pane, _, _, cx| {
                 pane.book.update(cx, |book, cx| book.open(id.clone(), cx));
             }))
-            .child(avatar(channel.id.as_str(), &channel.name, None, px(44.0)))
+            .child(avatar(
+                channel.id.as_str(),
+                &channel.name,
+                picture,
+                px(44.0),
+            ))
             .child(
                 div()
                     .flex_1()
@@ -174,7 +186,8 @@ impl Render for ChannelsPane {
             .iter()
             .map(|channel| {
                 let is_open = open.as_ref() == Some(&channel.id);
-                Self::row(channel, is_open, cx).into_any_element()
+                let picture = self.book.read(cx).picture(&channel.id);
+                Self::row(channel, picture, is_open, cx).into_any_element()
             })
             .collect();
         let empty = rows.is_empty();
