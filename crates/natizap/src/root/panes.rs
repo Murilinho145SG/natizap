@@ -17,7 +17,6 @@ use natizap_messages::{ConversationView, OpenChat, Pane, Tiling};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{HandleState, ResizeAxis, resize_handle};
 
-use super::home::home;
 use super::{Place, Root};
 use dropping::landing_shade;
 
@@ -338,7 +337,7 @@ impl Root {
         let empty = self.messages.read(cx).open_chat(pane(id)).is_none();
         let shown = div().flex_1().min_h_0();
         let shown = if empty {
-            shown.child(home(self.place, theme, cx))
+            shown.child(self.home(cx))
         } else {
             shown.child(view)
         };

@@ -13,6 +13,7 @@ pub(crate) mod drag_chip;
 pub(crate) mod empty_state;
 pub(crate) mod keycaps;
 pub(crate) mod menu;
+pub(crate) mod place;
 pub(crate) mod progress;
 pub(crate) mod rail;
 pub(crate) mod resize;

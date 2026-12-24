@@ -6,8 +6,10 @@ use std::path::PathBuf;
 use gpui::prelude::*;
 use gpui::{Context, Entity, FontWeight, SharedString, Window, div, px, rgb, svg};
 use natizap_protocol::Channel;
-use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Icon, Submitted, TextInput, Tr as _, avatar, fill, verified_seal};
+use natizap_ui::theme::{ActiveTheme as _, Theme};
+use natizap_ui::{
+    Icon, Submitted, TextInput, Tr as _, avatar, fill, list_empty, place_title, verified_seal,
+};
 
 use crate::book::{ChannelBook, FollowError};
 
@@ -117,10 +119,19 @@ impl ChannelsPane {
                     )
                     .children(followers.map(|followers| {
                         div()
-                            .truncate()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(followers)
+                            .child(
+                                svg()
+                                    .path(Icon::Community.path())
+                                    .size(px(14.0))
+                                    .flex_none()
+                                    .text_color(rgb(theme.muted)),
+                            )
+                            .child(div().min_w_0().truncate().child(followers))
                     })),
             )
             .when(channel.muted, |row| {
@@ -201,15 +212,7 @@ impl Render for ChannelsPane {
             .flex_col()
             .gap_2()
             .text_color(rgb(theme.text))
-            .child(
-                div()
-                    .px_5()
-                    .pt_4()
-                    .font_family(DISPLAY_FONT)
-                    .text_size(px(24.0))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.tr("Channels")),
-            )
+            .child(place_title(cx.tr("Channels")).mb_0())
             .child(
                 div()
                     .mx_3()
@@ -244,16 +247,12 @@ impl Render for ChannelsPane {
                     .pb_3()
                     .children(rows)
                     .when(empty, |list| {
-                        list.child(
-                            div()
-                                .px_5()
-                                .pt_6()
-                                .text_size(px(13.5))
-                                .text_color(rgb(theme.muted))
-                                .child(cx.tr(
-                                    "No channels yet. Paste a channel's link above to follow it.",
-                                )),
-                        )
+                        list.child(list_empty(
+                            Icon::Channel,
+                            cx.tr("No channels yet"),
+                            cx.tr("Paste a channel's link above to follow it."),
+                            theme,
+                        ))
                     }),
             )
     }

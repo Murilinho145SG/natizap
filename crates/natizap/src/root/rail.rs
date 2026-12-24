@@ -2,7 +2,7 @@
 //! own avatar, which opens your profile in place of the chat list.
 
 use gpui::prelude::*;
-use gpui::{Context, Window, px};
+use gpui::{App, Context, Div, Window, div, px, rgb};
 use natizap_accounts::AccountSettings;
 use natizap_backup::BackupSettings;
 use natizap_calls::CallSettings;
@@ -14,10 +14,10 @@ use natizap_messages::ChatSettings;
 use natizap_notifications::FocusSettings;
 use natizap_notifications::NotificationSettings;
 use natizap_themes::ThemeSettings;
-use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{
-    Button, ButtonVariant, Icon, RAIL_AVATAR, Rail, SettingsClosed, SettingsPage, SettingsWindow,
-    avatar, rail_avatar,
+    BadgeTone, Button, ButtonSize, ButtonVariant, Icon, RAIL_AVATAR, Rail, SettingsClosed,
+    SettingsPage, SettingsWindow, avatar, badge, count_label, rail_avatar,
 };
 
 use super::brand::mark;
@@ -56,6 +56,36 @@ impl Root {
         }
     }
 
+    /// What sits on the corner of a place's button while something waits
+    /// there: how many chats have something to read, or a dot.
+    fn place_mark(&self, place: Place, theme: Theme, cx: &App) -> Option<Div> {
+        let corner = |mark: Div| div().absolute().top_0().right(px(-4.0)).child(mark);
+        let dot = || {
+            div()
+                .absolute()
+                .top(px(9.0))
+                .right(px(9.0))
+                .size(px(8.0))
+                .rounded_full()
+                .bg(rgb(theme.accent))
+        };
+        match place {
+            Place::Chats => {
+                let unread = self.chats.read(cx).unread_chats();
+                (unread > 0).then(|| corner(badge(count_label(unread), BadgeTone::Accent, theme)))
+            }
+            Place::Status => self
+                .status
+                .read(cx)
+                .rings()
+                .values()
+                .any(|unseen| *unseen)
+                .then(dot),
+            Place::Calendar => (!self.calendar.read(cx).suggestions().is_empty()).then(dot),
+            Place::Calls | Place::Communities | Place::Channels => None,
+        }
+    }
+
     /// Shows `place` in the side column.
     pub(super) fn show_place(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
         let was = self.place;
@@ -82,23 +112,25 @@ impl Root {
         let mut rail = Rail::new().top(mark(self.session.read(cx).state(), theme));
         for (place, id, icon) in PLACES {
             let tooltip = self.place_tooltip(place, cx);
-            rail = rail.top(
-                Button::new(id)
-                    .icon(icon)
-                    .variant(ButtonVariant::Ghost)
-                    .round()
-                    .selected(self.place == place && !on_profile)
-                    .tooltip(tooltip)
-                    .on_click(cx.listener(move |root, _, window, cx| {
-                        root.show_place(place, window, cx);
-                    })),
-            );
+            let mark = self.place_mark(place, theme, cx);
+            let button = Button::new(id)
+                .icon(icon)
+                .variant(ButtonVariant::Ghost)
+                .size(ButtonSize::Large)
+                .round()
+                .selected(self.place == place && !on_profile)
+                .tooltip(tooltip)
+                .on_click(cx.listener(move |root, _, window, cx| {
+                    root.show_place(place, window, cx);
+                }));
+            rail = rail.top(div().relative().child(button).children(mark));
         }
         rail = self.other_accounts(rail, cx);
         rail = rail.bottom(
             Button::new("rail-settings")
                 .icon(Icon::Settings)
                 .variant(ButtonVariant::Ghost)
+                .size(ButtonSize::Large)
                 .round()
                 .selected(self.settings.is_some())
                 .tooltip("Settings")

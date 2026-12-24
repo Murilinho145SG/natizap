@@ -36,6 +36,17 @@ impl Filter {
         }
     }
 
+    /// What marks the chip; none on All, which narrows nothing.
+    fn icon(&self) -> Option<Icon> {
+        match self {
+            Self::All => None,
+            Self::Unread => Some(Icon::Unread),
+            Self::Favorites => Some(Icon::Star),
+            Self::Groups => Some(Icon::Community),
+            Self::List(_) => Some(Icon::List),
+        }
+    }
+
     fn keeps(&self, row: &ChatRow) -> bool {
         match self {
             Self::All => true,
@@ -149,21 +160,28 @@ pub(crate) fn chips(
                 .map(|(index, (filter, label))| {
                     let on = filter == *chosen;
                     let on_choose = on_choose.clone();
-                    chip(index, label, on, theme)
+                    chip(index, filter.icon(), label, on, theme)
                         .on_click(move |_, _, cx| on_choose(filter.clone(), cx))
                 }),
         )
 }
 
 /// One filter chip, filled in the accent while `on`.
-fn chip(index: usize, label: SharedString, on: bool, theme: Theme) -> Stateful<Div> {
+fn chip(
+    index: usize,
+    icon: Option<Icon>,
+    label: SharedString,
+    on: bool,
+    theme: Theme,
+) -> Stateful<Div> {
     div()
         .id(("filter-chip", index))
         .flex_none()
-        .px_3()
+        .px_2p5()
         .h(px(28.0))
         .flex()
         .items_center()
+        .gap_1()
         .rounded_full()
         .border_1()
         .text_size(px(13.0))
@@ -180,6 +198,13 @@ fn chip(index: usize, label: SharedString, on: bool, theme: Theme) -> Stateful<D
                     .hover(|chip| chip.text_color(rgb(theme.text)))
             }
         })
+        .children(icon.map(|icon| {
+            svg()
+                .path(icon.path())
+                .size(px(14.0))
+                .flex_none()
+                .text_color(rgb(if on { theme.accent_ink } else { theme.muted }))
+        }))
         .child(label)
 }
 

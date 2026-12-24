@@ -11,6 +11,7 @@ use natizap_protocol::{ChatId, ContentKind, Disappearing, Marked, PersonName, Ph
 use natizap_ui::{Tr as _, fill};
 
 use crate::book::{Chat, ChatBook, ChatChange, Mute, Preview};
+use crate::filters::unread;
 use crate::lists::ListChip;
 use crate::sync::CHAT_EVENTS;
 
@@ -285,6 +286,13 @@ impl ChatList {
     #[must_use]
     pub fn rows(&self) -> &Arc<[ChatRow]> {
         &self.snapshot.rows
+    }
+
+    /// How many chats have something to read, muted ones left out.
+    #[must_use]
+    pub fn unread_chats(&self) -> u32 {
+        let waiting = self.rows().iter().filter(|row| !row.muted && unread(row));
+        u32::try_from(waiting.count()).unwrap_or(u32::MAX)
     }
 
     /// What every chat is called, archived and locked ones included, by

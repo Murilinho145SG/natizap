@@ -50,6 +50,9 @@ pub use components::drag_chip::DragChip;
 pub use components::empty_state::empty_state;
 pub use components::keycaps::keycaps;
 pub use components::menu::Menu;
+pub use components::place::{
+    action_card, day_title, icon_disc, list_empty, place_title, section_title,
+};
 pub use components::progress::progress;
 pub use components::rail::{RAIL_AVATAR, RAIL_WIDTH, Rail, rail_avatar};
 pub use components::resize::{

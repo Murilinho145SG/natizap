@@ -9,6 +9,7 @@ use natizap_calendar::{Calendar, CalendarChatRequested, CalendarPane, When};
 use natizap_chats::ChatList;
 use natizap_contacts::Upcoming;
 use natizap_messages::PlanOffer;
+use natizap_protocol::ChatId;
 
 use super::{Place, Root};
 
@@ -79,9 +80,7 @@ impl Root {
             let calendar = self.calendar.clone();
             let pane = cx.new(|cx| CalendarPane::new(calendar, window, cx));
             cx.subscribe(&pane, |root, _, CalendarChatRequested(chat), cx| {
-                let title = root.calendar.read(cx).name(chat);
-                root.place = Place::Chats;
-                root.chat_with(chat, title, cx);
+                root.open_planned(chat, cx);
             })
             .detach();
             self.places.calendar = Some(pane);
@@ -89,6 +88,13 @@ impl Root {
         self.own_shown = false;
         self.place = Place::Calendar;
         cx.notify();
+    }
+
+    /// Opens the chat an event or a plan is with, over the chats.
+    pub(super) fn open_planned(&mut self, chat: &ChatId, cx: &mut Context<Self>) {
+        let title = self.calendar.read(cx).name(chat);
+        self.place = Place::Chats;
+        self.chat_with(chat, title, cx);
     }
 }
 

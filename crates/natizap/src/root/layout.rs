@@ -14,7 +14,6 @@ use natizap_layout::Part;
 use natizap_ui::Resizing;
 
 use super::arrangement::{SideMode, handle_room};
-use super::home::home;
 use super::{Place, Root};
 use crate::keys::ToggleFullScreen;
 
@@ -87,7 +86,7 @@ impl Root {
                 Some((_, feed)) if self.channels.read(cx).open_channel().is_some() => {
                     area.child(div().size_full().child(feed.clone()))
                 }
-                _ => area.child(home(self.place, *cx.theme(), cx)),
+                _ => area.child(self.home(cx)),
             },
             _ => area.child(self.tiled(cx)),
         }

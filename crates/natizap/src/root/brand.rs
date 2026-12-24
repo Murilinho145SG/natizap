@@ -28,7 +28,7 @@ pub(super) fn mark(state: &SessionState, theme: Theme) -> Div {
     let (dot, _) = connection(state, theme);
     div()
         .mt((window_buttons_clearance() - px(12.0)).max(px(0.0)))
-        .mb_1()
+        .mb_3()
         .relative()
         .child(
             svg()

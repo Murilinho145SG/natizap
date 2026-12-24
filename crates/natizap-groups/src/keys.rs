@@ -11,12 +11,11 @@ actions!(
     ]
 );
 
+/// Starts making a group.
+pub const NEW_GROUP: Shortcut = Shortcut::new("secondary-shift-n");
+
 /// The groups' shortcuts, for the app to bind and list.
 #[must_use]
 pub fn hotkeys() -> Vec<Hotkey> {
-    vec![Hotkey::new(
-        Shortcut::new("secondary-shift-n"),
-        "New group",
-        NewGroup,
-    )]
+    vec![Hotkey::new(NEW_GROUP, "New group", NewGroup)]
 }

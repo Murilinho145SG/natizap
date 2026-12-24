@@ -35,6 +35,46 @@ const CATALOGS: &[Catalog] = &[
 /// The binary's own text: the rail, the settings' categories, what shows
 /// with no chat open and the shortcuts it declares.
 const PT_BR: Catalog = &[
+    (
+        "Or start from one of these",
+        "Ou comece por uma destas opções",
+    ),
+    (
+        "Each one stays up for a day",
+        "Cada um fica no ar por um dia",
+    ),
+    (
+        "The button beside each one calls back",
+        "O botão ao lado de cada uma liga de volta",
+    ),
+    (
+        "The ones you are not in can be joined",
+        "Dá para entrar nos que você ainda não participa",
+    ),
+    (
+        "Paste a link in the list to follow another",
+        "Cole um link na lista para seguir outro",
+    ),
+    (
+        "Write one in the list, with its day or time",
+        "Escreva um na lista, com o dia ou a hora",
+    ),
+    ("By name or by number", "Pelo nome ou pelo número"),
+    (
+        "With a contact or any number",
+        "Com um contato ou qualquer número",
+    ),
+    ("Every action, by its name", "Todas as ações, pelo nome"),
+    (
+        "Your contacts see it for a day",
+        "Seus contatos veem por um dia",
+    ),
+    (
+        "Call from the top of a chat",
+        "Ligue pelo topo de uma conversa",
+    ),
+    ("Pick who is in it", "Escolha quem participa"),
+    ("Coming up", "A seguir"),
     ("Chats", "Conversas"),
     ("Status", "Status"),
     ("Status · new updates", "Status · novas atualizações"),
@@ -64,7 +104,6 @@ const PT_BR: Catalog = &[
         "Escolha uma conversa para ler aqui",
     ),
     ("Go to a chat", "Ir para uma conversa"),
-    ("Start a new chat", "Começar uma conversa"),
     (
         "Pick someone's status to watch it",
         "Escolha o status de alguém para ver",

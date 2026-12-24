@@ -4,6 +4,7 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("Nothing planned", "Nada marcado"),
     ("Calendar", "Agenda"),
     (
         "Add an event: “Dentist Friday 2pm”",
@@ -19,13 +20,11 @@ pub const PT_BR: Catalog = &[
     ),
     ("Agreed in {chat}", "Combinado em {chat}"),
     ("{when} · with {people}", "{when} · com {people}"),
-    ("with {people}", "com {people}"),
     ("{some} and {last}", "{some} e {last}"),
     ("Add to calendar", "Adicionar à agenda"),
     ("Dismiss", "Dispensar"),
     ("All day", "Dia todo"),
     ("Remove", "Remover"),
-    ("Nothing planned.", "Nada marcado."),
     (
         "Plans agreed in your chats show up here to add.",
         "Planos combinados nas suas conversas aparecem aqui para adicionar.",

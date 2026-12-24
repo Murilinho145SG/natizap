@@ -8,8 +8,11 @@ use gpui::{
 };
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::ChatId;
-use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, avatar, fill, status_ring};
+use natizap_ui::theme::{ActiveTheme as _, Theme};
+use natizap_ui::{
+    Button, ButtonVariant, Icon, Tr as _, avatar, fill, list_empty, place_title, section_title,
+    status_ring,
+};
 
 use crate::book::StatusBook;
 use crate::post::Poster;
@@ -209,28 +212,14 @@ impl Render for StatusPane {
             .flex_col()
             .text_color(rgb(theme.text))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .px_5()
-                    .pt_4()
-                    .pb_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .font_family(DISPLAY_FONT)
-                            .text_size(px(24.0))
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.tr("Status")),
-                    )
-                    .child(
-                        Button::new("post-status")
-                            .icon(Icon::Plus)
-                            .variant(ButtonVariant::Ghost)
-                            .round()
-                            .tooltip(cx.tr("Add status"))
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(PostRequested))),
-                    ),
+                place_title(cx.tr("Status")).child(
+                    Button::new("post-status")
+                        .icon(Icon::Plus)
+                        .variant(ButtonVariant::Ghost)
+                        .round()
+                        .tooltip(cx.tr("Add status"))
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(PostRequested))),
+                ),
             )
             .child(
                 div()
@@ -241,38 +230,27 @@ impl Render for StatusPane {
                     .pb_3()
                     .children(self.mine(cx))
                     .when(!recent.is_empty(), |list| {
-                        list.child(heading(cx.tr("Recent updates"), theme))
+                        list.child(heading(Icon::Status, cx.tr("Recent updates"), theme))
                             .children(recent)
                     })
                     .when(!viewed.is_empty(), |list| {
-                        list.child(heading(cx.tr("Viewed updates"), theme))
+                        list.child(heading(Icon::Checks, cx.tr("Viewed updates"), theme))
                             .children(viewed)
                     })
                     .when(empty, |list| {
-                        list.child(
-                            div()
-                                .px_5()
-                                .pt_6()
-                                .text_size(px(13.5))
-                                .text_color(rgb(theme.muted))
-                                .child(
-                                    cx.tr("No status updates from your contacts in the last day."),
-                                ),
-                        )
+                        list.child(list_empty(
+                            Icon::Status,
+                            cx.tr("No updates"),
+                            cx.tr("Your contacts' status from the last day shows up here."),
+                            theme,
+                        ))
                     }),
             )
     }
 }
 
-fn heading(label: &'static str, theme: Theme) -> Div {
-    div()
-        .px_5()
-        .pt_4()
-        .pb_1()
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(theme.muted))
-        .child(label)
+fn heading(icon: Icon, label: &'static str, theme: Theme) -> Div {
+    section_title(icon, label, theme).px_5().pt_4().pb_1()
 }
 
 /// When a post went up: the time today, else "Yesterday" and the time.

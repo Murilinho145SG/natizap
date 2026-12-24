@@ -4,6 +4,18 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("Show every call", "Mostrar todas as chamadas"),
+    ("Show missed calls", "Mostrar chamadas perdidas"),
+    ("No missed calls", "Nenhuma chamada perdida"),
+    (
+        "Calls you could not answer show up here.",
+        "As chamadas que você não atendeu aparecem aqui.",
+    ),
+    ("No calls yet", "Nenhuma chamada ainda"),
+    (
+        "Calls you make or receive show up here.",
+        "As chamadas que você faz ou recebe aparecem aqui.",
+    ),
     (
         "{caller} · group video call",
         "{caller} · chamada de vídeo em grupo",
@@ -95,7 +107,6 @@ pub const PT_BR: Catalog = &[
     ("Video call", "Chamada de vídeo"),
     ("Voice call", "Ligação de voz"),
     ("Calls", "Chamadas"),
-    ("No calls yet.", "Nenhuma chamada ainda."),
     ("Missed", "Perdida"),
     ("Incoming", "Recebida"),
     ("Answered elsewhere", "Atendida em outro aparelho"),

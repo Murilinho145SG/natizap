@@ -3,12 +3,16 @@
 //! the others can be joined.
 
 use gpui::prelude::*;
-use gpui::{Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg};
+use gpui::{Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, px, rgb};
 use natizap_protocol::{ChatId, Community, CommunityGroup};
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar, fill};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar, fill, icon_disc, list_empty,
+    place_title,
+};
 
 use crate::book::CommunityBook;
+use crate::keys::NewGroup;
 
 /// The user picked a group they are in: the app opens its chat.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -106,7 +110,7 @@ impl CommunitiesPane {
                 group.id.as_str()
             )))
             .mx_2()
-            .ml(px(36.0))
+            .ml(px(20.0))
             .px_3()
             .py_1p5()
             .flex()
@@ -118,20 +122,15 @@ impl CommunitiesPane {
                     .hover(|row| row.bg(theme.hover))
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(opened.clone())))
             })
-            .child(
-                svg()
-                    .path(
-                        if group.announcements {
-                            Icon::Channel
-                        } else {
-                            Icon::Chats
-                        }
-                        .path(),
-                    )
-                    .size(px(16.0))
-                    .flex_none()
-                    .text_color(rgb(theme.muted)),
-            )
+            .child(icon_disc(
+                if group.announcements {
+                    Icon::Channel
+                } else {
+                    Icon::Chats
+                },
+                34.0,
+                theme,
+            ))
             .child(
                 div()
                     .flex_1()
@@ -179,14 +178,16 @@ impl Render for CommunitiesPane {
             .flex_col()
             .text_color(rgb(theme.text))
             .child(
-                div()
-                    .px_5()
-                    .pt_4()
-                    .pb_1()
-                    .font_family(DISPLAY_FONT)
-                    .text_size(px(24.0))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.tr("Communities")),
+                place_title(cx.tr("Communities")).child(
+                    Button::new("communities-new-group")
+                        .icon(Icon::Plus)
+                        .variant(ButtonVariant::Ghost)
+                        .round()
+                        .tooltip(cx.tr("New group"))
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(NewGroup), cx);
+                        }),
+                ),
             )
             .child(
                 div()
@@ -197,14 +198,12 @@ impl Render for CommunitiesPane {
                     .pb_3()
                     .children(shown)
                     .when(empty, |list| {
-                        list.child(
-                            div()
-                                .px_5()
-                                .pt_6()
-                                .text_size(px(13.5))
-                                .text_color(rgb(theme.muted))
-                                .child(cx.tr("You are not in any community yet.")),
-                        )
+                        list.child(list_empty(
+                            Icon::Community,
+                            cx.tr("No communities yet"),
+                            cx.tr("Communities you join on your phone show up here."),
+                            theme,
+                        ))
                     }),
             )
     }

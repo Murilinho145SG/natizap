@@ -10,8 +10,11 @@ use gpui::{
 };
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{CallOutcome, CallRecord, ChatId};
-use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT};
-use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, avatar, call_length};
+use natizap_ui::i18n::day_label;
+use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{
+    Button, ButtonVariant, Icon, Tr as _, avatar, call_length, day_title, list_empty, place_title,
+};
 
 use crate::group::CallGroup;
 use crate::log::CallLog;
@@ -37,6 +40,8 @@ pub struct CallsPane {
     pictures: Entity<ProfilePictures>,
     /// Rows opened to show each call, by their newest call's id.
     open: HashSet<String>,
+    /// Only the calls nobody answered here show.
+    missed_only: bool,
 }
 
 impl std::fmt::Debug for CallsPane {
@@ -61,6 +66,7 @@ impl CallsPane {
             log,
             pictures,
             open: HashSet::new(),
+            missed_only: false,
         }
     }
 
@@ -184,10 +190,30 @@ impl Render for CallsPane {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let groups = self.log.read(cx).groups();
-        let rows: Vec<_> = groups
-            .iter()
-            .map(|group| self.row(group, cx).into_any_element())
-            .collect();
+        let today = Local::now().date_naive();
+        let mut rows = Vec::new();
+        let mut day = None;
+        for group in &groups {
+            let call = group.latest();
+            if self.missed_only && !(call.incoming && call.outcome == CallOutcome::Missed) {
+                continue;
+            }
+            let rang = Local
+                .timestamp_opt(call.at, 0)
+                .single()
+                .map(|rang| rang.date_naive());
+            if let Some(date) = rang.filter(|_| day != rang) {
+                day = rang;
+                rows.push(
+                    day_title(day_label(date, today, cx), theme)
+                        .px_5()
+                        .pt_3()
+                        .pb_1()
+                        .into_any_element(),
+                );
+            }
+            rows.push(self.row(group, cx).into_any_element());
+        }
         let empty = rows.is_empty();
         div()
             .size_full()
@@ -195,14 +221,22 @@ impl Render for CallsPane {
             .flex_col()
             .text_color(rgb(theme.text))
             .child(
-                div()
-                    .px_5()
-                    .pt_4()
-                    .pb_2()
-                    .font_family(DISPLAY_FONT)
-                    .text_size(px(24.0))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.tr("Calls")),
+                place_title(cx.tr("Calls")).child(
+                    Button::new("missed-calls")
+                        .icon(Icon::CallMissed)
+                        .variant(ButtonVariant::Ghost)
+                        .round()
+                        .selected(self.missed_only)
+                        .tooltip(cx.tr(if self.missed_only {
+                            "Show every call"
+                        } else {
+                            "Show missed calls"
+                        }))
+                        .on_click(cx.listener(|pane, _, _, cx| {
+                            pane.missed_only = !pane.missed_only;
+                            cx.notify();
+                        })),
+                ),
             )
             .child(
                 div()
@@ -213,14 +247,21 @@ impl Render for CallsPane {
                     .pb_3()
                     .children(rows)
                     .when(empty, |list| {
-                        list.child(
-                            div()
-                                .px_5()
-                                .pt_6()
-                                .text_size(px(13.5))
-                                .text_color(rgb(theme.muted))
-                                .child(cx.tr("No calls yet.")),
-                        )
+                        list.child(if self.missed_only {
+                            list_empty(
+                                Icon::CallMissed,
+                                cx.tr("No missed calls"),
+                                cx.tr("Calls you could not answer show up here."),
+                                theme,
+                            )
+                        } else {
+                            list_empty(
+                                Icon::Call,
+                                cx.tr("No calls yet"),
+                                cx.tr("Calls you make or receive show up here."),
+                                theme,
+                            )
+                        })
                     }),
             )
     }
@@ -233,11 +274,13 @@ fn summary(call: &CallRecord, cx: &App) -> impl IntoElement + use<> {
     let (icon, word) = match (call.incoming, call.outcome) {
         (true, CallOutcome::Missed) => (Icon::CallMissed, "Missed"),
         (true, CallOutcome::Declined) => (Icon::CallMissed, "Declined"),
-        (true, CallOutcome::Answered) => (Icon::Call, "Incoming"),
-        (true, CallOutcome::AnsweredElsewhere) => (Icon::Call, "Answered elsewhere"),
-        (false, CallOutcome::Missed) => (Icon::Call, "Not answered"),
-        (false, CallOutcome::Declined) => (Icon::Call, "Declined"),
-        (false, CallOutcome::Answered | CallOutcome::AnsweredElsewhere) => (Icon::Call, "Outgoing"),
+        (true, CallOutcome::Answered) => (Icon::CallIncoming, "Incoming"),
+        (true, CallOutcome::AnsweredElsewhere) => (Icon::CallIncoming, "Answered elsewhere"),
+        (false, CallOutcome::Missed) => (Icon::CallOutgoing, "Not answered"),
+        (false, CallOutcome::Declined) => (Icon::CallOutgoing, "Declined"),
+        (false, CallOutcome::Answered | CallOutcome::AnsweredElsewhere) => {
+            (Icon::CallOutgoing, "Outgoing")
+        }
     };
     let kind = cx.tr(if call.video { "Video" } else { "Voice" });
     let word = cx.tr(word);
@@ -252,10 +295,10 @@ fn summary(call: &CallRecord, cx: &App) -> impl IntoElement + use<> {
         .text_color(rgb(theme.muted))
         .child(
             svg()
-                .path(if call.video {
-                    Icon::Video.path()
-                } else {
-                    icon.path()
+                .path(match (call.video, call.incoming) {
+                    (true, true) => Icon::VideoIncoming.path(),
+                    (true, false) => Icon::VideoOutgoing.path(),
+                    (false, _) => icon.path(),
                 })
                 .size(px(14.0))
                 .flex_none()
@@ -272,14 +315,10 @@ fn summary(call: &CallRecord, cx: &App) -> impl IntoElement + use<> {
         )))
 }
 
-/// When a call rang: the time today, else the date and time.
+/// The time a call rang; the heading over it says the day.
 fn when(at: i64) -> String {
     let Some(rang) = Local.timestamp_opt(at, 0).single() else {
         return String::new();
     };
-    if rang.date_naive() == Local::now().date_naive() {
-        rang.format("%H:%M").to_string()
-    } else {
-        rang.format("%d/%m %H:%M").to_string()
-    }
+    rang.format("%H:%M").to_string()
 }

@@ -4,15 +4,16 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("No communities yet", "Nenhuma comunidade ainda"),
+    (
+        "Communities you join on your phone show up here.",
+        "As comunidades em que você entra pelo celular aparecem aqui.",
+    ),
     ("Communities", "Comunidades"),
     ("Announcements", "Avisos"),
     ("{count} members", "{count} membros"),
     ("Join", "Entrar"),
     ("Joining…", "Entrando…"),
-    (
-        "You are not in any community yet.",
-        "Você ainda não está em nenhuma comunidade.",
-    ),
     (
         "Pick a group to open its chat",
         "Escolha um grupo para abrir a conversa",

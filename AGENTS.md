@@ -252,7 +252,10 @@ and `NewChat` (Ctrl+N) make the binary show their `ChatSwitcher`, whose
 `PersonChosen`, a contact or a number with no chat yet, starts one.
 With no chat open, the binary shows its own empty state for the place
 the rail shows (`natizap-ui`'s `empty_state`) instead of the
-conversation. The `ThemeBook` emits `ThemeChosen`, which the binary
+conversation: what can be done from there, each a card that runs the
+same action its shortcut does, and, in Chats, the calendar's next events.
+The rail marks the places where something waits: how many chats have
+something to read, a dot for a new status or a plan to add. The `ThemeBook` emits `ThemeChosen`, which the binary
 passes to the `Tray` (`Tray::set_theme`) and, on Linux, to the
 `Launcher`, so natizap's icon (`natizap-ui`'s `app_icon`) follows the
 theme in the tray and in the dock.

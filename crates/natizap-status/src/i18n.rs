@@ -4,6 +4,11 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("No updates", "Nenhuma atualização"),
+    (
+        "Your contacts' status from the last day shows up here.",
+        "O status dos seus contatos do último dia aparece aqui.",
+    ),
     ("{when} · {count} updates", "{when} · {count} atualizações"),
     (
         "Tap to add a status update",
@@ -14,10 +19,6 @@ pub const PT_BR: Catalog = &[
     ("Add status", "Adicionar status"),
     ("Recent updates", "Atualizações recentes"),
     ("Viewed updates", "Atualizações vistas"),
-    (
-        "No status updates from your contacts in the last day.",
-        "Nenhuma atualização de status dos seus contatos no último dia.",
-    ),
     ("Today, {time}", "Hoje, {time}"),
     ("Yesterday, {time}", "Ontem, {time}"),
     ("Reply…", "Responder…"),

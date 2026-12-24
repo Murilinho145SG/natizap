@@ -4,6 +4,11 @@ use natizap_ui::Catalog;
 
 /// The translations of this crate's text.
 pub const PT_BR: Catalog = &[
+    ("No channels yet", "Nenhum canal ainda"),
+    (
+        "Paste a channel's link above to follow it.",
+        "Cole o link de um canal acima para seguir.",
+    ),
     ("Channels", "Canais"),
     (
         "Follow a channel: paste its link",
@@ -16,10 +21,6 @@ pub const PT_BR: Catalog = &[
     (
         "No channel could be followed with that link.",
         "Não foi possível seguir um canal com esse link.",
-    ),
-    (
-        "No channels yet. Paste a channel's link above to follow it.",
-        "Nenhum canal ainda. Cole o link de um canal acima para segui-lo.",
     ),
     ("{count} followers", "{count} seguidores"),
     ("{count}K followers", "{count} mil seguidores"),

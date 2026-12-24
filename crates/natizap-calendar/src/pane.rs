@@ -11,7 +11,10 @@ use natizap_protocol::ChatId;
 use natizap_ui::i18n::day_label;
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Submitted, TextInput, Tr as _, fill};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, Submitted, TextInput, Tr as _, day_title, fill,
+    list_empty, place_title,
+};
 
 use crate::calendar::Calendar;
 use crate::detect::Suggestion;
@@ -212,6 +215,10 @@ impl CalendarPane {
         let people = names(&event.people, calendar, cx);
         let chat = event.chat.clone().or_else(|| event.people.first().cloned());
         let gone = event.id;
+        let time = event.when.time.map_or_else(
+            || cx.tr("All day").to_owned(),
+            |time| time.format("%H:%M").to_string(),
+        );
         let id = SharedString::from(format!("event-{}", event.id));
         let row = div()
             .id(id.clone())
@@ -229,32 +236,41 @@ impl CalendarPane {
                     cx.listener(move |_, _, _, cx| cx.emit(CalendarChatRequested(chat.clone()))),
                 )
             })
-            .child(
-                div()
-                    .w(px(46.0))
-                    .flex_none()
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(theme.accent))
-                    .child(event.when.time.map_or_else(
-                        || cx.tr("All day").to_owned(),
-                        |time| time.format("%H:%M").to_string(),
-                    )),
-            )
+            .child(day_tile(event.when.date, theme))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(div().truncate().child(event.title.clone()))
-                    .children(people.map(|people| {
+                    .child(
                         div()
                             .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(event.title.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(fill(cx.tr("with {people}"), &[("people", &people)]))
-                    })),
+                            .child(
+                                svg()
+                                    .path(Icon::Clock.path())
+                                    .size(px(13.0))
+                                    .flex_none()
+                                    .text_color(rgb(theme.muted)),
+                            )
+                            .child(div().min_w_0().truncate().child(match people {
+                                Some(people) => fill(
+                                    cx.tr("{when} · with {people}"),
+                                    &[("when", &time), ("people", &people)],
+                                ),
+                                None => time,
+                            })),
+                    ),
             )
             .child(
                 div()
@@ -304,19 +320,30 @@ fn names(people: &[ChatId], calendar: &Calendar, cx: &App) -> Option<String> {
     }
 }
 
-fn day_heading(date: NaiveDate, today: NaiveDate, theme: Theme, cx: &App) -> Div {
+/// The day of the month on a tile, as a calendar's page shows it.
+fn day_tile(date: NaiveDate, theme: Theme) -> Div {
     div()
+        .size(px(40.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_xl()
+        .bg(rgb(theme.raised))
+        .font_family(DISPLAY_FONT)
+        .text_size(px(17.0))
+        .font_weight(FontWeight::BOLD)
+        .child(date.format("%-d").to_string())
+}
+
+fn day_heading(date: NaiveDate, today: NaiveDate, theme: Theme, cx: &App) -> Div {
+    day_title(day_label(date, today, cx), theme)
         .px_5()
-        .pt_4()
+        .pt_3()
         .pb_1()
-        .text_size(px(12.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(if date == today {
-            theme.accent
-        } else {
-            theme.muted
-        }))
-        .child(day_label(date, today, cx).to_uppercase())
+        .when(date == today, |heading| {
+            heading.text_color(rgb(theme.accent))
+        })
 }
 
 impl Render for CalendarPane {
@@ -351,18 +378,12 @@ impl Render for CalendarPane {
             list = list.child(self.event(event, cx));
         }
         if events.is_empty() && suggestions.is_empty() {
-            list = list.child(
-                div()
-                    .px_5()
-                    .pt_6()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .text_size(px(13.5))
-                    .text_color(rgb(theme.muted))
-                    .child(cx.tr("Nothing planned."))
-                    .child(cx.tr("Plans agreed in your chats show up here to add.")),
-            );
+            list = list.child(list_empty(
+                Icon::Calendar,
+                cx.tr("Nothing planned"),
+                cx.tr("Plans agreed in your chats show up here to add."),
+                theme,
+            ));
         }
         div()
             .size_full()
@@ -370,15 +391,7 @@ impl Render for CalendarPane {
             .flex_col()
             .gap_2()
             .text_color(rgb(theme.text))
-            .child(
-                div()
-                    .px_5()
-                    .pt_4()
-                    .font_family(DISPLAY_FONT)
-                    .text_size(px(24.0))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.tr("Calendar")),
-            )
+            .child(place_title(cx.tr("Calendar")).mb_0())
             .child(self.add_field(theme, cx))
             .child(list)
     }

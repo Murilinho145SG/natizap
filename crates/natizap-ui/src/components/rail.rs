@@ -55,7 +55,7 @@ impl Rail {
 impl RenderOnce for Rail {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
-        let stack = || div().flex().flex_col().items_center().gap_2();
+        let stack = || div().flex().flex_col().items_center().gap_1();
         div()
             .w(px(RAIL_WIDTH))
             .h_full()
@@ -67,8 +67,17 @@ impl RenderOnce for Rail {
             .rounded(px(RAIL_RADIUS))
             .bg(rgb(theme.panel))
             .map(|rail| theme.glass_low(rail))
-            .child(stack().children(self.top))
-            .child(stack().children(self.bottom))
+            // In a short window with several accounts the places scroll
+            // rather than run under what sits at the bottom.
+            .child(
+                stack()
+                    .id("rail-top")
+                    .w_full()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(self.top),
+            )
+            .child(stack().flex_none().pt_1().children(self.bottom))
     }
 }
 

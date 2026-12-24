@@ -24,6 +24,7 @@ use crate::components::date_time_picker::{DateTimePicker, date_time_picker_demo}
 use crate::components::empty_state::empty_state;
 use crate::components::keycaps::keycaps;
 use crate::components::menu::Menu;
+use crate::components::place::{action_card, day_title, list_empty, place_title, section_title};
 use crate::components::progress::progress;
 use crate::components::rail::{RAIL_AVATAR, Rail, rail_avatar};
 use crate::components::scrollbar::scrollbar;
@@ -135,7 +136,7 @@ impl Render for Gallery {
             ))
             .child(section("Keycaps", keycaps_sample(theme), theme))
             .child(section("Command palette", row().child(palette), theme))
-            .child(section("Empty state", empty_sample(theme), theme))
+            .child(section("Places", place_sample(theme), theme))
             .children(self.settings.clone())
             .when(self.dialog_open, |sections| {
                 let gallery = cx.weak_entity();
@@ -500,7 +501,41 @@ fn keycaps_sample(theme: Theme) -> Div {
         .child(keycaps(Shortcut::new("alt-shift-down"), theme))
 }
 
-/// An empty pane with a hint.
+/// A place's title and headings, an action, and an empty list.
+fn place_sample(theme: Theme) -> Div {
+    div()
+        .w(px(380.0))
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(
+            place_title("Chats").child(
+                Button::new("place-new")
+                    .icon(Icon::Edit)
+                    .variant(ButtonVariant::Ghost)
+                    .round(),
+            ),
+        )
+        .child(section_title(Icon::Bell, "Ringtone", theme))
+        .child(day_title("Yesterday", theme))
+        .child(action_card(
+            "place-action",
+            Icon::Search,
+            "Go to a chat",
+            "By name or number",
+            Some(Shortcut::new("secondary-k")),
+            theme,
+        ))
+        .child(list_empty(
+            Icon::Call,
+            "No calls yet",
+            "Calls you make or receive show up here.",
+            theme,
+        ))
+        .child(empty_sample(theme))
+}
+
+/// An empty pane.
 fn empty_sample(theme: Theme) -> Div {
     div()
         .h(px(260.0))
@@ -509,7 +544,8 @@ fn empty_sample(theme: Theme) -> Div {
         .child(empty_state(
             Icon::Chats,
             "Pick a chat to read it here",
-            &[(Shortcut::new("secondary-k"), "Go to a chat")],
+            "Or start from the list",
+            [],
             theme,
         ))
 }

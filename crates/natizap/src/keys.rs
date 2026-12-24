@@ -70,6 +70,9 @@ actions!(
     ]
 );
 
+/// Opens the command palette.
+pub(crate) const PALETTE: Shortcut = Shortcut::new("secondary-shift-p");
+
 /// Every shortcut, grouped as the shortcuts sheet lists them. `secondary`
 /// is Cmd on macOS and Ctrl elsewhere.
 pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
@@ -80,11 +83,7 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
             "Keyboard shortcuts",
             ShowShortcuts,
         ),
-        Hotkey::new(
-            Shortcut::new("secondary-shift-p"),
-            "Command palette",
-            ShowPalette,
-        ),
+        Hotkey::new(PALETTE, "Command palette", ShowPalette),
         Hotkey::new(Shortcut::new("alt-left"), "Go back", GoBack),
         Hotkey::new(Shortcut::new("alt-right"), "Go forward", GoForward),
         Hotkey::new(Shortcut::new("f11"), "Full screen", ToggleFullScreen),

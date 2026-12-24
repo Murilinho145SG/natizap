@@ -1,13 +1,14 @@
 use chrono::Local;
 use gpui::prelude::*;
 use gpui::{
-    AnyView, App, ClickEvent, Context, Div, Entity, EventEmitter, FontWeight, MouseButton,
-    MouseDownEvent, MouseUpEvent, SharedString, UniformListScrollHandle, Window, div, px, relative,
-    rgb, svg, uniform_list,
+    AnyView, App, ClickEvent, Context, Div, Entity, EventEmitter, MouseButton, MouseDownEvent,
+    MouseUpEvent, SharedString, UniformListScrollHandle, Window, div, px, relative, rgb,
+    uniform_list,
 };
-use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{
-    Button, ButtonVariant, Icon, TextInput, Tr as _, avatar, scrollbar, skeleton, status_ring,
+    Button, ButtonVariant, Icon, TextInput, Tr as _, avatar, list_empty, place_title, scrollbar,
+    skeleton, status_ring,
 };
 
 use std::collections::{HashMap, HashSet};
@@ -17,6 +18,7 @@ use natizap_protocol::{ChatAction, ChatId};
 
 use crate::filters::{Filter, chips, none_shown, search_field};
 use crate::list::{ChatList, ChatRow};
+use crate::switcher::NewChat;
 
 mod dragging;
 mod folders;
@@ -281,13 +283,15 @@ impl Render for ChatListView {
             .child(match self.folder {
                 Folder::Archive => folder_header("Archived", ARCHIVE_ABOUT, cx),
                 Folder::Locked => folder_header("Locked chats", LOCKED_ABOUT, cx),
-                Folder::Chats => div().flex().items_center().px_5().pt_4().pb_2().child(
-                    div()
-                        .flex_1()
-                        .font_family(DISPLAY_FONT)
-                        .text_size(px(24.0))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.tr("Chats")),
+                Folder::Chats => place_title(cx.tr("Chats")).child(
+                    Button::new("new-chat")
+                        .icon(Icon::Plus)
+                        .variant(ButtonVariant::Ghost)
+                        .round()
+                        .tooltip(cx.tr("New chat"))
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(NewChat), cx);
+                        }),
                 ),
             })
             .child(search_field(&self.search, theme))
@@ -492,28 +496,13 @@ fn empty_state(theme: Theme, cx: &App) -> Div {
         .flex_col()
         .items_center()
         .justify_center()
-        .gap_2()
-        .px_8()
         .pb_16()
-        .child(
-            svg()
-                .path(Icon::Chats.path())
-                .size(px(40.0))
-                .text_color(rgb(theme.line)),
-        )
-        .child(
-            div()
-                .pt_2()
-                .font_weight(FontWeight::MEDIUM)
-                .child(cx.tr("No chats yet")),
-        )
-        .child(
-            div()
-                .text_size(px(13.5))
-                .text_center()
-                .text_color(rgb(theme.muted))
-                .child(cx.tr("Messages you send or receive on your phone will show up here.")),
-        )
+        .child(list_empty(
+            Icon::Chats,
+            cx.tr("No chats yet"),
+            cx.tr("Messages you send or receive on your phone will show up here."),
+            theme,
+        ))
 }
 
 #[cfg(test)]

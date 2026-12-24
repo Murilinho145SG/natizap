@@ -16,6 +16,6 @@ mod store;
 
 pub use book::CommunityBook;
 pub use i18n::PT_BR;
-pub use keys::{NewGroup, hotkeys};
+pub use keys::{NEW_GROUP, NewGroup, hotkeys};
 pub use new_group::{GroupCreated, NewGroupDismissed, NewGroupForm};
 pub use pane::{CommunitiesPane, CommunityGroupOpened};

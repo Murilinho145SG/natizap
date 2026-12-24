@@ -139,11 +139,7 @@ impl Account {
                 .update(cx, |pictures, cx| pictures.picture(&me.phone, cx))
         });
         let chats = features.chats.read(cx);
-        let unread = chats
-            .rows()
-            .iter()
-            .filter(|row| !row.muted && (row.unread > 0 || row.marked_unread))
-            .count();
+        let unread = chats.unread_chats();
         let known = match &me {
             Some(me) => {
                 let known = Known {
@@ -170,7 +166,7 @@ impl Account {
             name: known.name.map(Into::into),
             phone: known.phone.map(Into::into),
             picture,
-            unread: u32::try_from(unread).unwrap_or(u32::MAX),
+            unread,
             unlinked: matches!(
                 features.session.read(cx).state(),
                 SessionState::AwaitingPairing(_)
