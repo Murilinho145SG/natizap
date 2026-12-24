@@ -29,7 +29,7 @@ use gpui::{
 use natizap_accounts::{AccountBook, AccountId};
 use natizap_backup::Backups;
 use natizap_calls::CallDesk;
-use natizap_layout::Layout;
+use natizap_layout::{LEAST_WINDOW, Layout};
 use natizap_lock::AppLock;
 use natizap_notifications::Focus;
 use natizap_spelling::Spelling;
@@ -208,10 +208,10 @@ fn open_components_window(cx: &mut App) -> anyhow::Result<()> {
 /// The main window: it comes and goes, the features stay. It opens as
 /// `layout` says.
 fn main_window_options(layout: &Layout, cx: &App) -> WindowOptions {
-    let (first, least) = (size(px(1280.0), px(800.0)), size(px(720.0), px(480.0)));
+    let bounds = layout.window_opening(cx);
     WindowOptions {
-        window_bounds: Some(layout.window_opening(first, least, cx)),
-        ..window_options("natizap", first, least, cx)
+        window_bounds: Some(bounds),
+        ..window_options("natizap", bounds.get_bounds().size, LEAST_WINDOW, cx)
     }
 }
 

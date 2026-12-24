@@ -31,7 +31,9 @@ impl Root {
 
     pub(super) fn answer_keys(root: Div, cx: &mut Context<Self>) -> Div {
         Self::answer_pane_keys(root, cx)
-            .on_action(cx.listener(|root, _: &OpenSettings, _, cx| root.open_settings(cx)))
+            .on_action(
+                cx.listener(|root, _: &OpenSettings, window, cx| root.open_settings(window, cx)),
+            )
             .on_action(cx.listener(|root, _: &ShowShortcuts, _, cx| {
                 root.shortcuts_shown = !root.shortcuts_shown;
                 cx.notify();

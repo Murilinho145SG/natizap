@@ -102,7 +102,7 @@ impl Root {
                 .round()
                 .selected(self.settings.is_some())
                 .tooltip("Settings")
-                .on_click(cx.listener(|root, _, _, cx| root.open_settings(cx))),
+                .on_click(cx.listener(|root, _, window, cx| root.open_settings(window, cx))),
         );
         if let Some(me) = me {
             let picture = self
@@ -125,7 +125,7 @@ impl Root {
 
     /// Shows the settings over the chats: every feature's page, one
     /// category at a time.
-    pub(super) fn open_settings(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = self.shared.accounts.clone();
         let (lock, focus) = (self.shared.lock.clone(), self.shared.focus.clone());
         let layout = self.shared.layout.clone();
@@ -146,7 +146,7 @@ impl Root {
             SettingsPage::new(
                 Icon::Maximize,
                 "Window",
-                cx.new(|cx| WindowSettings::new(layout, cx)),
+                cx.new(|cx| WindowSettings::new(layout, window, cx)),
             ),
             SettingsPage::new(
                 Icon::Bell,

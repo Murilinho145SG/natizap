@@ -10,7 +10,7 @@ mod tabs;
 
 pub use i18n::PT_BR;
 pub use settings::WindowSettings;
-pub use startup::Startup;
+pub use startup::{LEAST_WINDOW, Startup};
 
 pub use panes::{
     Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, Landing, NotATree, PaneId, PaneTree, Rect,
@@ -25,7 +25,7 @@ use std::time::Duration;
 use gpui::{App, AppContext as _, Context, Pixels, Size, Task, WindowBounds};
 use natizap_ui::Span;
 
-use crate::startup::{Fill, Left};
+use crate::startup::{Fill, Left, sized};
 
 /// A part of the window the user resizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,10 +61,11 @@ impl Part {
 /// and the chat each pane showed, the pane's number following the start.
 const OLD_PANES: &str = "panes";
 const OLD_PANE_CHAT: &str = "pane_chat.";
-/// The lines the window is kept in: how it is to open, then its size and
-/// state as last seen.
+/// The lines the window is kept in: how it is to open, its size and state
+/// as last seen, and the size the user typed.
 const STARTUP: &str = "startup";
 const WINDOW_SIZE: &str = "window_size";
+const CUSTOM_SIZE: &str = "custom_size";
 const WINDOW_FILL: &str = "window_fill";
 /// How long the window rests before its size is written: dragging its edge
 /// tells of every size on the way.
@@ -106,6 +107,8 @@ pub struct Layout {
     resizing: Option<Part>,
     spaces: Option<KeptSpaces>,
     startup: Startup,
+    /// The size the user typed for the window to open at, if any.
+    custom: Option<(f32, f32)>,
     /// The main window as last seen.
     window: Left,
     /// Writes the window's size once it rests.
@@ -133,6 +136,7 @@ impl Layout {
             resizing: None,
             spaces: None,
             startup: Startup::default(),
+            custom: None,
             window: Left::default(),
             keeping_window: None,
         };
@@ -223,17 +227,23 @@ impl Layout {
         cx.notify();
     }
 
-    /// Where the main window opens and how much of the screen it fills:
-    /// `first` is its size before it was ever seen, `least` its smallest.
+    /// The size the user typed for the window to open at, or the one it
+    /// has until they type one.
+    pub(crate) fn custom_size(&self) -> Size<Pixels> {
+        self.custom.map_or(self.window.size(), sized)
+    }
+
+    /// Makes the main window open at `custom` from now on.
+    pub(crate) fn set_custom_size(&mut self, custom: (f32, f32), cx: &mut Context<Self>) {
+        self.custom = Some(custom);
+        self.set_startup(Startup::Custom, cx);
+    }
+
+    /// Where the main window opens and how much of the screen it fills.
     #[must_use]
-    pub fn window_opening(
-        &self,
-        first: Size<Pixels>,
-        least: Size<Pixels>,
-        cx: &App,
-    ) -> WindowBounds {
+    pub fn window_opening(&self, cx: &App) -> WindowBounds {
         let screen = cx.primary_display().map(|display| display.bounds().size);
-        let (size, fill) = self.window.opening(self.startup, first, least, screen);
+        let (size, fill) = self.window.opening(self.startup, self.custom, screen);
         startup::bounds(size, fill, cx)
     }
 
@@ -283,11 +293,13 @@ impl Layout {
         self.startup = value(STARTUP)
             .and_then(Startup::from_key)
             .unwrap_or_default();
+        let size = |key| {
+            let (width, height) = value(key)?.split_once('x')?;
+            Some((width.parse().ok()?, height.parse().ok()?))
+        };
+        self.custom = size(CUSTOM_SIZE);
         self.window = Left {
-            floating: value(WINDOW_SIZE).and_then(|size| {
-                let (width, height) = size.split_once('x')?;
-                Some((width.parse().ok()?, height.parse().ok()?))
-            }),
+            floating: size(WINDOW_SIZE),
             fill: value(WINDOW_FILL)
                 .and_then(Fill::from_key)
                 .unwrap_or_default(),
@@ -308,6 +320,9 @@ impl Layout {
         let _ = writeln!(text, "{STARTUP}={}", self.startup.key());
         if let Some((width, height)) = self.window.floating {
             let _ = writeln!(text, "{WINDOW_SIZE}={width}x{height}");
+        }
+        if let Some((width, height)) = self.custom {
+            let _ = writeln!(text, "{CUSTOM_SIZE}={width}x{height}");
         }
         let _ = writeln!(text, "{WINDOW_FILL}={}", self.window.fill.key());
         if let Some(spaces) = &self.spaces {
@@ -439,7 +454,8 @@ mod tests {
     fn reads_back_how_the_window_was_left() -> std::io::Result<()> {
         let path = scratch("window")?;
         let mut layout = Layout::new(path.clone());
-        layout.startup = Startup::Maximized;
+        layout.startup = Startup::Custom;
+        layout.custom = Some((900.0, 600.0));
         layout.window = Left {
             floating: Some((1000.5, 700.0)),
             fill: Fill::FullScreen,
@@ -447,7 +463,8 @@ mod tests {
         std::fs::write(&path, layout.format())?;
 
         let read = Layout::new(path);
-        assert_eq!(read.startup(), Startup::Maximized);
+        assert_eq!(read.startup(), Startup::Custom);
+        assert_eq!(read.custom, layout.custom);
         assert_eq!(read.window, layout.window);
         Ok(())
     }

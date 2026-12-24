@@ -25,4 +25,12 @@ pub const PT_BR: Catalog = &[
         "The size natizap first opened at, every time.",
         "O tamanho com que o natizap abriu na primeira vez, sempre.",
     ),
+    ("Custom size", "Tamanho personalizado"),
+    (
+        "The width and height you type, every time.",
+        "A largura e a altura que você digitar, sempre.",
+    ),
+    ("Width", "Largura"),
+    ("Height", "Altura"),
+    ("Apply", "Aplicar"),
 ];

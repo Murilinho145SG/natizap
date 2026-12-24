@@ -2,6 +2,17 @@
 
 use gpui::{App, Bounds, Pixels, Size, WindowBounds, px, size};
 
+/// The size of the main window before it was ever seen.
+const FIRST: Size<Pixels> = Size {
+    width: px(1280.0),
+    height: px(800.0),
+};
+/// The smallest the main window gets.
+pub const LEAST_WINDOW: Size<Pixels> = Size {
+    width: px(720.0),
+    height: px(480.0),
+};
+
 /// How the user wants the main window to open.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Startup {
@@ -14,14 +25,17 @@ pub enum Startup {
     FullScreen,
     /// The size natizap first opens at.
     FirstSize,
+    /// A size the user typed.
+    Custom,
 }
 
 impl Startup {
-    pub(crate) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::AsLeft,
         Self::Maximized,
         Self::FullScreen,
         Self::FirstSize,
+        Self::Custom,
     ];
 
     /// The choice's name in the file.
@@ -31,6 +45,7 @@ impl Startup {
             Self::Maximized => "maximized",
             Self::FullScreen => "full_screen",
             Self::FirstSize => "first_size",
+            Self::Custom => "custom",
         }
     }
 
@@ -74,6 +89,24 @@ pub(crate) struct Left {
     pub(crate) fill: Fill,
 }
 
+/// A window's width and height as the settings and the file hold them.
+pub(crate) fn sized((width, height): (f32, f32)) -> Size<Pixels> {
+    size(px(width), px(height))
+}
+
+/// What the user typed as a width and a height, no smaller than the window
+/// gets; none unless both are whole numbers.
+pub(crate) fn typed(width: &str, height: &str) -> Option<(f32, f32)> {
+    let read = |text: &str, least: Pixels| {
+        let pixels = text.trim().parse::<u16>().ok()?;
+        Some(f32::from(pixels).max(least.into()))
+    };
+    Some((
+        read(width, LEAST_WINDOW.width)?,
+        read(height, LEAST_WINDOW.height)?,
+    ))
+}
+
 impl Left {
     /// The window seen at `bounds`.
     pub(crate) fn seen(self, bounds: WindowBounds) -> Self {
@@ -95,27 +128,30 @@ impl Left {
         }
     }
 
-    /// The size and state to open at, as `startup` wants: `first` is the
-    /// size of a window never seen, and no size goes under `least` or, when
-    /// the `screen` is known, over it.
+    /// The size the window floats at, or first opens at if never seen.
+    pub(crate) fn size(self) -> Size<Pixels> {
+        self.floating.map_or(FIRST, sized)
+    }
+
+    /// The size and state to open at, as `startup` wants: `custom` is the
+    /// size the user typed, and no size goes under the least or, when the
+    /// `screen` is known, over it.
     pub(crate) fn opening(
         self,
         startup: Startup,
-        first: Size<Pixels>,
-        least: Size<Pixels>,
+        custom: Option<(f32, f32)>,
         screen: Option<Size<Pixels>>,
     ) -> (Size<Pixels>, Fill) {
-        let left = self
-            .floating
-            .map_or(first, |(width, height)| size(px(width), px(height)));
+        let left = self.size();
         let (wanted, fill) = match startup {
             Startup::AsLeft => (left, self.fill),
             Startup::Maximized => (left, Fill::Maximized),
             Startup::FullScreen => (left, Fill::FullScreen),
-            Startup::FirstSize => (first, Fill::Floating),
+            Startup::FirstSize => (FIRST, Fill::Floating),
+            Startup::Custom => (custom.map_or(left, sized), Fill::Floating),
         };
         let fitting = screen.map_or(wanted, |screen| wanted.min(&screen));
-        (fitting.max(&least), fill)
+        (fitting.max(&LEAST_WINDOW), fill)
     }
 }
 
@@ -134,15 +170,6 @@ pub(crate) fn bounds(size: Size<Pixels>, fill: Fill, cx: &App) -> WindowBounds {
 mod tests {
     use super::*;
 
-    const FIRST: Size<Pixels> = Size {
-        width: px(1280.0),
-        height: px(800.0),
-    };
-    const LEAST: Size<Pixels> = Size {
-        width: px(720.0),
-        height: px(480.0),
-    };
-
     fn at(width: f32, height: f32) -> Bounds<Pixels> {
         Bounds {
             size: size(px(width), px(height)),
@@ -155,25 +182,40 @@ mod tests {
         let left = Left::default()
             .seen(WindowBounds::Windowed(at(1000.0, 700.0)))
             .seen(WindowBounds::Maximized(at(1920.0, 1080.0)));
-        let opening = left.opening(Startup::AsLeft, FIRST, LEAST, None);
+        let opening = left.opening(Startup::AsLeft, None, None);
         assert_eq!(opening, (size(px(1000.0), px(700.0)), Fill::Maximized));
     }
 
     #[test]
     fn a_fixed_choice_wins_over_how_it_was_left() {
         let left = Left::default().seen(WindowBounds::Windowed(at(1000.0, 700.0)));
-        let fill = |startup| left.opening(startup, FIRST, LEAST, None).1;
+        let fill = |startup| left.opening(startup, None, None).1;
         assert_eq!(fill(Startup::Maximized), Fill::Maximized);
         assert_eq!(fill(Startup::FullScreen), Fill::FullScreen);
-        let first = left.opening(Startup::FirstSize, FIRST, LEAST, None);
+        let first = left.opening(Startup::FirstSize, None, None);
         assert_eq!(first, (FIRST, Fill::Floating));
+    }
+
+    #[test]
+    fn a_typed_size_opens_floating_at_that_size() {
+        let left = Left::default().seen(WindowBounds::Maximized(at(1920.0, 1080.0)));
+        let opening = left.opening(Startup::Custom, typed("1000", " 640 "), None);
+        assert_eq!(opening, (size(px(1000.0), px(640.0)), Fill::Floating));
+    }
+
+    #[test]
+    fn a_typed_size_is_two_numbers_the_window_can_take() {
+        assert_eq!(typed("10", "900"), Some((720.0, 900.0)));
+        assert_eq!(typed("wide", "900"), None);
+        assert_eq!(typed("1000", ""), None);
+        assert_eq!(typed("-1000", "900"), None);
     }
 
     #[test]
     fn a_window_left_on_a_bigger_screen_fits_this_one() {
         let left = Left::default().seen(WindowBounds::Windowed(at(3000.0, 300.0)));
         let screen = Some(size(px(1366.0), px(768.0)));
-        let (opened, _) = left.opening(Startup::AsLeft, FIRST, LEAST, screen);
+        let (opened, _) = left.opening(Startup::AsLeft, None, screen);
         assert_eq!(opened, size(px(1366.0), px(480.0)));
     }
 }
