@@ -17,8 +17,8 @@ use natizap_messages::{ConversationView, OpenChat, Pane, Tiling};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{HandleState, ResizeAxis, resize_handle};
 
-use super::Root;
 use super::home::home;
+use super::{Place, Root};
 use dropping::landing_shade;
 
 mod dropping;
@@ -49,10 +49,11 @@ pub(super) struct Panes {
     dragging: Option<GutterId>,
     /// Where the chat being dragged over the panes would land.
     landing: Option<Landing>,
-    /// The pane last given the keyboard, so it follows a pane newly
+    /// The pane last given the keyboard, the place shown then and whether
+    /// its conversation was drawn, so it follows a pane newly
     /// focused; none while it is still to be given, as when the space
     /// shown changes.
-    keyboard_at: Option<PaneId>,
+    keyboard_at: Option<(PaneId, Place, bool)>,
     /// The tabs the panes held last run, waiting for the chat list to
     /// load to come back.
     waiting: Vec<(PaneId, Tabs<String>)>,
@@ -68,7 +69,7 @@ impl Panes {
             area: Rc::default(),
             dragging: None,
             landing: None,
-            keyboard_at: Some(tree.focused()),
+            keyboard_at: None,
             tree,
             waiting: Vec::new(),
         }
@@ -193,17 +194,21 @@ impl Root {
         cx.notify();
     }
 
-    /// Gives the keyboard to the pane newly focused: to its conversation,
-    /// or to the window while it shows no chat. Left where it was, the
-    /// keyboard would type into the chat before, or into one no longer
-    /// drawn, where no shortcut reaches.
+    /// Gives the keyboard to the pane newly focused, and again as its chat
+    /// closes or the rail shows another place: to its conversation, or to
+    /// the window while none is drawn, as in Channels. Left where it was,
+    /// the keyboard would type into the chat before, or into something no
+    /// longer drawn, where no shortcut reaches.
     pub(super) fn keep_keyboard_on_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focused = self.panes.tree.focused();
-        if self.panes.keyboard_at == Some(focused) {
+        let drawn = self.place != Place::Channels
+            && self.messages.read(cx).open_chat(pane(focused)).is_some();
+        let at = Some((focused, self.place, drawn));
+        if self.panes.keyboard_at == at {
             return;
         }
-        self.panes.keyboard_at = Some(focused);
-        if self.messages.read(cx).open_chat(pane(focused)).is_some() {
+        self.panes.keyboard_at = at;
+        if drawn {
             let handle = self.focused_view().focus_handle(cx);
             window.focus(&handle, cx);
         } else {
