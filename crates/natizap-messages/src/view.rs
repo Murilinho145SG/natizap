@@ -57,6 +57,7 @@ mod picking_time;
 mod plans;
 mod quick;
 mod reacting;
+mod reactions;
 mod recorder;
 mod reminding;
 mod replying;

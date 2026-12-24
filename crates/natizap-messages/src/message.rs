@@ -232,8 +232,8 @@ pub(crate) enum MessageChange {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Reaction {
     pub(crate) emoji: String,
-    /// Whether this account reacted.
-    pub(crate) mine: bool,
+    /// Who reacted; `None` for this account.
+    pub(crate) by: Option<ChatId>,
 }
 
 impl MessageChange {

@@ -199,7 +199,7 @@ fn render_bubble(
             }
         })
         .when(!bubble.reactions.is_empty(), |message| {
-            message.child(reaction_chips(bubble, theme))
+            message.child(reaction_chips(bubble, view, focus.choosing, theme))
         });
     let actions = if reacting {
         quick_reactions(bubble, view, theme, cx).into_any_element()

@@ -144,7 +144,7 @@ fn keeps_one_reaction_per_person_and_drops_retracted_ones() -> rusqlite::Result<
     reactions.sort_by(|a, b| a.emoji.cmp(&b.emoji));
     let summary: Vec<(&str, bool)> = reactions
         .iter()
-        .map(|r| (r.emoji.as_str(), r.mine))
+        .map(|r| (r.emoji.as_str(), r.by.is_none()))
         .collect();
     assert_eq!(summary, [("❤️", false), ("😂", true)]);
     Ok(())

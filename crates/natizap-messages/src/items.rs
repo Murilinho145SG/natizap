@@ -11,7 +11,7 @@ use natizap_protocol::{
 };
 
 pub(crate) use crate::authors::Members;
-use crate::authors::{Author, Mentioned, Senders};
+use crate::authors::{Author, Mentioned, Participant, Senders};
 use crate::log::Forwarded;
 use crate::media::Fetch;
 use crate::message::{Delivery, Message, Reaction, ViewOnce};
@@ -151,11 +151,11 @@ impl MediaView {
     }
 }
 
-/// One emoji under a bubble and how many people reacted with it.
+/// One emoji under a bubble and who reacted with it, this account first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ReactionChip {
     pub(crate) emoji: SharedString,
-    pub(crate) count: usize,
+    pub(crate) by: Vec<Participant>,
 }
 
 /// Message text with its markup read: what to show and how to style it.
@@ -278,9 +278,16 @@ pub(crate) fn items(
         if let Some(reactions) = addons.reactions.get(&message.id) {
             bubble.my_reaction = reactions
                 .iter()
-                .find(|reaction| reaction.mine)
+                .find(|reaction| reaction.by.is_none())
                 .map(|r| r.emoji.clone());
-            bubble.reactions = chips(reactions);
+            bubble.reactions = chips(reactions, |person| {
+                // Alone with someone, they are who the chat is with.
+                if message.chat.is_group() {
+                    senders.name_of(person)
+                } else {
+                    contact.to_owned().into()
+                }
+            });
         }
         items.push(Item::Bubble(Box::new(bubble)));
         previous = Some((message, day));
@@ -459,25 +466,25 @@ pub(crate) fn file_size(bytes: u64) -> String {
     }
 }
 
-fn chips(reactions: &[Reaction]) -> Vec<ReactionChip> {
-    let mut counts: Vec<(&str, usize)> = Vec::new();
+/// The emojis in `reactions`, the most chosen first; `name` says what each
+/// person is called.
+fn chips(reactions: &[Reaction], name: impl Fn(&ChatId) -> SharedString) -> Vec<ReactionChip> {
+    let mut chips: Vec<ReactionChip> = Vec::new();
     for reaction in reactions {
-        match counts
-            .iter_mut()
-            .find(|(emoji, _)| *emoji == reaction.emoji)
-        {
-            Some((_, count)) => *count += 1,
-            None => counts.push((&reaction.emoji, 1)),
+        let person = Participant::of(reaction.by.as_ref(), &name);
+        match chips.iter_mut().find(|chip| *chip.emoji == *reaction.emoji) {
+            Some(chip) => chip.by.push(person),
+            None => chips.push(ReactionChip {
+                emoji: reaction.emoji.clone().into(),
+                by: vec![person],
+            }),
         }
     }
-    counts.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
-    counts
-        .into_iter()
-        .map(|(emoji, count)| ReactionChip {
-            emoji: emoji.to_owned().into(),
-            count,
-        })
-        .collect()
+    for chip in &mut chips {
+        chip.by.sort_by_key(|person| person.id.is_some());
+    }
+    chips.sort_by_key(|chip| std::cmp::Reverse(chip.by.len()));
+    chips
 }
 
 mod album;

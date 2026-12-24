@@ -252,6 +252,10 @@ pub const PT_BR: Catalog = &[
         "Only community admins can send messages",
         "Só admins da comunidade podem enviar mensagens",
     ),
+    // Who reacted to a message.
+    ("See reactions", "Ver reações"),
+    ("All {count}", "Todas {count}"),
+    ("Click to remove", "Clique para remover"),
     ("Editing message", "Editando mensagem"),
     ("Sending", "Enviando"),
     ("Undo", "Desfazer"),

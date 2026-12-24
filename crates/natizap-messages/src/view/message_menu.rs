@@ -22,6 +22,8 @@ use crate::message::Delivery;
 pub(super) enum MessagePopup {
     /// The right-click menu, where the click happened.
     Menu(SharedString, Point<Pixels>),
+    /// Who reacted, all of them or with one emoji, where it was clicked.
+    Reactions(SharedString, Option<SharedString>, Point<Pixels>),
     /// Asking how to delete.
     Deleting(SharedString),
     /// Asking how long to pin for.
@@ -96,6 +98,10 @@ impl ConversationView {
                         .at(*position)
                         .into_any_element(),
                 )
+            }
+            MessagePopup::Reactions(id, emoji, position) => {
+                let bubble = self.bubble(id, cx)?;
+                self.reactions_list(&bubble, emoji.as_ref(), *position, cx)
             }
             MessagePopup::Deleting(id) => {
                 let bubble = self.bubble(id, cx)?;
@@ -234,6 +240,15 @@ impl ConversationView {
                 view.toggle_reactions(&id, cx);
             });
         });
+        if !bubble.reactions.is_empty() {
+            let (showing, id) = (view.clone(), bubble.id.clone());
+            menu = menu.action(Icon::List, cx.tr("See reactions"), move |window, cx| {
+                let position = window.mouse_position();
+                let _ = showing.update(cx, |view, cx| {
+                    view.show_reactions(id.clone(), None, position, cx);
+                });
+            });
+        }
         menu = with_saving(menu, bubble, view, cx);
         menu = with_forward(menu, bubble, view, cx);
         menu = with_pin(menu, bubble, pinned, view, cx);

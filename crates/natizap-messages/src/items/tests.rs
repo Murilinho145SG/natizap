@@ -326,3 +326,59 @@ fn only_content_can_be_forwarded() {
         ]
     );
 }
+
+#[test]
+fn reactions_say_who_chose_each_emoji_this_account_first() {
+    let mut message = message(1_000, false, Some("208@lid"));
+    message.chat = ChatId::new("1203@g.us");
+    let by = |emoji: &str, person: Option<&str>| Reaction {
+        emoji: emoji.into(),
+        by: person.map(ChatId::new),
+    };
+    let reactions = HashMap::from([(
+        message.id.clone(),
+        vec![
+            by("😂", Some("309@lid")),
+            by("👍", Some("410@lid")),
+            by("👍", None),
+        ],
+    )]);
+    let members = Members {
+        names: Arc::new(HashMap::from([(
+            ChatId::new("410@lid"),
+            PersonName {
+                saved: Some("Bruno Lima".into()),
+                chosen: None,
+            },
+        )])),
+        ..Members::default()
+    };
+    let chips: Vec<_> = items(
+        &[message],
+        &Addons {
+            reactions: &reactions,
+            votes: &HashMap::new(),
+        },
+        "",
+        &members,
+    )
+    .into_iter()
+    .filter_map(|item| match item {
+        Item::Bubble(bubble) => Some(bubble.reactions),
+        Item::Day(_) => None,
+    })
+    .flatten()
+    .map(|chip| {
+        let people: Vec<_> = chip.by.iter().map(|who| who.name.to_string()).collect();
+        (chip.emoji.to_string(), people)
+    })
+    .collect();
+    // This account's name is left to where it is drawn.
+    assert_eq!(
+        chips,
+        [
+            ("👍".into(), vec![String::new(), "Bruno Lima".into()]),
+            ("😂".into(), vec!["309@lid".into()]),
+        ]
+    );
+}

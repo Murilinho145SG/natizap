@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::SharedString;
+use gpui::{App, SharedString};
 use natizap_protocol::{ChatId, PersonName};
+use natizap_ui::Tr as _;
 use natizap_ui::name_tint;
 use natizap_ui::theme::Theme;
 
@@ -105,6 +106,34 @@ impl Senders<'_> {
         shown_name(saved, chosen, phone_address.phone_number(), person)
             .0
             .into()
+    }
+}
+
+/// Someone who voted on a poll or reacted to a message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Participant {
+    /// Their address, for their picture; `None` for this account.
+    pub(crate) id: Option<ChatId>,
+    /// What others are called; this account is named by
+    /// [`Participant::called`], in the interface's language.
+    pub(crate) name: SharedString,
+}
+
+impl Participant {
+    /// The person at `id`, or this account, called what `name` says.
+    pub(crate) fn of(id: Option<&ChatId>, name: impl Fn(&ChatId) -> SharedString) -> Self {
+        Self {
+            id: id.cloned(),
+            name: id.map_or_else(SharedString::default, name),
+        }
+    }
+
+    /// What they are called where drawn: "You" for this account.
+    pub(crate) fn called(&self, cx: &App) -> SharedString {
+        match self.id {
+            Some(_) => self.name.clone(),
+            None => cx.tr("You").into(),
+        }
     }
 }
 

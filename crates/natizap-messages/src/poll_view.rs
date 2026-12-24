@@ -13,7 +13,8 @@ use natizap_protocol::{ChatId, Poll};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Icon, Tooltip, Tr as _, avatar, fill};
 
-use crate::poll::{PollState, Voter};
+use crate::authors::Participant;
+use crate::poll::PollState;
 use crate::view::ConversationView;
 
 /// The pictures of people shown on polls, by address.
@@ -109,7 +110,7 @@ fn option_row(
     id: &str,
     index: usize,
     option: &str,
-    chosen_by: &[Voter],
+    chosen_by: &[Participant],
     (multiple, chosen, share): (bool, bool, f32),
     faces: &Faces,
     cx: &App,
@@ -207,7 +208,7 @@ fn footer(
 
 /// The faces of the first few who chose an option, overlapping, each
 /// naming its person under the pointer.
-fn stack(id: &str, option: usize, voters: &[Voter], faces: &Faces, cx: &App) -> Div {
+fn stack(id: &str, option: usize, voters: &[Participant], faces: &Faces, cx: &App) -> Div {
     div()
         .flex()
         .items_center()
@@ -229,11 +230,11 @@ fn stack(id: &str, option: usize, voters: &[Voter], faces: &Faces, cx: &App) -> 
 }
 
 /// A voter's round picture, ringed so overlapping faces stay apart.
-pub(crate) fn face(voter: &Voter, faces: &Faces, cx: &App) -> Div {
+pub(crate) fn face(voter: &Participant, faces: &Faces, cx: &App) -> Div {
     face_sized(voter, faces, 32.0, cx)
 }
 
-fn face_sized(voter: &Voter, faces: &Faces, size: f32, cx: &App) -> Div {
+fn face_sized(voter: &Participant, faces: &Faces, size: f32, cx: &App) -> Div {
     let seed = voter.id.as_ref().map_or("me", ChatId::as_str);
     let picture = voter.id.as_ref().and_then(|id| faces.get(id).cloned());
     div()

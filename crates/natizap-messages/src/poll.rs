@@ -4,10 +4,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::{App, SharedString};
+use gpui::SharedString;
 use natizap_protocol::{ChatId, Extra};
-use natizap_ui::Tr as _;
 
+use crate::authors::Participant;
 use crate::message::{Message, Reaction};
 use crate::store::Vote;
 
@@ -20,31 +20,11 @@ pub(crate) struct Addons<'a> {
     pub(crate) votes: &'a HashMap<String, Vec<Vote>>,
 }
 
-/// Someone who voted on a poll, as the poll shows them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Voter {
-    /// Their address, for their picture; `None` for this account.
-    pub(crate) id: Option<ChatId>,
-    /// What others are called; this account is named by [`Voter::called`],
-    /// in the interface's language.
-    pub(crate) name: SharedString,
-}
-
-impl Voter {
-    /// What the voter is called where drawn: "You" for this account.
-    pub(crate) fn called(&self, cx: &App) -> SharedString {
-        match self.id {
-            Some(_) => self.name.clone(),
-            None => cx.tr("You").into(),
-        }
-    }
-}
-
 /// A poll as its bubble shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PollState {
     /// Who chose each option, in the poll's order.
-    pub(crate) chosen_by: Vec<Vec<Voter>>,
+    pub(crate) chosen_by: Vec<Vec<Participant>>,
     /// The options this account chose.
     pub(crate) mine: Vec<String>,
     /// How many people voted.
@@ -82,13 +62,7 @@ impl PollState {
                 votes
                     .iter()
                     .filter(|vote| vote.options.contains(option))
-                    .map(|vote| Voter {
-                        id: vote.voter.clone(),
-                        name: vote
-                            .voter
-                            .as_ref()
-                            .map_or_else(SharedString::default, &name),
-                    })
+                    .map(|vote| Participant::of(vote.voter.as_ref(), &name))
                     .collect()
             })
             .collect();

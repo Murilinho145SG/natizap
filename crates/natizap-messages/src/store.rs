@@ -258,7 +258,7 @@ impl MessageStore {
                     row.get::<_, String>(0)?,
                     Reaction {
                         emoji: row.get(2)?,
-                        mine: reactor.is_empty(),
+                        by: (!reactor.is_empty()).then(|| ChatId::new(&reactor)),
                     },
                 ))
             },

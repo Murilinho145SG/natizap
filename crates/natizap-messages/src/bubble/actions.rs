@@ -2,7 +2,7 @@
 //! under the pointer, the quick reactions, and the reactions it got.
 
 use gpui::prelude::*;
-use gpui::{App, Div, Stateful, WeakEntity, div, px, rgb};
+use gpui::{App, Div, SharedString, Stateful, WeakEntity, div, px, rgb};
 use natizap_ui::theme::Theme;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _};
 
@@ -115,12 +115,21 @@ pub(super) fn quick_reactions(
         )
 }
 
-pub(super) fn reaction_chips(bubble: &Bubble, theme: Theme) -> Div {
+/// The reactions a bubble got, by emoji; a click shows who reacted, or, while
+/// `choosing` messages, falls to the message under them.
+pub(super) fn reaction_chips(
+    bubble: &Bubble,
+    view: &WeakEntity<ConversationView>,
+    choosing: bool,
+    theme: Theme,
+) -> Div {
     div()
         .flex()
         .gap_1()
         .children(bubble.reactions.iter().map(|chip| {
+            let count = chip.by.len();
             div()
+                .id(SharedString::from(format!("reaction-{}", chip.emoji)))
                 .flex()
                 .items_center()
                 .gap_1()
@@ -131,12 +140,21 @@ pub(super) fn reaction_chips(bubble: &Bubble, theme: Theme) -> Div {
                 .border_color(rgb(theme.line))
                 .text_size(px(13.0))
                 .child(chip.emoji.clone())
-                .when(chip.count > 1, |chip_view| {
-                    chip_view.child(
-                        div()
-                            .text_color(rgb(theme.muted))
-                            .child(chip.count.to_string()),
-                    )
+                .when(count > 1, |chip_view| {
+                    chip_view.child(div().text_color(rgb(theme.muted)).child(count.to_string()))
+                })
+                .when(!choosing, |chip_view| {
+                    let (view, id) = (view.clone(), bubble.id.clone());
+                    let emoji = chip.emoji.clone();
+                    chip_view
+                        .cursor_pointer()
+                        .hover(|chip| chip.bg(rgb(theme.raised)))
+                        .on_click(move |event, _, cx| {
+                            let (id, emoji) = (id.clone(), emoji.clone());
+                            let _ = view.update(cx, |view, cx| {
+                                view.show_reactions(id, Some(emoji), event.position(), cx);
+                            });
+                        })
                 })
         }))
 }

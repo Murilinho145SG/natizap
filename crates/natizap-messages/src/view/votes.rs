@@ -8,8 +8,8 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, dialog, fill, separator};
 
 use super::ConversationView;
+use crate::authors::Participant;
 use crate::items::Body;
-use crate::poll::Voter;
 use crate::poll_view::{Faces, face};
 
 impl ConversationView {
@@ -105,14 +105,14 @@ impl ConversationView {
         ))
     }
 
-    /// The pictures of `voters`.
-    fn faces_of<'a>(
-        &mut self,
-        voters: impl Iterator<Item = &'a Voter>,
+    /// The pictures of `people`.
+    pub(super) fn faces_of<'a>(
+        &self,
+        people: impl Iterator<Item = &'a Participant>,
         cx: &mut Context<Self>,
     ) -> Faces {
-        voters
-            .filter_map(|voter| voter.id.clone())
+        people
+            .filter_map(|person| person.id.clone())
             .filter_map(|id| {
                 let picture = self
                     .pictures
@@ -124,7 +124,7 @@ impl ConversationView {
 }
 
 /// One option's votes: its name and count, then who chose it.
-fn option_votes(option: &str, voters: &[Voter], faces: &Faces, cx: &App) -> Div {
+fn option_votes(option: &str, voters: &[Participant], faces: &Faces, cx: &App) -> Div {
     let theme = *cx.theme();
     div()
         .flex()
