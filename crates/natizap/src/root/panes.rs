@@ -254,7 +254,8 @@ impl Root {
             move |bounds, window, _| {
                 if area.get() != bounds {
                     area.set(bounds);
-                    window.refresh();
+                    // GPUI ignores a refresh asked while it draws.
+                    window.on_next_frame(|window, _| window.refresh());
                 }
             },
             |_, (), _, _| {},
