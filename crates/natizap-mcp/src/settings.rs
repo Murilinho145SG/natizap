@@ -6,12 +6,13 @@ use std::path::PathBuf;
 
 use gpui::prelude::*;
 use gpui::{
-    ClipboardItem, Context, Div, Entity, FontWeight, PathPromptOptions, SharedString, Stateful,
-    Window, div, px, rgb,
+    ClipboardItem, Context, Div, Entity, PathPromptOptions, SharedString, Stateful, Window, div,
+    px, rgb,
 };
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{
-    Button, ButtonSize, ButtonVariant, Icon, Switch, Tr as _, code_block, fill, separator,
+    Button, ButtonSize, ButtonVariant, Icon, Switch, Tr as _, code_block, fill, section_title,
+    separator,
 };
 
 use crate::access::Access;
@@ -207,13 +208,11 @@ impl AgentSettings {
             .gap_3()
             .px_5()
             .py_3()
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme.muted))
-                    .child(cx.tr("Add natizap to an agent")),
-            )
+            .child(section_title(
+                Icon::Agent,
+                cx.tr("Add natizap to an agent"),
+                theme,
+            ))
             .child(
                 div()
                     .text_size(px(12.5))

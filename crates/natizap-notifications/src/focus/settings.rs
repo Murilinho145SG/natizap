@@ -4,7 +4,9 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Switch, Tr as _, separator};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, Switch, Tr as _, section_title, separator,
+};
 
 use super::{Focus, Lasting, Schedule, until_text};
 
@@ -46,7 +48,7 @@ impl FocusSettings {
                 .to_owned(),
         };
         let this = cx.weak_entity();
-        section(theme, cx.tr("Now"))
+        section(Icon::Moon, theme, cx.tr("Now"))
             .child(row(cx.tr("Do not disturb"), &detail, theme).child(
                 Switch::new("focus-now", on).on_toggle(move |on, _, cx| {
                     let _ = this.update(cx, |this, cx| {
@@ -83,7 +85,7 @@ impl FocusSettings {
     fn schedule_section(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let schedule = self.focus.read(cx).schedule();
         let this = cx.weak_entity();
-        section(theme, cx.tr("Schedule"))
+        section(Icon::Clock, theme, cx.tr("Schedule"))
             .child(
                 row(
                     cx.tr("On a schedule"),
@@ -193,7 +195,7 @@ impl FocusSettings {
     /// The chats that get through, each to stop letting through.
     fn allowed_section(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let allowed = self.focus.read(cx).allowed().to_vec();
-        section(theme, cx.tr("Chats that get through"))
+        section(Icon::Chats, theme, cx.tr("Chats that get through"))
             .child(
                 div()
                     .text_size(px(12.5))
@@ -260,14 +262,14 @@ impl Render for FocusSettings {
 }
 
 /// A part of the page under its heading.
-fn section(theme: Theme, heading: &str) -> Div {
-    div().flex().flex_col().gap_3().px_5().py_3().child(
-        div()
-            .text_size(px(13.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(theme.muted))
-            .child(heading.to_owned()),
-    )
+fn section(icon: Icon, theme: Theme, heading: &'static str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .px_5()
+        .py_3()
+        .child(section_title(icon, heading, theme))
 }
 
 /// A setting's name and what it means, with room for its control after.

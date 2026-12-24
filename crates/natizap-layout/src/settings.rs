@@ -1,11 +1,9 @@
 //! The window page of the settings: how natizap opens.
 
 use gpui::prelude::*;
-use gpui::{
-    Context, Div, Entity, FontWeight, Pixels, Stateful, Window, WindowBounds, div, px, rgb, svg,
-};
+use gpui::{Context, Div, Entity, Pixels, Stateful, Window, WindowBounds, div, px, rgb, svg};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, Tr as _};
+use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, Tr as _, section_title};
 
 use crate::startup::{sized, typed};
 use crate::{Layout, Startup};
@@ -183,13 +181,9 @@ impl Render for WindowSettings {
             .px_2()
             .py_3()
             .child(
-                div()
+                section_title(Icon::Maximize, cx.tr("When natizap opens"), theme)
                     .px_3()
-                    .pb_1()
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme.muted))
-                    .child(cx.tr("When natizap opens")),
+                    .pb_1(),
             )
             .children(Startup::ALL.map(|startup| Self::choice(startup, chosen, cx)))
             .when(chosen == Startup::Custom, |page| {

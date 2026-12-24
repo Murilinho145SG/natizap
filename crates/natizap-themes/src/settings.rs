@@ -2,9 +2,11 @@
 //! one in use ringed, and the editor that makes a theme of one's own.
 
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, FontWeight, SharedString, Subscription, Window, div, px, rgb};
+use gpui::{Context, Div, Entity, SharedString, Subscription, Window, div, px, rgb};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Language, Switch, Tr as _};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, Language, Switch, Tr as _, section_title,
+};
 
 use crate::book::{Choice, ThemeBook, Thickness};
 use crate::editor::{Draft, actions};
@@ -174,20 +176,14 @@ impl Render for ThemeSettings {
         let chosen = book.chosen().clone();
         let choices = book.choices();
         let language = book.language();
-        let heading = |text: &'static str| {
-            div()
-                .text_size(px(13.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(theme.muted))
-                .child(text)
-        };
+        let heading = |icon: Icon, text: &'static str| section_title(icon, text, theme);
         let section = div()
             .flex()
             .flex_col()
             .gap_3()
             .px_5()
             .py_3()
-            .child(heading(cx.tr("Language")))
+            .child(heading(Icon::Translate, cx.tr("Language")))
             .child(
                 div()
                     .flex()
@@ -206,9 +202,9 @@ impl Render for ThemeSettings {
                             }))
                     })),
             )
-            .child(heading(cx.tr("Glass and motion")))
+            .child(heading(Icon::Blur, cx.tr("Glass and motion")))
             .child(self.glass_and_motion(theme, cx))
-            .child(heading(cx.tr("Theme")));
+            .child(heading(Icon::Palette, cx.tr("Theme")));
         if let Some(draft) = &self.draft {
             let editing = draft.editing().is_some();
             return section.child(draft.render(theme, cx)).child(actions(

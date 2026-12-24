@@ -5,11 +5,9 @@
 mod alert_words;
 
 use gpui::prelude::*;
-use gpui::{
-    App, Context, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
-};
+use gpui::{App, Context, Div, Entity, SharedString, Stateful, Window, div, px, rgb, svg};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Icon, Submitted, Switch, TextInput, Tr as _, separator};
+use natizap_ui::{Icon, Submitted, Switch, TextInput, Tr as _, section_title, separator};
 
 use crate::{Alert, Notifier, Preferences, Tone};
 
@@ -62,13 +60,7 @@ impl NotificationSettings {
             .gap_2()
             .px_5()
             .py_3()
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme.muted))
-                    .child(cx.tr(kind.heading())),
-            )
+            .child(section_title(kind.icon(), cx.tr(kind.heading()), theme))
             .child(
                 div()
                     .flex()
@@ -218,6 +210,13 @@ impl Kind {
         match self {
             Self::Messages => "Messages",
             Self::Groups => "Groups",
+        }
+    }
+
+    fn icon(self) -> Icon {
+        match self {
+            Self::Messages => Icon::Chats,
+            Self::Groups => Icon::Community,
         }
     }
 

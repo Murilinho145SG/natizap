@@ -5,12 +5,12 @@ use std::path::PathBuf;
 
 use gpui::prelude::*;
 use gpui::{
-    ClipboardItem, Context, Div, Entity, FontWeight, PathPromptOptions, SharedString, Window, div,
-    px, rgb,
+    ClipboardItem, Context, Div, Entity, PathPromptOptions, SharedString, Window, div, px, rgb,
 };
 use natizap_ui::theme::{ActiveTheme as _, MONO_FONT, Theme};
 use natizap_ui::{
-    Alert, AlertTone, Button, ButtonVariant, Icon, Switch, TextInput, Tr as _, fill, separator,
+    Alert, AlertTone, Button, ButtonVariant, Icon, Switch, TextInput, Tr as _, fill, section_title,
+    separator,
 };
 
 use crate::keeper::{Activity, Backups};
@@ -123,7 +123,7 @@ impl BackupSettings {
     fn key_section(&self, has_key: bool, theme: Theme, cx: &mut Context<Self>) -> Div {
         if let Some(key) = self.fresh_key.clone() {
             let copied = key.clone();
-            return section(theme, cx.tr("Your backup key"))
+            return section(Icon::Lock, theme, cx.tr("Your backup key"))
                 .child(
                     Alert::new(AlertTone::Warning, cx.tr("Keep this key somewhere safe"))
                         .description(cx.tr(
@@ -178,7 +178,7 @@ impl BackupSettings {
                 );
         }
         if has_key {
-            return section(theme, cx.tr("Backup key")).child(
+            return section(Icon::Lock, theme, cx.tr("Backup key")).child(
                 row(
                     cx.tr("Backups are sealed with your key"),
                     cx.tr("Lost it? Make a new one; older backups still need the old key."),
@@ -192,7 +192,7 @@ impl BackupSettings {
                 ),
             );
         }
-        section(theme, cx.tr("Backup key")).child(
+        section(Icon::Lock, theme, cx.tr("Backup key")).child(
             row(
                 cx.tr("Turn on backups"),
                 cx.tr(
@@ -220,7 +220,7 @@ impl BackupSettings {
         );
         let backups_entity = self.backups.clone();
         let media_entity = self.backups.clone();
-        section(theme, cx.tr("Where and when"))
+        section(Icon::Clock, theme, cx.tr("Where and when"))
             .child(
                 row(cx.tr("Folder"), folder, theme).child(
                     Button::new("backup-folder")
@@ -281,7 +281,7 @@ impl BackupSettings {
             },
         };
         let busy = backups.activity() == &Activity::BackingUp;
-        section(theme, cx.tr("Back up now")).child(
+        section(Icon::Backup, theme, cx.tr("Back up now")).child(
             row(status, SharedString::default(), theme).when(ready && !busy, |row| {
                 row.child(
                     Button::new("backup-now")
@@ -296,7 +296,7 @@ impl BackupSettings {
 
     fn restore_section(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let activity = self.backups.read(cx).activity().clone();
-        let section = section(theme, cx.tr("Restore"));
+        let section = section(Icon::Restore, theme, cx.tr("Restore"));
         if activity == Activity::Restored {
             return section.child(
                 row(
@@ -419,14 +419,14 @@ impl Render for BackupSettings {
 }
 
 /// A part of the page under its heading.
-fn section(theme: Theme, heading: &str) -> Div {
-    div().flex().flex_col().gap_3().px_5().py_3().child(
-        div()
-            .text_size(px(13.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(theme.muted))
-            .child(heading.to_owned()),
-    )
+fn section(icon: Icon, theme: Theme, heading: &'static str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .px_5()
+        .py_3()
+        .child(section_title(icon, heading, theme))
 }
 
 /// A setting's name and what it means, with room for its control after.

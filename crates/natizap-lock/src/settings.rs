@@ -3,9 +3,9 @@
 
 use gpui::Focusable as _;
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, FontWeight, SharedString, Task, Window, div, px, rgb};
+use gpui::{Context, Div, Entity, SharedString, Task, Window, div, px, rgb};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, Switch, Tr as _, separator};
+use natizap_ui::{Button, ButtonVariant, Icon, Switch, Tr as _, section_title, separator};
 
 use crate::field::{PasswordEntered, PasswordField};
 use crate::keeper::{AppLock, LockAfter, SHORTEST_PASSWORD};
@@ -174,39 +174,43 @@ impl LockSettings {
 
     fn when_section(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let chosen = self.lock.read(cx).lock_after();
-        section(theme, cx.tr("Lock when natizap is in the background"))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .children(LockAfter::ALL.into_iter().map(|after| {
-                        Button::new(SharedString::from(format!("lock-after-{after:?}")))
-                            .label(cx.tr(after.label()))
-                            .variant(ButtonVariant::Secondary)
-                            .selected(after == chosen)
-                            .on_click(cx.listener(move |settings, _, _, cx| {
-                                settings
-                                    .lock
-                                    .update(cx, |lock, cx| lock.set_lock_after(after, cx));
-                            }))
-                    })),
-            )
-            .child(
-                row(
-                    cx.tr("Password"),
-                    cx.tr("Asked when natizap opens, and to see locked chats."),
-                    theme,
-                )
-                .child(
-                    Button::new("lock-change")
-                        .label(cx.tr("Change password"))
+        section(
+            Icon::Clock,
+            theme,
+            cx.tr("Lock when natizap is in the background"),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .children(LockAfter::ALL.into_iter().map(|after| {
+                    Button::new(SharedString::from(format!("lock-after-{after:?}")))
+                        .label(cx.tr(after.label()))
                         .variant(ButtonVariant::Secondary)
-                        .on_click(cx.listener(|settings, _, window, cx| {
-                            settings.start(Editing::Changing, window, cx);
-                        })),
-                ),
+                        .selected(after == chosen)
+                        .on_click(cx.listener(move |settings, _, _, cx| {
+                            settings
+                                .lock
+                                .update(cx, |lock, cx| lock.set_lock_after(after, cx));
+                        }))
+                })),
+        )
+        .child(
+            row(
+                cx.tr("Password"),
+                cx.tr("Asked when natizap opens, and to see locked chats."),
+                theme,
             )
+            .child(
+                Button::new("lock-change")
+                    .label(cx.tr("Change password"))
+                    .variant(ButtonVariant::Secondary)
+                    .on_click(cx.listener(|settings, _, window, cx| {
+                        settings.start(Editing::Changing, window, cx);
+                    })),
+            ),
+        )
     }
 }
 
@@ -226,7 +230,7 @@ impl Render for LockSettings {
             .flex()
             .flex_col()
             .child(
-                section(theme, cx.tr("App lock"))
+                section(Icon::Lock, theme, cx.tr("App lock"))
                     .child(
                         row(
                             cx.tr("Lock natizap with a password"),
@@ -262,14 +266,14 @@ impl Render for LockSettings {
 }
 
 /// A part of the page under its heading.
-fn section(theme: Theme, heading: &str) -> Div {
-    div().flex().flex_col().gap_3().px_5().py_3().child(
-        div()
-            .text_size(px(13.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(theme.muted))
-            .child(heading.to_owned()),
-    )
+fn section(icon: Icon, theme: Theme, heading: &'static str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .px_5()
+        .py_3()
+        .child(section_title(icon, heading, theme))
 }
 
 /// A setting's name and what it means, with room for its control after.

@@ -5,13 +5,11 @@
 use gpui::prelude::*;
 use std::path::Path;
 
-use gpui::{
-    Context, Div, Entity, FontWeight, PathPromptOptions, SharedString, Window, div, px, rgb,
-};
+use gpui::{Context, Div, Entity, PathPromptOptions, SharedString, Window, div, px, rgb};
 use natizap_ocr::MODELS_MEGABYTES;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput, fill};
+use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput, fill, section_title};
 
 use crate::log::{AutoDownload, Backdrop, MessageLog, PhotoReading, SpeechLanguage, TypingLook};
 
@@ -302,7 +300,7 @@ impl Render for ChatSettings {
         div()
             .flex()
             .flex_col()
-            .child(heading(cx.tr("Typing"), theme))
+            .child(heading(Icon::Edit, cx.tr("Typing"), theme))
             .child(setting(
                 cx.tr("Names while typing"),
                 cx.tr("Say who is typing beside their pictures"),
@@ -324,7 +322,7 @@ impl Render for ChatSettings {
                 }),
                 theme,
             ))
-            .child(heading(cx.tr("Sending"), theme))
+            .child(heading(Icon::Send, cx.tr("Sending"), theme))
             .child(setting(
                 cx.tr("Undo send"),
                 cx.tr("Wait 5 seconds before a message goes, to take it back"),
@@ -333,7 +331,7 @@ impl Render for ChatSettings {
                 }),
                 theme,
             ))
-            .child(heading(cx.tr("Automatic download"), theme))
+            .child(heading(Icon::Download, cx.tr("Automatic download"), theme))
             .child(
                 div()
                     .px_5()
@@ -344,18 +342,18 @@ impl Render for ChatSettings {
             )
             .child(self.auto_download(theme, cx))
             .child(self.media_copies(theme, cx))
-            .child(heading(cx.tr("Voice notes"), theme))
+            .child(heading(Icon::Mic, cx.tr("Voice notes"), theme))
             .child(setting(
                 cx.tr("Language"),
                 cx.tr("Auto can miss on short notes"),
                 self.speech_languages(cx),
                 theme,
             ))
-            .child(heading(cx.tr("Search"), theme))
+            .child(heading(Icon::Search, cx.tr("Search"), theme))
             .child(self.photo_text(theme, cx))
-            .child(heading(cx.tr("Quick replies"), theme))
+            .child(heading(Icon::Reply, cx.tr("Quick replies"), theme))
             .child(self.quick_replies(cx))
-            .child(heading(cx.tr("Background"), theme))
+            .child(heading(Icon::Grid, cx.tr("Background"), theme))
             .child(setting(
                 cx.tr("Dotted background"),
                 cx.tr("A faint grid of dots behind the messages"),
@@ -368,14 +366,8 @@ impl Render for ChatSettings {
     }
 }
 
-fn heading(title: &'static str, theme: Theme) -> Div {
-    div()
-        .px_5()
-        .pt_3()
-        .text_size(px(13.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(theme.muted))
-        .child(title)
+fn heading(icon: Icon, title: &'static str, theme: Theme) -> Div {
+    section_title(icon, title, theme).px_5().pt_3()
 }
 
 /// One setting's row: what it is, a line on what it does, and `control`.

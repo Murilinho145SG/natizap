@@ -3,10 +3,10 @@
 //! a call moves the call to it.
 
 use gpui::prelude::*;
-use gpui::{Context, Div, Entity, FontWeight, SharedString, Window, div, px, rgb, svg};
+use gpui::{Context, Div, Entity, SharedString, Window, div, px, rgb, svg};
 use natizap_playback::{Device, cameras, microphones, speakers};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, Tr as _, separator};
+use natizap_ui::{Icon, Tr as _, section_title, separator};
 
 use crate::desk::{CallDesk, DeviceKind};
 use crate::ringtone::Ringtone;
@@ -113,7 +113,7 @@ impl CallSettings {
                 let selected = key.as_ref() == present;
                 Self::device_row(kind, index, key, name, selected, theme, cx)
             });
-        section(heading, theme).child(div().flex().flex_col().children(rows))
+        section(kind.icon(), heading, theme).child(div().flex().flex_col().children(rows))
     }
 
     fn device_row(
@@ -162,17 +162,25 @@ impl DeviceKind {
             Self::Camera => "Camera",
         }
     }
+
+    fn icon(self) -> Icon {
+        match self {
+            Self::Microphone => Icon::Mic,
+            Self::Speaker => Icon::Waveform,
+            Self::Camera => Icon::Camera,
+        }
+    }
 }
 
 /// A section of the page, under its heading.
-fn section(heading: &'static str, theme: Theme) -> Div {
-    div().flex().flex_col().gap_2().px_5().py_3().child(
-        div()
-            .text_size(px(13.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(theme.muted))
-            .child(heading),
-    )
+fn section(icon: Icon, heading: &'static str, theme: Theme) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .px_5()
+        .py_3()
+        .child(section_title(icon, heading, theme))
 }
 
 impl Render for CallSettings {
@@ -182,7 +190,7 @@ impl Render for CallSettings {
             .into_iter()
             .map(|ringtone| self.chip(ringtone, cx).into_any_element())
             .collect();
-        let ringtone = section(cx.tr("Ringtone"), theme)
+        let ringtone = section(Icon::Bell, cx.tr("Ringtone"), theme)
             .child(
                 div()
                     .text_size(px(12.5))
