@@ -546,6 +546,6 @@ mod tests {
     fn a_status_that_is_gone_opens_nothing() {
         let (own, queue) = starting_queue(None, vec![poster("a@lid")], &ChatId::new("b@lid"));
         assert!(!own);
-        assert!(queue.is_empty());
+        assert_eq!(queue, Vec::<ChatId>::new());
     }
 }
