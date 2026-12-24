@@ -506,7 +506,7 @@ impl ConversationView {
     pub fn step_back(&mut self, cx: &mut Context<Self>) -> bool {
         if self.carousel.is_some() {
             self.close_carousel(cx);
-        } else if self.viewing.take().is_some()
+        } else if self.close_sticker()
             || self.browsing.take().is_some()
             || self.sending.take().is_some()
             || self.info.take().is_some()

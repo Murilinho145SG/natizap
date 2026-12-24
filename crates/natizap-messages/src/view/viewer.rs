@@ -31,6 +31,18 @@ impl ConversationView {
         cx.notify();
     }
 
+    /// Closes the sticker viewed large, silencing the sound it came with;
+    /// whether one was open.
+    pub(super) fn close_sticker(&mut self) -> bool {
+        let Some(sticker) = self.viewing.take() else {
+            return false;
+        };
+        if sticker.sound.is_some() {
+            self.voices.stop();
+        }
+        true
+    }
+
     /// Opens a photo or video that opens only once, alone in the carousel;
     /// closing it is the last of it.
     pub(crate) fn open_sealed(&mut self, media: &MediaView, cx: &mut Context<Self>) {

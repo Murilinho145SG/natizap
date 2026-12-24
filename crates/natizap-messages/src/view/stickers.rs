@@ -140,7 +140,7 @@ impl ConversationView {
                 ),
             move |_, cx| {
                 let _ = closing.update(cx, |view, cx| {
-                    view.viewing = None;
+                    view.close_sticker();
                     cx.notify();
                 });
             },

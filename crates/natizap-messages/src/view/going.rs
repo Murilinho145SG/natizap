@@ -39,7 +39,7 @@ impl ConversationView {
         cx: &mut Context<Self>,
     ) {
         self.browsing = None;
-        self.viewing = None;
+        self.close_sticker();
         self.carousel = None;
         let open = self
             .log
