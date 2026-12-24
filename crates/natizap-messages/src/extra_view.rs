@@ -195,7 +195,12 @@ fn contact(
                     .hover(Styled::underline)
                     .on_click(move |_, _, cx| {
                         let phone = phone.clone();
-                        let _ = view.update(cx, |_, cx| cx.emit(ChatRequested { phone }));
+                        let _ = view.update(cx, |_, cx| {
+                            cx.emit(ChatRequested {
+                                person: phone,
+                                title: None,
+                            });
+                        });
                     })
                     .child(cx.tr("Message")),
             )

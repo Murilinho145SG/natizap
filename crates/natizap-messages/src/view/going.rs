@@ -50,7 +50,8 @@ impl ConversationView {
             && let Some(chat) = chats.first()
         {
             cx.emit(ChatRequested {
-                phone: chat.clone(),
+                person: chat.clone(),
+                title: None,
             });
         }
         self.going_to = Some(GoingTo {

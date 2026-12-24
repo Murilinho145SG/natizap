@@ -264,7 +264,12 @@ fn open(kind: LinkKind, target: &str, view: &WeakEntity<ConversationView>, cx: &
         LinkKind::TaxId => cx.write_to_clipboard(ClipboardItem::new_string(target.to_owned())),
         LinkKind::Phone => {
             let phone = ChatId::new(&format!("{target}@s.whatsapp.net"));
-            let _ = view.update(cx, |_, cx| cx.emit(ChatRequested { phone }));
+            let _ = view.update(cx, |_, cx| {
+                cx.emit(ChatRequested {
+                    person: phone,
+                    title: None,
+                });
+            });
         }
     }
 }

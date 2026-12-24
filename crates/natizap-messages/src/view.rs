@@ -12,9 +12,9 @@ use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply};
 use natizap_spelling::Spelling;
+use natizap_ui::TextInput;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{ContextClicked, FilesPasted, Submitted, TextInput};
 
 use crate::authors::Tint;
 
@@ -31,6 +31,7 @@ use crate::selection::Selection;
 use crate::send_preview::SendPreview;
 use crate::voice::Voices;
 
+mod admins;
 mod arrivals;
 mod attach;
 mod backdrop;
@@ -155,6 +156,8 @@ pub struct ConversationView {
     reaction_emojis: Entity<EmojiPicker>,
     /// Where the plus button's menu is open.
     attach_at: Option<Point<Pixels>>,
+    /// Where the open group's admins are listed, while they are.
+    admins_at: Option<Point<Pixels>>,
     /// Choosing when: the send button's menu of times to send later, or
     /// a moment being picked, to send later or to be reminded.
     later: Option<picking_time::Later>,
@@ -254,11 +257,14 @@ pub struct CallRequested {
 
 impl EventEmitter<CallRequested> for ConversationView {}
 
-/// The user clicked a phone number in a message, to chat with it.
+/// The user asked to chat with someone: a phone number clicked in a
+/// message, or an admin of a group only admins write in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatRequested {
-    /// The number's phone-number address.
-    pub phone: ChatId,
+    /// Who: their phone-number address when it is known.
+    pub person: ChatId,
+    /// What they are called; `None` when only their number is known.
+    pub title: Option<SharedString>,
 }
 
 impl EventEmitter<ChatRequested> for ConversationView {}
@@ -296,34 +302,11 @@ impl ConversationView {
         Self::restore_drafts(&log, cx);
         let composer = cx.new(|cx| TextInput::new("Message", cx).wrapping());
         let (emoji_picker, reaction_emojis) = Self::emoji_pickers(window, cx);
-        // The send button turns into a microphone when the field empties,
-        // and an `@` offers the group's members.
-        cx.observe(&composer, |this, _, cx| {
-            this.follow_mention(cx);
-            this.check_spelling(cx);
-            cx.notify();
-        })
-        .detach();
+        Self::follow_composer(&composer, window, cx);
         // Checked again as the dictionaries load or learn a word, and as
         // the setting turns it on or off.
         cx.observe(&spelling, |this, _, cx| this.check_spelling(cx))
             .detach();
-        cx.subscribe(&composer, |this, _, clicked: &ContextClicked, cx| {
-            this.offer_corrections(clicked, cx);
-        })
-        .detach();
-        cx.subscribe_in(&composer, window, |this, _, _: &Submitted, window, cx| {
-            this.send(window, cx);
-        })
-        .detach();
-        cx.subscribe_in(
-            &composer,
-            window,
-            |_, _, pasted: &FilesPasted, window, cx| {
-                Self::stage_pasted(pasted, window, cx);
-            },
-        )
-        .detach();
         cx.observe_in(&log, window, |this, log, window, cx| {
             this.follow(&log, window, cx);
             this.check_spelling(cx);
@@ -362,6 +345,7 @@ impl ConversationView {
             message_popup: None,
             reaction_picker: None,
             attach_at: None,
+            admins_at: None,
             later: None,
             spelling: Spellcheck::new(spelling),
             info: None,
@@ -488,11 +472,13 @@ impl ConversationView {
         let menu_was_open = self.voices.close_speed_menu();
         let picker_was_open = self.reaction_picker.take().is_some();
         let attach_was_open = self.attach_at.take().is_some() | self.close_later_menu();
+        let admins_were_open = self.admins_at.take().is_some();
         if self.reacting.is_some()
             || self.tray.is_open()
             || menu_was_open
             || picker_was_open
             || attach_was_open
+            || admins_were_open
         {
             self.reacting = None;
             self.tray.close();
@@ -535,6 +521,7 @@ impl ConversationView {
             || self.tray.is_open()
             || self.reaction_picker.is_some()
             || self.attach_at.is_some()
+            || self.admins_at.is_some()
             || self.later_menu_at().is_some()
         {
             self.close_popups(cx);
@@ -635,6 +622,7 @@ impl Render for ConversationView {
             .children(self.dictate_dialog(cx))
             .children(self.reaction_picker(cx))
             .children(self.attach_menu(cx))
+            .children(self.admins_list(cx))
             .children(self.later_menu(cx))
             .children(self.time_pick_dialog(window, cx))
             .children(self.corrections_menu(cx))

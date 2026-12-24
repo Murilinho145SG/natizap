@@ -5,14 +5,16 @@ use std::path::PathBuf;
 
 use gpui::prelude::*;
 use gpui::{
-    ClickEvent, Context, Div, Focusable as _, MouseButton, PathPromptOptions, SharedString,
+    ClickEvent, Context, Div, Entity, Focusable as _, MouseButton, PathPromptOptions, SharedString,
     Stateful, Window, div, point, px, rgb, svg,
 };
 use natizap_protocol::{Answer, ContentKind, Reply};
 use natizap_ui::Tr as _;
 use natizap_ui::motion::{fade_in, rise_in};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, FilesPasted, Icon};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, ContextClicked, FilesPasted, Icon, Submitted, TextInput,
+};
 
 use super::ConversationView;
 use super::picking_time::Later;
@@ -21,6 +23,38 @@ use crate::send_preview::{PreviewClosed, PreviewSent, SendPreview, write_pasted}
 use crate::text_pill::text_pill;
 
 impl ConversationView {
+    /// Answers what is typed, pasted, clicked and sent in `composer`.
+    pub(super) fn follow_composer(
+        composer: &Entity<TextInput>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The send button turns into a microphone when the field empties,
+        // and an `@` offers the group's members.
+        cx.observe(composer, |this, _, cx| {
+            this.follow_mention(cx);
+            this.check_spelling(cx);
+            cx.notify();
+        })
+        .detach();
+        cx.subscribe(composer, |this, _, clicked: &ContextClicked, cx| {
+            this.offer_corrections(clicked, cx);
+        })
+        .detach();
+        cx.subscribe_in(composer, window, |this, _, _: &Submitted, window, cx| {
+            this.send(window, cx);
+        })
+        .detach();
+        cx.subscribe_in(
+            composer,
+            window,
+            |_, _, pasted: &FilesPasted, window, cx| {
+                Self::stage_pasted(pasted, window, cx);
+            },
+        )
+        .detach();
+    }
+
     /// Sends what the composer holds, if anything, and empties it.
     pub(super) fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).text().trim().to_owned();
@@ -221,30 +255,9 @@ impl ConversationView {
         )
     }
 
-    /// Why this account cannot write here, when only admins may and it is
-    /// not one: shown where the composer would be, as on the phone.
-    fn who_may_write(&self, cx: &Context<Self>) -> Option<&'static str> {
-        let group = self.log.read(cx).group(self.pane)?;
-        (group.admins_only && !group.own_admin).then_some(if group.community_announcements {
-            "Only community admins can send messages"
-        } else {
-            "Only admins can send messages"
-        })
-    }
-
     pub(super) fn composer(&self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = *cx.theme();
-        if let Some(notice) = self.who_may_write(cx) {
-            return div()
-                .id("composer")
-                .flex_none()
-                .flex()
-                .justify_center()
-                .px_4()
-                .py_4()
-                .text_size(px(13.5))
-                .text_color(rgb(theme.muted))
-                .child(cx.tr(notice));
+        if let Some(notice) = self.admins_only_notice(cx) {
+            return notice;
         }
         div()
             .id("composer")

@@ -100,14 +100,21 @@ impl Root {
         .detach();
     }
 
-    /// Opens the chat with a number clicked in a message.
+    /// Opens the chat with a number clicked in a message, or with a
+    /// group's admin.
     fn open_numbers(conversation: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        cx.subscribe(conversation, |root, _, ChatRequested { phone }, cx| {
-            let title = phone
-                .phone_number()
-                .unwrap_or_else(|| phone.as_str().to_owned());
-            root.chat_with(phone, title.into(), cx);
-        })
+        cx.subscribe(
+            conversation,
+            |root, _, ChatRequested { person, title }, cx| {
+                let title = title.clone().unwrap_or_else(|| {
+                    person
+                        .phone_number()
+                        .unwrap_or_else(|| person.as_str().to_owned())
+                        .into()
+                });
+                root.chat_with(person, title, cx);
+            },
+        )
         .detach();
     }
 
