@@ -1,13 +1,13 @@
 //! The Channels place: the channels followed, and a field to follow one by
 //! its link.
 
+use std::path::PathBuf;
+
 use gpui::prelude::*;
 use gpui::{Context, Entity, FontWeight, SharedString, Window, div, px, rgb, svg};
 use natizap_protocol::Channel;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{Icon, Submitted, TextInput, Tr as _, avatar, fill, verified_seal};
-
-use std::path::PathBuf;
 
 use crate::book::{ChannelBook, FollowError};
 
@@ -115,13 +115,13 @@ impl ChannelsPane {
                                 name.child(verified_seal(15.0, theme))
                             }),
                     )
-                    .child(
+                    .children(followers.map(|followers| {
                         div()
                             .truncate()
                             .text_size(px(12.5))
                             .text_color(rgb(theme.muted))
-                            .child(followers),
-                    ),
+                            .child(followers)
+                    })),
             )
             .when(channel.muted, |row| {
                 row.child(
@@ -135,8 +135,12 @@ impl ChannelsPane {
     }
 }
 
-/// "12,4 mil seguidores" style counts, as WhatsApp shortens them.
-pub(crate) fn followers(count: u64, cx: &gpui::App) -> String {
+/// "12,4 mil seguidores" style counts, as WhatsApp shortens them; `None`
+/// while the count is not known.
+pub(crate) fn followers(count: u64, cx: &gpui::App) -> Option<String> {
+    if count == 0 {
+        return None;
+    }
     #[expect(
         clippy::cast_precision_loss,
         reason = "a follower count shown to one decimal place"
@@ -158,7 +162,7 @@ pub(crate) fn followers(count: u64, cx: &gpui::App) -> String {
         natizap_ui::Language::Portuguese => number.replace('.', ","),
         natizap_ui::Language::English => number.to_owned(),
     };
-    fill(template, &[("count", &number)])
+    Some(fill(template, &[("count", &number)]))
 }
 
 fn problem_line(problem: &FollowError, theme: Theme, cx: &gpui::App) -> impl IntoElement + use<> {

@@ -36,6 +36,7 @@ const LEFT_OUT: &[&str] = &[
     "models",
     "icons",
     "avatars",
+    "channel-pictures",
     UNPACKING,
     PENDING,
 ];

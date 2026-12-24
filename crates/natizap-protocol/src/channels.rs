@@ -19,7 +19,8 @@ pub struct Channel {
     pub name: String,
     /// What it says about itself.
     pub description: Option<String>,
-    /// How many people follow it.
+    /// How many people follow it; zero while not known, as a channel
+    /// followed has this account at least.
     pub followers: u64,
     /// WhatsApp verified who runs it.
     pub verified: bool,
@@ -86,35 +87,44 @@ impl Protocol {
     /// The channels the account follows.
     pub fn channels(&self, cx: &App) -> Task<Result<Vec<Channel>, ActionError>> {
         self.connection.run(cx, |client| async move {
-            let listed = client
+            client
                 .newsletter()
                 .list_subscribed()
                 .await
-                .map_err(|error| ActionError::Rejected(error.to_string()))?;
-            // The list WhatsApp answers with leaves out the subscriber count,
-            // which only the single-channel metadata carries.
-            let detailed = futures::future::join_all(listed.iter().map(|metadata| {
-                let newsletter = client.newsletter();
-                let jid = metadata.jid.clone();
-                async move { newsletter.get_metadata(&jid).await.ok() }
-            }))
-            .await;
-            Ok(listed
-                .into_iter()
-                .zip(detailed)
-                .map(|(listed, detail)| Channel::of(detail.unwrap_or(listed)))
-                .collect())
+                .map(|channels| channels.into_iter().map(Channel::of).collect())
+                .map_err(|error| ActionError::refused(&error))
         })
     }
 
-    /// Downloads a channel's picture at `path`, the location its metadata
-    /// carries. Channel pictures are not end-to-end encrypted and are served
-    /// from WhatsApp's picture host.
-    pub fn channel_picture(&self, path: String, cx: &App) -> Task<Result<Vec<u8>, ActionError>> {
+    /// What WhatsApp says of `channel` alone, its follower count included,
+    /// which [`Protocol::channels`] comes without.
+    pub fn channel(&self, channel: &ChatId, cx: &App) -> Task<Result<Channel, ActionError>> {
+        let channel = match jid(channel) {
+            Ok(channel) => channel,
+            Err(error) => return Task::ready(Err(error)),
+        };
+        self.connection.run(cx, move |client| async move {
+            client
+                .newsletter()
+                .get_metadata(&channel)
+                .await
+                .map(Channel::of)
+                .map_err(|error| ActionError::refused(&error))
+        })
+    }
+
+    /// Downloads the channel picture at `path`, a [`Channel::picture`].
+    /// Channel pictures are not end-to-end encrypted.
+    pub fn channel_picture(&self, path: &str, cx: &App) -> Task<Result<Vec<u8>, ActionError>> {
+        let Some(url) = picture_url(path) else {
+            return Task::ready(Err(ActionError::Rejected(
+                "the channel's picture is not on WhatsApp's picture server".to_owned(),
+            )));
+        };
         self.connection.run(cx, move |client| async move {
             let response = client
                 .http_client()
-                .execute(HttpRequest::get(format!("https://pps.whatsapp.net{path}")))
+                .execute(HttpRequest::get(url))
                 .await
                 .map_err(|error| ActionError::Rejected(error.to_string()))?;
             if !(200..300).contains(&response.status_code) {
@@ -229,6 +239,14 @@ impl Protocol {
     }
 }
 
+/// Where the channel picture at `path` is downloaded from. `path` comes from
+/// the network, and one that does not start with a slash would run into the
+/// host's name and lead to another server.
+fn picture_url(path: &str) -> Option<String> {
+    let sound = path.starts_with('/') && path.chars().all(|c| c.is_ascii_graphic());
+    sound.then(|| format!("https://pps.whatsapp.net{path}"))
+}
+
 /// The invite code in a channel link (`https://whatsapp.com/channel/<code>`),
 /// or the text itself when it is a bare code.
 #[must_use]
@@ -249,6 +267,24 @@ pub fn channel_invite(link: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pictures_only_come_from_the_picture_server() {
+        assert_eq!(
+            picture_url("/v/t61/a.jpg?oe=1").as_deref(),
+            Some("https://pps.whatsapp.net/v/t61/a.jpg?oe=1")
+        );
+        for elsewhere in [
+            "",
+            ".example.com/a",
+            "@example.com/a",
+            ":80/a",
+            "/a b",
+            "/a\r\nX: 1",
+        ] {
+            assert_eq!(picture_url(elsewhere), None, "{elsewhere:?}");
+        }
+    }
 
     #[test]
     fn reads_the_code_of_a_channel_link() {

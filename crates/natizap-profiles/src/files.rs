@@ -9,6 +9,7 @@ use natizap_protocol::ChatId;
 
 /// The pictures in `dir`, newest per chat. Unreadable entries are skipped:
 /// a missing picture is fetched again.
+#[must_use]
 pub fn scan(dir: &Path) -> Vec<(ChatId, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -31,7 +32,15 @@ pub fn scan(dir: &Path) -> Vec<(ChatId, PathBuf)> {
 }
 
 /// Writes `chat`'s picture to `dir` under a new name and removes older ones.
+///
+/// # Errors
+///
+/// When the file cannot be written, or `chat`'s address, which comes from
+/// the network, would name a file outside `dir`.
 pub fn save(dir: &Path, chat: &ChatId, bytes: &[u8]) -> std::io::Result<PathBuf> {
+    if chat.as_str().contains(['/', '\\']) {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
     std::fs::create_dir_all(dir)?;
     let saved = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -58,6 +67,14 @@ fn parse_name(path: &Path) -> Option<(String, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_address_cannot_name_a_file_elsewhere() {
+        let dir = std::env::temp_dir().join("natizap-profile-escape");
+        for address in ["../../x@newsletter", "..\\x@newsletter"] {
+            assert!(save(&dir, &ChatId::new(address), b"x").is_err());
+        }
+    }
 
     #[test]
     fn keeps_only_the_newest_picture_of_a_chat() -> std::io::Result<()> {

@@ -2,19 +2,25 @@
 //! from `channels.db` at once and fetched again from WhatsApp, which does
 //! not push channel posts the way it pushes chat messages.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use gpui::{AppContext as _, Context, Entity, Task};
+use gpui::{AppContext as _, AsyncApp, Context, Entity, Task, WeakEntity};
 use natizap_profiles::{save_picture, scan_pictures};
 use natizap_protocol::whatsapp_rust::prelude::EventKind;
-use natizap_protocol::{Channel, ChatId, Protocol, channel_invite};
+use natizap_protocol::{ActionError, Channel, ChatId, Protocol, channel_invite};
 
 use crate::store::{Post, Store};
 
 /// How many posts one fetch asks for.
 const PAGE: u32 = 30;
+/// The rest between two channels looked up: asking for all at once looks
+/// like abuse to WhatsApp, which may restrict the account.
+const LOOKUP_GAP: Duration = Duration::from_millis(400);
+/// The rest after WhatsApp says it is asked too often.
+const BUSY_REST: Duration = Duration::from_secs(30);
 
 /// Why following a channel did not work.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,13 +48,13 @@ pub struct ChannelBook {
     pictures_dir: PathBuf,
     /// The saved pictures, by channel.
     pictures: HashMap<ChatId, PathBuf>,
-    /// The picture path each saved picture was fetched from, so a changed
-    /// picture is fetched again.
-    fetched: HashMap<ChatId, String>,
-    /// Channels whose pictures are waiting to be downloaded.
-    pending: VecDeque<(ChatId, String)>,
-    /// The channel whose picture is downloading.
-    fetching_picture: Option<ChatId>,
+    /// Channels waiting to be looked up for what their list leaves out:
+    /// how many follow them, and their picture.
+    pending: VecDeque<ChatId>,
+    /// Channels looked up in this run.
+    looked_up: HashSet<ChatId>,
+    /// Looking a channel up, or resting after one.
+    looking_up: bool,
     _tasks: Vec<Task<()>>,
 }
 
@@ -112,9 +118,9 @@ impl ChannelBook {
             reached_start: false,
             pictures_dir,
             pictures: HashMap::new(),
-            fetched: HashMap::new(),
             pending: VecDeque::new(),
-            fetching_picture: None,
+            looked_up: HashSet::new(),
+            looking_up: false,
             _tasks: vec![follow, scan],
         }
     }
@@ -152,7 +158,6 @@ impl ChannelBook {
     /// Asks WhatsApp again which channels the account follows.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let listing = self.protocol.read(cx).channels(cx);
-        let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let channels = match listing.await {
                 Ok(channels) => channels,
@@ -161,84 +166,124 @@ impl ChannelBook {
                     return;
                 }
             };
-            let kept = channels.clone();
-            cx.background_spawn(async move {
-                if let Some(mut store) = lock(store.as_ref())
-                    && let Err(error) = store.follow(&kept)
-                {
-                    tracing::error!(%error, "could not keep the channels followed");
-                }
-            })
-            .await;
-            let _ = this.update(cx, |book, cx| {
-                let mut channels = channels;
-                channels.sort_by_key(|channel| channel.name.to_lowercase());
-                book.channels = channels;
-                book.want_pictures(cx);
-                cx.notify();
-            });
+            let _ = this.update(cx, |book, cx| book.list(channels, cx));
         })
         .detach();
     }
 
-    /// Queues the pictures of channels whose picture was not fetched this
-    /// run or has changed since it was.
-    fn want_pictures(&mut self, cx: &mut Context<Self>) {
-        let missing: Vec<(ChatId, String)> = self
+    /// Takes `channels` as the ones followed, and looks up those not looked
+    /// up yet.
+    fn list(&mut self, mut channels: Vec<Channel>, cx: &mut Context<Self>) {
+        channels.sort_by_key(|channel| channel.name.to_lowercase());
+        keep_followers(&mut channels, &self.channels);
+        self.channels = channels;
+        self.keep_channels(cx);
+        self.pending = self
             .channels
             .iter()
-            .filter_map(|channel| {
-                let path = channel.picture.clone()?;
-                let fetched = self.fetched.get(&channel.id) == Some(&path);
-                let queued = self.pending.iter().any(|(wanted, _)| *wanted == channel.id);
-                let downloading = self.fetching_picture.as_ref() == Some(&channel.id);
-                (!fetched && !queued && !downloading).then(|| (channel.id.clone(), path))
-            })
+            .map(|channel| &channel.id)
+            .filter(|id| !self.looked_up.contains(*id))
+            .cloned()
             .collect();
-        self.pending.extend(missing);
-        self.fetch_next_picture(cx);
+        self.look_up_next(cx);
+        cx.notify();
     }
 
-    /// Downloads one channel's picture at a time, keeping it on disk for the
-    /// next start.
-    fn fetch_next_picture(&mut self, cx: &mut Context<Self>) {
-        if self.fetching_picture.is_some() {
+    /// Writes the channels followed to the store.
+    fn keep_channels(&self, cx: &mut Context<Self>) {
+        let (store, channels) = (self.store.clone(), self.channels.clone());
+        cx.background_spawn(async move {
+            if let Some(mut store) = lock(store.as_ref())
+                && let Err(error) = store.follow(&channels)
+            {
+                tracing::error!(%error, "could not keep the channels followed");
+            }
+        })
+        .detach();
+    }
+
+    /// Looks up one channel at a time, with a rest after each.
+    fn look_up_next(&mut self, cx: &mut Context<Self>) {
+        if self.looking_up {
             return;
         }
-        let Some((channel, path)) = self.pending.pop_front() else {
+        let Some(channel) = self.pending.pop_front() else {
             return;
         };
-        self.fetching_picture = Some(channel.clone());
-        let fetching = self.protocol.read(cx).channel_picture(path.clone(), cx);
-        let dir = self.pictures_dir.clone();
+        self.looking_up = true;
+        let asking = self.protocol.read(cx).channel(&channel, cx);
         cx.spawn(async move |this, cx| {
-            let saved = match fetching.await {
-                Ok(bytes) => {
-                    let chat = channel.clone();
-                    cx.background_spawn(async move { save_picture(&dir, &chat, &bytes) })
-                        .await
-                        .ok()
+            let answer = asking.await;
+            let busy = matches!(answer, Err(ActionError::Busy));
+            match answer {
+                Ok(found) => {
+                    let picture = found.picture.clone();
+                    let _ = this.update(cx, |book, cx| book.found(&found, cx));
+                    if let Some(picture) = picture {
+                        Self::fetch_picture(&this, &channel, &picture, cx).await;
+                    }
                 }
-                Err(error) => {
-                    tracing::warn!(
-                        %error,
-                        channel = channel.as_str(),
-                        "could not download a channel's picture"
-                    );
-                    None
-                }
-            };
+                // Asked again with the next list.
+                Err(error) => tracing::debug!(%error, "could not look a channel up"),
+            }
+            let rest = if busy { BUSY_REST } else { LOOKUP_GAP };
+            cx.background_executor().timer(rest).await;
             let _ = this.update(cx, |book, cx| {
-                book.fetching_picture = None;
-                if let Some(file) = saved {
-                    book.pictures.insert(channel.clone(), file);
-                    book.fetched.insert(channel, path);
+                book.looking_up = false;
+                if busy {
+                    book.pending.push_back(channel);
                 }
-                cx.notify();
-                book.fetch_next_picture(cx);
+                book.look_up_next(cx);
             });
         })
         .detach();
+    }
+
+    /// Takes in what a channel's own lookup adds to the list.
+    fn found(&mut self, found: &Channel, cx: &mut Context<Self>) {
+        self.looked_up.insert(found.id.clone());
+        let Some(channel) = self.channels.iter_mut().find(|known| known.id == found.id) else {
+            return;
+        };
+        channel.followers = found.followers;
+        self.keep_channels(cx);
+        cx.notify();
+    }
+
+    /// Downloads `channel`'s picture at `path` and keeps it on disk for the
+    /// next start.
+    async fn fetch_picture(
+        this: &WeakEntity<Self>,
+        channel: &ChatId,
+        path: &str,
+        cx: &mut AsyncApp,
+    ) {
+        let Ok((fetching, dir)) = this.read_with(cx, |book, cx| {
+            let fetching = book.protocol.read(cx).channel_picture(path, cx);
+            (fetching, book.pictures_dir.clone())
+        }) else {
+            return;
+        };
+        let bytes = match fetching.await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                tracing::warn!(%error, "could not download a channel's picture");
+                return;
+            }
+        };
+        let owner = channel.clone();
+        let saved = cx
+            .background_spawn(async move { save_picture(&dir, &owner, &bytes) })
+            .await;
+        match saved {
+            Ok(file) => {
+                let _ = this.update(cx, |book, cx| {
+                    book.pictures.insert(channel.clone(), file);
+                    cx.notify();
+                });
+            }
+            Err(error) => tracing::warn!(%error, "could not keep a channel's picture"),
+        }
     }
 
     /// Opens `channel`: its posts kept show at once, then the latest are
@@ -399,6 +444,16 @@ impl ChannelBook {
     }
 }
 
+/// Gives `channels`, listed without their follower counts, the ones already
+/// `known`.
+fn keep_followers(channels: &mut [Channel], known: &[Channel]) {
+    for channel in channels.iter_mut().filter(|channel| channel.followers == 0) {
+        if let Some(before) = known.iter().find(|before| before.id == channel.id) {
+            channel.followers = before.followers;
+        }
+    }
+}
+
 /// Adds `fetched` to `posts`, newest first, a post fetched again taking the
 /// place of the one shown.
 fn merge(posts: &mut Vec<Post>, fetched: Vec<Post>) {
@@ -436,6 +491,26 @@ mod tests {
             reactions: Vec::new(),
             edited: false,
         }
+    }
+
+    fn channel(id: &str, followers: u64) -> Channel {
+        Channel {
+            id: ChatId::new(id),
+            name: id.to_owned(),
+            description: None,
+            followers,
+            verified: false,
+            invite: None,
+            muted: false,
+            picture: None,
+        }
+    }
+
+    #[test]
+    fn a_new_list_does_not_forget_who_follows() {
+        let mut listed = [channel("a@newsletter", 0), channel("b@newsletter", 0)];
+        keep_followers(&mut listed, &[channel("a@newsletter", 1200)]);
+        assert_eq!(listed.map(|channel| channel.followers), [1200, 0]);
     }
 
     #[test]
