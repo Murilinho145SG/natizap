@@ -164,11 +164,15 @@ pub(crate) struct Root {
 
 impl Root {
     /// Opens the chat picked in the list, as a visit the mouse's back
-    /// button returns from.
+    /// button returns from, or in a tab of its own.
     fn open_from_list(chat_list: &Entity<ChatListView>, cx: &mut Context<Self>) {
         cx.subscribe(chat_list, |root, _, ChatSelected(row), cx| {
             root.history.visit(row.id.clone());
             root.open_chat(row, cx);
+        })
+        .detach();
+        cx.subscribe(chat_list, |root, _, ChatOpenedInTab(row), cx| {
+            root.open_in_tab(row, cx);
         })
         .detach();
     }
@@ -216,11 +220,8 @@ impl Root {
             |root, _, ChatOpenedBeside(row), window, cx| root.open_beside(row, window, cx),
         )
         .detach();
-        cx.subscribe(&chat_list, |root, _, ChatOpenedInTab(row), cx| {
-            root.open_in_tab(row, cx);
-        })
-        .detach();
         Self::open_from_list(&chat_list, cx);
+        Self::follow_window(window, cx);
         Self::forward_through_picker(messages, &chats, pictures, window, cx);
         Self::share_names(&chats, messages, cx);
         Self::follow_list_menu(&chat_list, &chats, messages, cx);

@@ -17,6 +17,8 @@ actions!(
         Restart,
         /// Opens the settings.
         OpenSettings,
+        /// Makes the window fill the screen, or gives the screen back.
+        ToggleFullScreen,
         /// Lists every keyboard shortcut.
         ShowShortcuts,
         /// Opens the command palette, to run any action by name.
@@ -85,6 +87,7 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         ),
         Hotkey::new(Shortcut::new("alt-left"), "Go back", GoBack),
         Hotkey::new(Shortcut::new("alt-right"), "Go forward", GoForward),
+        Hotkey::new(Shortcut::new("f11"), "Full screen", ToggleFullScreen),
         Hotkey::new(Shortcut::new("secondary-q"), "Quit natizap", Quit),
         // For working on natizap, not for using it.
         Hotkey::new(

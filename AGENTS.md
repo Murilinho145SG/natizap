@@ -70,7 +70,7 @@ settings and the alert words that notify even in muted chats, `focus.conf` for D
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
-latest posts, `channel-pictures/` for those channels' pictures, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `layout.conf` for the sizes the user dragged the window's parts to and the spaces the chat area holds, their panes and the chats each holds
+latest posts, `channel-pictures/` for those channels' pictures, `communities.db` for the communities and their groups, `mcp.conf` for what AI agents may do, `lock.conf` for the app lock's password (kept only as a slow hash) and when it locks, `layout.conf` for how the window opens and the size it was left at, the sizes the user dragged the window's parts to and the spaces the chat area holds, their panes and the chats each holds
 as tabs, `backup.conf` for where and how often backups go, `models/` for the speech model voice notes are transcribed, dictation written down and calls captioned with, the models photos are read with for search and the ones messages are translated with (each downloaded
 once, when the user agrees), `dictionaries/` for the spelling
 dictionaries the system lacks and `spelling.txt` for the words the user
@@ -136,7 +136,9 @@ through `ConversationView::show_player`. Voice notes and audio files play
 inside their bubble; both players share `natizap-playback`. `MessageLog`
 also emits `ForwardRequested`, which the binary answers with the chats'
 `ChatPicker`, handing the chosen chats back to `MessageLog::forward`. The
-conversation emits `ProfileRequested` from its header, which the binary
+conversation emits `ChatRequested` for a number clicked in a message or
+an admin of a group only admins write in, which the binary answers by
+opening that chat. The conversation emits `ProfileRequested` from its header, which the binary
 answers by showing the contacts' `ProfilePanel` beside it. The panel emits
 `TileOpened`, `MediaRequested` and `StarredRequested`, which the binary
 answers with `ConversationView::show_tile`, `ConversationView::browse_media`
@@ -167,7 +169,8 @@ binary draws the navigation rail (`natizap-ui`'s `Rail`) itself: its
 Settings button opens `natizap-ui`'s `SettingsWindow`, a sidebar of
 categories whose pages each feature brings: the themes' `ThemeSettings`,
 the notifications' `NotificationSettings` and `FocusSettings`, the messages'
-`ChatSettings`, the calls' `CallSettings`, the accounts'
+`ChatSettings`, the calls' `CallSettings`, the layout's `WindowSettings`
+(how the window opens), the accounts'
 `AccountSettings`, the agents' `AgentSettings`, the backups'
 `BackupSettings` and the lock's `LockSettings`, over a link to natizap's
 Discord at the sidebar's foot, and
@@ -398,7 +401,7 @@ organizing rule of the codebase.
 | `natizap-backup`   | feature | Encrypted backups of the local data, scheduled, and restoring one. |
 | `natizap-accounts` | feature | Several accounts at once: their folders, switching, adding, removing. |
 | `natizap-lock`     | feature | The app lock: a password before natizap and the locked chats show. |
-| `natizap-layout`   | feature | The sizes of the window's parts, dragged by their edges and kept. |
+| `natizap-layout`   | feature | How the window opens, and the sizes of its parts, dragged by their edges and kept. |
 
 Keep this table current when a crate is added, renamed or removed.
 

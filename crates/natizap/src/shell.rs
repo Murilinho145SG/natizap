@@ -9,6 +9,8 @@ use std::collections::HashSet;
 use std::net::TcpStream;
 use std::path::PathBuf;
 
+#[cfg(target_os = "linux")]
+use gpui::WindowBounds;
 use gpui::{App, AppContext as _, Context, Entity, Subscription, WindowHandle, WindowId};
 use natizap_accounts::{AccountAsked, AccountId, add_account, forget_account};
 use natizap_calls::{CallDesk, CallRang};
@@ -290,12 +292,25 @@ impl Shell {
             .features(self.active)
             .cloned()
             .ok_or_else(|| anyhow::anyhow!("the account shown is gone"))?;
-        let options = main_window_options(cx);
+        let options = main_window_options(self.shared.layout.read(cx), cx);
+        #[cfg(target_os = "linux")]
+        let filling = options.window_bounds;
         // The splash belongs to the start; a window reopened from the tray
         // shows right away, as natizap was open all along.
         let opening = !self.shown;
         let window = cx.open_window(options, |window, cx| {
             cx.new(|cx| Root::new(features, window, cx, opening))
+        })?;
+        // GPUI asks for these before the window is mapped, and an X11 window
+        // manager does not hear of a window it does not have yet. On Wayland
+        // asking again changes nothing.
+        #[cfg(target_os = "linux")]
+        window.update(cx, |_, window, _| match filling {
+            Some(WindowBounds::Maximized(_)) if !window.is_maximized() => window.zoom_window(),
+            Some(WindowBounds::Fullscreen(_)) if !window.is_fullscreen() => {
+                window.toggle_fullscreen();
+            }
+            _ => {}
         })?;
         self.shown = true;
         self.window = Some(window);

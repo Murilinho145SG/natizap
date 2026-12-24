@@ -205,14 +205,14 @@ fn open_components_window(cx: &mut App) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The main window: it comes and goes, the features stay.
-fn main_window_options(cx: &App) -> WindowOptions {
-    window_options(
-        "natizap",
-        size(px(1280.0), px(800.0)),
-        size(px(720.0), px(480.0)),
-        cx,
-    )
+/// The main window: it comes and goes, the features stay. It opens as
+/// `layout` says.
+fn main_window_options(layout: &Layout, cx: &App) -> WindowOptions {
+    let (first, least) = (size(px(1280.0), px(800.0)), size(px(720.0), px(480.0)));
+    WindowOptions {
+        window_bounds: Some(layout.window_opening(first, least, cx)),
+        ..window_options("natizap", first, least, cx)
+    }
 }
 
 /// Every account, connected, and what they share: built once for the whole

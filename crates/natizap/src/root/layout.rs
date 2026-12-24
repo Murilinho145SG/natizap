@@ -2,7 +2,7 @@
 //! and a profile beside or over it, and what floats above them.
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Div, Pixels, SharedString, div, px, rgb};
+use gpui::{AnyElement, Context, Div, Pixels, SharedString, Window, WindowBounds, div, px, rgb};
 use natizap_calls::CallLayout;
 use natizap_session::SessionState;
 use natizap_ui::Tr as _;
@@ -16,6 +16,7 @@ use natizap_ui::Resizing;
 use super::arrangement::{SideMode, handle_room};
 use super::home::home;
 use super::{Place, Root};
+use crate::keys::ToggleFullScreen;
 
 /// Where the drawer slides out to: beside the rail, past the window's
 /// margin and the gap after the rail.
@@ -27,6 +28,43 @@ const SHEET_RADIUS: f32 = 26.0;
 const LEAST_CONVERSATION: f32 = 420.0;
 
 impl Root {
+    /// Makes the window fill the screen, or gives the screen back, a call
+    /// filling it included.
+    pub(super) fn toggle_full_screen(
+        &mut self,
+        _: &ToggleFullScreen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.desk.read(cx).full_screen() {
+            self.desk
+                .update(cx, |desk, cx| desk.set_full_screen(false, cx));
+        } else {
+            window.toggle_fullscreen();
+        }
+    }
+
+    /// Keeps how the window sits, to open it like that again; a call
+    /// filling the screen is not how the user left it.
+    pub(super) fn follow_window(window: &mut Window, cx: &mut Context<Self>) {
+        cx.observe_window_bounds(window, |root, window, cx| {
+            if root.full_screen || root.desk.read(cx).full_screen() {
+                return;
+            }
+            let bounds = window.window_bounds();
+            // X11 does not tell a full screen window from a floating one.
+            let bounds = if window.is_fullscreen() {
+                WindowBounds::Fullscreen(bounds.get_bounds())
+            } else {
+                bounds
+            };
+            root.shared
+                .layout
+                .update(cx, |layout, cx| layout.window_seen(bounds, cx));
+        })
+        .detach();
+    }
+
     /// The chat's area: the conversation, with the call under way over it
     /// as the user arranged it, docked above it or filling the area.
     fn chat_area(&self, area: Div, cx: &mut Context<Self>) -> Div {

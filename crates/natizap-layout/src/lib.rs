@@ -1,9 +1,16 @@
 //! How the window's parts are sized: the sizes the user drags their
 //! edges to, kept between runs in `layout.conf`, for every account alike,
-//! and the panes the chat area is split into.
+//! the panes the chat area is split into, and how the window opens.
 
+mod i18n;
 mod panes;
+mod settings;
+mod startup;
 mod tabs;
+
+pub use i18n::PT_BR;
+pub use settings::WindowSettings;
+pub use startup::Startup;
 
 pub use panes::{
     Axis, Edge, GUTTER, Gutter, GutterId, LEAST_PANE, Landing, NotATree, PaneId, PaneTree, Rect,
@@ -13,9 +20,12 @@ pub use tabs::Tabs;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use gpui::{App, AppContext as _};
+use gpui::{App, AppContext as _, Context, Pixels, Size, Task, WindowBounds};
 use natizap_ui::Span;
+
+use crate::startup::{Fill, Left};
 
 /// A part of the window the user resizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +61,14 @@ impl Part {
 /// and the chat each pane showed, the pane's number following the start.
 const OLD_PANES: &str = "panes";
 const OLD_PANE_CHAT: &str = "pane_chat.";
+/// The lines the window is kept in: how it is to open, then its size and
+/// state as last seen.
+const STARTUP: &str = "startup";
+const WINDOW_SIZE: &str = "window_size";
+const WINDOW_FILL: &str = "window_fill";
+/// How long the window rests before its size is written: dragging its edge
+/// tells of every size on the way.
+const WINDOW_REST: Duration = Duration::from_millis(500);
 /// The line saying which space was shown.
 const SPACE_SHOWN: &str = "space_shown";
 
@@ -87,6 +105,11 @@ pub struct Layout {
     /// The part whose edge is being dragged, if one is.
     resizing: Option<Part>,
     spaces: Option<KeptSpaces>,
+    startup: Startup,
+    /// The main window as last seen.
+    window: Left,
+    /// Writes the window's size once it rests.
+    keeping_window: Option<Task<()>>,
 }
 
 impl Layout {
@@ -109,6 +132,9 @@ impl Layout {
             profile: Part::Profile.first(),
             resizing: None,
             spaces: None,
+            startup: Startup::default(),
+            window: Left::default(),
+            keeping_window: None,
         };
         layout.parse(&text);
         layout
@@ -184,6 +210,47 @@ impl Layout {
         self.keep(cx);
     }
 
+    /// How the main window opens.
+    #[must_use]
+    pub fn startup(&self) -> Startup {
+        self.startup
+    }
+
+    /// Makes the main window open as `startup` says from now on.
+    pub fn set_startup(&mut self, startup: Startup, cx: &mut Context<Self>) {
+        self.startup = startup;
+        self.keep(cx);
+        cx.notify();
+    }
+
+    /// Where the main window opens and how much of the screen it fills:
+    /// `first` is its size before it was ever seen, `least` its smallest.
+    #[must_use]
+    pub fn window_opening(
+        &self,
+        first: Size<Pixels>,
+        least: Size<Pixels>,
+        cx: &App,
+    ) -> WindowBounds {
+        let screen = cx.primary_display().map(|display| display.bounds().size);
+        let (size, fill) = self.window.opening(self.startup, first, least, screen);
+        startup::bounds(size, fill, cx)
+    }
+
+    /// Keeps the main window as it is now, at `bounds`, to open it like
+    /// that again.
+    pub fn window_seen(&mut self, bounds: WindowBounds, cx: &mut Context<Self>) {
+        let seen = self.window.seen(bounds);
+        if seen == self.window {
+            return;
+        }
+        self.window = seen;
+        self.keeping_window = Some(cx.spawn(async move |layout, cx| {
+            cx.background_executor().timer(WINDOW_REST).await;
+            let _ = layout.update(cx, |layout, cx| layout.keep(cx));
+        }));
+    }
+
     /// Writes the sizes to the file, off the UI thread.
     fn keep(&self, cx: &App) {
         let (path, text) = (self.path.clone(), self.format());
@@ -213,6 +280,18 @@ impl Layout {
                 span.toggle();
             }
         }
+        self.startup = value(STARTUP)
+            .and_then(Startup::from_key)
+            .unwrap_or_default();
+        self.window = Left {
+            floating: value(WINDOW_SIZE).and_then(|size| {
+                let (width, height) = size.split_once('x')?;
+                Some((width.parse().ok()?, height.parse().ok()?))
+            }),
+            fill: value(WINDOW_FILL)
+                .and_then(Fill::from_key)
+                .unwrap_or_default(),
+        };
         self.spaces = read_spaces(&value).or_else(|| read_old_space(&value));
     }
 
@@ -226,6 +305,11 @@ impl Layout {
                 let _ = writeln!(text, "{}_folded=true", part.key());
             }
         }
+        let _ = writeln!(text, "{STARTUP}={}", self.startup.key());
+        if let Some((width, height)) = self.window.floating {
+            let _ = writeln!(text, "{WINDOW_SIZE}={width}x{height}");
+        }
+        let _ = writeln!(text, "{WINDOW_FILL}={}", self.window.fill.key());
         if let Some(spaces) = &self.spaces {
             write_spaces(&mut text, spaces);
         }
@@ -318,7 +402,10 @@ fn read_old_space<'a>(value: &impl Fn(&str) -> Option<&'a str>) -> Option<KeptSp
 
 #[cfg(test)]
 mod tests {
-    use super::{Edge, KeptSpace, KeptSpaces, Layout, PaneId, PaneTree, Part, Rect, Tabs};
+    use super::{
+        Edge, Fill, KeptSpace, KeptSpaces, Layout, Left, PaneId, PaneTree, Part, Rect, Startup,
+        Tabs,
+    };
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 0.01
@@ -345,6 +432,23 @@ mod tests {
         assert!(read.span(Part::Side).is_folded());
         assert!(close(read.span(Part::Side).open_size(), 420.0));
         assert!(close(read.span(Part::Profile).size(), 350.0));
+        Ok(())
+    }
+
+    #[test]
+    fn reads_back_how_the_window_was_left() -> std::io::Result<()> {
+        let path = scratch("window")?;
+        let mut layout = Layout::new(path.clone());
+        layout.startup = Startup::Maximized;
+        layout.window = Left {
+            floating: Some((1000.5, 700.0)),
+            fill: Fill::FullScreen,
+        };
+        std::fs::write(&path, layout.format())?;
+
+        let read = Layout::new(path);
+        assert_eq!(read.startup(), Startup::Maximized);
+        assert_eq!(read.window, layout.window);
         Ok(())
     }
 

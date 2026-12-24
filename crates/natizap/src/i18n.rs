@@ -25,6 +25,7 @@ const CATALOGS: &[Catalog] = &[
     natizap_mcp::PT_BR,
     natizap_backup::PT_BR,
     natizap_lock::PT_BR,
+    natizap_layout::PT_BR,
     natizap_accounts::PT_BR,
     natizap_update::PT_BR,
     natizap_tray::PT_BR,
@@ -57,6 +58,7 @@ const PT_BR: Catalog = &[
     ("Notifications", "Notificações"),
     ("Agents", "Agentes"),
     ("Privacy", "Privacidade"),
+    ("Window", "Janela"),
     (
         "Pick a chat to read it here",
         "Escolha uma conversa para ler aqui",
