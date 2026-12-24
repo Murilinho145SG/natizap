@@ -39,6 +39,8 @@ one.
    cargo test --workspace
    ```
 
+   GitHub runs them on every pull request too, on Linux.
+
 4. Look at your change in the running app. For anything visual, include a
    screenshot in the pull request.
 

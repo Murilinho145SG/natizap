@@ -4,8 +4,8 @@
 # Windows shader compiler (`fxc.exe`, needed for release) is not required.
 #
 # The test jobs upload the Cargo.lock their build resolved, so a lock
-# update can be taken from the run's artifacts and committed; the `lock`
-# job then checks the committed lock matches the manifests (`--locked`).
+# update can be taken from the run's artifacts and committed; the checks
+# workflow then builds with the committed one (`--locked`).
 name: rtl
 
 on:
@@ -21,42 +21,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  lock:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
-        with:
-          toolchain: stable
-
-      - name: Cargo.lock matches the manifests
-        run: cargo metadata --locked --format-version 1 > /dev/null
-
-  fmt:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
-        with:
-          toolchain: stable
-          components: rustfmt
-
-      - name: Format workspace
-        run: cargo fmt --all --check
-
-      - name: Format the patched files
-        run: |
-          rustfmt --edition 2024 --check \
-            patches/gpui-windows/src/direct_write.rs \
-            patches/gpui-windows/src/gpui_windows.rs \
-            patches/gpui/src/text_system/line_layout.rs
-
   linux:
     runs-on: ubuntu-22.04
     steps:

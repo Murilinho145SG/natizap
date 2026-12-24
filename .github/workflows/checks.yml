@@ -1,0 +1,87 @@
+# The checks every commit must pass (AGENTS.md), on every pull request and
+# on main: formatting, clippy and the tests, over the whole workspace.
+#
+# Linux only: code behind a Windows or macOS `cfg` is compiled by the
+# release workflow's dry run.
+name: checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  # Not pull_request_target: this runs the pull request's own code, which
+  # must get neither secrets nor a token that can write.
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push makes the run of the older one pointless.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Debug symbols of every crate would fill the runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  fmt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Format workspace
+        run: cargo fmt --all --check
+
+      - name: Format the patched files
+        run: |
+          rustfmt --edition 2024 --check \
+            patches/gpui-windows/src/direct_write.rs \
+            patches/gpui-windows/src/gpui_windows.rs \
+            patches/gpui/src/text_system/line_layout.rs
+
+  # One job for both: they share what is slow, FFmpeg and whisper.cpp built
+  # from source.
+  clippy-and-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm clang libclang-dev pkg-config \
+            libasound2-dev libfontconfig-dev libfreetype-dev libwayland-dev \
+            libx11-xcb-dev libxkbcommon-x11-dev libxcb1-dev libvulkan-dev \
+            libzstd-dev libpipewire-0.3-dev
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable, 2026-11-15
+        with:
+          toolchain: stable
+          components: clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Pull requests read main's cache; their own would push it out.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # Even with clippy failing, so one run tells everything.
+      - name: Tests
+        if: success() || failure()
+        run: cargo test --workspace --locked
