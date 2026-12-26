@@ -42,6 +42,9 @@ const MIGRATIONS: &[&str] = &[
     );",
     "ALTER TABLE posts ADD COLUMN link_label TEXT;
     ALTER TABLE posts ADD COLUMN link_url TEXT;",
+    // Posts seen on another device, by id: word of one often comes before
+    // the post itself, which still has to be decrypted or synced.
+    "CREATE TABLE seen_elsewhere (id TEXT PRIMARY KEY, at INTEGER NOT NULL);",
 ];
 
 /// Someone who saw one of this account's posts.
@@ -58,14 +61,16 @@ pub struct Viewer {
 /// A change to the stored status updates.
 #[derive(Debug, Clone)]
 pub(crate) enum Change {
-    /// A post arrived; one already kept keeps its seen state and file.
+    /// A post arrived; one already kept keeps its file, and stays seen
+    /// once either copy was.
     Posted(Box<Post>),
     /// The poster deleted it.
     Removed { poster: ChatId, id: String },
     /// This account saw it.
     Seen { poster: ChatId, id: String },
     /// This account saw it on another device, which names it by id alone.
-    SeenElsewhere { id: String },
+    /// The post may be yet to arrive.
+    SeenElsewhere { id: String, at: i64 },
     /// Its photo or video was downloaded to `file`.
     Downloaded {
         poster: ChatId,
@@ -119,8 +124,12 @@ impl StatusStore {
                         params![poster.as_str(), id],
                     )?;
                 }
-                Change::SeenElsewhere { id } => {
+                Change::SeenElsewhere { id, at } => {
                     tx.execute("UPDATE posts SET seen = 1 WHERE id = ?1", params![id])?;
+                    tx.execute(
+                        "INSERT OR REPLACE INTO seen_elsewhere VALUES (?1, ?2)",
+                        params![id, at],
+                    )?;
                 }
                 Change::Downloaded { poster, id, file } => {
                     tx.execute(
@@ -150,6 +159,8 @@ impl StatusStore {
         self.connection
             .execute("DELETE FROM posts WHERE sent_at < ?1", params![since])?;
         self.connection
+            .execute("DELETE FROM seen_elsewhere WHERE at < ?1", params![since])?;
+        self.connection
             .prepare("SELECT * FROM posts ORDER BY sent_at")?
             .query_map([], post_from_row)?
             .collect()
@@ -177,9 +188,11 @@ fn insert(tx: &rusqlite::Transaction<'_>, post: &Post) -> rusqlite::Result<()> {
          file, media_mime, media_size, media_width, media_height, media_seconds,
          media_thumbnail, media_direct_path, media_key, media_sha256, media_enc_sha256,
          link_label, link_url)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+         ?9 OR EXISTS (SELECT 1 FROM seen_elsewhere WHERE id = ?2), ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
          ?18, ?19, ?20, ?21, ?22)
-         ON CONFLICT (poster, id) DO UPDATE SET text = excluded.text",
+         ON CONFLICT (poster, id) DO UPDATE SET text = excluded.text,
+         seen = seen OR excluded.seen",
     )?
     .execute(params![
         post.poster.as_str(),
@@ -312,6 +325,40 @@ mod tests {
             kept[0].media.as_ref().map(|m| m.media_key.clone()),
             Some(vec![1, 2])
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_post_seen_on_the_phone_before_it_arrives_here_arrives_seen() -> rusqlite::Result<()> {
+        let mut store = StatusStore::in_memory()?;
+        let now = 10 * DAY;
+        store.apply(&[Change::SeenElsewhere {
+            id: "a".into(),
+            at: now,
+        }])?;
+        store.recent(now)?;
+        store.apply(&[
+            Change::Posted(Box::new(post("a", now - 10))),
+            Change::Posted(Box::new(post("b", now - 5))),
+        ])?;
+        let seen: Vec<bool> = store.recent(now)?.into_iter().map(|p| p.seen).collect();
+        assert_eq!(seen, [true, false]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_history_that_says_a_kept_post_was_seen_marks_it() -> rusqlite::Result<()> {
+        let mut store = StatusStore::in_memory()?;
+        let now = 10 * DAY;
+        let watched = Post {
+            seen: true,
+            ..post("a", now - 10)
+        };
+        store.apply(&[
+            Change::Posted(Box::new(post("a", now - 10))),
+            Change::Posted(Box::new(watched)),
+        ])?;
+        assert!(store.recent(now)?[0].seen);
         Ok(())
     }
 
