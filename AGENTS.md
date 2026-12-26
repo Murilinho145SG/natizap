@@ -208,7 +208,8 @@ on. The binary hands the
 conversation the stickers' `StickerPicker` to show from its composer, sends what it emits as
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to
-the `StickerShelf`. The `Updater` stands alone: the binary only shows it in
+the `StickerShelf`, which it also hands the sounds the message store kept
+(`StickerShelf::learn_sounds`): WhatsApp's favorites do not carry them. The `Updater` stands alone: the binary only shows it in
 the title strip. The `Calendar` hears messages itself and reads plans agreed
 in them by rules, on this computer; the binary hands it the messages sent
 from here (`Calendar::heard_sent`, from `MessageSent`) and what people
