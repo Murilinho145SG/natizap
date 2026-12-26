@@ -1,5 +1,6 @@
 //! Profiles beside the conversation, and the chats they lead to.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use gpui::prelude::*;
@@ -89,7 +90,16 @@ impl Root {
         })
         .detach();
         let names = Arc::clone(self.chats.read(cx).names());
-        panel.update(cx, |panel, cx| panel.set_names(names, cx));
+        // A person is a member under one address and has a chat under
+        // another; a locked group stays out of sight here too.
+        let list = self.chats.read(cx);
+        let addresses = list.addresses_of(&HashSet::from([chat.clone(), seen_as.clone()]));
+        let hidden = list.locked_addresses();
+        let groups = self.groups_in_common.clone();
+        panel.update(cx, |panel, cx| {
+            panel.set_names(names, cx);
+            panel.list_groups_in_common(&groups, addresses, hidden, cx);
+        });
         self.fill_profile(&panel, chat, title, cx);
         self.profile = Some(panel);
         self.show_upcoming(cx);

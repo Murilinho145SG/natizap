@@ -29,6 +29,8 @@ pub const PT_BR: Catalog = &[
     ("Group", "Grupo"),
     ("{kind} · {count} members", "{kind} · {count} membros"),
     ("About", "Recado"),
+    ("1 group in common", "1 grupo em comum"),
+    ("{count} groups in common", "{count} grupos em comum"),
     // Group members.
     ("{count} members", "{count} membros"),
     ("View all ({count} more)", "Ver todos (mais {count})"),

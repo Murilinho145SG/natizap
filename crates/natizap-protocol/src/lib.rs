@@ -74,6 +74,7 @@ pub use polls::{Account, SealedVote};
 pub use profile::Profile;
 pub use protocol::{Protocol, StartError};
 pub use read_elsewhere::ReadElsewhere;
+pub use rosters::GroupRoster;
 pub use status_link::StatusLink;
 pub use stickers::Sticker;
 pub use typing::{Activity, STILL_TYPING, Typing};
