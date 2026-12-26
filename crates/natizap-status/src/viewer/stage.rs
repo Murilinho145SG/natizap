@@ -184,7 +184,7 @@ fn aspect(post: &Post) -> Option<f32> {
     }
     let media = post.media.as_ref()?;
     let (width, height) = (media.width?, media.height?);
-    (width > 0 && height > 0).then(|| width as f32 / height as f32)
+    (width > 0 && height > 0).then_some(width as f32 / height as f32)
 }
 
 /// A text post: its words large on its background colour.
