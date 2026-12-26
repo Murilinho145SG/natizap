@@ -1,8 +1,9 @@
 //! The favorite stickers: read from WhatsApp each time the connection comes
 //! up, kept on disk in between, with their files downloaded for showing.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::*;
@@ -62,6 +63,9 @@ pub struct StickerShelf {
     /// Where sticker files are kept.
     dir: PathBuf,
     favorites: Vec<Favorite>,
+    /// The sounds of stickers messages carried, by their sticker's hash,
+    /// for those that become favorites on the phone later.
+    heard: HashMap<String, Media>,
     /// Files being fetched or waiting to be, by their sticker's hash.
     fetching: HashSet<(String, Part)>,
     /// Files waiting to be downloaded, next first.
@@ -119,7 +123,12 @@ impl StickerShelf {
         ]);
         let hearing = cx.spawn(async move |this, cx| {
             while let Ok(event) = events.recv().await {
-                if this.update(cx, |shelf, cx| shelf.hear(&event, cx)).is_err() {
+                let reading = Arc::clone(&event);
+                let stickers = cx
+                    .background_spawn(async move { live_stickers(&reading) })
+                    .await;
+                let heard = this.update(cx, |shelf, cx| shelf.hear(&event, stickers, cx));
+                if heard.is_err() {
                     break;
                 }
             }
@@ -129,6 +138,7 @@ impl StickerShelf {
             store_path,
             dir,
             favorites: Vec::new(),
+            heard: HashMap::new(),
             fetching: HashSet::new(),
             queue: VecDeque::new(),
             busy: false,
@@ -212,42 +222,26 @@ impl StickerShelf {
         .detach();
     }
 
-    /// Takes what `event` tells of favorites: stickers in messages, the
-    /// recent stickers a newly linked device is sent, and the end of the
-    /// sync that follows linking, after which the phone may have moved
-    /// favorites to fresh links.
-    fn hear(&mut self, event: &Event, cx: &mut Context<Self>) {
+    /// Takes what `event` tells of favorites: the `stickers` in it, and the
+    /// end of the sync that follows linking, after which the phone may have
+    /// moved favorites to fresh links.
+    fn hear(&mut self, event: &Event, stickers: Vec<Sticker>, cx: &mut Context<Self>) {
         match event {
-            Event::HistorySync(history) => {
-                self.linked = true;
-                let Some(history) = history.get() else {
-                    return;
-                };
-                let recent = Sticker::recent(history);
-                if recent.is_empty() {
-                    return;
-                }
-                let live: Vec<Sticker> = recent
-                    .into_iter()
-                    .filter(|sticker| !sticker.media.link_expired())
-                    .collect();
-                tracing::info!(
-                    count = history.recent_stickers.len(),
-                    live = live.len(),
-                    "recent stickers arrived"
-                );
-                self.adopt(live, cx);
-            }
+            Event::HistorySync(_) => self.linked = true,
             Event::OfflineSyncCompleted(_) if std::mem::take(&mut self.linked) => {
                 self.refresh(cx);
             }
-            _ => {
-                let stickers = live_stickers(event);
-                if !stickers.is_empty() {
-                    self.adopt(stickers, cx);
-                }
-            }
+            _ => {}
         }
+        if !stickers.is_empty() {
+            self.adopt(stickers, cx);
+        }
+    }
+
+    /// Learns the sounds of `stickers`, kept with the messages that brought
+    /// them: WhatsApp's list of favorites says none.
+    pub fn learn_sounds(&mut self, stickers: Vec<Sticker>, cx: &mut Context<Self>) {
+        self.adopt(stickers.into_iter().filter(is_live).collect(), cx);
     }
 
     /// Takes the fresh links of `stickers`, just seen in messages, for the
@@ -258,6 +252,9 @@ impl StickerShelf {
     fn adopt(&mut self, stickers: Vec<Sticker>, cx: &mut Context<Self>) {
         let (mut found, mut heard) = (false, false);
         for sticker in stickers {
+            if let Some(sound) = &sticker.sound {
+                self.heard.insert(sticker.hash.clone(), sound.clone());
+            }
             let Some(favorite) = self
                 .favorites
                 .iter_mut()
@@ -300,7 +297,7 @@ impl StickerShelf {
     /// the user (`save`) are kept on disk and get the files they lack: the
     /// ones read from disk come before the connection, which downloads need.
     fn replace(&mut self, stickers: Vec<Sticker>, save: bool, cx: &mut Context<Self>) {
-        self.favorites = with_known_sounds(stickers, &self.favorites)
+        self.favorites = with_known_sounds(stickers, &self.favorites, &self.heard)
             .into_iter()
             .map(|sticker| {
                 let here =
@@ -457,19 +454,48 @@ impl StickerShelf {
     }
 }
 
-/// The stickers in `event`'s messages whose link still works.
+/// The stickers `event` brings whose link still works: those in messages,
+/// live or in the history, and the recent ones a newly linked device is
+/// sent. The latest comes last.
 fn live_stickers(event: &Event) -> Vec<Sticker> {
+    if let Event::HistorySync(history) = event {
+        let Some(history) = history.get() else {
+            return Vec::new();
+        };
+        let sent = history
+            .conversations
+            .iter()
+            .flat_map(|conversation| &conversation.messages)
+            .filter_map(|entry| entry.message.as_option()?.message.as_option())
+            .filter_map(Content::of)
+            .filter_map(Sticker::in_content);
+        return Sticker::recent(history)
+            .into_iter()
+            .chain(sent)
+            .filter(is_live)
+            .collect();
+    }
     event
         .messages()
         .filter_map(|inbound| Content::of(&inbound.message))
         .filter_map(Sticker::in_content)
-        .filter(|sticker| !sticker.media.link_expired())
+        .filter(is_live)
         .collect()
 }
 
-/// `stickers`, each with the sound `known` has for it when it comes
-/// without one, as WhatsApp's list always does.
-fn with_known_sounds(mut stickers: Vec<Sticker>, known: &[Favorite]) -> Vec<Sticker> {
+/// Whether WhatsApp's servers still hold `sticker`.
+fn is_live(sticker: &Sticker) -> bool {
+    !sticker.media.link_expired()
+}
+
+/// `stickers`, each with the sound the favorites `known` or the messages
+/// `heard` have for it when it comes without one, as WhatsApp's list
+/// always does.
+fn with_known_sounds(
+    mut stickers: Vec<Sticker>,
+    known: &[Favorite],
+    heard: &HashMap<String, Media>,
+) -> Vec<Sticker> {
     for sticker in stickers
         .iter_mut()
         .filter(|sticker| sticker.sound.is_none())
@@ -477,7 +503,8 @@ fn with_known_sounds(mut stickers: Vec<Sticker>, known: &[Favorite]) -> Vec<Stic
         sticker.sound = known
             .iter()
             .find(|favorite| favorite.sticker.hash == sticker.hash)
-            .and_then(|favorite| favorite.sticker.sound.clone());
+            .and_then(|favorite| favorite.sticker.sound.clone())
+            .or_else(|| heard.get(&sticker.hash).cloned());
     }
     stickers
 }
@@ -508,7 +535,7 @@ mod tests {
 
     use natizap_protocol::{Media, Sticker};
 
-    use super::{Favorite, Part, file_path_in, with_known_sounds};
+    use super::{Favorite, HashMap, Part, file_path_in, with_known_sounds};
 
     #[test]
     fn a_list_without_sounds_keeps_the_ones_known() {
@@ -528,9 +555,20 @@ mod tests {
             sound_file: None,
         }];
         assert_eq!(
-            with_known_sounds(vec![silent(2), silent(1)], &known),
+            with_known_sounds(vec![silent(2), silent(1)], &known, &HashMap::new()),
             [silent(2), sounding]
         );
+    }
+
+    #[test]
+    fn a_sticker_heard_before_it_was_a_favorite_keeps_its_sound() {
+        let silent = Sticker::of(Media {
+            file_sha256: vec![1],
+            ..Media::default()
+        });
+        let heard = HashMap::from([(silent.hash.clone(), Media::default())]);
+        let listed = with_known_sounds(vec![silent], &[], &heard);
+        assert_eq!(listed[0].sound, Some(Media::default()));
     }
 
     #[test]

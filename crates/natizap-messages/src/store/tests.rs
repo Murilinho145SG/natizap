@@ -321,6 +321,29 @@ fn a_sent_stickers_sound_records_where_it_was_uploaded() -> rusqlite::Result<()>
 }
 
 #[test]
+fn finds_the_stickers_that_came_with_a_sound() -> rusqlite::Result<()> {
+    let mut store = MessageStore::in_memory()?;
+    let sticker = |id: &str, extra| Message {
+        kind: ContentKind::Sticker,
+        media: Some(Media::default()),
+        extra,
+        ..message("1@lid", id, 10, "")
+    };
+    let sound = Extra::Sound(Box::default());
+    store.apply(&[
+        MessageChange::Received(sticker("silent", None)),
+        MessageChange::Received(sticker("sounding", Some(sound))),
+    ])?;
+    let found: Vec<String> = store
+        .sounding_stickers()?
+        .into_iter()
+        .map(|message| message.id)
+        .collect();
+    assert_eq!(found, ["sounding"]);
+    Ok(())
+}
+
+#[test]
 fn shows_a_pin_until_it_runs_out_or_is_undone() -> rusqlite::Result<()> {
     let mut store = MessageStore::in_memory()?;
     let chat = ChatId::new("1@lid");

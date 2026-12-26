@@ -109,9 +109,10 @@ impl Stores {
         .detach();
     }
 
-    /// Gives the status and the call history what the message store kept
-    /// for them from before they had stores of their own: the last day's
-    /// status updates and missed calls.
+    /// Gives the other features what the message store kept for them: the
+    /// last day's status updates and missed calls, from before those had
+    /// stores of their own, and the sounds stickers came with, which the
+    /// favorites kept on the phone lack.
     fn hand_over_backlog(&self, cx: &mut App) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -121,12 +122,16 @@ impl Stores {
         let messages = self.messages.read(cx);
         let statuses = messages.stored_statuses(now - DAY, cx);
         let calls = messages.stored_missed_calls(cx);
+        let sounding = messages.stored_sounding_stickers(cx);
         let (status, log) = (self.status.clone(), self.calls.clone());
+        let favorites = self.stickers.clone();
         cx.spawn(async move |cx| {
             let posts: Vec<Post> = statuses.await.into_iter().map(post).collect();
             status.update(cx, |status, _| status.import(posts));
             let calls = calls.await;
             log.update(cx, |log, _| log.import(calls));
+            let sounding = sounding.await;
+            favorites.update(cx, |shelf, cx| shelf.learn_sounds(sounding, cx));
         })
         .detach();
     }
