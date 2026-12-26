@@ -12,7 +12,7 @@ use natizap_chats::{
     ChatList, ChatListView, ChatOpenedBeside, ChatOpenedInTab, ChatPicker, ChatRow, ChatSelected,
     ChatSwitcher, ChatsPicked, PickerDismissed,
 };
-use natizap_contacts::{OwnProfile, ProfilePanel};
+use natizap_contacts::{GroupsInCommon, OwnProfile, ProfilePanel};
 use natizap_groups::CommunityBook;
 use natizap_mcp::AgentActivity;
 use natizap_messages::{ConversationView, ForwardRequested, MessageLog};
@@ -84,6 +84,7 @@ pub(crate) struct Features {
     pub(crate) calendar: Entity<Calendar>,
     pub(crate) channels: Entity<ChannelBook>,
     pub(crate) communities: Entity<CommunityBook>,
+    pub(crate) groups_in_common: Entity<GroupsInCommon>,
     pub(crate) desk: Entity<CallDesk>,
 }
 
@@ -140,6 +141,7 @@ pub(crate) struct Root {
     calendar: Entity<Calendar>,
     channels: Entity<ChannelBook>,
     communities: Entity<CommunityBook>,
+    groups_in_common: Entity<GroupsInCommon>,
     desk: Entity<CallDesk>,
     /// The call under way and ringing.
     call_views: CallViews,
@@ -197,6 +199,7 @@ impl Root {
             calendar,
             channels,
             communities,
+            groups_in_common,
             desk,
         } = features;
         let (messages, pictures) = (&messages, &pictures);
@@ -268,6 +271,7 @@ impl Root {
             calendar,
             channels,
             communities,
+            groups_in_common,
             places: PlaceViews::default(),
             desk,
             call_views,

@@ -2,13 +2,15 @@
 //! conversation's header, and your own profile.
 //!
 //! [`ProfilePanel`] shows a chat's full-size picture, name, number and about
-//! line, and a business's public details, fetched when it opens; a
-//! group's runs the group for an admin.
+//! line, a business's public details and the groups in common
+//! ([`GroupsInCommon`]), fetched when it opens; a group's runs the group
+//! for an admin.
 //! [`OwnProfile`] shows yours and changes your name, about and picture.
 
 mod business_view;
 mod encryption;
 mod group_admin;
+mod groups_in_common;
 mod hours;
 mod i18n;
 mod members;
@@ -18,6 +20,7 @@ mod sections;
 mod upcoming;
 
 pub use group_admin::MembersAddRequested;
+pub use groups_in_common::GroupsInCommon;
 pub use i18n::PT_BR;
 pub use members::PersonOpened;
 pub use own::{OwnProfile, OwnProfileClosed};

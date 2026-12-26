@@ -146,7 +146,11 @@ and `ConversationView::browse_starred`. A group's profile runs the group
 for its admins (name, description, picture, members, rules, invite link,
 join requests) and lets anyone leave; its `MembersAddRequested` the binary
 answers with the chats' `ChatPicker::people`, handing the people chosen
-to `ProfilePanel::add_members`. `Notifier` hears
+to `ProfilePanel::add_members`. A person's profile lists the groups
+shared with them, from the contacts' `GroupsInCommon`, which asks who is
+in every group once a profile needs it and again after one changes; the
+binary hands the panel every address the person goes by and the locked
+chats to leave out, and `ChatWanted` opens the group clicked. `Notifier` hears
 new messages itself; the binary tells it whether the window is focused,
 which chat `MessageLog` has open and which chats `ChatList` has muted or
 archived, and it chimes for messages anywhere else. While the window is in the

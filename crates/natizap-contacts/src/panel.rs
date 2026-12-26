@@ -79,6 +79,8 @@ pub struct ProfilePanel {
     pub(crate) code: Option<CodeShown>,
     /// The events on the calendar with them.
     pub(crate) upcoming: Vec<crate::Upcoming>,
+    /// The groups shared with them.
+    pub(crate) shared: crate::groups_in_common::Shared,
 }
 
 impl EventEmitter<ProfileClosed> for ProfilePanel {}
@@ -151,6 +153,7 @@ impl ProfilePanel {
             settings: None,
             timer_menu: None,
             upcoming: Vec::new(),
+            shared: crate::groups_in_common::Shared::default(),
             admin: crate::group_admin::Admin::default(),
         };
         if panel.chat.is_group() {
@@ -239,6 +242,7 @@ impl Render for ProfilePanel {
                                     .child(div().w_full().pt_4().pb_2().child(separator(theme)))
                             }))
                             .child(self.sections(cx))
+                            .children(self.groups_in_common(cx))
                             .children(self.group_admin(cx))
                             .children(self.group.clone().map(|group| self.members(&group, cx))),
                     ),
@@ -278,6 +282,11 @@ impl ProfilePanel {
     /// The chat the profile is of.
     pub(crate) fn chat(&self) -> &ChatId {
         &self.chat
+    }
+
+    /// Whether the chat is this account's own.
+    pub(crate) fn is_own(&self) -> bool {
+        self.own
     }
 
     /// What the chat is called.
