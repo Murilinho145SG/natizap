@@ -69,19 +69,32 @@ pub(crate) fn changes(event: &Event) -> Vec<ChatChange> {
         }
         Event::ClearChatUpdate(clear) => vec![ChatChange::Cleared(id(&clear.jid))],
         Event::DeleteChatUpdate(delete) => vec![ChatChange::Deleted(id(&delete.jid))],
-        Event::ContactUpdate(contact) => {
-            let name = contact
-                .action
-                .full_name
-                .clone()
-                .or_else(|| contact.action.first_name.clone());
-            name.filter(|name| !name.is_empty())
-                .map(|name| ChatChange::ContactName(id(&contact.jid), name))
-                .into_iter()
-                .collect()
-        }
+        Event::ContactUpdate(contact) => contact_changes(&contact.jid.to_string(), &contact.action),
         _ => Vec::new(),
     }
+}
+
+/// What saving the contact `jid` says: their name, and the LID and phone
+/// number they go by, which a group or status may name them by without
+/// there ever being a chat with them.
+fn contact_changes(jid: &str, action: &wa::sync_action_value::ContactAction) -> Vec<ChatChange> {
+    let contact = ChatId::new(jid);
+    let lid = action.lid_jid.as_deref().map(|lid| (lid, jid));
+    let phone = action.pn_jid.as_deref().map(|phone| (jid, phone));
+    let mut changes: Vec<ChatChange> = [lid, phone]
+        .into_iter()
+        .flatten()
+        .filter(|(lid, phone)| !lid.is_empty() && !phone.is_empty())
+        .map(|(lid, phone)| ChatChange::SameChat(ChatId::new(lid), ChatId::new(phone)))
+        .collect();
+    let name = action
+        .full_name
+        .clone()
+        .filter(|name| !name.is_empty())
+        .or_else(|| action.first_name.clone())
+        .filter(|name| !name.is_empty());
+    changes.extend(name.map(|name| ChatChange::ContactName(contact, name)));
+    changes
 }
 
 fn mute_from(end: i64) -> Mute {
@@ -110,6 +123,16 @@ fn message_changes(inbound: &InboundMessage) -> Vec<ChatChange> {
         changes.push(ChatChange::Disappearing(chat.clone(), seconds));
     }
 
+    if source.is_group && !source.is_from_me {
+        // Contacts are saved under their number, while groups name their
+        // members by LID: the message says which is whose.
+        changes.extend(source.sender_alt.as_ref().map(|other| {
+            ChatChange::SameChat(
+                ChatId::new(&source.sender.to_string()),
+                ChatId::new(&other.to_string()),
+            )
+        }));
+    }
     if !source.is_group {
         let alternate = if source.is_from_me {
             &source.recipient_alt
@@ -275,4 +298,24 @@ fn history_chat(conversation: &wa::Conversation, is_group: bool) -> HistoryChat 
 
 fn timestamp(seconds: Option<u64>) -> i64 {
     seconds.and_then(|s| i64::try_from(s).ok()).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_contact_goes_by_their_lid_too() {
+        let mut action = wa::sync_action_value::ContactAction::default();
+        action.full_name = Some("Ana Souza".into());
+        action.lid_jid = Some("5@lid".into());
+        let phone = ChatId::new("5511@s.whatsapp.net");
+        assert_eq!(
+            contact_changes("5511@s.whatsapp.net", &action),
+            [
+                ChatChange::SameChat(ChatId::new("5@lid"), phone.clone()),
+                ChatChange::ContactName(phone, "Ana Souza".into()),
+            ]
+        );
+    }
 }

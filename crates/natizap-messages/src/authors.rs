@@ -92,20 +92,16 @@ impl Senders<'_> {
     /// What `person` is called, as their messages would name them.
     pub(crate) fn name_of(&self, person: &ChatId) -> SharedString {
         let phone_address = self.members.phones.get(person).unwrap_or(person);
-        let known = self
-            .members
-            .names
-            .get(person)
-            .or_else(|| self.members.names.get(phone_address));
-        let saved = known.and_then(|known| known.saved.as_deref());
-        let chosen = self
-            .names
-            .get(person)
-            .copied()
-            .or_else(|| known.and_then(|known| known.chosen.as_deref()));
-        shown_name(saved, chosen, phone_address.phone_number(), person)
-            .0
-            .into()
+        let known = PersonName::among(&self.members.names, [person, phone_address]);
+        let chosen = self.names.get(person).copied().or(known.chosen.as_deref());
+        shown_name(
+            known.saved.as_deref(),
+            chosen,
+            phone_address.phone_number(),
+            person,
+        )
+        .0
+        .into()
     }
 }
 
@@ -159,13 +155,11 @@ impl Senders<'_> {
         .into_iter()
         .find_map(|person| {
             let phone = self.members.phones.get(&person).unwrap_or(&person);
-            let known = [&person, phone]
-                .into_iter()
-                .find_map(|address| self.members.names.get(address));
+            let known = PersonName::among(&self.members.names, [&person, phone]);
             let name = known
-                .and_then(|known| known.saved.clone())
+                .saved
                 .or_else(|| self.names.get(&person).map(|&chosen| chosen.to_owned()))
-                .or_else(|| known.and_then(|known| known.chosen.clone()))
+                .or(known.chosen)
                 // Only a number its country's plan knows comes back
                 // spaced out: unknown digits may be a LID, and stay
                 // digits.
@@ -209,20 +203,15 @@ impl Author {
             .or_else(|| senders.members.phones.get(sender))
             .unwrap_or(sender);
         let phone = phone_address.phone_number();
-        let known = senders
-            .members
-            .names
-            .get(sender)
-            .or_else(|| senders.members.names.get(phone_address));
+        let known = PersonName::among(&senders.members.names, [sender, phone_address]);
         // As on the phone: the address book's name, else the one the
         // person chose, marked with `~` and shown with their number.
-        let saved = known.and_then(|known| known.saved.as_deref());
         let chosen = message
             .author
             .as_deref()
             .or_else(|| senders.names.get(sender).copied())
-            .or_else(|| known.and_then(|known| known.chosen.as_deref()));
-        let (name, phone) = shown_name(saved, chosen, phone, sender);
+            .or(known.chosen.as_deref());
+        let (name, phone) = shown_name(known.saved.as_deref(), chosen, phone, sender);
         Self {
             id: sender.clone(),
             profile: phone_address.clone(),

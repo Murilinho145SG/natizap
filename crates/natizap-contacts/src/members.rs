@@ -56,20 +56,19 @@ pub(crate) fn listed(
         .iter()
         .map(|member| {
             let own = is_own(&member.address) || member.phone.as_ref().is_some_and(&is_own);
-            let known = names
-                .get(&member.address)
-                .or_else(|| member.phone.as_ref().and_then(|phone| names.get(phone)));
+            let known =
+                PersonName::among(names, std::iter::once(&member.address).chain(&member.phone));
             let phone = member
                 .phone
                 .as_ref()
                 .or(Some(&member.address))
                 .and_then(ChatId::phone_number);
-            let saved = known.and_then(|known| known.saved.clone());
+            let saved = known.saved;
             let (name, phone) = if own {
                 ("You".to_owned(), None)
             } else if let Some(saved) = &saved {
                 (saved.clone(), None)
-            } else if let Some(chosen) = known.and_then(|known| known.chosen.as_ref()) {
+            } else if let Some(chosen) = known.chosen {
                 (format!("~ {chosen}"), phone)
             } else {
                 (

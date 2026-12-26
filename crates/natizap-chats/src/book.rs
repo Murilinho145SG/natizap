@@ -421,18 +421,17 @@ impl ChatBook {
             })
             .collect();
         // A person saved under their phone number is the same person under
-        // their LID, which is how status updates and groups name them.
-        for (alias, chat) in &self.aliases {
-            match (names.get(alias), names.get(chat)) {
-                (None, Some(name)) => {
-                    let name = name.clone();
-                    names.insert(alias.clone(), name);
-                }
-                (Some(name), None) => {
-                    let name = name.clone();
-                    names.insert(chat.clone(), name);
-                }
-                _ => {}
+        // their LID, which is how status updates and groups name them; the
+        // name they chose is often known only there.
+        for (chat, aliases) in self.addresses() {
+            let addresses = || std::iter::once(chat).chain(aliases.iter().copied());
+            let known = || addresses().filter_map(|address| self.people.get(address));
+            let name = PersonName {
+                saved: known().find_map(|person| person.contact_name.clone()),
+                chosen: known().find_map(|person| person.push_name.clone()),
+            };
+            if name.saved.is_some() || name.chosen.is_some() {
+                names.extend(addresses().map(|address| (address.clone(), name.clone())));
             }
         }
         names
@@ -462,8 +461,6 @@ impl ChatBook {
         self.aliases.get(id).unwrap_or(id)
     }
 
-    /// Applies `f` to the chat, creating it on first sight. Changes for chats
-    /// that do not belong in the list are dropped.
     /// Makes `ids` the favorites, and only them.
     fn set_favorites(&mut self, ids: &[ChatId]) {
         let wanted: HashSet<ChatId> = ids.iter().map(|id| self.resolve(id).clone()).collect();
@@ -476,6 +473,8 @@ impl ChatBook {
         }
     }
 
+    /// Applies `f` to the chat, creating it on first sight. Changes for chats
+    /// that do not belong in the list are dropped.
     fn update(&mut self, id: &ChatId, f: impl FnOnce(&mut Chat)) {
         let id = self.resolve(id).clone();
         if !id.is_conversation() {
@@ -785,6 +784,22 @@ mod tests {
                 .and_then(|name| name.saved.as_deref()),
             Some("Ana")
         );
+    }
+
+    #[test]
+    fn a_saved_name_reaches_an_address_known_by_a_chosen_name() {
+        let mut book = ChatBook::default();
+        let (lid, phone) = (id("5@lid"), id("5@s.whatsapp.net"));
+        book.apply(ChatChange::PushName(lid.clone(), "aninha".into()));
+        book.apply(ChatChange::ContactName(phone.clone(), "Ana Souza".into()));
+        book.apply(ChatChange::SameChat(lid.clone(), phone.clone()));
+        let names = book.names();
+        let ana = PersonName {
+            saved: Some("Ana Souza".into()),
+            chosen: Some("aninha".into()),
+        };
+        assert_eq!(names.get(&lid), Some(&ana));
+        assert_eq!(names.get(&phone), Some(&ana));
     }
 
     #[test]

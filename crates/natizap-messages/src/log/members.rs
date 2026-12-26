@@ -2,7 +2,7 @@
 //! composer offers them to mention.
 
 use gpui::App;
-use natizap_protocol::{ChatId, Member, Role};
+use natizap_protocol::{ChatId, Member, PersonName, Role};
 use natizap_ui::Tr as _;
 
 use super::MessageLog;
@@ -69,12 +69,9 @@ impl MessageLog {
                 own = true;
                 continue;
             }
-            let known = addresses().find_map(|address| self.names.get(*address));
+            let known = PersonName::among(&self.names, addresses().copied());
             let phone = addresses().find_map(|address| address.phone_number());
-            let (rank, name, phone) = match (
-                known.and_then(|known| known.saved.clone()),
-                known.and_then(|known| known.chosen.clone()),
-            ) {
+            let (rank, name, phone) = match (known.saved, known.chosen) {
                 (Some(saved), _) => (0, saved, phone),
                 (None, Some(chosen)) => (1, format!("~ {chosen}"), phone),
                 (None, None) => (

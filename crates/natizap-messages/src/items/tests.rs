@@ -100,6 +100,47 @@ fn names_a_member_as_the_address_book_or_they_did() {
 }
 
 #[test]
+fn a_name_saved_under_the_number_wins_over_one_chosen_under_the_lid() {
+    let (lid, phone) = (
+        ChatId::new("309@lid"),
+        ChatId::new("5511912345678@s.whatsapp.net"),
+    );
+    let mut said = message(1_000, false, Some("309@lid"));
+    said.author = Some("brunao".into());
+    said.sender_phone = Some(phone.clone());
+    let members = Members {
+        names: Arc::new(HashMap::from([
+            (
+                lid,
+                PersonName {
+                    saved: None,
+                    chosen: Some("brunao".into()),
+                },
+            ),
+            (
+                phone,
+                PersonName {
+                    saved: Some("Bruno Lima".into()),
+                    chosen: None,
+                },
+            ),
+        ])),
+        ..Members::default()
+    };
+    let addons = Addons {
+        reactions: &HashMap::new(),
+        votes: &HashMap::new(),
+    };
+    let name = items(&[said], &addons, "", &members)
+        .into_iter()
+        .find_map(|item| match item {
+            Item::Bubble(bubble) => bubble.sender.map(|sender| sender.name.to_string()),
+            Item::Day(_) => None,
+        });
+    assert_eq!(name.as_deref(), Some("Bruno Lima"));
+}
+
+#[test]
 fn names_a_member_from_their_other_messages_and_the_groups_numbers() {
     let lid = ChatId::new("208@lid");
     let mut named = message(1_000, false, Some("208@lid"));
