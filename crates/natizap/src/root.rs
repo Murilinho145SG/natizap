@@ -360,12 +360,15 @@ impl Root {
     }
 
     /// Hands the names the chat list knows to the conversation, to name
-    /// group members by, whenever they change.
+    /// group members by, whenever they change, and keeps the chats in tabs
+    /// called as the list calls them.
     fn share_names(
         chats: &Entity<ChatList>,
         messages: &Entity<MessageLog>,
         cx: &mut Context<Self>,
     ) {
+        cx.observe(chats, |root, _, cx| root.retitle_tabs(cx))
+            .detach();
         let messages = messages.clone();
         let mut shared: Option<Arc<HashMap<ChatId, PersonName>>> = None;
         cx.observe(chats, move |_, chats, cx| {

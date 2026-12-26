@@ -1,9 +1,10 @@
 //! The chats on screen, one per pane, each with what is known of it.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::Local;
-use gpui::{App, AppContext as _, Context};
+use gpui::{App, AppContext as _, Context, SharedString};
 use natizap_protocol::{ChatId, GroupInfo};
 use natizap_ui::Tr as _;
 
@@ -124,6 +125,19 @@ impl MessageLog {
         );
         self.send_input(Input::Open(pane, chat));
         cx.notify();
+    }
+
+    /// Calls the chats on screen by `titles`, by address, as the list now
+    /// does.
+    pub fn retitle(&mut self, titles: &HashMap<ChatId, SharedString>, cx: &mut Context<Self>) {
+        for thread in self.threads.values_mut() {
+            if let Some(title) = titles.get(&thread.open.id)
+                && thread.open.title != *title
+            {
+                thread.open.title = title.clone();
+                cx.notify();
+            }
+        }
     }
 
     /// Closes `pane`'s chat, leaving none there.

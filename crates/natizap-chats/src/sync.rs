@@ -2,6 +2,7 @@
 
 use natizap_protocol::whatsapp_rust::prelude::{Event, EventKind, MessageExt as _, wa};
 use natizap_protocol::whatsapp_rust::types::events::{InboundMessage, LazyHistorySync};
+use natizap_protocol::whatsapp_rust::wacore::stanza::groups::GroupNotificationAction;
 use natizap_protocol::{ChatId, Content, ContentKind};
 
 use crate::book::{ChatChange, HistoryChat, Mute, Preview};
@@ -17,6 +18,7 @@ pub(crate) const CHAT_EVENTS: &[EventKind] = &[
     EventKind::ClearChatUpdate,
     EventKind::DeleteChatUpdate,
     EventKind::ContactUpdate,
+    EventKind::GroupUpdate,
     EventKind::FavoritesUpdate,
     EventKind::LoggedOut,
 ];
@@ -69,6 +71,12 @@ pub(crate) fn changes(event: &Event) -> Vec<ChatChange> {
         }
         Event::ClearChatUpdate(clear) => vec![ChatChange::Cleared(id(&clear.jid))],
         Event::DeleteChatUpdate(delete) => vec![ChatChange::Deleted(id(&delete.jid))],
+        Event::GroupUpdate(update) => match &*update.action {
+            GroupNotificationAction::Subject { subject, .. } => {
+                vec![ChatChange::Subject(id(&update.group_jid), subject.clone())]
+            }
+            _ => Vec::new(),
+        },
         Event::ContactUpdate(contact) => contact_changes(&contact.jid.to_string(), &contact.action),
         _ => Vec::new(),
     }

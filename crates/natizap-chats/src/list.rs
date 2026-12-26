@@ -58,6 +58,8 @@ pub struct ChatRow {
     pub verified: bool,
     /// WhatsApp was already asked whether it is a business.
     pub(crate) looked_up: bool,
+    /// A group whose name is not known yet.
+    pub(crate) nameless: bool,
     /// Known to be a business, seal or not.
     pub(crate) business: bool,
     /// How long new messages last, when they disappear.
@@ -126,6 +128,7 @@ impl ChatRow {
             muted: chat.is_muted(now),
             verified: book.verified(chat, aliases),
             looked_up: book.looked_up(chat, aliases),
+            nameless: chat.id.is_group() && chat.subject.is_none(),
             business: book.business(chat, aliases),
             disappearing: chat.disappearing.and_then(Disappearing::from_seconds),
             lists: Arc::default(),
@@ -206,8 +209,9 @@ pub(crate) enum Input {
 #[derive(Debug)]
 pub struct ChatList {
     pub(crate) protocol: Entity<Protocol>,
-    /// Chats already asked whether they are businesses.
-    asked: HashSet<ChatId>,
+    /// Chats already asked whether they are businesses, and groups whose
+    /// name was asked for.
+    pub(crate) asked: HashSet<ChatId>,
     /// Whether a question is in flight.
     asking: bool,
     snapshot: Snapshot,
@@ -255,6 +259,7 @@ impl ChatList {
                 let applied = this.update(cx, |list, cx| {
                     list.snapshot = list.mark_own(snapshot, cx);
                     list.name_businesses(cx);
+                    list.name_new_groups(cx);
                     cx.notify();
                 });
                 if applied.is_err() {

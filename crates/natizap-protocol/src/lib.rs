@@ -36,6 +36,7 @@ mod polls;
 mod profile;
 mod protocol;
 mod read_elsewhere;
+mod rosters;
 mod status;
 mod status_link;
 mod stickers;

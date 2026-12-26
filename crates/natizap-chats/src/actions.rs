@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use gpui::{App, AppContext as _, Context, Entity, Task};
 use natizap_protocol::whatsapp_rust::prelude::EventKind;
-use natizap_protocol::{ChatAction, Protocol};
+use natizap_protocol::{ChatAction, ChatId, Protocol};
 
 use crate::book::ChatChange;
 use crate::list::{ChatList, ChatRow, Input, unix_now};
@@ -90,8 +90,41 @@ impl ChatList {
         .detach();
     }
 
-    /// Reads who is blocked, and files the account's own chat under both
-    /// its addresses, each time the connection comes up.
+    /// Reads what the groups are called when one shows that has no name: a
+    /// group the history sync did not bring says none in its messages.
+    pub(crate) fn name_new_groups(&mut self, cx: &mut Context<Self>) {
+        let rows = self.rows().iter().chain(self.archived().iter());
+        let nameless: Vec<ChatId> = rows
+            .chain(self.locked().iter())
+            .filter(|row| row.nameless && !self.asked.contains(&row.id))
+            .map(|row| row.id.clone())
+            .collect();
+        if !nameless.is_empty() {
+            self.asked.extend(nameless);
+            self.refresh_group_names(cx);
+        }
+    }
+
+    /// Reads what every group is called now.
+    fn refresh_group_names(&self, cx: &mut Context<Self>) {
+        let reading = self.protocol.read(cx).group_names(cx);
+        cx.spawn(async move |this, cx| match reading.await {
+            Ok(names) => {
+                let _ = this.update(cx, |list, _| {
+                    for (group, name) in names {
+                        list.send(Input::Change(ChatChange::Subject(group, name)));
+                    }
+                });
+            }
+            // Asked again on the next connection.
+            Err(error) => tracing::debug!(%error, "could not read the groups' names"),
+        })
+        .detach();
+    }
+
+    /// Reads who is blocked and what the groups are called, and files the
+    /// account's own chat under both its addresses, each time the
+    /// connection comes up.
     pub(crate) fn follow_connections(
         protocol: &Entity<Protocol>,
         cx: &mut Context<Self>,
@@ -102,6 +135,8 @@ impl ChatList {
                 let updated = this.update(cx, |list, cx| {
                     list.link_own(cx);
                     list.refresh_blocklist(cx);
+                    // Groups renamed while natizap was away.
+                    list.refresh_group_names(cx);
                 });
                 if updated.is_err() {
                     break;

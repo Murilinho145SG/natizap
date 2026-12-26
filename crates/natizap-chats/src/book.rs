@@ -165,6 +165,8 @@ pub(crate) enum ChatChange {
     /// Two JIDs address the same chat: WhatsApp moves 1:1 chats from phone
     /// numbers to LIDs and still uses both.
     SameChat(ChatId, ChatId),
+    /// What a group is called now.
+    Subject(ChatId, String),
     /// Name from the phone's address book.
     ContactName(ChatId, String),
     /// Name the person chose for themselves.
@@ -279,6 +281,7 @@ impl ChatBook {
                     chat.show(preview);
                 });
             }
+            ChatChange::Subject(id, name) => self.set_subject(&id, name),
             ChatChange::ContactName(id, name) => {
                 self.person(id).contact_name = Some(name);
             }
@@ -375,7 +378,14 @@ impl ChatBook {
                     .map(|name| format!("~ {name}"))
             })
             .or_else(|| addresses().find_map(ChatId::phone_number))
-            .unwrap_or_else(|| "Unknown contact".to_owned())
+            .unwrap_or_else(|| {
+                let kind = if chat.id.is_group() {
+                    "Group"
+                } else {
+                    "Unknown contact"
+                };
+                kind.to_owned()
+            })
     }
 
     /// Whether `chat` is known to be a business.
@@ -459,6 +469,18 @@ impl ChatBook {
 
     fn resolve<'a>(&'a self, id: &'a ChatId) -> &'a ChatId {
         self.aliases.get(id).unwrap_or(id)
+    }
+
+    /// Names the group `id`, if it has a chat: a name alone starts none.
+    fn set_subject(&mut self, id: &ChatId, name: String) {
+        let id = self.resolve(id).clone();
+        if let Some(chat) = self.chats.get_mut(&id)
+            && !name.is_empty()
+            && chat.subject.as_ref() != Some(&name)
+        {
+            chat.subject = Some(name);
+            self.dirty.chats.insert(id);
+        }
     }
 
     /// Makes `ids` the favorites, and only them.
@@ -800,6 +822,22 @@ mod tests {
         };
         assert_eq!(names.get(&lid), Some(&ana));
         assert_eq!(names.get(&phone), Some(&ana));
+    }
+
+    #[test]
+    fn a_group_goes_by_its_latest_name() {
+        let mut book = ChatBook::default();
+        let group = id("1@g.us");
+        book.apply(ChatChange::Subject(group.clone(), "Família".into()));
+        assert_eq!(book.listed().len(), 0);
+
+        book.apply(ChatChange::Message(group.clone(), message("oi", 1, false)));
+        assert_eq!(title(&book, &group).as_deref(), Some("Group"));
+        for name in ["Família", "Família 2027"] {
+            book.apply(ChatChange::Subject(group.clone(), name.into()));
+            assert_eq!(title(&book, &group).as_deref(), Some(name));
+        }
+        assert!(book.take_dirty().chats.contains(&group));
     }
 
     #[test]

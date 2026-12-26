@@ -395,6 +395,7 @@ mod tests {
             said: None,
             preview_kind: None,
             looked_up: false,
+            nameless: false,
             sent_at: None,
             unread: 0,
             marked_unread: false,

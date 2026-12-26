@@ -48,6 +48,11 @@ impl<T: PartialEq> Tabs<T> {
         &self.items
     }
 
+    /// The items, left to right, to bring up to date in place.
+    pub fn items_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.items.iter_mut()
+    }
+
     /// Whether there are no tabs.
     #[must_use]
     pub fn is_empty(&self) -> bool {

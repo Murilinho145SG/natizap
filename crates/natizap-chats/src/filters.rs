@@ -225,6 +225,7 @@ mod tests {
             said: None,
             preview_kind: None,
             looked_up: false,
+            nameless: false,
             sent_at: None,
             unread,
             marked_unread: false,

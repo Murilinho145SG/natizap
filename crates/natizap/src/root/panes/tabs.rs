@@ -62,6 +62,24 @@ impl Root {
             .map_or_else(|| chat.clone(), open_chat)
     }
 
+    /// Calls the chats held in tabs, in every space, and those on screen as
+    /// the list does now: a group may be renamed, or named only after its
+    /// first message.
+    pub(in crate::root) fn retitle_tabs(&mut self, cx: &mut Context<Self>) {
+        let titles = self.chats.read(cx).titles();
+        let spaces = self.spaces.parked.iter_mut().flatten();
+        for TabChat(chat) in spaces
+            .chain([&mut self.panes])
+            .flat_map(|panes| panes.tabs.values_mut())
+            .flat_map(Tabs::items_mut)
+        {
+            if let Some(title) = titles.get(&chat.id) {
+                chat.title = title.clone();
+            }
+        }
+        self.messages.update(cx, |log, cx| log.retitle(&titles, cx));
+    }
+
     /// Opens `row`'s chat in a new tab of the focused pane.
     pub(in crate::root) fn open_in_tab(&mut self, row: &ChatRow, cx: &mut Context<Self>) {
         self.profile = None;
