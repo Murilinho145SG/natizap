@@ -59,6 +59,7 @@ use scheduled::Schedule;
 mod sending;
 mod sounds;
 mod summing;
+mod tags;
 mod typing;
 mod uploads;
 mod view_once;

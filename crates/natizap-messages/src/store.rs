@@ -142,6 +142,7 @@ impl MessageStore {
                 }
                 // Opened into `Voted` by `open_votes` before it is kept.
                 MessageChange::VoteArrived(_) => {}
+                MessageChange::Tagged { chat, tags } => tags::keep(&tx, chat, tags)?,
                 MessageChange::OpenedOnce { message_id } => view_once::open(&tx, message_id)?,
                 MessageChange::Rejected { chat, local_id } => reject(&tx, chat, local_id)?,
             }
@@ -305,7 +306,7 @@ impl MessageStore {
             "DELETE FROM messages; DELETE FROM reactions; DELETE FROM votes;
                  DELETE FROM drafts; DELETE FROM scheduled; DELETE FROM receipts;
                  DELETE FROM reminders; DELETE FROM photo_text;
-                 DELETE FROM versions;",
+                 DELETE FROM versions; DELETE FROM member_tags;",
         )
     }
 }
@@ -521,6 +522,7 @@ mod oldest;
 mod rows;
 mod schema;
 mod search;
+mod tags;
 mod view_once;
 
 use rows::message_from_row;

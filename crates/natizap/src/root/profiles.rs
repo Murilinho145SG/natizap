@@ -7,9 +7,9 @@ use gpui::prelude::*;
 use gpui::{Context, Entity, SharedString, Window};
 use natizap_contacts::{
     ChatSettings, ChatSummary, ChatWanted, DisappearingChosen, MediaRequested, MuteToggled,
-    PersonOpened, ProfileClosed, ProfilePanel, StarredRequested, Tile, TileOpened,
+    OwnTagSet, PersonOpened, ProfileClosed, ProfilePanel, StarredRequested, Tile, TileOpened,
 };
-use natizap_messages::{ConversationView, OpenChat, ProfileRequested};
+use natizap_messages::{ConversationView, MessageLog, OpenChat, ProfileRequested};
 use natizap_protocol::ChatId;
 
 use super::Root;
@@ -100,10 +100,34 @@ impl Root {
             panel.set_names(names, cx);
             panel.list_groups_in_common(&groups, addresses, hidden, cx);
         });
+        self.share_tags(&panel, chat, cx);
         self.fill_profile(&panel, chat, title, cx);
         self.profile = Some(panel);
         self.show_upcoming(cx);
         cx.notify();
+    }
+
+    /// Shows a group's members with the tags the messages told of, as they
+    /// change, and keeps the one set from its profile.
+    fn share_tags(&self, panel: &Entity<ProfilePanel>, chat: &ChatId, cx: &mut Context<Self>) {
+        if !chat.is_group() {
+            return;
+        }
+        let (messages, group) = (self.messages.clone(), chat.clone());
+        cx.subscribe(panel, move |_, _, OwnTagSet(tag), cx| {
+            messages
+                .read(cx)
+                .own_tag_set(group.clone(), tag.clone(), cx);
+        })
+        .detach();
+        let (messages, chat) = (self.messages.clone(), chat.clone());
+        panel.update(cx, |_, cx| {
+            show_tags(&messages, &chat, cx);
+            cx.observe(&messages, move |_, messages, cx| {
+                show_tags(&messages, &chat, cx);
+            })
+            .detach();
+        });
     }
 
     /// Opens the chat with `address`, even one not in the list yet, named
@@ -227,4 +251,14 @@ impl Root {
         })
         .detach();
     }
+}
+
+/// Hands the profile of group `chat` the tags `messages` keeps.
+fn show_tags(messages: &Entity<MessageLog>, chat: &ChatId, cx: &mut Context<ProfilePanel>) {
+    let reading = messages.read(cx).member_tags(chat, cx);
+    cx.spawn(async move |panel, cx| {
+        let tags = reading.await;
+        let _ = panel.update(cx, |panel, cx| panel.set_member_tags(tags, cx));
+    })
+    .detach();
 }

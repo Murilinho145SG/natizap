@@ -554,6 +554,7 @@ fn author(
                     .child(name_and_phone(
                         author.name.clone(),
                         author.color.of(theme),
+                        author.tag.clone(),
                         author.phone.clone(),
                         theme,
                     )),

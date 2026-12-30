@@ -156,6 +156,12 @@ pub const PT_BR: Catalog = &[
         "Could not change the description: {error}",
         "Não foi possível mudar a descrição: {error}",
     ),
+    ("Your tag in this group", "Sua etiqueta neste grupo"),
+    ("None", "Nenhuma"),
+    (
+        "Could not change your tag: {error}",
+        "Não foi possível mudar sua etiqueta: {error}",
+    ),
     (
         "Could not change the group's members: {error}",
         "Não foi possível mudar os membros do grupo: {error}",

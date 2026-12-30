@@ -8,7 +8,7 @@ use whatsapp_rust::prelude::Client;
 use whatsapp_rust::wacore::iq::groups::ParticipantType;
 
 use crate::actions;
-use crate::{ActionError, ChatId};
+use crate::{ActionError, ChatId, MemberTag};
 
 /// A group as its conversation shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -57,6 +57,8 @@ pub struct Member {
     pub phone: Option<ChatId>,
     /// What they may do there.
     pub role: Role,
+    /// The tag they set for themselves there.
+    pub tag: Option<MemberTag>,
 }
 
 /// What a member may do in a group.
@@ -125,6 +127,7 @@ pub(crate) async fn info(client: Arc<Client>, group: Jid) -> Result<GroupInfo, A
                 ParticipantType::Admin => Role::Admin,
                 ParticipantType::Member => Role::Member,
             },
+            tag: participant.details.as_deref().and_then(MemberTag::told),
         })
         .collect();
     Ok(GroupInfo {

@@ -66,7 +66,7 @@ pub(crate) fn quote_block(
                 .flex_col()
                 .px_2()
                 .py_1()
-                .child(name_and_phone(author, color, phone, theme))
+                .child(name_and_phone(author, color, None, phone, theme))
                 .child(
                     div()
                         .flex()
@@ -99,14 +99,17 @@ pub(crate) fn quote_block(
 pub(crate) fn name_and_phone(
     name: SharedString,
     color: u32,
+    tag: Option<SharedString>,
     phone: Option<SharedString>,
     theme: Theme,
 ) -> Div {
     div()
         .flex()
+        // In a narrow bubble the number gives way to the name and its tag.
+        .when(tag.is_some(), Styled::flex_wrap)
         .items_baseline()
         .justify_between()
-        .gap_4()
+        .gap_x_4()
         .child(
             div()
                 .min_w_0()
@@ -116,6 +119,16 @@ pub(crate) fn name_and_phone(
                 .text_color(rgb(color))
                 .child(name),
         )
+        .children(tag.map(|tag| {
+            div()
+                .flex_none()
+                // Beside the name, not halfway to the number.
+                .ml(px(-10.0))
+                .mr_auto()
+                .text_size(px(12.0))
+                .text_color(rgb(theme.muted))
+                .child(tag)
+        }))
         .children(phone.map(|phone| {
             div()
                 .flex_none()

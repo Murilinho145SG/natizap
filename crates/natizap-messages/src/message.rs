@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use natizap_protocol::{
-    ChatId, ContentKind, Extra, Forwarding, LinkPreview, Media, Quote, SealedVote,
+    ChatId, ContentKind, Extra, Forwarding, LinkPreview, Media, MemberTag, Quote, SealedVote,
 };
 
 /// How far a message this account sent has gone. Received messages are
@@ -81,6 +81,14 @@ impl ViewOnce {
     pub(crate) fn from_code(code: u8) -> Option<Self> {
         Self::ALL.into_iter().find(|state| state.code() == code)
     }
+}
+
+/// Someone in a group and the tag they set for themselves there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Tagged {
+    /// Every address they are known under.
+    pub(crate) person: Vec<ChatId>,
+    pub(crate) tag: MemberTag,
 }
 
 /// What the user asked to keep of a message after its sender changed it.
@@ -172,6 +180,8 @@ pub(crate) enum MessageChange {
         /// When, in Unix seconds.
         at: i64,
     },
+    /// Members of a group set or cleared their tags.
+    Tagged { chat: ChatId, tags: Vec<Tagged> },
     /// A message was deleted for everyone.
     Deleted { chat: ChatId, id: String },
     /// A message was deleted from this account's devices only.
@@ -278,6 +288,7 @@ impl MessageChange {
             | Self::Accepted { chat, .. }
             | Self::Rejected { chat, .. }
             | Self::Reacted { chat, .. }
+            | Self::Tagged { chat, .. }
             | Self::Forgotten { chat, .. } => Some(chat),
             Self::Progressed { .. }
             | Self::Stamped { .. }
