@@ -53,6 +53,7 @@ impl MessageStore {
                 // copy wins, and edits and deletions are applied on top.
                 MessageChange::Received(message) | MessageChange::Sending(message) => {
                     insert(&tx, message)?;
+                    receipts::catch_up(&tx, &message.chat, &message.id)?;
                 }
                 MessageChange::Edited { chat, id, text } => {
                     tx.prepare_cached(
@@ -91,6 +92,7 @@ impl MessageStore {
                         )?
                         .execute(params![chat.as_str(), id, sound])?;
                     }
+                    receipts::catch_up(&tx, chat, id)?;
                 }
                 MessageChange::Progressed {
                     ids,

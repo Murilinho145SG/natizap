@@ -181,4 +181,13 @@ pub(super) const MIGRATIONS: &[&str] = &[
      INSERT INTO messages_arabic (rowid, text, media_name)
         SELECT rowid, arabic(text), arabic(media_name) FROM messages
         WHERE arabic(text) IS NOT NULL OR arabic(media_name) IS NOT NULL;",
+    // Receipts that came before their message were kept but never moved it
+    // (see `receipts::catch_up`, which now does): those messages still
+    // showed as only sent.
+    "UPDATE messages SET delivery = 'delivered'
+        WHERE from_me = 1 AND delivery = 'sent' AND EXISTS (
+            SELECT 1 FROM receipts WHERE message_id = messages.id AND reader = messages.chat);
+     UPDATE messages SET delivery = 'read'
+        WHERE from_me = 1 AND delivery IN ('sent', 'delivered') AND id IN (
+            SELECT message_id FROM receipts WHERE read_at IS NOT NULL);",
 ];
