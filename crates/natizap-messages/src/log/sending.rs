@@ -272,7 +272,7 @@ impl MessageLog {
         }
     }
 
-    /// Sends `sticker` to the open chat, showing it at once from `file`,
+    /// Sends `sticker` to the open chat, replying to `reply`, showing it at once from `file`,
     /// where it already is on disk; `sound_file` is where its sound is.
     pub fn send_sticker(
         &mut self,
@@ -280,12 +280,13 @@ impl MessageLog {
         sticker: Sticker,
         file: Option<PathBuf>,
         sound_file: Option<PathBuf>,
+        reply: Option<Reply>,
         cx: &mut Context<Self>,
     ) {
         let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
             return;
         };
-        let mut message = outgoing_message(&chat, &local_id, sent_at, None);
+        let mut message = outgoing_message(&chat, &local_id, sent_at, reply.as_ref());
         message.kind = ContentKind::Sticker;
         message.media = Some(sticker.media.clone());
         message.extra = sticker.sound.clone().map(sound_extra);
@@ -300,7 +301,7 @@ impl MessageLog {
         let sending = self
             .protocol
             .read(cx)
-            .send_sticker(&chat, sticker, file, sound_file, cx);
+            .send_sticker(&chat, sticker, file, sound_file, reply, cx);
         let inputs = self.inputs.clone();
         cx.background_spawn(async move {
             let change = match sending.await {

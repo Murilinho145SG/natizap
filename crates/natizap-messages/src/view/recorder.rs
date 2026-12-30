@@ -128,7 +128,7 @@ impl ConversationView {
         };
         if send {
             let heard = recorder.stop();
-            let reply = self.replying.take().map(|replying| replying.reply);
+            let reply = self.take_reply(cx);
             self.log
                 .update(cx, |log, cx| log.send_voice(self.pane, heard, reply, cx));
         }
