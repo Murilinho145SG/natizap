@@ -3,20 +3,26 @@
 //! that the conversation offers to keep.
 
 use gpui::prelude::*;
-use gpui::{Context, Entity};
-use natizap_messages::{ConversationView, MessageLog, Pane, StickerFavoriteToggled};
-use natizap_stickers::{StickerPicked, StickerPicker, StickerShelf};
+use gpui::{Context, Entity, Window};
+use natizap_messages::{
+    ConversationView, MessageLog, Pane, StickerFavoriteToggled, StickerPackWanted,
+};
+use natizap_stickers::{
+    PackChooser, PackChooserClosed, StickerPicked, StickerPicker, StickerShelf,
+};
 
 use super::Root;
 
 impl Root {
     /// Hands the conversation the sticker picker, sends what is picked,
-    /// tells it which stickers are favorites and keeps the ones it asks to.
+    /// tells it which stickers are favorites, keeps the ones it asks to
+    /// and asks which packs a sticker goes in.
     pub(super) fn share_stickers(
         shelf: &Entity<StickerShelf>,
         conversation: &Entity<ConversationView>,
         pane: Pane,
         messages: &Entity<MessageLog>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let picker = cx.new(|cx| StickerPicker::new(shelf.clone(), cx));
@@ -28,17 +34,17 @@ impl Root {
         // send another.
         let (sending, files) = (messages.clone(), shelf.clone());
         let replying = conversation.downgrade();
-        cx.subscribe(&picker, move |_, _, StickerPicked(favorite), cx| {
-            let favorite = favorite.clone();
+        cx.subscribe(&picker, move |_, _, StickerPicked(kept), cx| {
+            let kept = kept.clone();
             // A sticker still downloading shows from where it will land.
-            let file = favorite
+            let file = kept
                 .file
-                .unwrap_or_else(|| files.read(cx).file_for(&favorite.sticker));
+                .unwrap_or_else(|| files.read(cx).file_for(&kept.sticker));
             let reply = replying
                 .update(cx, ConversationView::take_reply)
                 .ok()
                 .flatten();
-            let (sticker, sound_file) = (favorite.sticker, favorite.sound_file);
+            let (sticker, sound_file) = (kept.sticker, kept.sound_file);
             sending.update(cx, |log, cx| {
                 log.send_sticker(pane, sticker, Some(file), sound_file, reply, cx);
             });
@@ -53,6 +59,25 @@ impl Root {
                 conversation.set_favorite_stickers(hashes, cx);
             });
         })
+        .detach();
+
+        let packing = shelf.clone();
+        cx.subscribe_in(
+            conversation,
+            window,
+            move |root, _, wanted: &StickerPackWanted, window, cx| {
+                let (shelf, wanted) = (packing.clone(), wanted.clone());
+                let chooser =
+                    cx.new(|cx| PackChooser::new(shelf, wanted.sticker, wanted.file, window, cx));
+                cx.subscribe(&chooser, |root, _, _: &PackChooserClosed, cx| {
+                    root.pack_chooser = None;
+                    cx.notify();
+                })
+                .detach();
+                root.pack_chooser = Some(chooser);
+                cx.notify();
+            },
+        )
         .detach();
 
         let keeping = shelf.clone();

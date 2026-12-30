@@ -31,6 +31,15 @@ pub struct StickerFavoriteToggled {
     pub favorite: bool,
 }
 
+/// The user asked to keep a sticker in packs: the app asks which.
+#[derive(Debug, Clone)]
+pub struct StickerPackWanted {
+    /// The sticker.
+    pub sticker: Sticker,
+    /// Where its file already is on disk, when it is.
+    pub file: Option<PathBuf>,
+}
+
 impl ConversationView {
     /// The favorite stickers to pick from, shown in the composer's tray
     /// beside the emoji.
@@ -44,19 +53,35 @@ impl ConversationView {
         cx.notify();
     }
 
-    /// Keeps the sticker `media` among favorites, or takes it out: shown at
-    /// once, kept by the app.
-    fn toggle_favorite(&mut self, media: &MediaView, cx: &mut Context<Self>) {
-        let file = media
+    /// The sticker `media` is, and its file when it is on disk.
+    fn sticker_of(&self, media: &MediaView, cx: &Context<Self>) -> (Sticker, Option<PathBuf>) {
+        let sticker = Sticker {
+            sound: media.sound.as_ref().map(|sound| sound.media.clone()),
+            ..Sticker::of(media.fetch.media.clone())
+        };
+        (sticker, self.sticker_file(media, cx))
+    }
+
+    fn sticker_file(&self, media: &MediaView, cx: &Context<Self>) -> Option<PathBuf> {
+        media
             .file
             .clone()
             .filter(|file| file.exists())
-            .or_else(|| self.log.read(cx).saved_file(&media.fetch));
+            .or_else(|| self.log.read(cx).saved_file(&media.fetch))
+    }
+
+    /// Asks which packs keep the sticker `media`.
+    fn want_packs(&mut self, media: &MediaView, cx: &mut Context<Self>) {
+        let (sticker, file) = self.sticker_of(media, cx);
+        cx.emit(StickerPackWanted { sticker, file });
+    }
+
+    /// Keeps the sticker `media` among favorites, or takes it out: shown at
+    /// once, kept by the app.
+    fn toggle_favorite(&mut self, media: &MediaView, cx: &mut Context<Self>) {
+        let (sticker, file) = self.sticker_of(media, cx);
         let toggled = StickerFavoriteToggled {
-            sticker: Sticker {
-                sound: media.sound.as_ref().map(|sound| sound.media.clone()),
-                ..Sticker::of(media.fetch.media.clone())
-            },
+            sticker,
             file,
             favorite: !self.is_favorite(media),
         };
@@ -79,11 +104,7 @@ impl ConversationView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = *cx.theme();
-        let file = media
-            .file
-            .clone()
-            .filter(|file| file.exists())
-            .or_else(|| self.log.read(cx).saved_file(&media.fetch));
+        let file = self.sticker_file(media, cx);
         let shown: AnyElement = match file {
             // Named, so an animated sticker plays.
             Some(file) => pictures(PictureSize::Sticker)
@@ -113,6 +134,7 @@ impl ConversationView {
         };
         let favorite = self.is_favorite(media);
         let (toggling, closing) = (cx.weak_entity(), cx.weak_entity());
+        let (packing, packed) = (cx.weak_entity(), media.clone());
         let media = media.clone();
         dialog(
             window,
@@ -125,18 +147,36 @@ impl ConversationView {
                 .gap_4()
                 .child(shown)
                 .child(
-                    Button::new("sticker-favorite")
-                        .icon(Icon::Sticker)
-                        .label(cx.tr(if favorite {
-                            "Remove from favorites"
-                        } else {
-                            "Add to favorites"
-                        }))
-                        .variant(ButtonVariant::Secondary)
-                        .on_click(move |_, _, cx| {
-                            let _ =
-                                toggling.update(cx, |view, cx| view.toggle_favorite(&media, cx));
-                        }),
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(
+                            Button::new("sticker-favorite")
+                                .icon(Icon::Sticker)
+                                .label(cx.tr(if favorite {
+                                    "Remove from favorites"
+                                } else {
+                                    "Add to favorites"
+                                }))
+                                .variant(ButtonVariant::Secondary)
+                                .on_click(move |_, _, cx| {
+                                    let _ = toggling
+                                        .update(cx, |view, cx| view.toggle_favorite(&media, cx));
+                                }),
+                        )
+                        .child(
+                            Button::new("sticker-packs")
+                                .icon(Icon::Plus)
+                                .label(cx.tr("Keep in packs"))
+                                .variant(ButtonVariant::Secondary)
+                                .on_click(move |_, _, cx| {
+                                    let _ = packing.update(cx, |view, cx| {
+                                        view.close_sticker();
+                                        view.want_packs(&packed, cx);
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
                 ),
             move |_, cx| {
                 let _ = closing.update(cx, |view, cx| {
@@ -172,6 +212,7 @@ impl ConversationView {
         };
         let favorite = self.is_favorite(&media);
         let view: WeakEntity<Self> = cx.weak_entity();
+        let (packing, packed) = (view.clone(), media.clone());
         menu.action(
             Icon::Sticker,
             cx.tr(if favorite {
@@ -186,5 +227,11 @@ impl ConversationView {
                 });
             },
         )
+        .action(Icon::Plus, cx.tr("Keep in packs"), move |_, cx| {
+            let _ = packing.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                view.want_packs(&packed, cx);
+            });
+        })
     }
 }

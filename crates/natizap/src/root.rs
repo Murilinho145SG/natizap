@@ -116,6 +116,8 @@ pub(crate) struct Root {
     picker: Option<Entity<ChatPicker>>,
     /// Naming a new group, once its people are chosen.
     new_group: Option<Entity<natizap_groups::NewGroupForm>>,
+    /// Asking which packs keep a sticker someone sent, while asked.
+    pack_chooser: Option<Entity<natizap_stickers::PackChooser>>,
     /// The open chat's profile, beside the conversation.
     profile: Option<Entity<ProfilePanel>>,
     messages: Entity<MessageLog>,
@@ -256,6 +258,7 @@ impl Root {
             stickers,
             picker: None,
             new_group: None,
+            pack_chooser: None,
             profile: None,
             messages: messages.clone(),
             history: History::default(),
@@ -356,6 +359,7 @@ impl Root {
             || self.palette.take().is_some()
             || self.picker.take().is_some()
             || self.new_group.take().is_some()
+            || self.pack_chooser.take().is_some()
             || self.settings.take().is_some()
             || self.status_viewer.take().is_some()
             || self.status_composer.take().is_some()
