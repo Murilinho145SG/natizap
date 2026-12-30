@@ -326,8 +326,6 @@ jobs:
         run: |
           $version = "${{ steps.version.outputs.version }}"
           New-Item -ItemType Directory -Force dist | Out-Null
-          python -m pip install --quiet --only-binary :all: pillow==13.0.0
-          python -c "from PIL import Image; Image.open('brand/natizap-icon.png').save('packaging/windows/natizap.ico', sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])"
           & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "/DVersion=$version" "/DArch=${{ matrix.arch }}" packaging\windows\natizap.iss
           Compress-Archive -Path target\release\natizap.exe, LICENSE `
             -DestinationPath "dist\natizap-$version-${{ matrix.arch }}-windows.zip"
