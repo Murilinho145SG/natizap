@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 
 use crate::components::drag_chip::drag_chip_demo;
+use crate::components::link_card::link_card_demo;
 use crate::components::resize::resize_demo;
 use crate::components::tabs::tabs_demo;
 use gpui::{
@@ -134,7 +135,7 @@ impl Render for Gallery {
                 shortcuts_sample(theme, cx),
                 theme,
             ))
-            .child(section("Keycaps", keycaps_sample(theme), theme))
+            .children(keycaps_and_link_card(theme))
             .child(section("Command palette", row().child(palette), theme))
             .child(section("Places", place_sample(theme), theme))
             .children(self.settings.clone())
@@ -159,6 +160,14 @@ impl Render for Gallery {
             .text_color(rgb(theme.text))
             .child(window_frame(window, cx, title, sections, theme))
     }
+}
+
+fn keycaps_and_link_card(theme: Theme) -> [Div; 2] {
+    let card = link_card_demo().map(|card| card.draw("demo", theme));
+    [
+        section("Keycaps", keycaps_sample(theme), theme),
+        section("Link card", row().children(card), theme),
+    ]
 }
 
 impl Gallery {

@@ -1,12 +1,14 @@
 //! The places the rail leads to, and their views, each built when its
 //! place first opens.
 
-use gpui::Entity;
+use gpui::{Context, Entity};
 use natizap_calendar::CalendarPane;
 use natizap_calls::CallsPane;
 use natizap_channels::{ChannelFeed, ChannelsPane};
 use natizap_groups::CommunitiesPane;
 use natizap_status::StatusPane;
+
+use super::Root;
 
 /// The views of the places other than the chats, each built the first
 /// time its place opens and kept after.
@@ -29,4 +31,14 @@ pub(crate) enum Place {
     Calendar,
     Channels,
     Communities,
+}
+
+impl Root {
+    /// Makes `place` the one the side column shows.
+    pub(super) fn turn_to(&mut self, place: Place, cx: &mut Context<Self>) {
+        if let Some((_, feed)) = &self.places.channels {
+            feed.update(cx, ChannelFeed::close_media);
+        }
+        self.place = place;
+    }
 }

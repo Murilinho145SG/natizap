@@ -424,6 +424,8 @@ mod tests {
         let note = Media {
             round: true,
             direct_path: "/v/note".into(),
+            media_key: vec![1; 32],
+            file_enc_sha256: vec![2; 32],
             ..Media::default()
         };
         let sent = crate::outgoing::media_message(ContentKind::Video, &note, None, None);

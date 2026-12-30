@@ -93,7 +93,7 @@ impl Root {
         match place {
             Place::Chats => {
                 self.close_own_profile(cx);
-                self.place = Place::Chats;
+                self.turn_to(Place::Chats, cx);
                 cx.notify();
             }
             Place::Status => self.show_status_place(window, cx),
