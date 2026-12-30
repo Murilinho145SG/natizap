@@ -17,6 +17,7 @@ const MESSAGE_EVENTS: &[EventKind] = &[
     EventKind::HistorySync,
     EventKind::Messages,
     EventKind::Receipt,
+    EventKind::ServerAck,
     EventKind::LoggedOut,
     EventKind::StarUpdate,
     EventKind::UndecryptableMessage,
@@ -88,6 +89,15 @@ fn changes(event: &Event) -> Vec<MessageChange> {
                 by: ChatId::new(&receipt.source.sender.to_string()),
                 at: receipt.timestamp.as_secs(),
             }]
+        }
+        Event::ServerAck(ack) if ack.class.as_deref() == Some("message") && ack.error.is_none() => {
+            ack.timestamp
+                .map(|at| MessageChange::Stamped {
+                    id: ack.id.clone(),
+                    at: at.as_secs(),
+                })
+                .into_iter()
+                .collect()
         }
         Event::StarUpdate(update) => vec![MessageChange::Starred {
             message_id: update.message_id.clone(),
@@ -277,14 +287,21 @@ fn history_changes(history: &LazyHistorySync) -> Vec<MessageChange> {
     history
         .conversations
         .iter()
-        .flat_map(|conversation| {
-            let chat = ChatId::new(&conversation.id);
-            conversation
-                .messages
-                .iter()
-                .filter_map(|entry| entry.message.as_option())
-                .flat_map(move |info| history_message(&chat, info))
-        })
+        .flat_map(conversation_changes)
+        .collect()
+}
+
+/// What the history says about one chat. The phone lists its messages
+/// newest first; they are filed as they were sent, which is what orders
+/// those of the same second.
+fn conversation_changes(conversation: &wa::Conversation) -> Vec<MessageChange> {
+    let chat = ChatId::new(&conversation.id);
+    conversation
+        .messages
+        .iter()
+        .rev()
+        .filter_map(|entry| entry.message.as_option())
+        .flat_map(|info| history_message(&chat, info))
         .collect()
 }
 
@@ -432,7 +449,8 @@ fn history_content(chat: &ChatId, info: &wa::WebMessageInfo) -> Option<MessageCh
 
 #[cfg(test)]
 mod tests {
-    use natizap_protocol::whatsapp_rust::types::events::Receipt;
+    use natizap_protocol::whatsapp_rust::prelude::{MessageBuilderExt as _, MessageField};
+    use natizap_protocol::whatsapp_rust::types::events::{Receipt, ServerAck};
     use natizap_protocol::whatsapp_rust::types::message::MessageSource;
 
     use super::*;
@@ -467,6 +485,58 @@ mod tests {
         );
         assert_eq!(progress(ReceiptType::Read), [(ids, Delivery::Read)]);
         assert_eq!(changes(&receipt(ReceiptType::ReadSelf)), []);
+    }
+
+    #[test]
+    fn files_the_history_in_the_order_it_was_sent() {
+        let mut conversation = wa::Conversation::default();
+        conversation.id = "5511900000000@s.whatsapp.net".into();
+        // Newest first, in the same second, as the phone sends them.
+        conversation.messages = ["second", "first"]
+            .map(|id| {
+                let mut key = wa::MessageKey::default();
+                key.id = Some(id.into());
+                let mut info = wa::WebMessageInfo::default();
+                info.key = MessageField::some(key);
+                info.message = MessageField::some(wa::Message::text(id));
+                info.message_timestamp = Some(10);
+                let mut entry = wa::HistorySyncMsg::default();
+                entry.message = MessageField::some(info);
+                entry
+            })
+            .into();
+        let filed: Vec<String> = conversation_changes(&conversation)
+            .into_iter()
+            .filter_map(|change| match change {
+                MessageChange::Received(message) => Some(message.id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(filed, ["first", "second"]);
+    }
+
+    #[test]
+    fn takes_whatsapps_time_only_from_messages_it_accepted() {
+        let at = natizap_protocol::whatsapp_rust::time::now_utc();
+        let answer = |class: &str, error: Option<String>| {
+            changes(&Event::ServerAck(
+                ServerAck::builder()
+                    .id("3EB0A".into())
+                    .maybe_class(Some(class.into()))
+                    .maybe_timestamp(Some(at))
+                    .maybe_error(error)
+                    .build(),
+            ))
+        };
+        assert_eq!(
+            answer("message", None),
+            [MessageChange::Stamped {
+                id: "3EB0A".into(),
+                at: at.as_secs()
+            }]
+        );
+        assert_eq!(answer("message", Some("479".into())), []);
+        assert_eq!(answer("receipt", None), []);
     }
 
     #[test]
