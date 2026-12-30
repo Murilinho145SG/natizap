@@ -93,8 +93,8 @@ impl ConversationView {
                 ),
                 Some(_) => panel
                     .child(section(
-                        Icon::Checks,
-                        theme.link,
+                        Icon::ChecksBold,
+                        theme.read_mark(),
                         "Read",
                         &read,
                         |seen| seen.read_at,
