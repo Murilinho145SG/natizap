@@ -29,7 +29,7 @@ impl Root {
         .detach();
         let agents = cx.new(|cx| AgentActivity::new(mcp.clone(), cx));
         cx.subscribe(&agents, |root, _, opened: &AgentChatOpened, cx| {
-            root.place = Place::Chats;
+            root.turn_to(Place::Chats, cx);
             root.chat_with(&opened.chat, opened.title.clone().into(), cx);
         })
         .detach();
