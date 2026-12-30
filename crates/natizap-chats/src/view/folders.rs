@@ -6,9 +6,10 @@ use std::sync::Arc;
 use gpui::prelude::*;
 use gpui::{Context, Div, EventEmitter, FontWeight, Stateful, div, px, rgb, svg};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonVariant, Icon, Tr as _};
+use natizap_ui::{BadgeTone, Button, ButtonVariant, Icon, Tr as _, badge, count_label};
 
 use super::{AVATAR_SIZE, ChatListView};
+use crate::filters::count_unread;
 use crate::list::{ChatList, ChatRow};
 
 /// The chats the list shows.
@@ -65,14 +66,15 @@ impl ChatListView {
 
     /// The way into the locked chats, over the rest, when there are any.
     pub(super) fn locked_entry(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
-        let count = self.list.read(cx).locked().len();
-        (self.lock_available && count > 0).then(|| {
+        let list = self.list.read(cx);
+        let unread = count_unread(list.locked());
+        (self.lock_available && !list.locked().is_empty()).then(|| {
             div().child(
                 folder_row(
                     "locked-chats",
                     Icon::Lock,
                     cx.tr("Locked chats"),
-                    count,
+                    unread,
                     theme,
                 )
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(LockedChatsRequested))),
@@ -82,10 +84,11 @@ impl ChatListView {
 
     /// The archive's way in, under the locked chats'.
     pub(super) fn archive_entry(&self, theme: Theme, cx: &mut Context<Self>) -> Option<Div> {
-        let count = self.list.read(cx).archived().len();
-        (count > 0).then(|| {
+        let list = self.list.read(cx);
+        let unread = count_unread(list.archived());
+        (!list.archived().is_empty()).then(|| {
             div().child(
-                folder_row("archived", Icon::Archive, cx.tr("Archived"), count, theme).on_click(
+                folder_row("archived", Icon::Archive, cx.tr("Archived"), unread, theme).on_click(
                     cx.listener(|view, _, _, cx| {
                         view.folder = Folder::Archive;
                         cx.notify();
@@ -142,11 +145,13 @@ pub(super) fn folder_header(
         )
 }
 
+/// A folder's way in, saying how many of its chats have something to read,
+/// as the phone does: quietly, since none of them asks for attention.
 fn folder_row(
     id: &'static str,
     icon: Icon,
     label: &'static str,
-    count: usize,
+    unread: u32,
     theme: Theme,
 ) -> Stateful<Div> {
     div()
@@ -170,7 +175,9 @@ fn folder_row(
             ),
         )
         .child(div().flex_1().text_color(rgb(theme.text)).child(label))
-        .child(div().text_size(px(12.5)).child(count.to_string()))
+        .when(unread > 0, |row| {
+            row.child(badge(count_label(unread), BadgeTone::Muted, theme))
+        })
 }
 
 /// What the locked chats' heading says of them.

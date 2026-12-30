@@ -63,6 +63,12 @@ pub(crate) fn unread(row: &ChatRow) -> bool {
     row.unread > 0 || row.marked_unread
 }
 
+/// How many of `rows` have something to read, muted ones too.
+pub(crate) fn count_unread(rows: &[ChatRow]) -> u32 {
+    let waiting = rows.iter().filter(|row| unread(row)).count();
+    u32::try_from(waiting).unwrap_or(u32::MAX)
+}
+
 /// The rows of `rows` that `filter` keeps and that answer `query`.
 pub(crate) fn narrowed(rows: &[ChatRow], filter: &Filter, query: &str) -> Vec<ChatRow> {
     rows.iter()
@@ -261,5 +267,21 @@ mod tests {
         assert_eq!(titles(Filter::Unread, "bruno"), Vec::<String>::new());
         assert_eq!(titles(Filter::List("7".into()), ""), ["Padaria"]);
         assert_eq!(titles(Filter::List("8".into()), ""), Vec::<String>::new());
+    }
+
+    #[test]
+    fn counts_the_chats_with_something_to_read_not_their_messages() {
+        let mut marked = row("3@lid", "Carla", 0);
+        marked.marked_unread = true;
+        let mut muted = row("4@lid", "Davi", 1);
+        muted.muted = true;
+        let rows = [
+            row("1@lid", "Ana", 0),
+            row("2@lid", "Bruno", 5),
+            marked,
+            muted,
+        ];
+        assert_eq!(count_unread(&rows), 3);
+        assert_eq!(count_unread(&rows[..1]), 0);
     }
 }
