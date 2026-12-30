@@ -6,7 +6,7 @@ use natizap_protocol::{ChatId, ContentKind, Forwarding, HdThumbnail, LinkPreview
 use rusqlite::Row;
 
 use super::extra;
-use crate::message::{Delivery, Message, ViewOnce};
+use crate::message::{Delivery, Kept, Message, ViewOnce};
 
 fn media_from_row(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
     let Some(direct_path) = row.get::<_, Option<String>>("media_direct_path")? else {
@@ -90,6 +90,10 @@ pub(super) fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         text: row.get("text")?,
         edited: row.get("edited")?,
         deleted: row.get("deleted")?,
+        kept: Kept {
+            revoked: row.get("revoked")?,
+            versions: row.get::<_, i64>("versions")? > 0,
+        },
         delivery: Delivery::from_name(&delivery).unwrap_or(Delivery::Sent),
         quote: quote_from_row(row)?,
         media: media_from_row(row)?.filter(|_| shown),

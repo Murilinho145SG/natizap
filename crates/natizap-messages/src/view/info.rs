@@ -176,8 +176,8 @@ fn section(
         }))
 }
 
-/// A receipt's time: today's time alone, else the date too.
-fn time(at: i64) -> String {
+/// When something happened to a message: today's time alone, else the date too.
+pub(super) fn time(at: i64) -> String {
     let Some(time) = Local.timestamp_opt(at, 0).single() else {
         return String::new();
     };

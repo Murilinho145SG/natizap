@@ -323,6 +323,7 @@ mod tests {
             text: None,
             edited: false,
             deleted: false,
+            kept: crate::message::Kept::default(),
             delivery: crate::message::Delivery::Sent,
             quote: None,
             media: Some(Media::default()),

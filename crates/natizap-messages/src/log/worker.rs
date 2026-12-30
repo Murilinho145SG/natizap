@@ -138,6 +138,7 @@ pub(super) async fn sync(
                     }
                     log_error(store.apply(&changes), "could not store messages");
                 }
+                Input::Keep(keeping) => store.keep(keeping),
                 Input::Aside(aside) => keep_aside(&store, &aside),
                 Input::Apply(change) => {
                     for seat in seats.values_mut() {

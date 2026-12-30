@@ -14,7 +14,7 @@ pub(crate) use crate::authors::Members;
 use crate::authors::{Author, Mentioned, Participant, Senders};
 use crate::log::Forwarded;
 use crate::media::Fetch;
-use crate::message::{Delivery, Message, Reaction, ViewOnce};
+use crate::message::{Delivery, Kept, Message, Reaction, ViewOnce};
 use crate::poll::{Addons, PollState};
 use crate::preview::preview;
 
@@ -41,6 +41,8 @@ pub(crate) struct Bubble {
     pub(crate) author: Option<Author>,
     /// Forwarded, and how often.
     pub(crate) forwarding: Option<Forwarding>,
+    /// What stayed readable of it after it was edited or deleted.
+    pub(crate) kept: Kept,
     pub(crate) body: Body,
     /// The attachment, shown above the text.
     pub(crate) media: Option<MediaView>,
@@ -192,11 +194,11 @@ impl Bubble {
         }
     }
 
-    /// Whether it can be sent on: only content is; a deleted message or a
-    /// call has nothing to send, and WhatsApp never lets what opens only
-    /// once go further.
+    /// Whether it can be sent on: only content is; a deleted message, kept
+    /// here or not, or a call has nothing to send, and WhatsApp never lets
+    /// what opens only once go further.
     pub(crate) fn forwardable(&self) -> bool {
-        matches!(self.body, Body::Content { .. })
+        matches!(self.body, Body::Content { .. }) && !self.kept.revoked
     }
 
     /// Whether message `id` shows in this bubble: it is the bubble's own,
@@ -314,6 +316,7 @@ fn bubble(
         from_me: message.from_me,
         author,
         forwarding: message.forwarding,
+        kept: message.kept,
         body: if message.deleted {
             Body::Deleted
         } else if let Some(state) = message.view_once {

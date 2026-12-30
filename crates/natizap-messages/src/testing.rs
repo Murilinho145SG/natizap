@@ -22,6 +22,7 @@ pub(crate) fn text_message(id: &str, sent_at: i64, from_me: bool, text: &str) ->
         text: Some(text.into()),
         edited: false,
         deleted: false,
+        kept: crate::message::Kept::default(),
         delivery: Delivery::Sent,
         quote: None,
         media: None,

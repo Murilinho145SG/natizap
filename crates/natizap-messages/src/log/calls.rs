@@ -89,6 +89,7 @@ fn message(
         sender_phone: None,
         edited: false,
         deleted: false,
+        kept: crate::message::Kept::default(),
         delivery: Delivery::Sent,
     }
 }

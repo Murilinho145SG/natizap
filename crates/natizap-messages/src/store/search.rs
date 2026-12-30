@@ -281,6 +281,7 @@ mod tests {
             chat: ChatId::new("1@lid"),
             id: id.into(),
             text: Some(text.into()),
+            at: 100,
         };
         store.apply(&[
             MessageChange::Received(message("1@lid", "a", 10, "سنلتقي غدًا")),

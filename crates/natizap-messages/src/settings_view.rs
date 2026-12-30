@@ -12,6 +12,7 @@ use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput, fill, section_title};
 
 use crate::log::{AutoDownload, Backdrop, MessageLog, PhotoReading, SpeechLanguage, TypingLook};
+use crate::store::Keeping;
 
 /// Shows and changes how `log`'s conversation shows who is typing.
 pub struct ChatSettings {
@@ -125,6 +126,48 @@ impl ChatSettings {
             }),
             theme,
         )
+    }
+
+    /// Whether messages stay readable after their senders delete or edit
+    /// them.
+    fn keeping(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let kept = self.log.read(cx).keeping();
+        let (deleting, editing) = (self.log.clone(), self.log.clone());
+        div()
+            .flex()
+            .flex_col()
+            .child(setting(
+                cx.tr("Keep deleted messages"),
+                cx.tr("What others delete for everyone stays readable here, marked as deleted"),
+                Switch::new("keep-deleted", kept.deleted).on_toggle(move |deleted, _, cx| {
+                    deleting.update(cx, |log, cx| {
+                        let kept = log.keeping();
+                        log.set_keeping(Keeping { deleted, ..kept }, cx);
+                    });
+                }),
+                theme,
+            ))
+            .child(setting(
+                cx.tr("Keep earlier versions"),
+                cx.tr("What edited messages said before, in their menu"),
+                Switch::new("keep-edits", kept.edits).on_toggle(move |edits, _, cx| {
+                    editing.update(cx, |log, cx| {
+                        let kept = log.keeping();
+                        log.set_keeping(Keeping { edits, ..kept }, cx);
+                    });
+                }),
+                theme,
+            ))
+            .child(
+                div()
+                    .px_5()
+                    .pb_2()
+                    .text_size(px(12.5))
+                    .text_color(rgb(theme.muted))
+                    .child(cx.tr(
+                        "Only from when you turn these on, and only on this computer: your phone does not keep them.",
+                    )),
+            )
     }
 
     /// Asks for the folder downloads are copied into, then keeps it.
@@ -342,6 +385,12 @@ impl Render for ChatSettings {
             )
             .child(self.auto_download(theme, cx))
             .child(self.media_copies(theme, cx))
+            .child(heading(
+                Icon::Trash,
+                cx.tr("Deleted and edited messages"),
+                theme,
+            ))
+            .child(self.keeping(theme, cx))
             .child(heading(Icon::Mic, cx.tr("Voice notes"), theme))
             .child(setting(
                 cx.tr("Language"),

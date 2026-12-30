@@ -7,7 +7,7 @@ use natizap_ui::Icon;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 
 use super::mosaic::{self, Tile};
-use super::{Attachments, BUBBLE_CORNER, SHARP_CORNER, author, forwarded, frame, jump_to_quoted};
+use super::{Attachments, BUBBLE_CORNER, SHARP_CORNER, author, frame, jump_to_quoted, mark};
 use crate::items::{Body, Bubble, MediaView, Text};
 use crate::log::Download;
 use crate::media_view::{CAPSULE_INSET, PICTURE_CORNER, capsule, render_media};
@@ -33,7 +33,7 @@ pub(super) fn sticker_bubble(
         .gap_1()
         .when(bubble.from_me, Styled::items_end)
         .children(author(bubble, view, theme, cx).map(Styled::px_1))
-        .children(forwarded(bubble, theme, cx).map(Styled::px_1))
+        .children(mark(bubble, theme, cx).map(Styled::px_1))
         .children(
             bubble
                 .quote
@@ -205,8 +205,10 @@ enum Side {
 
 impl Fill {
     fn of(bubble: &Bubble) -> Self {
-        let above =
-            bubble.author.is_some() || bubble.forwarding.is_some() || bubble.quote.is_some();
+        let above = bubble.author.is_some()
+            || bubble.forwarding.is_some()
+            || bubble.kept.revoked
+            || bubble.quote.is_some();
         Self {
             top: !above,
             bottom: caption(bubble).is_none(),
@@ -312,7 +314,7 @@ fn framed(
         .pt(px(4.0))
         .pb(px(4.0))
         .children(author(bubble, view, theme, cx).map(|name| name.px(px(8.0)).pt(px(2.0))))
-        .children(forwarded(bubble, theme, cx).map(|line| line.px(px(8.0))))
+        .children(mark(bubble, theme, cx).map(|line| line.px(px(8.0))))
         .children(
             bubble
                 .quote

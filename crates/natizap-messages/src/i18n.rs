@@ -78,6 +78,27 @@ pub const PT_BR: Catalog = &[
     ("Message", "Mensagem"),
     ("edited", "editada"),
     ("This message was deleted", "Esta mensagem foi apagada"),
+    ("Deleted for everyone", "Apagada para todos"),
+    ("Earlier versions", "Versões anteriores"),
+    ("Now", "Agora"),
+    (
+        "Deleted and edited messages",
+        "Mensagens apagadas e editadas",
+    ),
+    ("Keep deleted messages", "Guardar mensagens apagadas"),
+    (
+        "What others delete for everyone stays readable here, marked as deleted",
+        "O que os outros apagam para todos continua legível aqui, marcado como apagado",
+    ),
+    ("Keep earlier versions", "Guardar versões anteriores"),
+    (
+        "What edited messages said before, in their menu",
+        "O que as mensagens editadas diziam antes, no menu delas",
+    ),
+    (
+        "Only from when you turn these on, and only on this computer: your phone does not keep them.",
+        "Só a partir de quando você ativar, e só neste computador: o celular não as guarda.",
+    ),
     ("Export chat", "Exportar conversa"),
     ("Export here", "Exportar aqui"),
     ("file attached", "arquivo anexado"),

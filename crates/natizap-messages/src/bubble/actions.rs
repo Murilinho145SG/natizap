@@ -13,6 +13,10 @@ use crate::view::ConversationView;
 /// React, reply and forward buttons, shown while the pointer is over the
 /// bubble; forward only for what the message menu would forward.
 pub(super) fn hover_actions(bubble: &Bubble, view: &WeakEntity<ConversationView>, cx: &App) -> Div {
+    // Only this computer still has it: there is nothing to answer.
+    if bubble.kept.revoked {
+        return div();
+    }
     div()
         .flex()
         .invisible()

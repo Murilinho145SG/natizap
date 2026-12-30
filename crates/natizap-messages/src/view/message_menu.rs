@@ -168,7 +168,8 @@ impl ConversationView {
         }
         // A message WhatsApp never took is only on this computer: it can be
         // sent again, copied or deleted, nothing more.
-        let taken = bubble.delivery != Delivery::Failed;
+        // Neither can one deleted for everyone, though kept here.
+        let taken = bubble.delivery != Delivery::Failed && !bubble.kept.revoked;
         if !deleted {
             if taken {
                 let (replying, replied) = (view.clone(), bubble.clone());
@@ -203,6 +204,10 @@ impl ConversationView {
                 });
             }
             menu = Self::with_translation(menu, bubble, translated, &view, cx);
+            menu = with_versions(menu, bubble, &view, cx);
+            if bubble.kept.revoked {
+                menu = with_saving(menu, bubble, &view, cx);
+            }
             if taken {
                 menu = Self::with_live_actions(menu, bubble, pinned, &view, cx);
                 menu = Self::with_reminder(menu, bubble, reminder, &view, cx);
@@ -422,6 +427,25 @@ impl ConversationView {
 }
 
 /// Forward: asks the app which chats to send the message to.
+/// Earlier versions: what an edited message said before, when kept.
+fn with_versions(
+    menu: Menu,
+    bubble: &Bubble,
+    view: &WeakEntity<ConversationView>,
+    cx: &App,
+) -> Menu {
+    if !bubble.kept.versions {
+        return menu;
+    }
+    let (view, bubble) = (view.clone(), bubble.clone());
+    menu.action(Icon::Clock, cx.tr("Earlier versions"), move |_, cx| {
+        let _ = view.update(cx, |view, cx| {
+            view.close_message_popup(cx);
+            view.show_versions(&bubble, cx);
+        });
+    })
+}
+
 /// Copy image for photos, and Save as for any attachment.
 fn with_saving(
     mut menu: Menu,

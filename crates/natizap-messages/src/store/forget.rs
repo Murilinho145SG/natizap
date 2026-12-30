@@ -14,6 +14,8 @@ pub(super) fn remove(tx: &Transaction<'_>, chat: &ChatId, id: &str) -> rusqlite:
         .execute(params![id])?;
     tx.prepare_cached("DELETE FROM receipts WHERE message_id = ?1")?
         .execute(params![id])?;
+    tx.prepare_cached("DELETE FROM versions WHERE chat = ?1 AND id = ?2")?
+        .execute(params![chat.as_str(), id])?;
     Ok(())
 }
 
@@ -31,6 +33,10 @@ pub(super) fn forget(
     .execute(params![chat.as_str(), keep_starred])?;
     tx.prepare_cached(&format!("DELETE FROM votes WHERE poll_id IN ({gone})"))?
         .execute(params![chat.as_str(), keep_starred])?;
+    tx.prepare_cached(&format!(
+        "DELETE FROM versions WHERE chat = ?1 AND id IN ({gone})"
+    ))?
+    .execute(params![chat.as_str(), keep_starred])?;
     tx.prepare_cached("DELETE FROM messages WHERE chat = ?1 AND (?2 = 0 OR starred = 0)")?
         .execute(params![chat.as_str(), keep_starred])?;
     Ok(())

@@ -75,6 +75,7 @@ mod tray;
 mod typing;
 mod undo;
 mod unread;
+mod versions;
 mod viewer;
 mod voice_notes;
 mod votes;
@@ -103,6 +104,7 @@ pub(crate) use transcribing::{transcribe_button, transcript_block};
 pub(crate) use translating::translation_line;
 use tray::Tray;
 use unread::UnreadBand;
+use versions::Versions;
 
 /// Width of the column a community's announcements read in.
 const CENTERED_WIDTH: f32 = 720.0;
@@ -163,6 +165,8 @@ pub struct ConversationView {
     spelling: Spellcheck,
     /// The message whose info shows.
     info: Option<MessageInfo>,
+    /// The message whose earlier versions show, if any.
+    versions: Option<Versions>,
     /// Which listed quick reply Enter uses.
     quick_lit: usize,
     /// The voice note waiting on the user's word to download the speech
@@ -356,6 +360,7 @@ impl ConversationView {
             later: None,
             spelling: Spellcheck::new(spelling),
             info: None,
+            versions: None,
             quick_lit: 0,
             transcribe_asked: None,
             poll_draft: None,
@@ -417,6 +422,7 @@ impl ConversationView {
             self.summing = None;
             self.marking = None;
             self.info = None;
+            self.versions = None;
             self.replying = None;
             self.reacting = None;
             self.tray.close();
@@ -526,6 +532,7 @@ impl ConversationView {
             || self.browsing.take().is_some()
             || self.sending.take().is_some()
             || self.info.take().is_some()
+            || self.versions.take().is_some()
             || self.drop_time_pick()
         {
             cx.notify();
@@ -634,6 +641,7 @@ impl Render for ConversationView {
             .children(self.message_popup(cx))
             .children(self.marking_dialog(cx))
             .children(self.info_dialog(window, cx))
+            .children(self.versions_dialog(window, cx))
             .children(self.transcribe_dialog(cx))
             .children(self.dictate_dialog(cx))
             .children(self.reaction_picker(cx))
