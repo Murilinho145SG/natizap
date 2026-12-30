@@ -2,9 +2,11 @@
 //! archived chats in place of the rest.
 
 use gpui::prelude::*;
-use gpui::{App, Div, Entity, FontWeight, SharedString, Stateful, div, px, rgb, svg};
+use gpui::{
+    App, ClickEvent, Div, Entity, FontWeight, SharedString, Stateful, Window, div, px, rgb, svg,
+};
 use natizap_ui::theme::Theme;
-use natizap_ui::{Icon, TextInput, Tr as _};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, TextInput, Tr as _};
 
 use crate::list::ChatRow;
 use crate::lists::ListChip;
@@ -119,12 +121,14 @@ pub(crate) fn search_field(input: &Entity<TextInput>, theme: Theme) -> Div {
 }
 
 /// The filter chips, `chosen` lit: the built-in ones, then the phone's
-/// lists, each with how many of its chats have something to read.
+/// lists, each with how many of its chats have something to read, and one
+/// making a new list.
 pub(crate) fn chips(
     chosen: &Filter,
     rows: &[ChatRow],
     lists: &[ListChip],
     on_choose: impl Fn(Filter, &mut App) + Clone + 'static,
+    on_new: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     theme: Theme,
     cx: &App,
 ) -> Stateful<Div> {
@@ -169,6 +173,15 @@ pub(crate) fn chips(
                     chip(index, filter.icon(), label, on, theme)
                         .on_click(move |_, _, cx| on_choose(filter.clone(), cx))
                 }),
+        )
+        .child(
+            Button::new("new-list-chip")
+                .icon(Icon::Plus)
+                .size(ButtonSize::Small)
+                .variant(ButtonVariant::Ghost)
+                .round()
+                .tooltip(cx.tr("New list"))
+                .on_click(on_new),
         )
 }
 

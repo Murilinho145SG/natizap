@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui::{Context, Entity, SharedString, Task};
 use natizap_protocol::whatsapp_rust::prelude::EventKind;
-use natizap_protocol::{ChatId, PhoneList, Protocol};
+use natizap_protocol::{ActionError, ChatId, PhoneList, Protocol};
 
 use crate::list::{ChatList, ChatRow, Input};
 
@@ -91,6 +91,22 @@ impl ChatList {
             let _ = this.update(cx, |list, _| list.send(Input::Lists(lists)));
         })
         .detach();
+    }
+
+    /// Makes a list called `name`, empty, on all the account's devices.
+    /// Resolves to its id once WhatsApp has it.
+    pub(crate) fn make_list(
+        &self,
+        name: String,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<SharedString, ActionError>> {
+        let making = self.protocol.read(cx).create_list(name, cx);
+        cx.spawn(async move |this, cx| {
+            let list = making.await?;
+            let id = SharedString::from(list.id.clone());
+            let _ = this.update(cx, |chats, _| chats.send(Input::ListMade(list)));
+            Ok(id)
+        })
     }
 
     /// Reads the phone's lists whenever they may have changed, and hands

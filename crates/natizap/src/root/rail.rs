@@ -158,6 +158,16 @@ impl Root {
     /// Shows the settings over the chats: every feature's page, one
     /// category at a time.
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings_at("Appearance", window, cx);
+    }
+
+    /// Opens the settings on the page called `page`.
+    pub(super) fn open_settings_at(
+        &mut self,
+        page: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let accounts = self.shared.accounts.clone();
         let (lock, focus) = (self.shared.lock.clone(), self.shared.focus.clone());
         let layout = self.shared.layout.clone();
@@ -222,7 +232,9 @@ impl Root {
             ),
         ];
         let settings = cx.new(|_| {
-            SettingsWindow::new(pages).link(Icon::Discord, "Community", "Discord", COMMUNITY)
+            SettingsWindow::new(pages)
+                .link(Icon::Discord, "Community", "Discord", COMMUNITY)
+                .at(page)
         });
         cx.subscribe(&settings, |root, _, _: &SettingsClosed, cx| {
             root.settings = None;

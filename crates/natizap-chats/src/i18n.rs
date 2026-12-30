@@ -6,7 +6,35 @@ use natizap_ui::Catalog;
 pub const PT_BR: Catalog = &[
     ("No chats in this list", "Nenhuma conversa nesta lista"),
     ("Add a caption", "Adicionar legenda"),
-    ("Lists…", "Listas…"),
+    ("Add to list…", "Adicionar à lista…"),
+    ("New list…", "Nova lista…"),
+    ("New list", "Nova lista"),
+    ("List name", "Nome da lista"),
+    ("Create", "Criar"),
+    (
+        "It shows on your phone too. Put chats in it from their menu.",
+        "Ela aparece no celular também. Coloque conversas nela pelo menu de cada uma.",
+    ),
+    (
+        "You already have a list with that name.",
+        "Você já tem uma lista com esse nome.",
+    ),
+    (
+        "Could not make the list: {error}",
+        "Não foi possível criar a lista: {error}",
+    ),
+    ("Group info", "Dados do grupo"),
+    ("Contact info", "Dados do contato"),
+    ("Leave group", "Sair do grupo"),
+    ("Leave {name}?", "Sair de {name}?"),
+    (
+        "You will stop getting its messages. An admin can add you again.",
+        "Você deixará de receber as mensagens dele. Um admin pode adicionar você de novo.",
+    ),
+    (
+        "Could not leave the group: {error}",
+        "Não foi possível sair do grupo: {error}",
+    ),
     ("Load earlier messages", "Carregar mensagens antigas"),
     // The list.
     ("Chats", "Conversas"),

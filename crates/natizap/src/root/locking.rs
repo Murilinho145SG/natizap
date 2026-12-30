@@ -4,7 +4,7 @@
 
 use gpui::prelude::*;
 use gpui::{AnyElement, Context, Entity, Window, div};
-use natizap_chats::{ChatListView, LockedChatsRequested};
+use natizap_chats::{ChatListView, LockWanted, LockedChatsRequested};
 use natizap_lock::{AppLock, Guarding, LockNow, LockScreen, UnlockDismissed, Unlocked};
 
 use super::Root;
@@ -48,6 +48,10 @@ impl Root {
             window,
             |root, _, _: &LockedChatsRequested, window, cx| root.ask_for_locked_chats(window, cx),
         )
+        .detach();
+        cx.subscribe_in(chat_list, window, |root, _, _: &LockWanted, window, cx| {
+            root.open_settings_at("Privacy", window, cx);
+        })
         .detach();
         let set = lock.read(cx).is_set();
         chat_list.update(cx, |list, cx| list.set_lock_available(set, cx));

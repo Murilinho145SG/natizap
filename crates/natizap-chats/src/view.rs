@@ -22,6 +22,7 @@ use crate::switcher::NewChat;
 
 mod dragging;
 mod folders;
+mod lists;
 mod menu;
 mod row;
 mod searching;
@@ -31,7 +32,7 @@ pub use dragging::DraggedChat;
 pub use folders::LockedChatsRequested;
 use folders::{ARCHIVE_ABOUT, Folder, LOCKED_ABOUT, folder_header};
 use menu::ChatPopup;
-pub use menu::{ChatForgotten, LetThroughToggled};
+pub use menu::{ChatForgotten, InfoRequested, LetThroughToggled, LockWanted};
 use row::{Line, chat_row, folded_row};
 pub use searching::QueryChanged;
 pub use stepping::{ChatAt, ChatStep, NextChat, NextUnreadChat, PreviousChat};
@@ -113,6 +114,8 @@ impl EventEmitter<ChatOpenedInTab> for ChatListView {}
 impl EventEmitter<QueryChanged> for ChatListView {}
 impl EventEmitter<ChatForgotten> for ChatListView {}
 impl EventEmitter<LetThroughToggled> for ChatListView {}
+impl EventEmitter<InfoRequested> for ChatListView {}
+impl EventEmitter<LockWanted> for ChatListView {}
 
 /// The user clicked the ringed avatar of someone with a status.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -306,6 +309,7 @@ impl Render for ChatListView {
                             cx.notify();
                         });
                     },
+                    cx.listener(|view, _, window, cx| view.name_list(None, window, cx)),
                     theme,
                     cx,
                 )))

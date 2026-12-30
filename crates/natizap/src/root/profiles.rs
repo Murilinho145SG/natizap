@@ -42,7 +42,7 @@ impl Root {
 
     /// Shows `chat`'s profile beside the conversation, named `title` until
     /// it loads.
-    fn show_profile(
+    pub(super) fn show_profile(
         &mut self,
         chat: &ChatId,
         seen_as: &ChatId,
