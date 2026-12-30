@@ -45,6 +45,17 @@ pub enum PostError {
     NoAudience,
 }
 
+/// Why a status could not be saved.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum SaveError {
+    /// WhatsApp no longer has its photo or video.
+    #[error("the status could not be downloaded: {0}")]
+    Gone(String),
+    /// It could not be written where the user chose.
+    #[error(transparent)]
+    File(#[from] std::io::Error),
+}
+
 /// The status updates of the people this account knows, and its own.
 pub struct StatusBook {
     protocol: Entity<Protocol>,
@@ -326,6 +337,37 @@ impl StatusBook {
         }
     }
 
+    /// Writes `post`'s photo or video to `dest`, downloading it first when
+    /// it is not here yet.
+    pub(crate) fn save_as(
+        &self,
+        post: &Post,
+        dest: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), SaveError>> {
+        // It may have been downloaded while the user chose where.
+        let kept = self
+            .snapshot
+            .posts
+            .iter()
+            .find(|known| known.poster == post.poster && known.id == post.id)
+            .and_then(|known| known.file.clone())
+            .filter(|file| file.exists());
+        if let Some(file) = kept {
+            return cx.background_spawn(async move { Ok(std::fs::copy(file, dest).map(|_| ())?) });
+        }
+        let Some(media) = post.media.clone() else {
+            return Task::ready(Err(SaveError::Gone("nothing to download".into())));
+        };
+        let downloading = self.protocol.read(cx).download(post.kind, media, cx);
+        cx.background_spawn(async move {
+            let bytes = downloading
+                .await
+                .map_err(|error| SaveError::Gone(error.to_string()))?;
+            Ok(std::fs::write(dest, bytes)?)
+        })
+    }
+
     /// Downloads the next photo or video not downloaded yet, one at a time,
     /// the one on screen first.
     fn fetch_next(&mut self, cx: &mut Context<Self>) {
@@ -408,7 +450,8 @@ fn own_post(
     }
 }
 
-fn file_name(post: &Post) -> String {
+/// The name `post`'s file is kept and saved under.
+pub(crate) fn file_name(post: &Post) -> String {
     let id: String = post
         .id
         .chars()
