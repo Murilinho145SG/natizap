@@ -26,6 +26,8 @@ pub struct CommunityGroupOpened {
 /// The communities, in place of the chat list.
 pub struct CommunitiesPane {
     book: Entity<CommunityBook>,
+    /// The chat on screen, lit when it is one of the groups.
+    open: Option<ChatId>,
 }
 
 impl std::fmt::Debug for CommunitiesPane {
@@ -41,7 +43,13 @@ impl CommunitiesPane {
     pub fn new(book: Entity<CommunityBook>, cx: &mut Context<Self>) -> Self {
         cx.observe(&book, |_, _, cx| cx.notify()).detach();
         book.update(cx, CommunityBook::refresh);
-        Self { book }
+        Self { book, open: None }
+    }
+
+    /// Lights the group whose chat is on screen, if `chat` is one.
+    pub fn show(&mut self, chat: Option<&ChatId>, cx: &mut Context<Self>) {
+        self.open = chat.cloned();
+        cx.notify();
     }
 
     fn community(&self, community: &Community, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -91,6 +99,7 @@ impl CommunitiesPane {
         let theme = *cx.theme();
         let book = self.book.read(cx);
         let member = book.is_member(&group.id);
+        let open = self.open.as_ref() == Some(&group.id);
         let joining = book.is_joining(&group.id);
         let opened = CommunityGroupOpened {
             group: group.id.clone(),
@@ -117,6 +126,7 @@ impl CommunitiesPane {
             .items_center()
             .gap_3()
             .rounded_lg()
+            .when(open, |row| row.bg(rgb(theme.raised)))
             .when(member, |row| {
                 row.cursor_pointer()
                     .hover(|row| row.bg(theme.hover))

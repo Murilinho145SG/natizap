@@ -14,6 +14,7 @@ use gpui::{
 use natizap_chats::ChatRow;
 use natizap_layout::{Axis, Edge, GutterId, Landing, PaneId, PaneTree, Rect, Tabs};
 use natizap_messages::{ConversationView, OpenChat, Pane, Tiling};
+use natizap_protocol::ChatId;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{HandleState, ResizeAxis, resize_handle};
 
@@ -180,8 +181,7 @@ impl Root {
         self.tabs_mut(focused).look_at(TabChat(chat.clone()));
         self.messages
             .update(cx, |messages, cx| messages.open(pane, chat, cx));
-        self.chat_list
-            .update(cx, |list, cx| list.show(Some(&id), cx));
+        self.light(Some(&id), cx);
     }
 
     /// Maximizes `pane`, or gives the other panes their room back.
@@ -238,15 +238,22 @@ impl Root {
     }
 
     /// Lights the focused pane's chat in the list.
-    fn light_focused(&self, cx: &mut Context<Self>) {
+    pub(super) fn light_focused(&self, cx: &mut Context<Self>) {
         let chat = self
             .messages
             .read(cx)
             .open_chat(self.focused_pane())
             .map(|chat| chat.id.clone());
         self.chats.read(cx).open(chat.clone());
-        self.chat_list
-            .update(cx, |list, cx| list.show(chat.as_ref(), cx));
+        self.light(chat.as_ref(), cx);
+    }
+
+    /// Lights `chat` wherever the side column lists it.
+    pub(super) fn light(&self, chat: Option<&ChatId>, cx: &mut Context<Self>) {
+        self.chat_list.update(cx, |list, cx| list.show(chat, cx));
+        if let Some(communities) = &self.places.communities {
+            communities.update(cx, |pane, cx| pane.show(chat, cx));
+        }
     }
 
     /// The panes laid out in the chat area, with the gaps between them.

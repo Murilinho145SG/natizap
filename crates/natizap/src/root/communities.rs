@@ -37,11 +37,11 @@ impl Root {
             let book = self.communities.clone();
             let pane = cx.new(|cx| CommunitiesPane::new(book, cx));
             cx.subscribe(&pane, |root, _, opened: &CommunityGroupOpened, cx| {
-                root.place = Place::Chats;
                 root.chat_with(&opened.group, opened.name.clone(), cx);
             })
             .detach();
             self.places.communities = Some(pane);
+            self.light_focused(cx);
         }
         self.own_shown = false;
         self.place = Place::Communities;
