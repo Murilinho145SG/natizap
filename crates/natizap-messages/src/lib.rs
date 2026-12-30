@@ -10,7 +10,6 @@ mod bubble;
 mod call_bubble;
 mod carousel;
 mod day;
-mod emoji;
 mod export;
 mod extra_view;
 mod first_page;

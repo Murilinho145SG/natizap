@@ -6,9 +6,9 @@ use gpui::{
     px,
 };
 use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{EMOJI_PICKER_HEIGHT, EmojiPicked, EmojiPicker};
 
 use super::{ConversationView, tray};
-use crate::emoji::{EmojiPicked, EmojiPicker};
 use crate::items::Bubble;
 
 impl ConversationView {
@@ -72,7 +72,7 @@ impl ConversationView {
                             .on_mouse_down_out(move |_, _, cx| {
                                 let _ = view.update(cx, ConversationView::close_popups);
                             })
-                            .h(px(crate::emoji::HEIGHT))
+                            .h(px(EMOJI_PICKER_HEIGHT))
                             .map(|tray| tray::frame(tray, theme))
                             .child(self.reaction_emojis.clone()),
                     ),

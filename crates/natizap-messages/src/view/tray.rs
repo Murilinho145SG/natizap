@@ -8,10 +8,9 @@ use gpui::{
 };
 use natizap_ui::motion::rise_in;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, Tooltip, Tr as _};
+use natizap_ui::{EMOJI_PICKER_HEIGHT, EMOJI_PICKER_WIDTH, Icon, Tooltip, Tr as _};
 
 use super::ConversationView;
-use crate::emoji;
 
 /// Height of the strip of tabs under the tray's content.
 const TABS: f32 = 44.0;
@@ -68,7 +67,7 @@ impl Tray {
 /// The glass panel the emoji picker sits in, wherever it is shown.
 pub(super) fn frame(panel: Div, theme: Theme) -> Div {
     panel
-        .w(px(emoji::WIDTH))
+        .w(px(EMOJI_PICKER_WIDTH))
         .rounded_xl()
         .overflow_hidden()
         .bg(rgb(theme.panel))
@@ -120,7 +119,7 @@ impl ConversationView {
                 .child(rise_in(
                     "tray-in",
                     div()
-                        .h(px(emoji::HEIGHT + TABS))
+                        .h(px(EMOJI_PICKER_HEIGHT + TABS))
                         .flex()
                         .flex_col()
                         .map(|tray| frame(tray, theme))

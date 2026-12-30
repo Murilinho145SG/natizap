@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 chrono.workspace = true
 anyhow.workspace = true
+emojis.workspace = true
 gpui.workspace = true
 image.workspace = true
 rasterlottie.workspace = true
