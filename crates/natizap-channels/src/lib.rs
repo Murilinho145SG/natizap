@@ -14,6 +14,6 @@ mod pane;
 mod store;
 
 pub use book::ChannelBook;
-pub use feed::{ChannelFeed, ChannelPlayRequested};
+pub use feed::{ChannelFeed, ChannelPlayRequested, PhoneRequested, PostForwardRequested};
 pub use i18n::PT_BR;
 pub use pane::ChannelsPane;

@@ -5609,6 +5609,7 @@ version = "0.14.0"
 dependencies = [
  "chrono",
  "gpui",
+ "natizap-markup",
  "natizap-profiles",
  "natizap-protocol",
  "natizap-ui",
@@ -5687,6 +5688,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "natizap-markup"
+version = "0.14.0"
+dependencies = [
+ "gpui",
+ "natizap-protocol",
+ "natizap-ui",
+]
+
+[[package]]
 name = "natizap-mcp"
 version = "0.14.0"
 dependencies = [
@@ -5713,6 +5723,7 @@ dependencies = [
  "gpui",
  "hayro",
  "image",
+ "natizap-markup",
  "natizap-ocr",
  "natizap-outbox",
  "natizap-playback",

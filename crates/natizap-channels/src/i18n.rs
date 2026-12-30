@@ -31,6 +31,8 @@ pub const PT_BR: Catalog = &[
     ("Unmute updates", "Ativar atualizações"),
     ("Unfollow", "Deixar de seguir"),
     ("Loading…", "Carregando…"),
+    ("Forward", "Encaminhar"),
+    ("Copy", "Copiar"),
     ("Close (Esc)", "Fechar (Esc)"),
     ("Could not download it", "Não foi possível baixar"),
     ("Earlier posts", "Publicações anteriores"),

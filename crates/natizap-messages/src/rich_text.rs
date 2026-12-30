@@ -6,12 +6,12 @@ use std::ops::Range;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClipboardItem, ElementId, FontStyle, FontWeight, InteractiveText,
-    SharedString, StrikethroughStyle, StyledText, TextRun, UnderlineStyle, WeakEntity, Window, div,
-    px, rgb, rgba,
+    AnyElement, App, ClipboardItem, ElementId, InteractiveText, SharedString, StyledText,
+    WeakEntity, Window, div,
 };
+use natizap_markup::{Block, Lit, blocks, runs};
 use natizap_protocol::{ChatId, LinkKind, Mark};
-use natizap_ui::theme::{MONO_FONT, Theme, base_font};
+use natizap_ui::theme::Theme;
 use natizap_ui::{code_block, is_right_to_left};
 
 use crate::items::Text;
@@ -68,37 +68,34 @@ pub(crate) fn rich_text(
     theme: Theme,
 ) -> (AnyElement, Vec<TextHit>) {
     let shown = Shown { id, view, focus };
-    let mut blocks = text
-        .marks
-        .iter()
-        .filter(|(_, mark)| *mark == Mark::CodeBlock)
-        .map(|(range, _)| range.clone())
-        .collect::<Vec<_>>();
-    blocks.sort_by_key(|range| range.start);
+    let mut blocks = blocks(&text.text, &text.marks);
     // Plain text stays a bare text element: wrapped in a column, the
     // bubble's wrapping row squeezes it to one letter per line.
-    if blocks.is_empty() {
-        return match shown.prose(0, text, 0..text.text.len(), theme) {
-            Some((element, hit)) => (element, vec![hit]),
-            None => (div().into_any_element(), Vec::new()),
-        };
+    if let [Block::Prose { .. }] = blocks.as_slice()
+        && let Some(Block::Prose {
+            start,
+            text: words,
+            marks,
+        }) = blocks.pop()
+    {
+        let (element, hit) = shown.prose(0, text, start, words, &marks, theme);
+        return (element, vec![hit]);
     }
     let mut hits = Vec::new();
     let mut column = div().w_full().flex().flex_col().gap_1p5();
-    let mut prose_start = 0;
-    for (index, block) in blocks.iter().enumerate() {
-        if let Some((element, hit)) = shown.prose(index, text, prose_start..block.start, theme) {
-            column = column.child(element);
-            hits.push(hit);
+    for (index, block) in blocks.into_iter().enumerate() {
+        match block {
+            Block::Prose {
+                start,
+                text: words,
+                marks,
+            } => {
+                let (element, hit) = shown.prose(index, text, start, words, &marks, theme);
+                column = column.child(element);
+                hits.push(hit);
+            }
+            Block::Code(code) => column = column.child(code_block(code, theme)),
         }
-        column = column.child(code_block(text.text[block.clone()].to_owned(), theme));
-        prose_start = block.end;
-    }
-    if let Some((element, hit)) =
-        shown.prose(blocks.len(), text, prose_start..text.text.len(), theme)
-    {
-        column = column.child(element);
-        hits.push(hit);
     }
     (column.into_any_element(), hits)
 }
@@ -111,31 +108,18 @@ struct Shown<'a> {
 }
 
 impl Shown<'_> {
-    /// The text in `range` between code blocks, styled, or nothing when it
-    /// is only line breaks.
+    /// The stretch `shown` of `text`, starting at its byte `start`, with
+    /// its `marks`, styled.
     fn prose(
         &self,
         index: usize,
         text: &Text,
-        range: Range<usize>,
+        start: usize,
+        shown: SharedString,
+        marks: &[(Range<usize>, Mark)],
         theme: Theme,
-    ) -> Option<(AnyElement, TextHit)> {
-        let slice = &text.text[range.clone()];
-        let start = range.start + (slice.len() - slice.trim_start_matches('\n').len());
-        let end = range.end - (slice.len() - slice.trim_end_matches('\n').len());
-        if start >= end {
-            return None;
-        }
-        let shown: SharedString = text.text[start..end].to_owned().into();
-        let marks: Vec<(Range<usize>, Mark)> = text
-            .marks
-            .iter()
-            .filter(|(mark_range, _)| mark_range.start < end && mark_range.end > start)
-            .map(|(mark_range, mark)| {
-                let clipped = mark_range.start.max(start) - start..mark_range.end.min(end) - start;
-                (clipped, *mark)
-            })
-            .collect();
+    ) -> (AnyElement, TextHit) {
+        let end = start + shown.len();
         let key: SharedString = format!("{}-text-{index}", self.id).into();
         let selected = self.focus.selected.get(self.id).map(|selected| {
             selected.start.clamp(start, end) - start..selected.end.clamp(start, end) - start
@@ -161,8 +145,8 @@ impl Shown<'_> {
             found: &found,
             current,
         };
-        let runs = runs(shown.len(), &marks, &lit, theme);
-        let (ranges, targets) = targets(text, &shown, &marks, start..end);
+        let runs = runs(shown.len(), marks, &lit, theme);
+        let (ranges, targets) = targets(text, &shown, marks, start..end);
         let view = self.view.clone();
         let rtl = is_right_to_left(&shown);
         let styled = StyledText::new(shown.clone()).with_runs(runs);
@@ -205,7 +189,7 @@ impl Shown<'_> {
         } else {
             element.into_any_element()
         };
-        Some((element, hit))
+        (element, hit)
     }
 }
 
@@ -271,177 +255,5 @@ fn open(kind: LinkKind, target: &str, view: &WeakEntity<ConversationView>, cx: &
                 });
             });
         }
-    }
-}
-
-/// What lights a stretch of text up, besides its marks.
-#[derive(Debug, Default)]
-struct Lit<'a> {
-    /// The text selected in it.
-    selected: Option<Range<usize>>,
-    /// The link the pointer rests on.
-    hovered: Option<Range<usize>>,
-    /// What a search found in it.
-    found: &'a [Range<usize>],
-    /// Whether the search is on this message.
-    current: bool,
-}
-
-/// One text run per stretch of `len` bytes that `marks` style alike, with
-/// the selected text behind a highlight, the hovered link lit up and what
-/// a search found marked.
-fn runs(len: usize, marks: &[(Range<usize>, Mark)], lit: &Lit<'_>, theme: Theme) -> Vec<TextRun> {
-    let selected = lit.selected.clone().filter(|range| !range.is_empty());
-    let hovered = lit.hovered.clone().filter(|range| !range.is_empty());
-    let mut edges: Vec<usize> = marks
-        .iter()
-        .flat_map(|(range, _)| [range.start, range.end])
-        .chain(selected.iter().flat_map(|range| [range.start, range.end]))
-        .chain(hovered.iter().flat_map(|range| [range.start, range.end]))
-        .chain(lit.found.iter().flat_map(|range| [range.start, range.end]))
-        .chain([0, len])
-        .filter(|&edge| edge <= len)
-        .collect();
-    edges.sort_unstable();
-    edges.dedup();
-    edges
-        .windows(2)
-        .map(|edge| {
-            let covering = marks
-                .iter()
-                .filter(|(range, _)| range.start <= edge[0] && range.end >= edge[1])
-                .map(|(_, mark)| *mark);
-            let mut run = run(edge[1] - edge[0], covering, theme);
-            let covers = |range: &Range<usize>| range.start <= edge[0] && range.end >= edge[1];
-            if lit.found.iter().any(covers) {
-                // The message the search is on stands out from the others
-                // holding the same words.
-                let alpha = if lit.current { 0xb0 } else { 0x48 };
-                run.background_color = Some(rgba((theme.accent << 8) | alpha).into());
-                if lit.current {
-                    run.color = rgb(theme.accent_ink).into();
-                }
-            }
-            if hovered
-                .as_ref()
-                .is_some_and(|range| range.start <= edge[0] && range.end >= edge[1])
-            {
-                run.color = rgb(theme.accent).into();
-                run.background_color = Some(rgba((theme.accent << 8) | 0x24).into());
-            }
-            if selected
-                .as_ref()
-                .is_some_and(|range| range.start <= edge[0] && range.end >= edge[1])
-            {
-                run.background_color = Some(theme.selection.into());
-            }
-            run
-        })
-        .collect()
-}
-
-fn run(len: usize, marks: impl Iterator<Item = Mark>, theme: Theme) -> TextRun {
-    let mut font = base_font();
-    let mut run = TextRun {
-        len,
-        font: font.clone(),
-        color: rgb(theme.text).into(),
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    for mark in marks {
-        match mark {
-            Mark::Bold => font.weight = FontWeight::BOLD,
-            Mark::Italic => font.style = FontStyle::Italic,
-            Mark::Strikethrough => {
-                run.strikethrough = Some(StrikethroughStyle {
-                    thickness: px(1.0),
-                    color: None,
-                });
-            }
-            Mark::Code | Mark::CodeBlock => {
-                font.family = MONO_FONT.into();
-                run.background_color = Some(rgb(theme.deep).into());
-            }
-            Mark::Quote => run.color = rgb(theme.muted).into(),
-            Mark::Mention => {
-                run.color = rgb(theme.link).into();
-                font.weight = FontWeight::SEMIBOLD;
-            }
-            Mark::Link(_) => {
-                run.color = rgb(theme.link).into();
-                run.underline = Some(UnderlineStyle {
-                    thickness: px(1.0),
-                    color: None,
-                    wavy: false,
-                });
-            }
-        }
-    }
-    run.font = font;
-    run
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn splits_text_where_its_styles_change() {
-        let theme = natizap_ui::theme::GRAPHITE;
-        let marks = [(0..4, Mark::Bold), (2..8, Mark::Link(LinkKind::Web))];
-        let runs: Vec<(usize, bool, bool)> = runs(10, &marks, &Lit::default(), theme)
-            .iter()
-            .map(|run| {
-                (
-                    run.len,
-                    run.font.weight == FontWeight::BOLD,
-                    run.underline.is_some(),
-                )
-            })
-            .collect();
-        assert_eq!(
-            runs,
-            [
-                (2, true, false),
-                (2, true, true),
-                (4, false, true),
-                (2, false, false)
-            ]
-        );
-    }
-
-    #[test]
-    fn lights_up_only_the_hovered_link() {
-        let theme = natizap_ui::theme::GRAPHITE;
-        let marks = [
-            (0..4, Mark::Link(LinkKind::Web)),
-            (6..10, Mark::Link(LinkKind::Web)),
-        ];
-        let hovering = Lit {
-            hovered: Some(6..10),
-            ..Lit::default()
-        };
-        let lit: Vec<(usize, bool)> = runs(10, &marks, &hovering, theme)
-            .iter()
-            .map(|run| (run.len, run.background_color.is_some()))
-            .collect();
-        assert_eq!(lit, [(4, false), (2, false), (4, true)]);
-    }
-
-    #[test]
-    fn marks_what_a_search_found() {
-        let theme = natizap_ui::theme::GRAPHITE;
-        let found = [Range { start: 2, end: 5 }];
-        let searching = Lit {
-            found: &found,
-            ..Lit::default()
-        };
-        let marked: Vec<(usize, bool)> = runs(8, &[], &searching, theme)
-            .iter()
-            .map(|run| (run.len, run.background_color.is_some()))
-            .collect();
-        assert_eq!(marked, [(2, false), (3, true), (3, false)]);
     }
 }

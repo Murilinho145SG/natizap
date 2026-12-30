@@ -227,7 +227,9 @@ ever suggested: nothing enters the calendar until the user adds it. The
 rail's Channels button shows the channels' `ChannelsPane` beside and
 their `ChannelFeed` in the chat's area, both reading the `ChannelBook`;
 a video opened there emits `ChannelPlayRequested`, which the binary
-answers with a `PlayerView` (`ChannelFeed::show_player`);
+answers with a `PlayerView` (`ChannelFeed::show_player`), its
+`PostForwardRequested` with the chats' `ChatPicker`, as a chat's messages
+are forwarded, and its `PhoneRequested` by opening that chat;
 its Communities button shows the groups' `CommunitiesPane`, whose
 `CommunityGroupOpened` opens that group's chat, and the binary tells the
 `CommunityBook` which group chats the account is in
@@ -389,6 +391,7 @@ organizing rule of the codebase.
 | `natizap-calls`    | feature | Voice and video calls placed and answered, and their history. |
 | `natizap-chats`    | feature | Chat list synced from WhatsApp, cached in SQLite, and its view. |
 | `natizap-contacts` | feature | Profiles of people, businesses and groups, and your own, editable. |
+| `natizap-markup`   | shared  | Message text ready to draw: its markup in blocks and styled runs. |
 | `natizap-messages` | feature | Message store, the open conversation and sending.         |
 | `natizap-notifications` | feature | Chimes for messages arriving outside the chat on screen, and Do Not Disturb. |
 | `natizap-outbox`   | shared  | Turns a picked file into a message or status to send.     |

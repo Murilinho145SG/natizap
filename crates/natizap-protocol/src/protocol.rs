@@ -277,14 +277,14 @@ impl Protocol {
         chat: &ChatId,
         forward: Forward,
         cx: &App,
-    ) -> Task<Result<Sent, ActionError>> {
+    ) -> Task<Result<(Sent, Option<Media>), ActionError>> {
         let to = match actions::jid(chat) {
             Ok(to) => to,
             Err(error) => return Task::ready(Err(error)),
         };
         self.connection.run(cx, move |client| async move {
-            let id = outgoing::forward(client, to, forward).await?;
-            Ok(Sent { id, secret: None })
+            let (id, uploaded) = outgoing::forward(client, to, forward).await?;
+            Ok((Sent { id, secret: None }, uploaded))
         })
     }
 

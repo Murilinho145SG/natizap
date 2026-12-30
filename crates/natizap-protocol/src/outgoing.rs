@@ -68,17 +68,29 @@ pub struct Forward {
 
 /// Sends `forward` to `to`, marked as forwarded. A file is not uploaded
 /// again: the message points at the copy already on WhatsApp's servers, as
-/// the phone does.
+/// the phone does. Only a channel's goes up anew, encrypted as chats want
+/// it; the answer then says where it lives.
 pub(crate) async fn forward(
     client: Arc<Client>,
     to: Jid,
     forward: Forward,
-) -> Result<String, ActionError> {
+) -> Result<(String, Option<Media>), ActionError> {
     let mut context = wa::ContextInfo::default();
     context.is_forwarded = Some(true);
     context.forwarding_score = Some(1);
+    let mut uploaded = None;
     let mut message = match forward.media {
-        Some(media) => media_message(forward.kind, &media, forward.text, None),
+        Some(media) if media.is_encrypted() => {
+            media_message(forward.kind, &media, forward.text, None)
+        }
+        Some(media) => {
+            let bytes = crate::media::download(client.clone(), forward.kind, media.clone()).await?;
+            let outgoing = outgoing(forward.kind, media, bytes);
+            let (media, fresh) = upload(&client, outgoing).await?;
+            let message = media_message(forward.kind, &media, forward.text, Some(fresh));
+            uploaded = Some(media);
+            message
+        }
         None => wa::Message::text(forward.text.unwrap_or_default()),
     };
     message.set_context_info(context);
@@ -89,7 +101,7 @@ pub(crate) async fn forward(
         .send_message(to, wrap_sticker(message))
         .await
         .map_err(|error| ActionError::Rejected(error.to_string()))?;
-    Ok(sent.message_id.into_string())
+    Ok((sent.message_id.into_string(), uploaded))
 }
 
 pub(crate) async fn send(
@@ -188,18 +200,26 @@ async fn standing(
     let bytes = tokio::fs::read(&file)
         .await
         .map_err(|_| ActionError::Rejected(GONE.to_owned()))?;
-    let outgoing = Outgoing {
+    let (media, fresh) = upload(client, outgoing(kind, media, bytes)).await?;
+    Ok((media, Some(fresh)))
+}
+
+/// The file `media` describes, whose `bytes` are here, to upload again.
+fn outgoing(kind: ContentKind, media: Media, bytes: Vec<u8>) -> Outgoing {
+    Outgoing {
         kind,
         bytes,
         mime: media.mime.unwrap_or_else(|| {
             match kind {
+                ContentKind::Photo => "image/jpeg",
                 ContentKind::Sticker => "image/webp",
-                ContentKind::Audio => "audio/ogg; codecs=opus",
+                ContentKind::VoiceMessage | ContentKind::Audio => "audio/ogg; codecs=opus",
+                ContentKind::Document => "application/octet-stream",
                 _ => "video/mp4",
             }
             .to_owned()
         }),
-        file_name: None,
+        file_name: media.file_name,
         caption: None,
         thumbnail: media.thumbnail,
         width: media.width,
@@ -209,9 +229,7 @@ async fn standing(
         view_once: false,
         gif: media.gif,
         round: media.round,
-    };
-    let (media, fresh) = upload(client, outgoing).await?;
-    Ok((media, Some(fresh)))
+    }
 }
 
 /// Why a file whose link expired cannot be sent without its copy here.
