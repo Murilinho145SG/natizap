@@ -242,6 +242,7 @@ pub struct MessageLog {
 
 impl EventEmitter<MessageSent> for MessageLog {}
 impl EventEmitter<SoundReady> for MessageLog {}
+impl EventEmitter<PictureReady> for MessageLog {}
 impl EventEmitter<ForwardRequested> for MessageLog {}
 impl EventEmitter<ReminderDue> for MessageLog {}
 
@@ -250,6 +251,13 @@ impl EventEmitter<ReminderDue> for MessageLog {}
 pub(crate) struct Pinned {
     pub(crate) id: SharedString,
     pub(crate) text: Summary,
+}
+
+/// A photo asked for to make a sticker of is on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PictureReady {
+    pub(crate) message_id: String,
+    pub(crate) file: PathBuf,
 }
 
 /// A voice note or audio file asked to play finished downloading.

@@ -4,15 +4,19 @@
 //! [`StickerShelf`] keeps the favorites in sync with the phone, the packs,
 //! and the files of both downloaded; [`StickerPicker`] shows them to pick
 //! one, emitting [`StickerPicked`]; [`PackChooser`] asks which packs a
-//! sticker goes in.
+//! sticker goes in; [`StickerMaker`] makes one of a photo, with a sound if
+//! wanted.
 
 mod i18n;
+mod maker;
+mod making;
 mod packing;
 mod picker;
 mod shelf;
 mod store;
 
 pub use i18n::PT_BR;
+pub use maker::{StickerMade, StickerMaker, StickerMakerClosed, StickerMakerWanted};
 pub use packing::{PackChooser, PackChooserClosed};
 pub use picker::{StickerPicked, StickerPicker};
 pub use shelf::{KeptSticker, Pack, PackId, StickerShelf};

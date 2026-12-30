@@ -16,6 +16,7 @@ use natizap_ui::{PictureSize, pictures};
 
 use super::ConversationView;
 use crate::items::{Bubble, MediaView};
+use crate::log::PictureReady;
 
 /// Side of a sticker shown large.
 const LARGE: f32 = 280.0;
@@ -40,7 +41,34 @@ pub struct StickerPackWanted {
     pub file: Option<PathBuf>,
 }
 
+/// The user asked to make a sticker of a photo: the app shows how.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StickerOfPhotoWanted {
+    /// Where the photo is.
+    pub picture: PathBuf,
+}
+
 impl ConversationView {
+    /// Makes a sticker of the photo `media`, downloading it first if it is
+    /// not here yet.
+    pub(super) fn make_sticker_of(&mut self, media: &MediaView, cx: &mut Context<Self>) {
+        let (fetch, file) = (media.fetch.clone(), media.file.clone());
+        self.making_sticker = Some(fetch.message_id.clone());
+        self.log.update(cx, |log, cx| {
+            log.picture_for_sticker(fetch, file.as_deref(), cx);
+        });
+    }
+
+    /// Every pane hears of the photo; the one that asked passes it on.
+    pub(super) fn picture_ready(&mut self, ready: &PictureReady, cx: &mut Context<Self>) {
+        if self.making_sticker.as_ref() == Some(&ready.message_id) {
+            self.making_sticker = None;
+            cx.emit(StickerOfPhotoWanted {
+                picture: ready.file.clone(),
+            });
+        }
+    }
+
     /// The favorite stickers to pick from, shown in the composer's tray
     /// beside the emoji.
     pub fn set_sticker_picker(&mut self, picker: AnyView) {

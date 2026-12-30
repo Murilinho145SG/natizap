@@ -441,6 +441,15 @@ fn with_saving(
             });
         });
     }
+    if media.fetch.kind == ContentKind::Photo {
+        let (view, media) = (view.clone(), media.clone());
+        menu = menu.action(Icon::Sticker, cx.tr("Create sticker"), move |_, cx| {
+            let _ = view.update(cx, |view, cx| {
+                view.close_message_popup(cx);
+                view.make_sticker_of(&media, cx);
+            });
+        });
+    }
     let (saving, outside) = (view.clone(), view.clone());
     let mut menu = menu.action(Icon::Download, cx.tr("Save as…"), {
         let media = media.clone();

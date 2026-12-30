@@ -161,6 +161,7 @@ pub const PT_BR: Catalog = &[
     ("Delete", "Apagar"),
     ("Select", "Selecionar"),
     ("Copy image", "Copiar imagem"),
+    ("Create sticker", "Criar figurinha"),
     ("Save as…", "Salvar como…"),
     ("Save all…", "Salvar todas…"),
     ("Save here", "Salvar aqui"),

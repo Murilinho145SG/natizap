@@ -184,7 +184,7 @@ pub(crate) async fn send_again(
 
 /// `kept` where WhatsApp's servers hold it: as it is while its link works,
 /// uploaded again from this computer's copy once it expired.
-async fn standing(
+pub(crate) async fn standing(
     client: &Client,
     kind: ContentKind,
     kept: Kept,

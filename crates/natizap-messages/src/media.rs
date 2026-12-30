@@ -303,6 +303,14 @@ mod tests {
         );
     }
 
+    /// A file WhatsApp's servers still hold.
+    fn uploaded() -> Media {
+        Media {
+            direct_path: "/v/t62.7161-24/1.enc?ccb=11-4".into(),
+            ..Media::default()
+        }
+    }
+
     fn video(id: &str, file: Option<PathBuf>, poster: Option<PathBuf>) -> Message {
         Message {
             chat: natizap_protocol::ChatId::new("1@lid"),
@@ -333,8 +341,11 @@ mod tests {
     fn hd_video(id: &str) -> Message {
         let mut message = video(id, None, None);
         message.media = Some(Media {
-            hd_thumbnail: Some(natizap_protocol::HdThumbnail::default()),
-            ..Media::default()
+            hd_thumbnail: Some(natizap_protocol::HdThumbnail {
+                direct_path: "/v/t62.7119-24/2.enc?ccb=11-4".into(),
+                ..natizap_protocol::HdThumbnail::default()
+            }),
+            ..uploaded()
         });
         message
     }
@@ -366,7 +377,7 @@ mod tests {
         message.media = Some(Media {
             size: Some(size),
             thumbnail: thumbnail.then(|| vec![0xff, 0xd8]),
-            ..Media::default()
+            ..uploaded()
         });
         message
     }

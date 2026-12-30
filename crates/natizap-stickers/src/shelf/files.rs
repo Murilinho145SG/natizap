@@ -19,7 +19,7 @@ const LONGEST_PAUSE: Duration = Duration::from_secs(300);
 
 /// The files a sticker is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum Part {
+pub(crate) enum Part {
     Picture,
     Sound,
 }
@@ -154,7 +154,7 @@ impl StickerShelf {
 
 /// Where the `part` of the sticker `hash` is kept in `dir`: its hash, made
 /// safe for a file name.
-fn file_path_in(dir: &Path, hash: &str, part: Part) -> PathBuf {
+pub(crate) fn file_path_in(dir: &Path, hash: &str, part: Part) -> PathBuf {
     let name: String = hash
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })

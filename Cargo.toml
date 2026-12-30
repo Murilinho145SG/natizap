@@ -79,6 +79,9 @@ openh264 = "0.9"
 # browsers and OBS read them; FFmpeg has no PipeWire input.
 ashpd = { version = "0.14", default-features = false, features = ["async-io", "screencast"] }
 pipewire = "0.10"
+# Stickers made here: the `image` crate only writes WebP without loss, too
+# big for WhatsApp. Compiles Google's libwebp, linked statically.
+webp = { version = "0.3", default-features = false }
 xcap = { version = "0.9", default-features = false }
 # Cleans a call's microphone: echo cancelling (AEC3), noise suppression and
 # gain control, WebRTC's audio processing ported to Rust.

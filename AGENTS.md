@@ -219,7 +219,11 @@ the `StickerShelf`, which it also hands the sounds the message store kept
 (`StickerShelf::learn_sounds`): WhatsApp's favorites do not carry them.
 The picker shows the favorites, the stickers of each kind and the packs
 the user makes, which stay on this computer; the conversation's
-`StickerPackWanted` the binary answers with the stickers' `PackChooser`. The `Updater` stands alone: the binary only shows it in
+`StickerPackWanted` the binary answers with the stickers' `PackChooser`,
+and its `StickerOfPhotoWanted` (a photo's Create sticker), like the
+picker's `StickerMakerWanted`, with their `StickerMaker`: a photo cut to
+shape, with a sound if wanted, whose `StickerMade` goes to that chat. One
+made here goes up to WhatsApp only when it is sent or made a favorite. The `Updater` stands alone: the binary only shows it in
 the title strip. The `Calendar` hears messages itself and reads plans agreed
 in them by rules, on this computer; the binary hands it the messages sent
 from here (`Calendar::heard_sent`, from `MessageSent`) and what people
@@ -392,7 +396,7 @@ organizing rule of the codebase.
 | `natizap`         | binary  | Entry point; wires the feature crates together.          |
 | `natizap-session` | feature | Pairing lifecycle and the pairing screen.                 |
 | `natizap-status`   | feature | Status updates: the list, the viewer, replies and posting. |
-| `natizap-stickers` | feature | Favorite stickers synced with the phone, packs made here, and their picker. |
+| `natizap-stickers` | feature | Favorite stickers synced with the phone, packs and stickers made here, and their picker. |
 | `natizap-protocol` | shared  | Owns the WhatsApp client; fans its events out to features. |
 | `natizap-calls`    | feature | Voice and video calls placed and answered, and their history. |
 | `natizap-chats`    | feature | Chat list synced from WhatsApp, cached in SQLite, and its view. |

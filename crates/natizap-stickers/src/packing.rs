@@ -292,8 +292,8 @@ impl Render for PackForm {
     }
 }
 
-/// The glass both dialogs sit on.
-fn panel(id: &'static str, theme: Theme) -> Stateful<Div> {
+/// The glass the stickers' dialogs sit on.
+pub(crate) fn panel(id: &'static str, theme: Theme) -> Stateful<Div> {
     div()
         .id(id)
         .w(px(360.0))
@@ -309,7 +309,7 @@ fn panel(id: &'static str, theme: Theme) -> Stateful<Div> {
         .text_color(rgb(theme.text))
 }
 
-fn heading(text: &'static str) -> Div {
+pub(crate) fn heading(text: &'static str) -> Div {
     div()
         .font_family(DISPLAY_FONT)
         .font_weight(FontWeight::BOLD)

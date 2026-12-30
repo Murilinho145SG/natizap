@@ -6,7 +6,8 @@
 //! steer it and read where it is, and draw it however their feature needs.
 //! [`save_poster`] and [`still_jpeg`] take a still from a video,
 //! [`probe`] reads how long a file plays and how big its pictures are,
-//! [`Recorder`] records voice notes, [`Clip`] plays short sounds held in
+//! [`Recorder`] records voice notes, [`save_sound`] writes any sound as
+//! they are written, [`Clip`] plays short sounds held in
 //! memory, [`CallAudio`] carries a call's sound to and from the sound
 //! card, and [`Camera`] and [`decode_video`] its video; [`gif_to_mp4`]
 //! makes a GIF into the video WhatsApp sends GIFs as, and [`NoteRecorder`]
@@ -53,7 +54,9 @@ pub use listen::samples as sound_samples;
 pub use note::{NOTE_LONGEST, NoteError, NoteRecorder, NoteTake, VideoNote, save_note};
 pub use poster::{MediaFileError, save_poster, still_jpeg};
 pub use probe::{Probe, probe};
-pub use record::{Heard, RecordError, Recorder, Recording, save as save_recording};
+pub use record::{
+    Heard, RecordError, Recorder, Recording, SOUND_RATE, save as save_recording, save_sound,
+};
 pub use remote_video::{AccessUnits, VideoError, decode_video};
 pub use screen_share::{
     ScreenShare, ShareSource, SourceId, SourceKind, natizap_asks, share_sources,

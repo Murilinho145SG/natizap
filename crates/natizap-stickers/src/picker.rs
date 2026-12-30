@@ -15,6 +15,7 @@ use natizap_ui::{
 };
 use natizap_ui::{PictureSize, pictures};
 
+use crate::maker::StickerMakerWanted;
 use crate::packing::{PackChooser, PackChooserClosed, PackForm, PackFormClosed};
 use crate::shelf::{KeptSticker, Pack, PackId, StickerShelf};
 
@@ -105,6 +106,7 @@ pub struct StickerPicker {
 }
 
 impl EventEmitter<StickerPicked> for StickerPicker {}
+impl EventEmitter<StickerMakerWanted> for StickerPicker {}
 
 impl StickerPicker {
     /// Shows `shelf`'s stickers, following their changes.
@@ -220,22 +222,28 @@ impl Render for StickerPicker {
                     .px_3()
                     .pt_1()
                     .pb_3()
-                    .map(|grid| {
-                        if stickers.is_empty() {
-                            grid.text_size(px(13.0))
+                    .when(stickers.is_empty(), |grid| {
+                        grid.child(
+                            div()
+                                .pb_2()
+                                .text_size(px(13.0))
                                 .text_color(rgb(theme.muted))
-                                .child(cx.tr(self.shown.empty()))
-                        } else {
-                            grid.child(
-                                div().flex().flex_wrap().gap(px(GAP)).children(
-                                    stickers
-                                        .into_iter()
-                                        .enumerate()
-                                        .map(|(index, kept)| cell(index, kept, cx)),
-                                ),
-                            )
-                        }
-                    }),
+                                .child(cx.tr(self.shown.empty())),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(GAP))
+                            .child(maker_cell(cx))
+                            .children(
+                                stickers
+                                    .into_iter()
+                                    .enumerate()
+                                    .map(|(index, kept)| cell(index, kept, cx)),
+                            ),
+                    ),
             )
             .children(self.over(window, cx))
     }
@@ -536,6 +544,29 @@ fn picture(kept: &KeptSticker, place: &str, mark: f32, cx: &App) -> Div {
                 .text_color(rgb(theme.muted)),
         ),
     }
+}
+
+/// The way to a sticker made here, before those kept.
+fn maker_cell(cx: &mut Context<StickerPicker>) -> Stateful<Div> {
+    let theme = *cx.theme();
+    div()
+        .id("sticker-make")
+        .size(px(CELL))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_lg()
+        .bg(rgb(theme.raised))
+        .cursor_pointer()
+        .hover(|cell| cell.bg(rgb(theme.line)))
+        .tooltip(Tooltip::text(cx.tr("Create sticker")))
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(StickerMakerWanted::default())))
+        .child(
+            svg()
+                .path(Icon::Plus.path())
+                .size(px(20.0))
+                .text_color(rgb(theme.muted)),
+        )
 }
 
 /// A sticker to pick: the sticker itself, lit on hover.

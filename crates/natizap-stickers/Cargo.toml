@@ -10,10 +10,15 @@ repository.workspace = true
 [dependencies]
 async-channel.workspace = true
 gpui.workspace = true
+image.workspace = true
+natizap-playback.workspace = true
 natizap-protocol.workspace = true
 natizap-ui.workspace = true
 rusqlite.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
+webp.workspace = true
 
 [lints]
 workspace = true

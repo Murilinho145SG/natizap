@@ -15,8 +15,10 @@ use crate::audio::open_microphone;
 
 /// How much the microphone hands over at a time.
 const PERIOD: Duration = Duration::from_millis(40);
-/// Opus's own rate, which WhatsApp's voice notes use.
-const RATE: u32 = 48_000;
+/// Samples a second in the sounds [`save_sound`] takes: Opus's own rate,
+/// which WhatsApp's voice notes use.
+pub const SOUND_RATE: u32 = 48_000;
+const RATE: u32 = SOUND_RATE;
 /// [`RATE`] as FFmpeg takes it.
 const RATE_I32: i32 = 48_000;
 /// Bars in a voice note's waveform, as the phone sends it.
@@ -178,14 +180,26 @@ impl Heard {
 ///
 /// Fails when nothing was heard or the file cannot be encoded or written.
 pub fn save(heard: &Heard, path: &Path) -> Result<Recording, RecordError> {
-    let samples = heard.samples_at(RATE);
+    save_sound(&heard.samples_at(RATE), path)
+}
+
+/// Encodes mono `samples`, [`SOUND_RATE`] a second, as WhatsApp plays
+/// sounds: Opus in an Ogg file, at `path`.
+///
+/// Blocks while encoding; run it off the UI thread.
+///
+/// # Errors
+///
+/// Fails when there are no samples or the file cannot be encoded or
+/// written.
+pub fn save_sound(samples: &[f32], path: &Path) -> Result<Recording, RecordError> {
     if samples.is_empty() {
         return Err(RecordError::Empty);
     }
-    encode(&samples, path)?;
+    encode(samples, path)?;
     Ok(Recording {
         seconds: u32::try_from(samples.len() / RATE as usize).unwrap_or(u32::MAX),
-        waveform: waveform(&samples),
+        waveform: waveform(samples),
     })
 }
 
