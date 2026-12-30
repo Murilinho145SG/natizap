@@ -138,7 +138,7 @@ impl Root {
             let pane = self.focused_pane();
             self.messages
                 .update(cx, |messages, cx| messages.open(pane, chat, cx));
-            self.chat_list.update(cx, |list, cx| list.show(None, cx));
+            self.light(Some(address), cx);
         }
         cx.notify();
     }
