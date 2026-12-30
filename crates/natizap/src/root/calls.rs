@@ -52,7 +52,7 @@ impl Root {
         .detach();
         cx.subscribe(&bar, |root, _, CallChatRequested(chat), cx| {
             let title = root.calls.read(cx).title(chat);
-            root.place = Place::Chats;
+            root.turn_to(Place::Chats, cx);
             root.chat_with(chat, title, cx);
         })
         .detach();
@@ -150,7 +150,7 @@ impl Root {
             let pane = cx.new(|cx| CallsPane::new(log, pictures, cx));
             cx.subscribe_in(&pane, window, |root, _, CallChatRequested(chat), _, cx| {
                 let title = root.calls.read(cx).title(chat);
-                root.place = Place::Chats;
+                root.turn_to(Place::Chats, cx);
                 root.chat_with(chat, title, cx);
             })
             .detach();

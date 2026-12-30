@@ -93,7 +93,7 @@ impl Root {
     {
         cx.listener(|root, action: &A, _, cx| {
             root.close_own_profile(cx);
-            root.place = Place::Chats;
+            root.turn_to(Place::Chats, cx);
             root.chat_list
                 .update(cx, |list, cx| list.step(ChatStep::from(action), cx));
         })
@@ -122,7 +122,7 @@ impl Root {
             move |root, _, ChatSelected(row), window, cx| {
                 root.switcher = None;
                 root.close_own_profile(cx);
-                root.place = Place::Chats;
+                root.turn_to(Place::Chats, cx);
                 if in_tab {
                     root.open_in_tab(row, cx);
                 } else {
@@ -140,7 +140,7 @@ impl Root {
             |root, _, person: &PersonChosen, window, cx| {
                 root.switcher = None;
                 root.close_own_profile(cx);
-                root.place = Place::Chats;
+                root.turn_to(Place::Chats, cx);
                 root.chat_with(&person.address, person.title.clone(), cx);
                 root.restore_focus(window, cx);
                 cx.notify();
