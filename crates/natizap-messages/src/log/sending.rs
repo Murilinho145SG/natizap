@@ -248,11 +248,11 @@ impl MessageLog {
                         return;
                     };
                     let change = match sending.await {
-                        Ok(sent) => MessageChange::Accepted {
+                        Ok((sent, uploaded)) => MessageChange::Accepted {
                             chat: chat.clone(),
                             local_id,
                             id: sent.id,
-                            media: None,
+                            media: uploaded,
                             sound: None,
                             secret: sent.secret,
                         },

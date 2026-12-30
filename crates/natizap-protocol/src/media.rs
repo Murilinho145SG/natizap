@@ -176,7 +176,7 @@ impl Media {
         Self::read(post)
     }
 
-    fn is_encrypted(&self) -> bool {
+    pub(crate) fn is_encrypted(&self) -> bool {
         !self.media_key.is_empty() && !self.file_enc_sha256.is_empty()
     }
 

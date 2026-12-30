@@ -10,19 +10,18 @@ use natizap_calls::{CallDesk, CallLog, CallWindow};
 use natizap_channels::ChannelBook;
 use natizap_chats::{
     ChatList, ChatListView, ChatOpenedBeside, ChatOpenedInTab, ChatPicker, ChatRow, ChatSelected,
-    ChatSwitcher, ChatsPicked, PickerDismissed,
+    ChatSwitcher,
 };
 use natizap_contacts::{GroupsInCommon, OwnProfile, ProfilePanel};
 use natizap_groups::CommunityBook;
 use natizap_mcp::AgentActivity;
-use natizap_messages::{ConversationView, ForwardRequested, MessageLog};
+use natizap_messages::{ConversationView, MessageLog};
 use natizap_notifications::{FocusBadge, Notifier};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, PersonName, Protocol};
 use natizap_session::{PairingView, Session, SessionState};
 use natizap_status::{StatusBook, StatusComposer, StatusViewer};
 use natizap_stickers::StickerShelf;
-use natizap_ui::Tr as _;
 use natizap_ui::theme::{ActiveTheme as _, base_font};
 use natizap_ui::{
     CommandPalette, SettingsWindow, bare_window_frame, title_strip, window_buttons_room,
@@ -50,6 +49,7 @@ mod calls;
 mod channels;
 mod communities;
 mod focus;
+mod forwarding;
 mod groups;
 mod home;
 mod keys;
@@ -225,7 +225,7 @@ impl Root {
         .detach();
         Self::open_from_list(&chat_list, cx);
         Self::follow_window(window, cx);
-        Self::forward_through_picker(messages, &chats, pictures, window, cx);
+        Self::follow_forwards(messages, window, cx);
         Self::share_names(&chats, messages, cx);
         Self::follow_list_menu(&chat_list, &chats, messages, cx);
         Self::feed_notifier(&notifier, &chats, messages, window, cx);
@@ -295,57 +295,6 @@ impl Root {
         session.is_linked()
             || matches!(session.state(), SessionState::Starting)
                 && !self.chats.read(cx).rows().is_empty()
-    }
-
-    /// Answers the conversation's forward requests with the chat picker,
-    /// handing the chosen chats back to the message log.
-    fn forward_through_picker(
-        messages: &Entity<MessageLog>,
-        chats: &Entity<ChatList>,
-        pictures: &Entity<ProfilePictures>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let (forward_chats, forward_pictures) = (chats.clone(), pictures.clone());
-        let forward_messages = messages.clone();
-        cx.subscribe_in(
-            messages,
-            window,
-            move |root, _, request: &ForwardRequested, window, cx| {
-                let picker = cx.new(|cx| {
-                    let picker = ChatPicker::new(
-                        cx.tr("Forward to"),
-                        forward_chats.clone(),
-                        forward_pictures.clone(),
-                        window,
-                        cx,
-                    );
-                    match request.caption() {
-                        Some(caption) => picker.with_caption(caption, window, cx),
-                        None => picker,
-                    }
-                });
-                let (messages, request) = (forward_messages.clone(), request.clone());
-                cx.subscribe(&picker, move |root, picker, ChatsPicked(chats), cx| {
-                    let request = match picker.read(cx).caption(cx) {
-                        Some(caption) => request.clone().with_caption(&caption),
-                        None => request.clone(),
-                    };
-                    messages.update(cx, |log, cx| log.forward(&request, chats.clone(), cx));
-                    root.picker = None;
-                    cx.notify();
-                })
-                .detach();
-                cx.subscribe(&picker, |root, _, _: &PickerDismissed, cx| {
-                    root.picker = None;
-                    cx.notify();
-                })
-                .detach();
-                root.picker = Some(picker);
-                cx.notify();
-            },
-        )
-        .detach();
     }
 
     /// Tells the chat list while the first sync after linking fills it.

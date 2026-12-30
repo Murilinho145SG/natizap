@@ -47,6 +47,10 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE posts ADD COLUMN link_title TEXT;
     ALTER TABLE posts ADD COLUMN link_description TEXT;
     ALTER TABLE posts ADD COLUMN link_thumbnail BLOB;",
+    "ALTER TABLE posts ADD COLUMN media_seconds INTEGER;
+    ALTER TABLE posts ADD COLUMN media_file_name TEXT;
+    ALTER TABLE posts ADD COLUMN media_waveform BLOB;
+    ALTER TABLE posts ADD COLUMN media_gif INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// How many posts of each channel are kept.
@@ -187,9 +191,10 @@ impl Store {
                     media_mime, media_size, media_width, media_height, media_path,
                     media_key, media_sha256, media_enc_sha256,
                     still_path, still_sha256, still_enc_sha256,
-                    link_url, link_title, link_description, link_thumbnail)
+                    link_url, link_title, link_description, link_thumbnail,
+                    media_seconds, media_file_name, media_waveform, media_gif)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                    ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
+                    ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)",
             )?;
             for post in posts {
                 let media = post.media.as_ref();
@@ -219,6 +224,10 @@ impl Store {
                     link.and_then(|link| link.title.as_ref()),
                     link.and_then(|link| link.description.as_ref()),
                     link.and_then(|link| link.thumbnail.as_ref()),
+                    media.and_then(|media| media.seconds),
+                    media.and_then(|media| media.file_name.as_ref()),
+                    media.and_then(|media| media.waveform.as_ref()),
+                    media.is_some_and(|media| media.gif),
                 ])?;
             }
         }
@@ -286,6 +295,10 @@ fn media(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
             .and_then(|size| u64::try_from(size).ok()),
         width: row.get("media_width")?,
         height: row.get("media_height")?,
+        seconds: row.get("media_seconds")?,
+        file_name: row.get("media_file_name")?,
+        waveform: row.get("media_waveform")?,
+        gif: row.get("media_gif")?,
         thumbnail: row.get("thumbnail")?,
         hd_thumbnail: still,
         direct_path,
@@ -353,6 +366,8 @@ mod tests {
                 size: Some(9000),
                 width: Some(1280),
                 height: Some(720),
+                seconds: Some(12),
+                gif: true,
                 thumbnail: Some(vec![1, 2, 3]),
                 hd_thumbnail: Some(HdThumbnail {
                     direct_path: "/o1/still".into(),

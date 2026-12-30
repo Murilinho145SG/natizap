@@ -3,7 +3,10 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Window};
-use natizap_channels::{ChannelFeed, ChannelPlayRequested, ChannelsPane};
+use natizap_channels::{
+    ChannelFeed, ChannelPlayRequested, ChannelsPane, PhoneRequested, PostForwardRequested,
+};
+use natizap_messages::ForwardRequested;
 use natizap_player::PlayerView;
 
 use super::{Place, Root};
@@ -25,6 +28,19 @@ impl Root {
                     });
                 },
             )
+            .detach();
+            cx.subscribe_in(
+                &feed,
+                window,
+                |root, _, PostForwardRequested(post), window, cx| {
+                    let request = ForwardRequested::of(post.clone());
+                    root.forward_through_picker(request, window, cx);
+                },
+            )
+            .detach();
+            cx.subscribe(&feed, |root, _, PhoneRequested(person), cx| {
+                root.open_planned(person, cx);
+            })
             .detach();
             // The chat's area follows the channel opened in the list.
             cx.observe(&book, |_, _, cx| cx.notify()).detach();

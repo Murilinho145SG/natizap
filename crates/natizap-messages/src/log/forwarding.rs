@@ -14,6 +14,17 @@ pub struct ForwardRequested {
 }
 
 impl ForwardRequested {
+    /// Forwarding `message`, which is not in a chat.
+    #[must_use]
+    pub fn of(message: Forward) -> Self {
+        Self {
+            messages: vec![Forwarded {
+                forward: message,
+                file: None,
+            }],
+        }
+    }
+
     /// The caption of the one photo, video or document forwarded, empty
     /// when it has none, so the user may change it on the way; `None`
     /// when there is no single captioned file to forward.

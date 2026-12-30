@@ -8,10 +8,10 @@ use std::sync::Arc;
 use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
-    Context, Entity, FontWeight, Image, ImageFormat, ListAlignment, ListState, SharedString,
-    Window, div, list, px, rgb,
+    Context, Entity, FontWeight, Image, ImageFormat, ListAlignment, ListState, MouseButton,
+    MouseDownEvent, SharedString, Window, div, list, px, rgb,
 };
-use natizap_protocol::ChatId;
+use natizap_protocol::{ChatId, Marked};
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
 use natizap_ui::{
     Button, ButtonSize, ButtonVariant, Icon, LinkCard, PictureSize, Tr as _, avatar, pictures,
@@ -24,9 +24,12 @@ use crate::pane::followers;
 use crate::store::Post;
 
 mod media;
+mod text;
 
 pub use media::ChannelPlayRequested;
 use media::Opened;
+use text::{HoveredLink, PostMenu};
+pub use text::{PhoneRequested, PostForwardRequested};
 
 /// The reactions offered on every post, as on the phone.
 const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -42,6 +45,12 @@ pub struct ChannelFeed {
     previews: HashMap<u64, Arc<Image>>,
     /// The card of the page each post links to, by post.
     links: HashMap<u64, LinkCard>,
+    /// The words of each post, their markup read, by post.
+    texts: HashMap<u64, Marked>,
+    /// The link the pointer rests on.
+    hovered: Option<HoveredLink>,
+    /// The menu open on a post.
+    menu: Option<PostMenu>,
     /// The photo or video open over the window.
     opened: Option<Opened>,
     /// The posts the list was last laid out for, oldest first.
@@ -77,6 +86,9 @@ impl ChannelFeed {
             list: ListState::new(0, ListAlignment::Bottom, px(400.0)),
             previews: HashMap::new(),
             links: HashMap::new(),
+            texts: HashMap::new(),
+            hovered: None,
+            menu: None,
             opened: None,
             shown: Vec::new(),
         };
@@ -93,6 +105,7 @@ impl ChannelFeed {
             self.channel = channel;
             self.shown.clear();
             self.opened = None;
+            self.menu = None;
         }
         posts.reverse();
         if posts == self.shown {
@@ -110,6 +123,10 @@ impl ChannelFeed {
         self.links = posts
             .iter()
             .filter_map(|post| Some((post.server_id, link_card(post)?)))
+            .collect();
+        self.texts = posts
+            .iter()
+            .filter_map(|post| Some((post.server_id, Marked::parse(post.text.as_deref()?))))
             .collect();
         // A post fetched again brings a fresh link to its file.
         self.files.update(cx, |files, _| files.forgive());
@@ -153,6 +170,12 @@ impl ChannelFeed {
             .timestamp_opt(post.sent_at, 0)
             .single()
             .map_or_else(String::new, |moment| moment.format("%H:%M").to_string());
+        let words = self.texts.get(&server_id).map(|marked| {
+            self.words(server_id, marked, theme, cx)
+                .text_size(px(14.5))
+                .line_height(px(21.0))
+        });
+        let chosen = post.clone();
         let edited = post.edited.then(|| cx.tr("Edited"));
         let card = div()
             .id(("post", server_id))
@@ -166,6 +189,12 @@ impl ChannelFeed {
             .rounded_xl()
             .bg(rgb(theme.raised))
             .map(|card| theme.glass_low(card))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |feed, event: &MouseDownEvent, _, cx| {
+                    feed.open_menu(chosen.clone(), event.position, cx);
+                }),
+            )
             .children(attachment)
             .children(link.map(|link| {
                 pictures(PictureSize::Inline).child(link.draw(&format!("post-{server_id}"), theme))
@@ -177,11 +206,7 @@ impl ChannelFeed {
                     .text_color(rgb(theme.muted))
                     .child(label)
             }))
-            .children(
-                post.text
-                    .clone()
-                    .map(|text| div().text_size(px(14.5)).line_height(px(21.0)).child(text)),
-            )
+            .children(words)
             .child(
                 div()
                     .flex()
@@ -428,6 +453,7 @@ impl Render for ChannelFeed {
                         .child(cx.tr("Loading…")),
                 )
             })
+            .children(self.menu(cx))
             .children(viewer)
     }
 }

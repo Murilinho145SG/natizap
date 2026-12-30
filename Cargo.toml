@@ -157,6 +157,7 @@ natizap-notifications = { path = "crates/natizap-notifications" }
 natizap-ocr = { path = "crates/natizap-ocr" }
 natizap-outbox = { path = "crates/natizap-outbox" }
 natizap-playback = { path = "crates/natizap-playback" }
+natizap-markup = { path = "crates/natizap-markup" }
 natizap-profiles = { path = "crates/natizap-profiles" }
 natizap-launcher = { path = "crates/natizap-launcher" }
 natizap-mcp = { path = "crates/natizap-mcp" }
