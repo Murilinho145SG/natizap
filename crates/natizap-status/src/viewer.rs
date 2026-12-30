@@ -114,8 +114,9 @@ impl Focusable for StatusViewer {
 }
 
 impl StatusViewer {
-    /// Plays `start`'s status, then the next posters' after it; your own
-    /// alone when `start` is you.
+    /// Plays `start`'s status, then the next posters' after it: those with
+    /// something unseen when `start` has, else those all seen. Your own
+    /// plays alone.
     pub fn new(
         book: Entity<StatusBook>,
         pictures: Entity<ProfilePictures>,
@@ -469,7 +470,8 @@ impl StatusViewer {
 }
 
 /// The posters a viewer walks through: your own alone when `start` is you,
-/// else everyone from `start` on. Empty when `start` has no status any more,
+/// else those from `start` on in its part of the list, the unseen or the
+/// seen, so that it closes after the last new one. Empty when `start` has no status any more,
 /// so a stale press opens nothing instead of someone else's.
 fn starting_queue(
     mine: Option<Poster>,
@@ -479,9 +481,15 @@ fn starting_queue(
     if let Some(mine) = mine.filter(|mine| mine.poster == *start) {
         return (true, vec![mine.poster]);
     }
-    let chats: Vec<ChatId> = others.into_iter().map(|poster| poster.poster).collect();
-    let from = chats.iter().position(|chat| chat == start);
-    let queue = from.map_or_else(Vec::new, |from| chats[from..].to_vec());
+    let mut from_start = others
+        .into_iter()
+        .skip_while(|poster| poster.poster != *start)
+        .peekable();
+    let unseen = from_start.peek().is_some_and(Poster::unseen);
+    let queue = from_start
+        .filter(|poster| poster.unseen() == unseen)
+        .map(|poster| poster.poster)
+        .collect();
     (false, queue)
 }
 
@@ -540,6 +548,32 @@ mod tests {
         );
         assert!(!own);
         assert_eq!(queue, [ChatId::new("b@lid")]);
+    }
+
+    #[test]
+    fn stays_among_the_unseen_or_the_seen_as_it_started() {
+        let seen = |id| {
+            let mut poster = poster(id);
+            poster.posts[0].seen = true;
+            poster
+        };
+        let queue = |start| {
+            let others = vec![
+                poster("new-1@lid"),
+                seen("old-1@lid"),
+                poster("new-2@lid"),
+                seen("old-2@lid"),
+            ];
+            starting_queue(None, others, &ChatId::new(start)).1
+        };
+        assert_eq!(
+            queue("new-1@lid"),
+            [ChatId::new("new-1@lid"), ChatId::new("new-2@lid")]
+        );
+        assert_eq!(
+            queue("old-1@lid"),
+            [ChatId::new("old-1@lid"), ChatId::new("old-2@lid")]
+        );
     }
 
     #[test]
