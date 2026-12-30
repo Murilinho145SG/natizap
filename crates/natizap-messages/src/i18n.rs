@@ -183,6 +183,7 @@ pub const PT_BR: Catalog = &[
     ),
     ("Unstar", "Desfavoritar"),
     ("Add to favorites", "Adicionar às favoritas"),
+    ("Keep in packs", "Guardar em pacotes"),
     ("Remove from favorites", "Remover das favoritas"),
     ("Delete message?", "Apagar mensagem?"),
     ("Delete {count} messages?", "Apagar {count} mensagens?"),

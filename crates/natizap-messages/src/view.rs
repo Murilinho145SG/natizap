@@ -96,7 +96,7 @@ use message_menu::MessagePopup;
 pub use plans::{PlanDismissed, PlanOffer, PlanTaken};
 use scrolling::Places;
 use spelling::Spellcheck;
-pub use stickers::StickerFavoriteToggled;
+pub use stickers::{StickerFavoriteToggled, StickerPackWanted};
 pub(crate) use text::author_name;
 pub use tiling::{DraggedPane, MaximizeToggled, Tiling};
 pub(crate) use transcribing::{transcribe_button, transcript_block};
@@ -276,6 +276,7 @@ impl EventEmitter<MaximizeToggled> for ConversationView {}
 impl EventEmitter<MuteRequested> for ConversationView {}
 
 impl EventEmitter<StickerFavoriteToggled> for ConversationView {}
+impl EventEmitter<StickerPackWanted> for ConversationView {}
 
 /// The message the next one will reply to, as the composer shows it.
 #[derive(Debug, Clone)]

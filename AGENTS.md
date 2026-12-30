@@ -66,7 +66,7 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list and the lists the phone keeps chats in, `messages.db` for messages, `notifications.conf` for notification
-settings and the alert words that notify even in muted chats, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass and motion and `themes/` for the user's own, `stickers.db` for favorite stickers, `status.db` for the last
+settings and the alert words that notify even in muted chats, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
@@ -78,7 +78,7 @@ added to them, `media/` for downloaded
 attachments, `media/thumbs/` for the small copies media grids draw,
 `media/maps/` for the OpenStreetMap tiles and the maps of shared places
 drawn from them,
-`media/stickers/` for favorite stickers' files, `icons/` for the app icon
+`media/stickers/` for the files of favorite stickers and packs, `icons/` for the app icon
 drawn in the theme in use and `updates/` for downloaded update packages).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
@@ -216,7 +216,10 @@ conversation the stickers' `StickerPicker` to show from its composer, sends what
 `StickerPicked` through `MessageLog::send_sticker`, tells the conversation
 which stickers are favorites, and passes its `StickerFavoriteToggled` to
 the `StickerShelf`, which it also hands the sounds the message store kept
-(`StickerShelf::learn_sounds`): WhatsApp's favorites do not carry them. The `Updater` stands alone: the binary only shows it in
+(`StickerShelf::learn_sounds`): WhatsApp's favorites do not carry them.
+The picker shows the favorites, the stickers of each kind and the packs
+the user makes, which stay on this computer; the conversation's
+`StickerPackWanted` the binary answers with the stickers' `PackChooser`. The `Updater` stands alone: the binary only shows it in
 the title strip. The `Calendar` hears messages itself and reads plans agreed
 in them by rules, on this computer; the binary hands it the messages sent
 from here (`Calendar::heard_sent`, from `MessageSent`) and what people
@@ -389,7 +392,7 @@ organizing rule of the codebase.
 | `natizap`         | binary  | Entry point; wires the feature crates together.          |
 | `natizap-session` | feature | Pairing lifecycle and the pairing screen.                 |
 | `natizap-status`   | feature | Status updates: the list, the viewer, replies and posting. |
-| `natizap-stickers` | feature | Favorite stickers synced with the phone, and their picker. |
+| `natizap-stickers` | feature | Favorite stickers synced with the phone, packs made here, and their picker. |
 | `natizap-protocol` | shared  | Owns the WhatsApp client; fans its events out to features. |
 | `natizap-calls`    | feature | Voice and video calls placed and answered, and their history. |
 | `natizap-chats`    | feature | Chat list synced from WhatsApp, cached in SQLite, and its view. |

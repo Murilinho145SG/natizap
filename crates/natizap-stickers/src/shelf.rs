@@ -2,27 +2,26 @@
 //! up, kept on disk in between, with their files downloaded for showing.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{Context, Entity, Task};
 use natizap_protocol::whatsapp_rust::prelude::{Event, EventKind};
-use natizap_protocol::{Content, ContentKind, Media, Protocol, Sticker};
+use natizap_protocol::{Content, Media, Protocol, Sticker};
 
-use crate::store::StickerStore;
+use crate::store::{StickerStore, StoredPack};
 
-/// The first pause after a download fails, doubled after each failure in
-/// a row: failures make the client ask WhatsApp for a new media connection,
-/// and too many of those rate-limit the whole account.
-const FIRST_PAUSE: Duration = Duration::from_secs(5);
-/// The longest pause after failures in a row.
-const LONGEST_PAUSE: Duration = Duration::from_secs(300);
+mod files;
+mod packs;
 
-/// A favorite sticker, and its file once downloaded.
+use files::{FIRST_PAUSE, Part, Wanted, save};
+pub use packs::{Pack, PackId};
+
+/// A sticker kept here, and its file once downloaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Favorite {
+pub struct KeptSticker {
     /// The sticker.
     pub sticker: Sticker,
     /// Where its file is, once here.
@@ -31,7 +30,7 @@ pub struct Favorite {
     pub sound_file: Option<PathBuf>,
 }
 
-impl Favorite {
+impl KeptSticker {
     /// Whether it can be sent: from its file, or by its link while that
     /// still works.
     #[must_use]
@@ -40,29 +39,25 @@ impl Favorite {
     }
 }
 
-/// The files a sticker is made of.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Part {
-    Picture,
-    Sound,
+/// A change to keep on disk.
+enum Write {
+    Favorites(Vec<Sticker>),
+    Pack(StoredPack),
+    PackGone(PackId),
 }
 
-/// A favorite's file to download.
-#[derive(Debug)]
-struct Wanted {
-    hash: String,
-    part: Part,
-    media: Media,
-}
-
-/// The account's favorite stickers, as its phone keeps them. Notifies
-/// observers when they change.
+/// The account's favorite stickers, as its phone keeps them, and the packs
+/// made here, which stay on this computer. Notifies observers when they
+/// change.
 pub struct StickerShelf {
     protocol: Entity<Protocol>,
-    store_path: PathBuf,
     /// Where sticker files are kept.
     dir: PathBuf,
-    favorites: Vec<Favorite>,
+    favorites: Vec<KeptSticker>,
+    /// The packs made here, oldest first.
+    packs: Vec<Pack>,
+    /// What to keep on disk, in order.
+    writes: async_channel::Sender<Write>,
     /// The sounds of stickers messages carried, by their sticker's hash,
     /// for those that become favorites on the phone later.
     heard: HashMap<String, Media>,
@@ -76,7 +71,7 @@ pub struct StickerShelf {
     pause: Duration,
     /// Whether the phone sent a linking sync since the last read.
     linked: bool,
-    _tasks: [Task<()>; 3],
+    _tasks: [Task<()>; 4],
 }
 
 impl std::fmt::Debug for StickerShelf {
@@ -96,17 +91,17 @@ impl StickerShelf {
         dir: PathBuf,
         cx: &mut Context<Self>,
     ) -> Self {
-        let reading = store_path.clone();
+        let (writes, to_write) = async_channel::unbounded();
+        let (loaded_tx, loaded) = async_channel::bounded(1);
+        let writing = cx.background_spawn(keep_writing(store_path, to_write, loaded_tx));
         let loading = cx.spawn(async move |this, cx| {
-            let kept = cx
-                .background_spawn(async move { StickerStore::open(&reading)?.load() })
-                .await;
-            match kept {
-                Ok(kept) => {
-                    let _ = this.update(cx, |shelf, cx| shelf.replace(kept, false, cx));
-                }
-                Err(error) => tracing::warn!(%error, "could not read the favorite stickers"),
-            }
+            let Ok((favorites, packs)) = loaded.recv().await else {
+                return;
+            };
+            let _ = this.update(cx, |shelf, cx| {
+                shelf.replace(favorites, false, cx);
+                shelf.show_packs(packs, cx);
+            });
         });
         let connects = protocol.read(cx).subscribe(&[EventKind::Connected]);
         let refreshing = cx.spawn(async move |this, cx| {
@@ -135,21 +130,22 @@ impl StickerShelf {
         });
         Self {
             protocol: protocol.clone(),
-            store_path,
             dir,
             favorites: Vec::new(),
+            packs: Vec::new(),
+            writes,
             heard: HashMap::new(),
             fetching: HashSet::new(),
             queue: VecDeque::new(),
             busy: false,
             pause: FIRST_PAUSE,
             linked: false,
-            _tasks: [loading, refreshing, hearing],
+            _tasks: [writing, loading, refreshing, hearing],
         }
     }
 
     /// The favorites, newest first, as the phone shows them.
-    pub fn favorites(&self) -> impl Iterator<Item = &Favorite> {
+    pub fn favorites(&self) -> impl Iterator<Item = &KeptSticker> {
         self.favorites.iter().rev()
     }
 
@@ -181,35 +177,10 @@ impl StickerShelf {
         if favorite {
             stickers.push(sticker.clone());
         }
-        // A file a message brought is copied rather than downloaded again,
-        // off the UI thread.
-        let copying = file
-            .filter(|_| favorite)
-            .map(|file| (file, self.file_path(&sticker.hash, Part::Picture)))
-            .filter(|_| self.fetching.insert((sticker.hash.clone(), Part::Picture)));
-        self.replace(stickers, true, cx);
-        if let Some((from, to)) = copying {
-            let hash = sticker.hash.clone();
-            cx.spawn(async move |this, cx| {
-                let kept = to.clone();
-                let copied = cx
-                    .background_spawn(async move {
-                        let bytes = std::fs::read(&from).map_err(|error| error.to_string())?;
-                        save(&kept, &bytes)
-                    })
-                    .await;
-                let _ = this.update(cx, |shelf, cx| {
-                    let copy = (hash, Part::Picture);
-                    shelf.fetching.remove(&copy);
-                    match copied {
-                        Ok(()) => shelf.found(&copy.0, copy.1, to, cx),
-                        // Downloaded instead.
-                        Err(_) => shelf.fetch_missing(cx),
-                    }
-                });
-            })
-            .detach();
+        if let Some(file) = file.filter(|_| favorite) {
+            self.copy_in(sticker.hash.clone(), file, cx);
         }
+        self.replace(stickers, true, cx);
         let syncing = self
             .protocol
             .read(cx)
@@ -218,6 +189,34 @@ impl StickerShelf {
             if let Err(error) = syncing.await {
                 tracing::warn!(%error, "favorite sticker not synced to the other devices");
             }
+        })
+        .detach();
+    }
+
+    /// Takes the picture of the sticker `hash` a message brought to `from`,
+    /// off the UI thread, rather than downloading it again.
+    fn copy_in(&mut self, hash: String, from: PathBuf, cx: &mut Context<Self>) {
+        let to = self.file_path(&hash, Part::Picture);
+        // Counted as being fetched, so nothing downloads it meanwhile.
+        if to.exists() || !self.fetching.insert((hash.clone(), Part::Picture)) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let kept = to.clone();
+            let copied = cx
+                .background_spawn(async move {
+                    let bytes = std::fs::read(&from).map_err(|error| error.to_string())?;
+                    save(&kept, &bytes)
+                })
+                .await;
+            let _ = this.update(cx, |shelf, cx| {
+                shelf.fetching.remove(&(hash.clone(), Part::Picture));
+                match copied {
+                    Ok(()) => shelf.found(&hash, Part::Picture, &to, cx),
+                    // Downloaded instead.
+                    Err(_) => shelf.fetch_missing(cx),
+                }
+            });
         })
         .detach();
     }
@@ -255,24 +254,20 @@ impl StickerShelf {
             if let Some(sound) = &sticker.sound {
                 self.heard.insert(sticker.hash.clone(), sound.clone());
             }
-            let Some(favorite) = self
-                .favorites
-                .iter_mut()
-                .find(|favorite| favorite.sticker.hash == sticker.hash)
-            else {
-                continue;
-            };
-            if favorite.file.is_none() {
-                favorite.sticker.media = sticker.media;
-                found = true;
-            }
-            if favorite.sound_file.is_none() && sticker.sound.is_some() {
-                favorite.sticker.sound = sticker.sound;
-                heard = true;
+            for kept in self.every_mut(&sticker.hash) {
+                if kept.file.is_none() {
+                    kept.sticker.media = sticker.media.clone();
+                    found = true;
+                }
+                if kept.sound_file.is_none() && sticker.sound.is_some() {
+                    kept.sticker.sound.clone_from(&sticker.sound);
+                    heard = true;
+                }
             }
         }
         if heard {
-            self.keep(cx);
+            self.keep();
+            self.keep_packs();
         }
         if found || heard {
             self.fetch_missing(cx);
@@ -299,158 +294,88 @@ impl StickerShelf {
     fn replace(&mut self, stickers: Vec<Sticker>, save: bool, cx: &mut Context<Self>) {
         self.favorites = with_known_sounds(stickers, &self.favorites, &self.heard)
             .into_iter()
-            .map(|sticker| {
-                let here =
-                    |part| Some(self.file_path(&sticker.hash, part)).filter(|file| file.exists());
-                Favorite {
-                    file: here(Part::Picture),
-                    sound_file: sticker.sound.as_ref().and_then(|_| here(Part::Sound)),
-                    sticker,
-                }
-            })
+            .map(|sticker| self.with_files(sticker))
             .collect();
         if save {
-            self.keep(cx);
+            self.keep();
             self.fetch_missing(cx);
         }
         cx.notify();
     }
 
     /// Keeps the favorites on disk as they are now.
-    fn keep(&self, cx: &Context<Self>) {
-        let path = self.store_path.clone();
-        let kept: Vec<Sticker> = self
+    fn keep(&self) {
+        let kept = self
             .favorites
             .iter()
             .map(|favorite| favorite.sticker.clone())
             .collect();
-        cx.background_spawn(async move {
-            if let Err(error) = StickerStore::open(&path).and_then(|mut store| store.save(&kept)) {
-                tracing::warn!(%error, "could not keep the favorite stickers");
-            }
-        })
-        .detach();
+        self.write(Write::Favorites(kept));
     }
 
-    /// Queues the files of the favorites that are not here yet, newest
-    /// first, as the picker shows them. Those whose link expired are left
-    /// out: WhatsApp's servers no longer hold them, only the phone does.
-    fn fetch_missing(&mut self, cx: &mut Context<Self>) {
-        let missing: Vec<Wanted> = self
-            .favorites
-            .iter()
-            .rev()
-            .flat_map(
-                |Favorite {
-                     sticker,
-                     file,
-                     sound_file,
-                 }| {
-                    let picture = file.is_none().then_some((Part::Picture, &sticker.media));
-                    let sound = sticker.sound.as_ref().filter(|_| sound_file.is_none());
-                    picture
-                        .into_iter()
-                        .chain(sound.map(|sound| (Part::Sound, sound)))
-                        .map(|(part, media)| (&sticker.hash, part, media))
-                },
-            )
-            .filter(|(_, _, media)| !media.link_expired())
-            .filter(|(hash, part, _)| self.fetching.insert(((*hash).clone(), *part)))
-            .map(|(hash, part, media)| Wanted {
-                hash: hash.clone(),
-                part,
-                media: media.clone(),
-            })
-            .collect();
-        self.queue.extend(missing);
-        self.pump(cx);
-    }
-
-    /// Downloads the next queued file, one at a time, resting after a
-    /// failure before the next.
-    fn pump(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
-            return;
+    fn write(&self, write: Write) {
+        // The channel is unbounded and the writer lives as long as `self`.
+        if self.writes.try_send(write).is_err() {
+            tracing::error!("stickers are not being kept: their store is closed");
         }
-        let Some(Wanted { hash, part, media }) = self.queue.pop_front() else {
-            return;
-        };
-        self.busy = true;
-        let path = self.file_path(&hash, part);
-        let kind = match part {
-            Part::Picture => ContentKind::Sticker,
-            Part::Sound => ContentKind::Audio,
-        };
-        let downloading = self.protocol.read(cx).download(kind, media, cx);
-        cx.spawn(async move |this, cx| {
-            let saved = match downloading.await {
-                Ok(bytes) => {
-                    let path = path.clone();
-                    cx.background_spawn(async move { save(&path, &bytes) })
-                        .await
-                }
-                Err(error) => Err(error.to_string()),
-            };
-            let rest = this
-                .update(cx, |shelf, cx| {
-                    shelf.fetching.remove(&(hash.clone(), part));
-                    match saved {
-                        Ok(()) => {
-                            shelf.pause = FIRST_PAUSE;
-                            shelf.found(&hash, part, path, cx);
-                            None
-                        }
-                        Err(error) => {
-                            tracing::warn!(
-                                %error,
-                                sticker = hash,
-                                ?part,
-                                "could not download a favorite sticker"
-                            );
-                            let rest = shelf.pause;
-                            shelf.pause = (rest * 2).min(LONGEST_PAUSE);
-                            Some(rest)
-                        }
-                    }
-                })
-                .ok()
-                .flatten();
-            if let Some(rest) = rest {
-                cx.background_executor().timer(rest).await;
-            }
-            let _ = this.update(cx, |shelf, cx| {
-                shelf.busy = false;
-                shelf.pump(cx);
-            });
-        })
-        .detach();
     }
 
-    /// Shows the favorite `hash` with the `part` of it now at `file`.
-    fn found(&mut self, hash: &str, part: Part, file: PathBuf, cx: &mut Context<Self>) {
-        if let Some(favorite) = self
-            .favorites
+    /// Every copy kept of the sticker `hash`: among the favorites, and in
+    /// each pack holding it.
+    fn every_mut(&mut self, hash: &str) -> impl Iterator<Item = &mut KeptSticker> {
+        self.favorites
             .iter_mut()
-            .find(|favorite| favorite.sticker.hash == hash)
-        {
-            match part {
-                Part::Picture => favorite.file = Some(file),
-                Part::Sound => favorite.sound_file = Some(file),
-            }
-            cx.notify();
+            .chain(self.packs.iter_mut().flat_map(|pack| &mut pack.stickers))
+            .filter(move |kept| kept.sticker.hash == hash)
+    }
+
+    /// `sticker` with the files of it already here.
+    fn with_files(&self, sticker: Sticker) -> KeptSticker {
+        let here = |part| Some(self.file_path(&sticker.hash, part)).filter(|file| file.exists());
+        KeptSticker {
+            file: here(Part::Picture),
+            sound_file: sticker.sound.as_ref().and_then(|_| here(Part::Sound)),
+            sticker,
         }
     }
+}
 
-    /// Where `sticker`'s file is kept, once it is here: a message sent
-    /// before it arrives shows it from there as soon as it does.
-    #[must_use]
-    pub fn file_for(&self, sticker: &Sticker) -> PathBuf {
-        self.file_path(&sticker.hash, Part::Picture)
+/// Opens the store at `path`, tells `loaded` what it kept, then keeps each
+/// of `writes` in the order they come, so a later one is never undone by
+/// an earlier.
+async fn keep_writing(
+    path: PathBuf,
+    writes: async_channel::Receiver<Write>,
+    loaded: async_channel::Sender<(Vec<Sticker>, Vec<StoredPack>)>,
+) {
+    let mut store = match StickerStore::open(&path) {
+        Ok(store) => store,
+        Err(error) => {
+            tracing::warn!(%error, "could not open the stickers kept");
+            return;
+        }
+    };
+    match store.load().and_then(|kept| Ok((kept, store.packs()?))) {
+        Ok(kept) => {
+            if loaded.send(kept).await.is_err() {
+                return;
+            }
+        }
+        // Writing over what could not be read would lose it.
+        Err(error) => {
+            tracing::warn!(%error, "could not read the stickers kept");
+            return;
+        }
     }
-
-    /// Where the `part` of the sticker `hash` is kept.
-    fn file_path(&self, hash: &str, part: Part) -> PathBuf {
-        file_path_in(&self.dir, hash, part)
+    while let Ok(write) = writes.recv().await {
+        let kept = match write {
+            Write::Favorites(stickers) => store.save(&stickers),
+            Write::Pack(pack) => store.save_pack(&pack),
+            Write::PackGone(id) => store.delete_pack(id.0),
+        };
+        if let Err(error) = kept {
+            tracing::warn!(%error, "could not keep a change to the stickers");
+        }
     }
 }
 
@@ -493,7 +418,7 @@ fn is_live(sticker: &Sticker) -> bool {
 /// always does.
 fn with_known_sounds(
     mut stickers: Vec<Sticker>,
-    known: &[Favorite],
+    known: &[KeptSticker],
     heard: &HashMap<String, Media>,
 ) -> Vec<Sticker> {
     for sticker in stickers
@@ -509,33 +434,11 @@ fn with_known_sounds(
     stickers
 }
 
-/// Where the `part` of the sticker `hash` is kept in `dir`: its hash, made
-/// safe for a file name.
-fn file_path_in(dir: &Path, hash: &str, part: Part) -> PathBuf {
-    let name: String = hash
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect();
-    match part {
-        Part::Picture => dir.join(format!("{name}.webp")),
-        Part::Sound => dir.join(format!("{name}.ogg")),
-    }
-}
-
-fn save(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-    }
-    std::fs::write(path, bytes).map_err(|error| error.to_string())
-}
-
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use natizap_protocol::{Media, Sticker};
 
-    use super::{Favorite, HashMap, Part, file_path_in, with_known_sounds};
+    use super::{HashMap, KeptSticker, with_known_sounds};
 
     #[test]
     fn a_list_without_sounds_keeps_the_ones_known() {
@@ -549,7 +452,7 @@ mod tests {
             sound: Some(Media::default()),
             ..silent(1)
         };
-        let known = [Favorite {
+        let known = [KeptSticker {
             sticker: sounding.clone(),
             file: None,
             sound_file: None,
@@ -569,13 +472,5 @@ mod tests {
         let heard = HashMap::from([(silent.hash.clone(), Media::default())]);
         let listed = with_known_sounds(vec![silent], &[], &heard);
         assert_eq!(listed[0].sound, Some(Media::default()));
-    }
-
-    #[test]
-    fn names_files_safely_by_hash() {
-        assert_eq!(
-            file_path_in(Path::new("/stickers"), "ab+c/d==", Part::Picture),
-            Path::new("/stickers/ab_c_d__.webp")
-        );
     }
 }

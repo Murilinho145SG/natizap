@@ -62,5 +62,5 @@ pub use settings_view::ChatSettings;
 pub use view::{
     CallRequested, ChatClosed, ChatRequested, ContactsRequested, ConversationView, DraftsChanged,
     DraggedPane, MaximizeToggled, MuteRequested, PlanDismissed, PlanOffer, PlanTaken,
-    PlayRequested, ProfileRequested, StickerFavoriteToggled, Tiling,
+    PlayRequested, ProfileRequested, StickerFavoriteToggled, StickerPackWanted, Tiling,
 };
