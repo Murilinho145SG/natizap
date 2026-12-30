@@ -326,7 +326,7 @@ impl Protocol {
         })
     }
 
-    /// Sends `sticker` to `chat`, with its sound. One whose link expired
+    /// Sends `sticker` to `chat`, with its sound, replying to `reply`. One whose link expired
     /// goes up again from `file`, and its sound from `sound_file`, so the
     /// answer says where they now live.
     pub fn send_sticker(
@@ -335,6 +335,7 @@ impl Protocol {
         sticker: Sticker,
         file: Option<PathBuf>,
         sound_file: Option<PathBuf>,
+        reply: Option<Reply>,
         cx: &App,
     ) -> Task<Result<SentMedia, ActionError>> {
         let to = match actions::jid(chat) {
@@ -342,17 +343,18 @@ impl Protocol {
             Err(error) => return Task::ready(Err(error)),
         };
         self.connection.run(cx, move |client| {
-            stickers::send(client, to, sticker, file, sound_file)
+            stickers::send(client, to, sticker, file, sound_file, reply)
         })
     }
 
-    /// Sends the GIF `media` to `chat`. One whose link expired goes up
+    /// Sends the GIF `media` to `chat`, replying to `reply`. One whose link expired goes up
     /// again from `file`, so the answer says where it now lives.
     pub fn send_gif(
         &self,
         chat: &ChatId,
         media: Media,
         file: Option<PathBuf>,
+        reply: Option<Reply>,
         cx: &App,
     ) -> Task<Result<SentMedia, ActionError>> {
         let to = match actions::jid(chat) {
@@ -361,7 +363,14 @@ impl Protocol {
         };
         let media = Media { gif: true, ..media };
         self.connection.run(cx, move |client| {
-            outgoing::send_again(client, to, ContentKind::Video, Kept { media, file }, None)
+            outgoing::send_again(
+                client,
+                to,
+                ContentKind::Video,
+                Kept { media, file },
+                None,
+                reply,
+            )
         })
     }
 

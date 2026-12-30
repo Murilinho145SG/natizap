@@ -132,8 +132,9 @@ impl ConversationView {
             .filter(|file| file.exists())
             .or_else(|| self.log.read(cx).saved_file(&media.fetch));
         let (pane, sent) = (self.pane, media.fetch.media.clone());
+        let reply = self.take_reply(cx);
         self.log
-            .update(cx, |log, cx| log.send_gif(pane, sent, file, cx));
+            .update(cx, |log, cx| log.send_gif(pane, sent, file, reply, cx));
         self.tray.close();
         cx.notify();
     }

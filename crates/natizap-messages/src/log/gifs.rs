@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use gpui::{App, AppContext as _, Context, Task};
-use natizap_protocol::{ContentKind, Media};
+use natizap_protocol::{ContentKind, Media, Reply};
 
 use super::sending::outgoing_message;
 use super::{Input, MessageLog, MessageSent, Pane};
@@ -35,19 +35,21 @@ impl MessageLog {
         .detach();
     }
 
-    /// Sends the GIF `media` to the chat open in `pane`. One whose link
+    /// Sends the GIF `media` to the chat open in `pane`, replying to
+    /// `reply`. One whose link
     /// expired goes up again from `file`, this computer's copy.
     pub(crate) fn send_gif(
         &mut self,
         pane: Pane,
         media: Media,
         file: Option<PathBuf>,
+        reply: Option<Reply>,
         cx: &mut Context<Self>,
     ) {
         let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
             return;
         };
-        let mut message = outgoing_message(&chat, &local_id, sent_at, None);
+        let mut message = outgoing_message(&chat, &local_id, sent_at, reply.as_ref());
         message.kind = ContentKind::Video;
         message.media = Some(Media {
             gif: true,
@@ -61,7 +63,10 @@ impl MessageLog {
             text: String::new(),
             sent_at,
         });
-        let sending = self.protocol.read(cx).send_gif(&chat, media, file, cx);
+        let sending = self
+            .protocol
+            .read(cx)
+            .send_gif(&chat, media, file, reply, cx);
         let inputs = self.inputs.clone();
         cx.background_spawn(async move {
             let change = match sending.await {

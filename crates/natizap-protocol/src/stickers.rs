@@ -31,7 +31,7 @@ use whatsapp_rust::wacore::appstate::{
 use whatsapp_rust::wacore_binary::NodeContent;
 use whatsapp_rust::waproto::whatsapp as wa;
 
-use crate::actions::now_ms;
+use crate::actions::{Reply, now_ms};
 use crate::media::LOTTIE;
 use crate::outgoing::{self, Kept, SentMedia};
 use crate::{ActionError, Content, ContentKind, Extra, Media};
@@ -199,6 +199,7 @@ pub(crate) async fn send(
     sticker: Sticker,
     file: Option<PathBuf>,
     sound_file: Option<PathBuf>,
+    reply: Option<Reply>,
 ) -> Result<SentMedia, ActionError> {
     let picture = Kept {
         media: sticker.media,
@@ -208,7 +209,7 @@ pub(crate) async fn send(
         media,
         file: sound_file,
     });
-    outgoing::send_again(client, to, ContentKind::Sticker, picture, sound).await
+    outgoing::send_again(client, to, ContentKind::Sticker, picture, sound, reply).await
 }
 
 /// One page of the collection: its snapshot and the patches after it on

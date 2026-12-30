@@ -4,7 +4,7 @@ use gpui::prelude::*;
 use gpui::{App, Div, WeakEntity};
 use natizap_protocol::ContentKind;
 
-use super::{Attachments, body, padded};
+use super::{Attachments, body, jump_to_quoted, padded};
 use crate::items::Bubble;
 use crate::rich_text::TextFocus;
 use crate::view::{ConversationView, transcribe_button, transcript_block};
@@ -22,6 +22,10 @@ pub(super) fn voice_shape(
     cx: &App,
 ) -> Result<Div, Div> {
     let theme = shown.theme;
+    let quote = bubble
+        .quote
+        .as_ref()
+        .map(|quote| jump_to_quoted(quote, view, theme, cx));
     // A voice message that opens only once plays in its player, under
     // what it is, and is neither transcribed nor kept.
     if let Some(media) = bubble
@@ -30,6 +34,7 @@ pub(super) fn voice_shape(
         .filter(|media| media.fetch.kind == ContentKind::VoiceMessage)
     {
         return Ok(padded(bubble, view, theme, cx)
+            .children(quote)
             .child(body(bubble, view, shown, focus, cx))
             .child(render_voice(
                 media,
@@ -61,6 +66,7 @@ pub(super) fn voice_shape(
         .then(|| transcript_block(transcript, theme, cx))
         .flatten();
     Ok(padded(bubble, view, theme, cx)
+        .children(quote)
         .child(render_voice(
             media,
             &shown.voice,
