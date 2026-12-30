@@ -1,5 +1,5 @@
-//! The bar under a status: replies to someone's post with text, a quick
-//! reaction or a voice note, or who saw your own.
+//! The bar under a status: replies to someone's post with a reaction,
+//! text or a voice note, or who saw your own.
 
 use gpui::prelude::*;
 use gpui::{Context, MouseButton, SharedString, Window, div, px, rgb, rgba};
@@ -8,7 +8,7 @@ use natizap_protocol::Reply;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, fill};
 
-use super::{QUICK, ReplyBody, StatusReply, StatusViewer};
+use super::{ReplyBody, StatusReply, StatusViewer};
 use crate::post::Post;
 
 impl StatusViewer {
@@ -58,7 +58,7 @@ impl StatusViewer {
         if post.mine {
             self.seen_by(post, bar, cx)
         } else {
-            self.reply_bar(bar, cx)
+            self.reply_bar(post, bar, cx)
         }
     }
 
@@ -67,7 +67,13 @@ impl StatusViewer {
         let viewers = self.book.read(cx).viewers_of(&post.id);
         let names: Vec<SharedString> = viewers
             .iter()
-            .map(|viewer| self.book.read(cx).title(&viewer.viewer))
+            .map(|viewer| {
+                let name = self.book.read(cx).title(&viewer.viewer);
+                match &viewer.reaction {
+                    Some(emoji) => format!("{emoji}  {name}").into(),
+                    None => name,
+                }
+            })
             .collect();
         let count = names.len();
         bar.flex()
@@ -101,27 +107,15 @@ impl StatusViewer {
             .into_any_element()
     }
 
-    /// Replying with text, a quick reaction or a voice note.
-    fn reply_bar(&self, bar: gpui::Div, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// Replying with a reaction, text or a voice note.
+    fn reply_bar(&self, post: &Post, bar: gpui::Div, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = *cx.theme();
         let recording = self.recorder.is_some();
-        let quick = QUICK.iter().map(|emoji| {
-            let (emoji, sent) = ((*emoji).to_owned(), (*emoji).to_owned());
-            div()
-                .id(SharedString::from(format!("quick-{emoji}")))
-                .text_size(px(24.0))
-                .cursor_pointer()
-                .hover(|quick| quick.opacity(0.8))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.send_reply(ReplyBody::Text(sent.clone()), window, cx);
-                }))
-                .child(emoji.clone())
-        });
         bar.flex()
             .flex_col()
             .items_center()
             .gap_3()
-            .child(div().flex().gap_4().children(quick))
+            .child(self.reactions(post, cx))
             .child(
                 div()
                     .w_full()

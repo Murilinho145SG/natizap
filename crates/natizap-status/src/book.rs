@@ -13,7 +13,7 @@ use natizap_protocol::{ActionError, ChatId, ContentKind, Protocol, Unread};
 
 use crate::post::{Post, Poster, gather};
 use crate::read::{STATUS_EVENTS, changes};
-use crate::store::{Change, StatusStore, Viewer};
+use crate::store::{Change, Reaction, StatusStore, Viewer};
 
 /// Requests to the store's worker.
 enum Input {
@@ -249,6 +249,40 @@ impl StatusBook {
         .detach();
     }
 
+    /// Reacts to `post` with `emoji`, or takes the reaction back when
+    /// `None`: shown at once, and undone should WhatsApp refuse it.
+    pub(crate) fn react(
+        &mut self,
+        post: &Post,
+        emoji: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), ActionError>> {
+        let kept = |id: String, emoji: Option<String>| {
+            Change::Reacted(Reaction {
+                id,
+                by: None,
+                emoji,
+                at: Utc::now().timestamp_millis(),
+            })
+        };
+        self.send(kept(post.id.clone(), emoji.clone()));
+        let (id, before) = (post.id.clone(), post.reaction.clone());
+        let reacting = self.protocol.read(cx).react(
+            &ChatId::new("status@broadcast"),
+            post.id.clone(),
+            Some(post.poster.clone()),
+            emoji,
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            let reacted = reacting.await;
+            if reacted.is_err() {
+                let _ = this.update(cx, |book, _| book.send(kept(id, before)));
+            }
+            reacted
+        })
+    }
+
     /// Posts `text` on a `background` colour (0xAARRGGBB).
     pub fn post_text(
         &mut self,
@@ -446,6 +480,7 @@ fn own_post(
         file,
         seen: true,
         mine: true,
+        reaction: None,
         link: None,
     }
 }

@@ -176,6 +176,7 @@ fn post(stored: StoredStatus) -> Post {
         file: None,
         seen: stored.mine,
         mine: stored.mine,
+        reaction: None,
         link: None,
     }
 }
