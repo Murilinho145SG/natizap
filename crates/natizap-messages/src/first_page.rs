@@ -31,7 +31,7 @@ impl Shown {
         let extension = document.extension()?.to_str()?.to_ascii_lowercase();
         match extension.as_str() {
             "pdf" => Some(Self::Pdf),
-            "png" | "jpg" | "jpeg" | "webp" | "gif" => Some(Self::Picture),
+            "png" | "jpg" | "jpeg" | "webp" | "bmp" | "gif" => Some(Self::Picture),
             _ => None,
         }
     }
