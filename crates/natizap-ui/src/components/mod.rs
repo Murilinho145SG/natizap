@@ -10,6 +10,7 @@ pub(crate) mod command_palette;
 pub(crate) mod date_time_picker;
 pub(crate) mod dialog;
 pub(crate) mod drag_chip;
+pub(crate) mod emoji_picker;
 pub(crate) mod empty_state;
 pub(crate) mod keycaps;
 pub(crate) mod link_card;

@@ -12,14 +12,13 @@ use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply};
 use natizap_spelling::Spelling;
-use natizap_ui::TextInput;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::{EmojiPicker, TextInput};
 
 use crate::authors::Tint;
 
 use crate::carousel::Carousel;
-use crate::emoji::EmojiPicker;
 use crate::items::{Bubble, Item, MediaView};
 use crate::keys::{FindInChat, SumUpChat};
 use crate::log::{MessageLog, Pane, SoundReady};

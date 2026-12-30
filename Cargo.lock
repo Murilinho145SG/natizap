@@ -5719,7 +5719,6 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "dirs",
- "emojis",
  "gpui",
  "hayro",
  "image",
@@ -5939,6 +5938,7 @@ version = "0.14.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "emojis",
  "gpui",
  "gpui_wgpu",
  "gpui_windows",

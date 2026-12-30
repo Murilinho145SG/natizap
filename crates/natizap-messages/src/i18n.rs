@@ -308,16 +308,6 @@ pub const PT_BR: Catalog = &[
     ("Options", "Opções"),
     ("Allow multiple answers", "Permitir várias respostas"),
     // The emoji picker.
-    ("Frequently used", "Usados com frequência"),
-    ("Smileys & emotion", "Carinhas e emoções"),
-    ("People & body", "Pessoas e corpo"),
-    ("Animals & nature", "Animais e natureza"),
-    ("Food & drink", "Comidas e bebidas"),
-    ("Travel & places", "Viagens e lugares"),
-    ("Activities", "Atividades"),
-    ("Objects", "Objetos"),
-    ("Symbols", "Símbolos"),
-    ("Flags", "Bandeiras"),
     // Searching.
     ("Search", "Pesquisar"),
     ("Search in this chat", "Pesquisar nesta conversa"),

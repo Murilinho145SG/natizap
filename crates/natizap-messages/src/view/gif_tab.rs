@@ -8,11 +8,10 @@ use gpui::{
     div, img, px, rgb, svg,
 };
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Icon, Menu, TextInput, Tooltip, Tr as _};
+use natizap_ui::{EMOJI_PICKER_WIDTH, Icon, Menu, TextInput, Tooltip, Tr as _};
 use natizap_ui::{PictureSize, pictures};
 
 use super::ConversationView;
-use crate::emoji;
 use crate::gifs::{Gif, GifShelf, InlineGif, Retired};
 use crate::items::{Bubble, MediaView};
 use crate::media_view::gif_badge;
@@ -145,7 +144,7 @@ impl ConversationView {
         let tray = &self.gif_tray;
         let query = tray.search.read(cx).text().to_owned();
         let shown = tray.shelf.shown(&query);
-        let width = (emoji::WIDTH - 3.0 * GAP) / 2.0;
+        let width = (EMOJI_PICKER_WIDTH - 3.0 * GAP) / 2.0;
         let grid: AnyElement = if shown.is_empty() {
             div()
                 .px_3()

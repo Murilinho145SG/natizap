@@ -47,6 +47,9 @@ pub use components::command_palette::{CommandChosen, CommandPalette, PaletteDism
 pub use components::date_time_picker::DateTimePicker;
 pub use components::dialog::dialog;
 pub use components::drag_chip::DragChip;
+pub use components::emoji_picker::{
+    EMOJI_PICKER_HEIGHT, EMOJI_PICKER_WIDTH, EmojiPicked, EmojiPicker,
+};
 pub use components::empty_state::empty_state;
 pub use components::keycaps::keycaps;
 pub use components::link_card::LinkCard;
