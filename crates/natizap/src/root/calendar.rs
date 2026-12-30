@@ -86,14 +86,14 @@ impl Root {
             self.places.calendar = Some(pane);
         }
         self.own_shown = false;
-        self.place = Place::Calendar;
+        self.turn_to(Place::Calendar, cx);
         cx.notify();
     }
 
     /// Opens the chat an event or a plan is with, over the chats.
     pub(super) fn open_planned(&mut self, chat: &ChatId, cx: &mut Context<Self>) {
         let title = self.calendar.read(cx).name(chat);
-        self.place = Place::Chats;
+        self.turn_to(Place::Chats, cx);
         self.chat_with(chat, title, cx);
     }
 }

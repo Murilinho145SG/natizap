@@ -91,6 +91,7 @@ impl Account {
                 protocol.clone(),
                 &path.join("channels.db"),
                 path.join("channel-pictures"),
+                path.join("media/channels"),
                 cx,
             )
         });

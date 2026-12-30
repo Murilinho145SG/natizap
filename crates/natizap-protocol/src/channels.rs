@@ -4,11 +4,13 @@
 //! pushed like chat messages.
 
 use gpui::{App, Task};
+use whatsapp_rust::features::NewsletterMessageAssociationType as Association;
 use whatsapp_rust::http::HttpRequest;
+use whatsapp_rust::prelude::{MessageExt as _, wa};
 use whatsapp_rust::{NewsletterMessage, NewsletterMetadata, NewsletterVerification};
 
 use crate::actions::jid;
-use crate::{ActionError, ChatId, Content, Protocol};
+use crate::{ActionError, ChatId, Content, Media, Protocol};
 
 /// A channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +64,9 @@ pub struct ChannelPost {
     pub reactions: Vec<(String, u64)>,
     /// It was edited after it was posted.
     pub edited: bool,
+    /// The photo or video of another post again, in high quality or another
+    /// encoding: not a post to show beside that one.
+    pub copy: bool,
 }
 
 impl ChannelPost {
@@ -76,10 +81,32 @@ impl ChannelPost {
             server_id: message.server_id,
             sent_at: i64::try_from(message.original_timestamp.unwrap_or(message.timestamp))
                 .unwrap_or(i64::MAX),
-            content: message.message.as_ref().and_then(Content::of),
+            content: message.message.as_ref().and_then(content),
+            copy: message.message_association_type.is_some_and(is_copy),
             reactions,
             edited: message.last_edit_timestamp_ms.is_some(),
         }
+    }
+}
+
+/// What `post` says, with its file, which channels send unencrypted.
+fn content(post: &wa::Message) -> Option<Content> {
+    let mut content = Content::of(post)?;
+    content.media = content
+        .media
+        .or_else(|| Media::of_post(post.get_base_message()));
+    Some(content)
+}
+
+fn is_copy(association: Association) -> bool {
+    match association {
+        Association::HdImageDualUpload
+        | Association::HdVideoDualUpload
+        | Association::HevcVideoDualUpload
+        | Association::MotionPhoto => true,
+        // Encodings the library does not name yet.
+        Association::Other(other) => other.ends_with("dual_upload"),
+        _ => false,
     }
 }
 
@@ -267,6 +294,45 @@ pub fn channel_invite(link: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A photo as a channel posts it: with a hash, and no key.
+    fn photo() -> wa::Message {
+        let mut message = wa::Message::default();
+        let image = message.image_message.get_or_insert_default();
+        image.direct_path = Some("/o1/photo".into());
+        image.file_sha256 = Some(vec![1; 32]);
+        image.caption = Some("The garden today".into());
+        message
+    }
+
+    #[test]
+    fn a_post_keeps_its_unencrypted_photo() {
+        let read = content(&photo());
+        let media = read.as_ref().and_then(|content| content.media.as_ref());
+        assert_eq!(
+            media.map(|media| (media.direct_path.as_str(), media.media_key.len())),
+            Some(("/o1/photo", 0))
+        );
+        assert_eq!(
+            read.and_then(|content| content.text).as_deref(),
+            Some("The garden today")
+        );
+    }
+
+    #[test]
+    fn a_chat_takes_no_unencrypted_photo() {
+        assert_eq!(
+            Content::of(&photo()).and_then(|content| content.media),
+            None
+        );
+    }
+
+    #[test]
+    fn the_same_photo_in_another_quality_is_a_copy() {
+        assert!(is_copy(Association::HdImageDualUpload));
+        assert!(is_copy(Association::Other("av1_video_dual_upload".into())));
+        assert!(!is_copy(Association::MediaPoll));
+    }
 
     #[test]
     fn pictures_only_come_from_the_picture_server() {

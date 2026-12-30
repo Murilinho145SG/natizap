@@ -44,7 +44,7 @@ impl Root {
             self.light_focused(cx);
         }
         self.own_shown = false;
-        self.place = Place::Communities;
+        self.turn_to(Place::Communities, cx);
         cx.notify();
     }
 }

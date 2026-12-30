@@ -9,14 +9,24 @@ use chrono::{Local, TimeZone as _};
 use gpui::prelude::*;
 use gpui::{
     Context, Entity, FontWeight, Image, ImageFormat, ListAlignment, ListState, SharedString,
-    Window, div, img, list, px, rgb,
+    Window, div, list, px, rgb,
 };
+use natizap_protocol::ChatId;
 use natizap_ui::theme::{ActiveTheme as _, DISPLAY_FONT, Theme};
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, avatar, verified_seal};
+use natizap_ui::{
+    Button, ButtonSize, ButtonVariant, Icon, LinkCard, PictureSize, Tr as _, avatar, pictures,
+    verified_seal,
+};
 
 use crate::book::ChannelBook;
+use crate::files::PostFiles;
 use crate::pane::followers;
 use crate::store::Post;
+
+mod media;
+
+pub use media::ChannelPlayRequested;
+use media::Opened;
 
 /// The reactions offered on every post, as on the phone.
 const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -25,8 +35,15 @@ const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "�
 pub struct ChannelFeed {
     book: Entity<ChannelBook>,
     list: ListState,
-    /// Each post's picture, decoded once, by post.
-    pictures: HashMap<u64, Arc<Image>>,
+    files: Entity<PostFiles>,
+    /// The channel shown: its posts are numbered on their own.
+    channel: Option<ChatId>,
+    /// The tiny preview each photo or video came with, by post.
+    previews: HashMap<u64, Arc<Image>>,
+    /// The card of the page each post links to, by post.
+    links: HashMap<u64, LinkCard>,
+    /// The photo or video open over the window.
+    opened: Option<Opened>,
     /// The posts the list was last laid out for, oldest first.
     shown: Vec<Post>,
 }
@@ -47,10 +64,20 @@ impl ChannelFeed {
             cx.notify();
         })
         .detach();
+        let files = book.read(cx).files().clone();
+        cx.observe(&files, |feed, _, cx| {
+            feed.ask_player(cx);
+            cx.notify();
+        })
+        .detach();
         let mut feed = Self {
             book,
+            files,
+            channel: None,
             list: ListState::new(0, ListAlignment::Bottom, px(400.0)),
-            pictures: HashMap::new(),
+            previews: HashMap::new(),
+            links: HashMap::new(),
+            opened: None,
             shown: Vec::new(),
         };
         feed.follow(cx);
@@ -59,18 +86,33 @@ impl ChannelFeed {
 
     /// Lays the list out again when the posts changed.
     fn follow(&mut self, cx: &mut Context<Self>) {
-        let mut posts = self.book.read(cx).posts().to_vec();
+        let book = self.book.read(cx);
+        let mut posts = book.posts().to_vec();
+        let channel = book.open_channel().map(|channel| channel.id.clone());
+        if channel != self.channel {
+            self.channel = channel;
+            self.shown.clear();
+            self.opened = None;
+        }
         posts.reverse();
         if posts == self.shown {
             return;
         }
-        for post in &posts {
-            if let Some(bytes) = &post.thumbnail {
-                self.pictures.entry(post.server_id).or_insert_with(|| {
-                    Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes.clone()))
-                });
-            }
-        }
+        self.previews = posts
+            .iter()
+            .filter_map(|post| {
+                Some((
+                    post.server_id,
+                    preview(post.media.as_ref()?.thumbnail.as_ref()?)?,
+                ))
+            })
+            .collect();
+        self.links = posts
+            .iter()
+            .filter_map(|post| Some((post.server_id, link_card(post)?)))
+            .collect();
+        // A post fetched again brings a fresh link to its file.
+        self.files.update(cx, |files, _| files.forgive());
         let grew_at_end =
             self.shown.last().map(|post| post.server_id) != posts.last().map(|post| post.server_id);
         let same_start = self.shown.first().map(|post| post.server_id)
@@ -99,8 +141,10 @@ impl ChannelFeed {
             return div().into_any_element();
         };
         let server_id = post.server_id;
-        let picture = self.pictures.get(&server_id).cloned();
+        let attachment = self.attachment(post, cx);
+        let link = self.links.get(&server_id).filter(|_| attachment.is_none());
         let label = match (&post.text, post.kind) {
+            (None, Some(_)) if attachment.is_some() => None,
             (None, Some(kind)) => Some(cx.tr(kind.label())),
             (_, None) => Some(cx.tr("This post was deleted")),
             (Some(_), Some(_)) => None,
@@ -122,12 +166,9 @@ impl ChannelFeed {
             .rounded_xl()
             .bg(rgb(theme.raised))
             .map(|card| theme.glass_low(card))
-            .children(picture.map(|picture| {
-                img(picture)
-                    .w_full()
-                    .max_h(px(360.0))
-                    .rounded_lg()
-                    .object_fit(gpui::ObjectFit::Cover)
+            .children(attachment)
+            .children(link.map(|link| {
+                pictures(PictureSize::Inline).child(link.draw(&format!("post-{server_id}"), theme))
             }))
             .children(label.map(|label| {
                 div()
@@ -249,6 +290,27 @@ impl ChannelFeed {
     }
 }
 
+/// The tiny picture `bytes` hold; `None` when there is nothing in them.
+fn preview(bytes: &[u8]) -> Option<Arc<Image>> {
+    let format = if bytes.starts_with(b"\x89PNG") {
+        ImageFormat::Png
+    } else {
+        ImageFormat::Jpeg
+    };
+    (!bytes.is_empty()).then(|| Arc::new(Image::from_bytes(format, bytes.to_vec())))
+}
+
+/// The card of the page `post` links to.
+fn link_card(post: &Post) -> Option<LinkCard> {
+    let link = post.link.as_ref()?;
+    LinkCard::new(
+        link.url.as_deref(),
+        link.title.as_deref(),
+        link.description.as_deref(),
+        link.thumbnail.as_deref().and_then(preview),
+    )
+}
+
 /// The counted reactions; clicking one adds the account's.
 fn reactions(
     counted: &[(String, u64)],
@@ -316,13 +378,14 @@ fn quick_reactions(
 }
 
 impl Render for ChannelFeed {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let (fetching, reached_start) = {
             let book = self.book.read(cx);
             (book.fetching(), book.reached_start())
         };
         let header = self.header(cx);
+        let viewer = self.viewer(window, cx);
         let earlier = (!reached_start && !self.shown.is_empty()).then(|| {
             div().flex().justify_center().py_2().child(
                 Button::new("channel-earlier")
@@ -365,5 +428,6 @@ impl Render for ChannelFeed {
                         .child(cx.tr("Loading…")),
                 )
             })
+            .children(viewer)
     }
 }

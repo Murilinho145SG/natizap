@@ -12,6 +12,8 @@ use natizap_profiles::{save_picture, scan_pictures};
 use natizap_protocol::whatsapp_rust::prelude::EventKind;
 use natizap_protocol::{ActionError, Channel, ChatId, Protocol, channel_invite};
 
+use crate::files::{self, PostFiles};
+use crate::page::{drop_incomplete, merge};
 use crate::store::{Post, Store};
 
 /// How many posts one fetch asks for.
@@ -44,6 +46,8 @@ pub struct ChannelBook {
     fetching: bool,
     /// Every earlier post of the open channel is here.
     reached_start: bool,
+    /// The photos and videos of posts.
+    files: Entity<PostFiles>,
     /// Where channel pictures are kept on disk.
     pictures_dir: PathBuf,
     /// The saved pictures, by channel.
@@ -69,11 +73,13 @@ impl std::fmt::Debug for ChannelBook {
 
 impl ChannelBook {
     /// Follows the account's channels through `protocol`, keeping them in
-    /// the store at `path` and their pictures in `pictures_dir`.
+    /// the store at `path`, their pictures in `pictures_dir` and the photos
+    /// and videos of their posts in `posts_dir`.
     pub fn new(
         protocol: Entity<Protocol>,
         path: &Path,
         pictures_dir: PathBuf,
+        posts_dir: PathBuf,
         cx: &mut Context<Self>,
     ) -> Self {
         let store = Store::open(path).or_else(|error| {
@@ -96,6 +102,8 @@ impl ChannelBook {
                 }
             }
         });
+        prune_files(store.clone(), posts_dir.clone(), cx);
+        let files = cx.new(|_| PostFiles::new(protocol.clone(), posts_dir));
         let scan_dir = pictures_dir.clone();
         let scan = cx.spawn(async move |this, cx| {
             let found = cx
@@ -116,6 +124,7 @@ impl ChannelBook {
             posts: Vec::new(),
             fetching: false,
             reached_start: false,
+            files,
             pictures_dir,
             pictures: HashMap::new(),
             pending: VecDeque::new(),
@@ -136,6 +145,11 @@ impl ChannelBook {
     pub fn open_channel(&self) -> Option<&Channel> {
         let open = self.open.as_ref()?;
         self.channels.iter().find(|channel| channel.id == *open)
+    }
+
+    /// The photos and videos of posts.
+    pub(crate) fn files(&self) -> &Entity<PostFiles> {
+        &self.files
     }
 
     pub(crate) fn posts(&self) -> &[Post] {
@@ -319,11 +333,15 @@ impl ChannelBook {
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let fetched = fetching.await;
-            let posts: Option<Vec<Post>> = match fetched {
-                Ok(posts) => Some(posts.into_iter().map(Post::of).collect()),
+            let (count, posts) = match fetched {
+                Ok(posts) => {
+                    let count = posts.len();
+                    let shown = posts.into_iter().filter(|post| !post.copy);
+                    (count, Some(shown.map(Post::of).collect::<Vec<_>>()))
+                }
                 Err(error) => {
                     tracing::warn!(%error, "could not fetch a channel's posts");
-                    None
+                    (0, None)
                 }
             };
             let keeping = (channel.clone(), posts.clone());
@@ -341,8 +359,11 @@ impl ChannelBook {
                     return;
                 }
                 if let Some(posts) = posts {
-                    if posts.len() < PAGE as usize && before.is_some() {
+                    if count < PAGE as usize && before.is_some() {
                         book.reached_start = true;
+                    }
+                    if before.is_none() {
+                        drop_incomplete(&mut book.posts, &posts);
                     }
                     merge(&mut book.posts, posts);
                 }
@@ -454,19 +475,27 @@ fn keep_followers(channels: &mut [Channel], known: &[Channel]) {
     }
 }
 
-/// Adds `fetched` to `posts`, newest first, a post fetched again taking the
-/// place of the one shown.
-fn merge(posts: &mut Vec<Post>, fetched: Vec<Post>) {
-    for post in fetched {
-        match posts
-            .iter_mut()
-            .find(|shown| shown.server_id == post.server_id)
-        {
-            Some(shown) => *shown = post,
-            None => posts.push(post),
-        }
-    }
-    posts.sort_by_key(|post| std::cmp::Reverse(post.server_id));
+/// Deletes the files in `dir` of posts no longer in `store`.
+fn prune_files(store: Option<Arc<Mutex<Store>>>, dir: PathBuf, cx: &Context<ChannelBook>) {
+    cx.background_spawn(async move {
+        // Listed before the store is read, so a file that arrives meanwhile
+        // is not taken for one left behind.
+        let found = files::list(&dir);
+        let kept = match lock(store.as_ref()).map(|store| store.kept()) {
+            Some(Ok(kept)) => kept,
+            Some(Err(error)) => {
+                tracing::warn!(%error, "could not read which channel posts are kept");
+                return;
+            }
+            None => return,
+        };
+        let kept = kept
+            .iter()
+            .map(|(channel, server_id)| files::stem(channel, *server_id))
+            .collect();
+        files::prune(&found, &kept);
+    })
+    .detach();
 }
 
 /// The store, unless a panic while it was held left it unusable.
@@ -480,18 +509,6 @@ fn lock(store: Option<&Arc<Mutex<Store>>>) -> Option<std::sync::MutexGuard<'_, S
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn post(server_id: u64, text: &str) -> Post {
-        Post {
-            server_id,
-            sent_at: 0,
-            kind: None,
-            text: Some(text.into()),
-            thumbnail: None,
-            reactions: Vec::new(),
-            edited: false,
-        }
-    }
 
     fn channel(id: &str, followers: u64) -> Channel {
         Channel {
@@ -511,19 +528,5 @@ mod tests {
         let mut listed = [channel("a@newsletter", 0), channel("b@newsletter", 0)];
         keep_followers(&mut listed, &[channel("a@newsletter", 1200)]);
         assert_eq!(listed.map(|channel| channel.followers), [1200, 0]);
-    }
-
-    #[test]
-    fn posts_fetched_again_replace_those_shown_newest_first() {
-        let mut posts = vec![post(5, "old five"), post(3, "three")];
-        merge(
-            &mut posts,
-            vec![post(6, "six"), post(5, "new five"), post(1, "one")],
-        );
-        let shown: Vec<_> = posts
-            .iter()
-            .filter_map(|post| post.text.as_deref())
-            .collect();
-        assert_eq!(shown, ["six", "new five", "three", "one"]);
     }
 }

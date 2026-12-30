@@ -1,6 +1,6 @@
 use chrono::{DateTime, Local, NaiveDate, TimeZone as _};
 use gpui::{App, Image, SharedString};
-use natizap_ui::{Tr as _, fill};
+use natizap_ui::{LinkCard, Tr as _, fill};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -344,7 +344,7 @@ fn bubble(
             .then(|| attachment_view(message))
             .flatten(),
         album: Vec::new(),
-        link: message.link.as_ref().and_then(LinkCard::of),
+        link: message.link.as_ref().and_then(link::card),
         quote,
         reactions: Vec::new(),
         my_reaction: None,
@@ -492,7 +492,6 @@ mod link;
 mod quote;
 mod sent;
 
-pub(crate) use link::LinkCard;
 use quote::quote_preview;
 pub(crate) use quote::{QuotePreview, Summary, summary};
 pub(crate) use sent::with_sent;

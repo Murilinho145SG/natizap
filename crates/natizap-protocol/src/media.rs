@@ -52,11 +52,12 @@ pub struct Media {
     pub copy_id: Option<String>,
     /// Where the encrypted file lives on WhatsApp's servers.
     pub direct_path: String,
-    /// Key to decrypt the file.
+    /// Key to decrypt the file; empty for a channel post's file, which is
+    /// not encrypted.
     pub media_key: Vec<u8>,
     /// Hash of the decrypted file.
     pub file_sha256: Vec<u8>,
-    /// Hash of the encrypted file.
+    /// Hash of the encrypted file; empty when it is not encrypted.
     pub file_enc_sha256: Vec<u8>,
 }
 
@@ -93,7 +94,7 @@ impl HdThumbnail {
         Some(Self {
             direct_path: video.thumbnail_direct_path.clone()?,
             sha256: video.thumbnail_sha256.clone()?,
-            enc_sha256: video.thumbnail_enc_sha256.clone()?,
+            enc_sha256: video.thumbnail_enc_sha256.clone().unwrap_or_default(),
         })
     }
 }
@@ -143,9 +144,9 @@ impl Media {
             seconds: audio.seconds,
             waveform: audio.waveform.clone(),
             direct_path: audio.direct_path.clone()?,
-            media_key: audio.media_key.clone()?,
+            media_key: audio.media_key.clone().unwrap_or_default(),
             file_sha256: audio.file_sha256.clone()?,
-            file_enc_sha256: audio.file_enc_sha256.clone()?,
+            file_enc_sha256: audio.file_enc_sha256.clone().unwrap_or_default(),
             ..Self::default()
         })
     }
@@ -155,22 +156,40 @@ impl Media {
         use wa::message::sticker_message::Audio;
 
         match message.sticker_message.as_option()?.audio.as_ref()? {
-            Audio::AudioMessage(audio) => Self::of_audio(audio),
+            Audio::AudioMessage(audio) => Self::of_audio(audio).filter(Self::is_encrypted),
             _ => None,
         }
     }
 
-    /// The attachment of `message`, if it has a downloadable one.
+    /// The attachment of `message`, if it has a downloadable one. One that
+    /// is not encrypted has no place in a chat and is left out.
     pub(crate) fn of(message: &wa::Message) -> Option<Self> {
+        let mut media = Self::read(message).filter(Self::is_encrypted)?;
+        media.hd_thumbnail = media
+            .hd_thumbnail
+            .filter(|thumbnail| !thumbnail.enc_sha256.is_empty());
+        Some(media)
+    }
+
+    /// The attachment of `post`, a channel's, which comes unencrypted.
+    pub(crate) fn of_post(post: &wa::Message) -> Option<Self> {
+        Self::read(post)
+    }
+
+    fn is_encrypted(&self) -> bool {
+        !self.media_key.is_empty() && !self.file_enc_sha256.is_empty()
+    }
+
+    fn read(message: &wa::Message) -> Option<Self> {
         macro_rules! locator {
             ($m:expr) => {
                 Self {
                     mime: $m.mimetype.clone(),
                     size: $m.file_length,
                     direct_path: $m.direct_path.clone()?,
-                    media_key: $m.media_key.clone()?,
+                    media_key: $m.media_key.clone().unwrap_or_default(),
                     file_sha256: $m.file_sha256.clone()?,
-                    file_enc_sha256: $m.file_enc_sha256.clone()?,
+                    file_enc_sha256: $m.file_enc_sha256.clone().unwrap_or_default(),
                     ..Self::default()
                 }
             };
@@ -225,7 +244,8 @@ impl Media {
     }
 }
 
-/// What WhatsApp needs to fetch and decrypt `media`.
+/// What WhatsApp needs to fetch `media`, and to decrypt it unless it comes
+/// from a channel.
 fn params(kind: ContentKind, media: Media) -> Result<DownloadParams, ActionError> {
     let media_type = match kind {
         ContentKind::Photo => MediaType::Image,
@@ -234,14 +254,19 @@ fn params(kind: ContentKind, media: Media) -> Result<DownloadParams, ActionError
         ContentKind::Sticker => MediaType::Sticker,
         _ => MediaType::Document,
     };
-    DownloadParams::encrypted(
-        media.direct_path,
-        &media.media_key,
-        &media.file_sha256,
-        &media.file_enc_sha256,
-        media.size.unwrap_or_default(),
-        media_type,
-    )
+    let size = media.size.unwrap_or_default();
+    if media.media_key.is_empty() {
+        DownloadParams::plaintext(media.direct_path, &media.file_sha256, size, media_type)
+    } else {
+        DownloadParams::encrypted(
+            media.direct_path,
+            &media.media_key,
+            &media.file_sha256,
+            &media.file_enc_sha256,
+            size,
+            media_type,
+        )
+    }
     .map_err(|error| ActionError::Rejected(error.to_string()))
 }
 

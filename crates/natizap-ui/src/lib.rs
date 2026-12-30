@@ -49,6 +49,7 @@ pub use components::dialog::dialog;
 pub use components::drag_chip::DragChip;
 pub use components::empty_state::empty_state;
 pub use components::keycaps::keycaps;
+pub use components::link_card::LinkCard;
 pub use components::menu::Menu;
 pub use components::place::{
     action_card, day_title, icon_disc, list_empty, place_title, section_title,

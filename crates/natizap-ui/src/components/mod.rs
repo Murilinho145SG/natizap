@@ -12,6 +12,7 @@ pub(crate) mod dialog;
 pub(crate) mod drag_chip;
 pub(crate) mod empty_state;
 pub(crate) mod keycaps;
+pub(crate) mod link_card;
 pub(crate) mod menu;
 pub(crate) mod place;
 pub(crate) mod progress;

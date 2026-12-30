@@ -4,12 +4,15 @@
 
 use std::path::Path;
 
-use natizap_protocol::{Channel, ChannelPost, ChatId, ContentKind};
-use rusqlite::{Connection, params};
+use natizap_protocol::{
+    Channel, ChannelPost, ChatId, ContentKind, HdThumbnail, LinkPreview, Media,
+};
+use rusqlite::{Connection, Row, params};
 
 /// Schema history: `MIGRATIONS[n]` upgrades a store from version `n` to
 /// `n + 1`. Stores are migrated, never rebuilt.
-const MIGRATIONS: &[&str] = &["CREATE TABLE channels (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE channels (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         description TEXT,
@@ -28,44 +31,75 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE channels (
         reactions TEXT NOT NULL,
         edited INTEGER NOT NULL,
         PRIMARY KEY (channel, server_id)
-    );"];
+    );",
+    "ALTER TABLE posts ADD COLUMN media_mime TEXT;
+    ALTER TABLE posts ADD COLUMN media_size INTEGER;
+    ALTER TABLE posts ADD COLUMN media_width INTEGER;
+    ALTER TABLE posts ADD COLUMN media_height INTEGER;
+    ALTER TABLE posts ADD COLUMN media_path TEXT;
+    ALTER TABLE posts ADD COLUMN media_key BLOB;
+    ALTER TABLE posts ADD COLUMN media_sha256 BLOB;
+    ALTER TABLE posts ADD COLUMN media_enc_sha256 BLOB;
+    ALTER TABLE posts ADD COLUMN still_path TEXT;
+    ALTER TABLE posts ADD COLUMN still_sha256 BLOB;
+    ALTER TABLE posts ADD COLUMN still_enc_sha256 BLOB;
+    ALTER TABLE posts ADD COLUMN link_url TEXT;
+    ALTER TABLE posts ADD COLUMN link_title TEXT;
+    ALTER TABLE posts ADD COLUMN link_description TEXT;
+    ALTER TABLE posts ADD COLUMN link_thumbnail BLOB;",
+];
 
 /// How many posts of each channel are kept.
 const KEPT_POSTS: i64 = 200;
 
-/// A post as kept and shown: what it is, its words and its small picture.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A post as kept and shown: what it is, its words, its photo or video and
+/// the page it links to.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Post {
     pub(crate) server_id: u64,
     pub(crate) sent_at: i64,
     /// What it carries besides text; `None` when taken back.
     pub(crate) kind: Option<ContentKind>,
     pub(crate) text: Option<String>,
-    /// A tiny JPEG preview of its photo or video.
-    pub(crate) thumbnail: Option<Vec<u8>>,
+    /// Its photo, video or other file, with a tiny preview of it.
+    pub(crate) media: Option<Media>,
+    /// The page it links to.
+    pub(crate) link: Option<LinkPreview>,
     pub(crate) reactions: Vec<(String, u64)>,
     pub(crate) edited: bool,
 }
 
 impl Post {
     pub(crate) fn of(post: ChannelPost) -> Self {
-        let (kind, text, thumbnail) = match post.content {
+        let (kind, text, media, link) = match post.content {
             Some(content) => (
                 Some(content.kind),
                 content.text,
-                content.media.and_then(|media| media.thumbnail),
+                content.media,
+                content.link,
             ),
-            None => (None, None, None),
+            None => (None, None, None, None),
         };
         Self {
             server_id: post.server_id,
             sent_at: post.sent_at,
             kind,
             text,
-            thumbnail,
+            media,
+            link,
             reactions: post.reactions,
             edited: post.edited,
         }
+    }
+
+    /// Its file cannot be fetched: natizap kept no word of where the files
+    /// of channel posts are before it showed them.
+    pub(crate) fn lacks_media(&self) -> bool {
+        self.media.is_none()
+            && matches!(
+                self.kind,
+                Some(ContentKind::Photo | ContentKind::Video | ContentKind::Sticker)
+            )
     }
 }
 
@@ -148,18 +182,43 @@ impl Store {
         let tx = self.connection.transaction()?;
         {
             let mut insert = tx.prepare_cached(
-                "INSERT OR REPLACE INTO posts VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT OR REPLACE INTO posts (
+                    channel, server_id, sent_at, kind, text, thumbnail, reactions, edited,
+                    media_mime, media_size, media_width, media_height, media_path,
+                    media_key, media_sha256, media_enc_sha256,
+                    still_path, still_sha256, still_enc_sha256,
+                    link_url, link_title, link_description, link_thumbnail)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
+                    ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
             )?;
             for post in posts {
+                let media = post.media.as_ref();
+                let still = media.and_then(|media| media.hd_thumbnail.as_ref());
+                let link = post.link.as_ref();
                 insert.execute(params![
                     channel.as_str(),
                     i64::try_from(post.server_id).unwrap_or(i64::MAX),
                     post.sent_at,
                     post.kind.map(ContentKind::label),
                     post.text,
-                    post.thumbnail,
+                    media.and_then(|media| media.thumbnail.as_ref()),
                     reactions(&post.reactions),
                     post.edited,
+                    media.and_then(|media| media.mime.as_ref()),
+                    media.and_then(|media| i64::try_from(media.size?).ok()),
+                    media.and_then(|media| media.width),
+                    media.and_then(|media| media.height),
+                    media.map(|media| &media.direct_path),
+                    media.map(|media| &media.media_key),
+                    media.map(|media| &media.file_sha256),
+                    media.map(|media| &media.file_enc_sha256),
+                    still.map(|still| &still.direct_path),
+                    still.map(|still| &still.sha256),
+                    still.map(|still| &still.enc_sha256),
+                    link.and_then(|link| link.url.as_ref()),
+                    link.and_then(|link| link.title.as_ref()),
+                    link.and_then(|link| link.description.as_ref()),
+                    link.and_then(|link| link.thumbnail.as_ref()),
                 ])?;
             }
         }
@@ -170,6 +229,17 @@ impl Store {
             params![channel.as_str(), KEPT_POSTS],
         )?;
         tx.commit()
+    }
+
+    /// The posts kept, each by its channel and number.
+    pub(crate) fn kept(&self) -> rusqlite::Result<Vec<(ChatId, u64)>> {
+        self.connection
+            .prepare("SELECT channel, server_id FROM posts")?
+            .query_map([], |row| {
+                let channel = ChatId::new(&row.get::<_, String>(0)?);
+                Ok((channel, u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0)))
+            })?
+            .collect()
     }
 
     /// `channel`'s posts kept, newest first.
@@ -184,13 +254,57 @@ impl Store {
                         .get::<_, Option<String>>("kind")?
                         .and_then(|label| ContentKind::from_label(&label)),
                     text: row.get("text")?,
-                    thumbnail: row.get("thumbnail")?,
+                    media: media(row)?,
+                    link: link(row)?,
                     reactions: parse_reactions(&row.get::<_, String>("reactions")?),
                     edited: row.get("edited")?,
                 })
             })?
             .collect()
     }
+}
+
+/// The file of the post in `row`, when it has one that can be fetched.
+fn media(row: &Row<'_>) -> rusqlite::Result<Option<Media>> {
+    let Some(direct_path) = row.get("media_path")? else {
+        return Ok(None);
+    };
+    let still = row
+        .get::<_, Option<String>>("still_path")?
+        .map(|direct_path| {
+            Ok::<_, rusqlite::Error>(HdThumbnail {
+                direct_path,
+                sha256: row.get("still_sha256")?,
+                enc_sha256: row.get("still_enc_sha256")?,
+            })
+        })
+        .transpose()?;
+    Ok(Some(Media {
+        mime: row.get("media_mime")?,
+        size: row
+            .get::<_, Option<i64>>("media_size")?
+            .and_then(|size| u64::try_from(size).ok()),
+        width: row.get("media_width")?,
+        height: row.get("media_height")?,
+        thumbnail: row.get("thumbnail")?,
+        hd_thumbnail: still,
+        direct_path,
+        media_key: row.get("media_key")?,
+        file_sha256: row.get("media_sha256")?,
+        file_enc_sha256: row.get("media_enc_sha256")?,
+        ..Media::default()
+    }))
+}
+
+/// The page the post in `row` links to.
+fn link(row: &Row<'_>) -> rusqlite::Result<Option<LinkPreview>> {
+    let link = LinkPreview {
+        url: row.get("link_url")?,
+        title: row.get("link_title")?,
+        description: row.get("link_description")?,
+        thumbnail: row.get("link_thumbnail")?,
+    };
+    Ok((link.title.is_some() || link.thumbnail.is_some()).then_some(link))
 }
 
 /// Reactions as kept: one `emoji<TAB>count` line each.
@@ -232,9 +346,29 @@ mod tests {
         Post {
             server_id,
             sent_at: 1_700_000_000 + i64::try_from(server_id).unwrap_or(0),
-            kind: Some(ContentKind::Photo),
+            kind: Some(ContentKind::Video),
             text: Some(format!("post {server_id}")),
-            thumbnail: Some(vec![1, 2, 3]),
+            media: Some(Media {
+                mime: Some("video/mp4".into()),
+                size: Some(9000),
+                width: Some(1280),
+                height: Some(720),
+                thumbnail: Some(vec![1, 2, 3]),
+                hd_thumbnail: Some(HdThumbnail {
+                    direct_path: "/o1/still".into(),
+                    sha256: vec![5; 32],
+                    enc_sha256: Vec::new(),
+                }),
+                direct_path: "/o1/video".into(),
+                file_sha256: vec![4; 32],
+                ..Media::default()
+            }),
+            link: Some(LinkPreview {
+                url: Some("https://natizap.dev".into()),
+                title: Some("natizap".into()),
+                description: None,
+                thumbnail: Some(vec![7, 8]),
+            }),
             reactions: vec![("❤️".into(), 40), ("👍".into(), 7)],
             edited: server_id == 2,
         }
@@ -265,6 +399,25 @@ mod tests {
             0,
             "an unfollowed channel's posts go"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn posts_kept_before_their_files_were_say_so() -> rusqlite::Result<()> {
+        let connection = Connection::open_in_memory()?;
+        connection.execute_batch(MIGRATIONS[0])?;
+        connection.execute_batch(
+            "INSERT INTO posts VALUES
+                ('1@newsletter', 1, 10, 'Photo', 'old', NULL, '', 0),
+                ('1@newsletter', 2, 20, 'Message', 'words', NULL, '', 0);
+             PRAGMA user_version = 1;",
+        )?;
+        let posts = Store::init(connection)?.posts(&ChatId::new("1@newsletter"))?;
+        let told: Vec<_> = posts
+            .iter()
+            .map(|post| (post.text.as_deref(), post.lacks_media()))
+            .collect();
+        assert_eq!(told, [(Some("words"), false), (Some("old"), true)]);
         Ok(())
     }
 }

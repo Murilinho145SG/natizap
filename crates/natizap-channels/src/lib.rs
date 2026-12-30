@@ -7,11 +7,13 @@
 
 mod book;
 mod feed;
+mod files;
 mod i18n;
+mod page;
 mod pane;
 mod store;
 
 pub use book::ChannelBook;
-pub use feed::ChannelFeed;
+pub use feed::{ChannelFeed, ChannelPlayRequested};
 pub use i18n::PT_BR;
 pub use pane::ChannelsPane;

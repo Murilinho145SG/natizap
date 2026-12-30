@@ -162,7 +162,7 @@ impl Root {
             self.places.calls = Some(pane);
         }
         self.own_shown = false;
-        self.place = Place::Calls;
+        self.turn_to(Place::Calls, cx);
         cx.notify();
     }
 }

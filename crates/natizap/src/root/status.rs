@@ -90,7 +90,7 @@ impl Root {
             self.places.status = Some(pane);
         }
         self.own_shown = false;
-        self.place = Place::Status;
+        self.turn_to(Place::Status, cx);
         cx.notify();
     }
 
