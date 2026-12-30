@@ -67,8 +67,10 @@ icons! {
     Block => "block.svg",
     /// Sent.
     Check => "check.svg",
-    /// Delivered, or read when tinted.
+    /// Delivered.
     Checks => "checks.svg",
+    /// Read.
+    ChecksBold => "checks-bold.svg",
     /// Opens a menu below it.
     ChevronDown => "chevron-down.svg",
     /// Back to an earlier item above, e.g. the previous search hit.

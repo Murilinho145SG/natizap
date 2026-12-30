@@ -566,7 +566,8 @@ fn author(
 }
 
 /// Where a sent message stands, as WhatsApp shows it: a clock while
-/// sending, one check when sent, two when delivered, tinted once read.
+/// sending, one check when sent, two when delivered, tinted and bolder once
+/// read, so that they are told apart without their colour too.
 fn delivery_mark(delivery: Delivery, theme: Theme, cx: &App) -> AnyElement {
     let (icon, color) = match delivery {
         Delivery::Failed => {
@@ -587,7 +588,7 @@ fn delivery_mark(delivery: Delivery, theme: Theme, cx: &App) -> AnyElement {
         Delivery::Sending => (Icon::Clock, theme.muted),
         Delivery::Sent => (Icon::Check, theme.muted),
         Delivery::Delivered => (Icon::Checks, theme.muted),
-        Delivery::Read => (Icon::Checks, theme.mint),
+        Delivery::Read => (Icon::ChecksBold, theme.read_mark()),
     };
     svg()
         .path(icon.path())
