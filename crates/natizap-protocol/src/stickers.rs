@@ -158,13 +158,25 @@ fn decode_page(
 }
 
 /// Keeps `sticker` among the account's favorites, or takes it out, on all
-/// its devices.
+/// its devices. One WhatsApp's servers do not hold goes up from `file`
+/// first, or no other device could show it. Answers where it now lives.
 pub(crate) async fn set_favorite(
     client: Arc<Client>,
     sticker: Sticker,
+    file: Option<PathBuf>,
     favorite: bool,
-) -> Result<(), ActionError> {
-    let media = &sticker.media;
+) -> Result<Media, ActionError> {
+    let media = if favorite && file.is_some() {
+        let kept = Kept {
+            media: sticker.media,
+            file,
+        };
+        outgoing::standing(&client, ContentKind::Sticker, kept)
+            .await?
+            .0
+    } else {
+        sticker.media
+    };
     let value = {
         let mut proto = wa::SyncActionValue::default();
         proto.sticker_action = {
@@ -187,7 +199,8 @@ pub(crate) async fn set_favorite(
     client
         .send_app_state_action(&schemas::FAVORITE_STICKER, &[&sticker.hash], &value)
         .await
-        .map_err(|error| ActionError::Rejected(error.to_string()))
+        .map_err(|error| ActionError::Rejected(error.to_string()))?;
+    Ok(media)
 }
 
 /// Sends `sticker` to `to` with its sound, pointing at the copies already

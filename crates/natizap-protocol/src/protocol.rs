@@ -321,15 +321,17 @@ impl Protocol {
     }
 
     /// Keeps `sticker` among the favorites, or takes it out, on all of
-    /// this account's devices.
+    /// this account's devices. One WhatsApp's servers do not hold goes up
+    /// from `file` first; the answer says where it now lives.
     pub fn set_favorite_sticker(
         &self,
         sticker: Sticker,
+        file: Option<PathBuf>,
         favorite: bool,
         cx: &App,
-    ) -> Task<Result<(), ActionError>> {
+    ) -> Task<Result<Media, ActionError>> {
         self.connection.run(cx, move |client| {
-            stickers::set_favorite(client, sticker, favorite)
+            stickers::set_favorite(client, sticker, file, favorite)
         })
     }
 

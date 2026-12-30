@@ -229,7 +229,7 @@ impl Root {
             .children(drawer)
             .children(self.picker.clone())
             .children(self.new_group.clone())
-            .children(self.pack_chooser.clone())
+            .children(self.sticker_dialog.clone())
             .children(self.settings.clone())
             .children(self.status_viewer.clone())
             .children(self.status_composer.clone())

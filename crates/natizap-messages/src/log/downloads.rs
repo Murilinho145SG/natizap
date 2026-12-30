@@ -8,7 +8,7 @@ use gpui::{AppContext as _, ClipboardItem, Context, Image, ImageFormat, Task};
 use natizap_playback::save_poster;
 use natizap_protocol::{ActionError, ChatId, ContentKind, Received};
 
-use super::{Input, MessageLog, SoundReady};
+use super::{Input, MessageLog, PictureReady, SoundReady};
 use crate::first_page;
 use crate::media::{Fetch, PosterJob, PosterSource};
 use crate::message::MessageChange;
@@ -28,6 +28,8 @@ pub(super) enum Then {
     SaveTo(PathBuf),
     /// Put the picture on the clipboard.
     CopyImage,
+    /// Hand it to the view that asked, to make a sticker of.
+    Sticker,
     /// Hand it to the system, as the user asked.
     Outside(Outside),
 }
@@ -83,6 +85,16 @@ impl MessageLog {
         self.when_on_disk(fetch, file, Then::CopyImage, cx);
     }
 
+    /// Answers with a [`PictureReady`] once the photo is here.
+    pub(crate) fn picture_for_sticker(
+        &mut self,
+        fetch: Fetch,
+        file: Option<&Path>,
+        cx: &mut Context<Self>,
+    ) {
+        self.when_on_disk(fetch, file, Then::Sticker, cx);
+    }
+
     /// Does `then` with `fetch`'s file: at once when `file`, or the copy
     /// in the media folder, is on disk; after downloading it otherwise.
     fn when_on_disk(
@@ -113,6 +125,7 @@ impl MessageLog {
         match then {
             Then::Keep => {}
             Then::Open => Self::reveal(kind, message_id, file, cx),
+            Then::Sticker => cx.emit(PictureReady { message_id, file }),
             Then::Outside(Outside::Folder) => cx.reveal_path(&file),
             Then::Outside(Outside::App) => cx.open_with_system(&file),
             Then::SaveTo(dest) => {

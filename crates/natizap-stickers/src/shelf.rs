@@ -2,7 +2,7 @@
 //! up, kept on disk in between, with their files downloaded for showing.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,7 +16,8 @@ use crate::store::{StickerStore, StoredPack};
 mod files;
 mod packs;
 
-use files::{FIRST_PAUSE, Part, Wanted, save};
+use files::{FIRST_PAUSE, Wanted, save};
+pub(crate) use files::{Part, file_path_in};
 pub use packs::{Pack, PackId};
 
 /// A sticker kept here, and its file once downloaded.
@@ -181,16 +182,46 @@ impl StickerShelf {
             self.copy_in(sticker.hash.clone(), file, cx);
         }
         self.replace(stickers, true, cx);
+        self.sync_favorite(sticker, favorite, cx);
+    }
+
+    /// Tells the account's other devices whether `sticker` is a favorite.
+    fn sync_favorite(&self, sticker: Sticker, favorite: bool, cx: &mut Context<Self>) {
+        let hash = sticker.hash.clone();
+        let file = Some(self.file_for(&sticker)).filter(|file| file.exists());
         let syncing = self
             .protocol
             .read(cx)
-            .set_favorite_sticker(sticker, favorite, cx);
-        cx.background_spawn(async move {
-            if let Err(error) = syncing.await {
+            .set_favorite_sticker(sticker, file, favorite, cx);
+        cx.spawn(async move |this, cx| match syncing.await {
+            Ok(media) => {
+                let _ = this.update(cx, |shelf, _| shelf.lives_at(&hash, &media));
+            }
+            Err(error) => {
                 tracing::warn!(%error, "favorite sticker not synced to the other devices");
             }
         })
         .detach();
+    }
+
+    /// Notes where WhatsApp's servers now hold the sticker `hash`.
+    fn lives_at(&mut self, hash: &str, media: &Media) {
+        let mut moved = false;
+        for kept in self.every_mut(hash) {
+            if kept.sticker.media != *media {
+                kept.sticker.media = media.clone();
+                moved = true;
+            }
+        }
+        if moved {
+            self.keep();
+            self.keep_packs();
+        }
+    }
+
+    /// The folder sticker files are kept in.
+    pub(crate) fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// Takes the picture of the sticker `hash` a message brought to `from`,
@@ -281,11 +312,23 @@ impl StickerShelf {
         cx.spawn(async move |this, cx| match reading.await {
             Ok(stickers) => {
                 tracing::info!(count = stickers.len(), "favorite stickers read");
-                let _ = this.update(cx, |shelf, cx| shelf.replace(stickers, true, cx));
+                let _ = this.update(cx, |shelf, cx| shelf.take_favorites(stickers, cx));
             }
             Err(error) => tracing::warn!(%error, "could not read the favorite stickers"),
         })
         .detach();
+    }
+
+    /// Takes the favorites as the phone lists them. Those made here that
+    /// never reached it, the connection being down, stay and are tried
+    /// again: nothing else holds them.
+    fn take_favorites(&mut self, mut stickers: Vec<Sticker>, cx: &mut Context<Self>) {
+        let waiting = only_here(&self.favorites, &stickers);
+        stickers.extend(waiting.iter().cloned());
+        self.replace(stickers, true, cx);
+        for sticker in waiting {
+            self.sync_favorite(sticker, true, cx);
+        }
     }
 
     /// Shows `stickers` as the favorites. Those that come from WhatsApp or
@@ -413,6 +456,18 @@ fn is_live(sticker: &Sticker) -> bool {
     !sticker.media.link_expired()
 }
 
+/// The favorites `known` made here that the phone's list, `listed`, lacks
+/// because they never went up.
+fn only_here(known: &[KeptSticker], listed: &[Sticker]) -> Vec<Sticker> {
+    known
+        .iter()
+        .map(|kept| &kept.sticker)
+        .filter(|sticker| sticker.media.only_here())
+        .filter(|sticker| !listed.iter().any(|other| other.hash == sticker.hash))
+        .cloned()
+        .collect()
+}
+
 /// `stickers`, each with the sound the favorites `known` or the messages
 /// `heard` have for it when it comes without one, as WhatsApp's list
 /// always does.
@@ -438,7 +493,23 @@ fn with_known_sounds(
 mod tests {
     use natizap_protocol::{Media, Sticker};
 
-    use super::{HashMap, KeptSticker, with_known_sounds};
+    use super::{HashMap, KeptSticker, only_here, with_known_sounds};
+
+    #[test]
+    fn a_favorite_made_here_outlives_a_list_without_it() {
+        let kept = |byte: u8, path: &str| KeptSticker {
+            sticker: Sticker::of(Media {
+                file_sha256: vec![byte; 32],
+                direct_path: path.to_owned(),
+                ..Media::default()
+            }),
+            file: None,
+            sound_file: None,
+        };
+        let known = [kept(1, ""), kept(2, "/v/removed-on-the-phone"), kept(3, "")];
+        let listed = [kept(3, "/v/went-up").sticker];
+        assert_eq!(only_here(&known, &listed), [known[0].sticker.clone()]);
+    }
 
     #[test]
     fn a_list_without_sounds_keeps_the_ones_known() {

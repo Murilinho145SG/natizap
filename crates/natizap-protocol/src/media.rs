@@ -109,7 +109,15 @@ impl Media {
             .is_some_and(|mime| [LOTTIE, "application/x-lottie"].contains(&mime))
     }
 
-    /// Whether the link to the file on WhatsApp's servers has expired. The
+    /// Whether the file never went up to WhatsApp's servers: it was made
+    /// here and is only on this computer.
+    #[must_use]
+    pub fn only_here(&self) -> bool {
+        self.direct_path.is_empty()
+    }
+
+    /// Whether no link leads to the file on WhatsApp's servers: it was
+    /// never there, or its link has expired. The
     /// file cannot be downloaded through it any more, and every try makes
     /// the client ask for a new media connection, which WhatsApp
     /// rate-limits for the whole account.
@@ -118,7 +126,7 @@ impl Media {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
-        expires_at(&self.direct_path).is_some_and(|at| at <= now)
+        self.only_here() || expires_at(&self.direct_path).is_some_and(|at| at <= now)
     }
 
     /// The sharper preview as an attachment of its own, to hand to
@@ -437,6 +445,16 @@ mod tests {
         };
         assert!(link("5F000000").link_expired());
         assert!(!link("FFFFFFFF").link_expired());
-        assert!(!Media::default().link_expired());
+        let lasting = Media {
+            direct_path: "/v/t62.15575-24/1.enc".to_owned(),
+            ..Media::default()
+        };
+        assert!(!lasting.link_expired());
+    }
+
+    #[test]
+    fn a_file_made_here_has_no_link_yet() {
+        assert!(Media::default().only_here());
+        assert!(Media::default().link_expired());
     }
 }

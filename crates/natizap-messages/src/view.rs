@@ -21,7 +21,7 @@ use crate::authors::Tint;
 use crate::carousel::Carousel;
 use crate::items::{Bubble, Item, MediaView};
 use crate::keys::{FindInChat, SumUpChat};
-use crate::log::{MessageLog, Pane, SoundReady};
+use crate::log::{MessageLog, Pane, PictureReady, SoundReady};
 use crate::media_browser::MediaBrowser;
 use crate::poll::Ballot;
 use crate::poll_composer::PollComposer;
@@ -96,7 +96,7 @@ use message_menu::MessagePopup;
 pub use plans::{PlanDismissed, PlanOffer, PlanTaken};
 use scrolling::Places;
 use spelling::Spellcheck;
-pub use stickers::{StickerFavoriteToggled, StickerPackWanted};
+pub use stickers::{StickerFavoriteToggled, StickerOfPhotoWanted, StickerPackWanted};
 pub(crate) use text::author_name;
 pub use tiling::{DraggedPane, MaximizeToggled, Tiling};
 pub(crate) use transcribing::{transcribe_button, transcript_block};
@@ -201,6 +201,8 @@ pub struct ConversationView {
     dictation: Dictation,
     /// The favorite stickers to pick from, as the app hands them over.
     sticker_picker: Option<AnyView>,
+    /// The photo a sticker is to be made of, while it downloads.
+    making_sticker: Option<String>,
     /// The hashes of the favorite stickers.
     favorite_stickers: HashSet<String>,
     /// Files about to be sent, shown in place of the messages.
@@ -277,6 +279,7 @@ impl EventEmitter<MuteRequested> for ConversationView {}
 
 impl EventEmitter<StickerFavoriteToggled> for ConversationView {}
 impl EventEmitter<StickerPackWanted> for ConversationView {}
+impl EventEmitter<StickerOfPhotoWanted> for ConversationView {}
 
 /// The message the next one will reply to, as the composer shows it.
 #[derive(Debug, Clone)]
@@ -316,6 +319,10 @@ impl ConversationView {
         cx.subscribe(&log, |this, _, ready: &SoundReady, cx| {
             this.voices.downloaded(&ready.message_id, &ready.file);
             this.keep_ticking(cx);
+        })
+        .detach();
+        cx.subscribe(&log, |this, _, ready: &PictureReady, cx| {
+            this.picture_ready(ready, cx);
         })
         .detach();
         // Which GIFs are favorites, for the menus of the GIFs in chats.
@@ -368,6 +375,7 @@ impl ConversationView {
             mic_problem: None,
             dictation: Dictation::default(),
             sticker_picker: None,
+            making_sticker: None,
             favorite_stickers: HashSet::new(),
             sending: None,
             browsing: None,
