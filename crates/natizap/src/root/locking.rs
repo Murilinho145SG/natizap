@@ -84,7 +84,7 @@ impl Root {
         self.palette = None;
         self.switcher = None;
         self.picker = None;
-        self.sticker_dialog = None;
+        self.dialog = None;
         self.shortcuts_shown = false;
         self.status_viewer = None;
         self.status_composer = None;

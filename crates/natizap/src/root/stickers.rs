@@ -60,11 +60,11 @@ impl Root {
         })
         .detach();
         cx.subscribe(&maker, |root, _, _: &StickerMakerClosed, cx| {
-            root.sticker_dialog = None;
+            root.dialog = None;
             cx.notify();
         })
         .detach();
-        self.sticker_dialog = Some(maker.into());
+        self.dialog = Some(maker.into());
         cx.notify();
     }
 
@@ -137,11 +137,11 @@ impl Root {
                 let chooser =
                     cx.new(|cx| PackChooser::new(shelf, wanted.sticker, wanted.file, window, cx));
                 cx.subscribe(&chooser, |root, _, _: &PackChooserClosed, cx| {
-                    root.sticker_dialog = None;
+                    root.dialog = None;
                     cx.notify();
                 })
                 .detach();
-                root.sticker_dialog = Some(chooser.into());
+                root.dialog = Some(chooser.into());
                 cx.notify();
             },
         )

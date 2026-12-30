@@ -8,7 +8,8 @@
 //! stay silent ([`Notifier::set_silent`]) and what chats and people are
 //! called ([`Notifier::set_titles`], [`Notifier::set_names`]).
 //! [`NotificationSettings`] is the settings page that changes its
-//! [`Preferences`] and its [`AlertWords`]. [`Focus`] is Do Not Disturb, shared by every account's
+//! [`Preferences`] and its [`AlertWords`], and [`AlertMatches`] lists the
+//! messages that held one. [`Focus`] is Do Not Disturb, shared by every account's
 //! notifier, with its settings page [`FocusSettings`] and its title bar
 //! [`FocusBadge`].
 
@@ -17,6 +18,8 @@ mod focus;
 mod heard;
 mod i18n;
 mod keys;
+mod matches;
+mod matches_view;
 mod popup;
 mod preferences;
 mod reply;
@@ -37,12 +40,15 @@ use natizap_protocol::{ChatId, PersonName, Protocol};
 use natizap_ui::Tr as _;
 
 use crate::heard::{Arrival, Quiet, arrivals};
+use crate::matches::{MatchStore, merge};
 use crate::popup::Directory;
 
 pub use alert_words::AlertWords;
 pub use focus::{Allowed, Clock, Focus, FocusBadge, FocusSettings, Lasting, Schedule};
 pub use i18n::PT_BR;
-pub use keys::{ToggleDoNotDisturb, hotkeys};
+pub use keys::{ShowAlertMatches, ToggleDoNotDisturb, hotkeys};
+pub use matches::AlertMatch;
+pub use matches_view::{AlertMatchOpened, AlertMatches, AlertMatchesClosed, MatchedMessage};
 pub use preferences::{Alert, Preferences};
 pub use reply::{QuickReply, QuickReplyDismissed, QuickReplySent, ReplyLine, ReplyRequested};
 pub use settings::NotificationSettings;
@@ -77,6 +83,10 @@ pub struct Notifier {
     preferences: Preferences,
     /// Words that make a message notify even in a muted chat.
     alert_words: AlertWords,
+    /// The messages that held one, newest first.
+    matches: Vec<AlertMatch>,
+    /// Where they are kept.
+    matches_path: PathBuf,
     /// Where the preferences are kept.
     path: PathBuf,
     quiet: Quiet,
@@ -90,7 +100,7 @@ pub struct Notifier {
     number: usize,
     /// Each notified chat's title and latest lines, for its reply window.
     recent: HashMap<ChatId, (String, VecDeque<ReplyLine>)>,
-    _tasks: [Task<()>; 2],
+    _tasks: [Task<()>; 3],
 }
 
 impl std::fmt::Debug for Notifier {
@@ -108,8 +118,14 @@ impl EventEmitter<ReplyRequested> for Notifier {}
 
 impl Notifier {
     /// Listens for messages arriving through `protocol`, with the
-    /// preferences kept at `path`.
-    pub fn new(protocol: &Entity<Protocol>, path: PathBuf, cx: &mut Context<Self>) -> Self {
+    /// preferences kept at `path` and the messages that held an alert word
+    /// at `matches_path`.
+    pub fn new(
+        protocol: &Entity<Protocol>,
+        path: PathBuf,
+        matches_path: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let events = protocol.read(cx).subscribe(&[EventKind::Messages]);
         let hearing = cx.spawn(async move |this, cx| {
             while let Ok(event) = events.recv().await {
@@ -149,10 +165,13 @@ impl Notifier {
                 cx.notify();
             });
         });
+        let recalling = Self::recall(matches_path.clone(), cx);
         let number = responses::register(cx.weak_entity(), cx);
         Self {
             preferences: Preferences::default(),
             alert_words: AlertWords::default(),
+            matches: Vec::new(),
+            matches_path,
             path,
             quiet: Quiet::default(),
             directory: Directory::default(),
@@ -164,8 +183,47 @@ impl Notifier {
                 .collect(),
             number,
             recent: HashMap::new(),
-            _tasks: [hearing, loading],
+            _tasks: [hearing, loading, recalling],
         }
+    }
+
+    /// Reads back the messages that held an alert word.
+    fn recall(path: PathBuf, cx: &Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            let kept = cx
+                .background_spawn(async move { MatchStore::open(&path)?.load() })
+                .await;
+            let _ = this.update(cx, |notifier, cx| match kept {
+                Ok(kept) => {
+                    merge(&mut notifier.matches, kept);
+                    cx.notify();
+                }
+                Err(error) => tracing::warn!(%error, "could not read the alert word matches"),
+            });
+        })
+    }
+
+    /// The messages that held an alert word, newest first, those of locked
+    /// chats among them: whoever lists them leaves those out.
+    #[must_use]
+    pub fn matches(&self) -> &[AlertMatch] {
+        &self.matches
+    }
+
+    /// Keeps `found`, here and on disk.
+    fn keep_matches(&mut self, found: Vec<AlertMatch>, cx: &mut Context<Self>) {
+        if found.is_empty() {
+            return;
+        }
+        merge(&mut self.matches, found.clone());
+        cx.notify();
+        let path = self.matches_path.clone();
+        cx.background_spawn(async move {
+            if let Err(error) = MatchStore::open(&path).and_then(|mut store| store.add(&found)) {
+                tracing::warn!(%error, "could not keep the alert word matches");
+            }
+        })
+        .detach();
     }
 
     /// How natizap notifies.
@@ -285,18 +343,27 @@ impl Notifier {
     }
 
     fn hear(&mut self, arrivals: &[Arrival], cx: &mut Context<Self>) {
-        // A locked chat's alert words do not make it speak up.
+        let mut found = Vec::new();
         let arrivals: Vec<Arrival> = arrivals
             .iter()
             .cloned()
             .map(|mut arrival| {
-                if !self.directory.is_locked(&arrival.chat) {
-                    arrival.alert = self.alert_words.found(&arrival.summary).map(str::to_owned);
+                let word = self.alert_words.found(&arrival.summary).map(str::to_owned);
+                if let (Some(word), Some(chat)) = (&word, arrival.chat.first()) {
+                    found.push(AlertMatch {
+                        chat: chat.clone(),
+                        id: arrival.id.clone(),
+                        word: word.clone(),
+                        sent_at: arrival.sent_at,
+                    });
                 }
+                // A locked chat's alert words do not make it speak up.
+                arrival.alert = word.filter(|_| !self.directory.is_locked(&arrival.chat));
                 arrival
             })
             .collect();
         let arrivals = arrivals.as_slice();
+        self.keep_matches(found, cx);
         // Why a message did or did not chime is otherwise invisible.
         for arrival in arrivals {
             tracing::debug!(

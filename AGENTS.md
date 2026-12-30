@@ -66,7 +66,7 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list and the lists the phone keeps chats in, `messages.db` for messages, `notifications.conf` for notification
-settings and the alert words that notify even in muted chats, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
+settings and the alert words that notify even in muted chats, `alerts.db` for which messages held one, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
@@ -168,6 +168,9 @@ chat's last lines and a field, whose `QuickReplySent` it sends through
 hold a text field everywhere; GNOME shows none). A message's menu sets a reminder of it,
 kept in `messages.db`; `MessageLog` emits `ReminderDue` when it comes,
 which the binary hands to the same account's `Notifier::remind`. The
+notifier remembers which messages held an alert word; their list
+(`AlertMatches`, Ctrl+Alt+W) the binary fills with what `MessageLog::records`
+still keeps of them, locked chats left out, and opens the one clicked. The
 chat list emits `QueryChanged` as its search field is typed in; the binary
 hands it the messages' `MessageSearch` through
 `ChatListView::set_message_results`, passes the query on, and answers its

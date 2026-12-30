@@ -87,6 +87,13 @@ pub const PT_BR: Catalog = &[
     ),
     ("None yet", "Nenhuma ainda"),
     ("Stop letting through", "Parar de deixar passar"),
+    ("Alert word matches", "Mensagens com palavras de alerta"),
+    ("See matching messages", "Ver mensagens encontradas"),
+    ("Nothing yet", "Nada ainda"),
+    (
+        "Messages with one of your alert words show here as they arrive.",
+        "As mensagens com uma das suas palavras de alerta aparecem aqui quando chegam.",
+    ),
 ];
 
 #[cfg(test)]
