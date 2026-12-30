@@ -144,6 +144,14 @@ pub(crate) struct Message {
 pub(crate) enum MessageChange {
     /// A message arrived, was sent elsewhere, or came with a history sync.
     Received(Message),
+    /// Another copy of the photo or video message `original` brought:
+    /// `better`, it takes that one's place. `copy` is what it shows as when
+    /// the first is not here.
+    Copied {
+        original: String,
+        better: bool,
+        copy: Message,
+    },
     /// A message's text was edited.
     Edited {
         chat: ChatId,
@@ -186,9 +194,12 @@ pub(crate) enum MessageChange {
         at: i64,
     },
     /// A message's attachment was downloaded to `file`, from `direct_path`
-    /// when its sender's phone had to upload it again. Matched by id.
+    /// when its sender's phone had to upload it again. Matched by id, and
+    /// by which copy of the file it is ([`Media::copy_id`]): a better one
+    /// may have come while the first downloaded.
     MediaSaved {
         message_id: String,
+        copy_id: Option<String>,
         file: PathBuf,
         direct_path: Option<String>,
     },
@@ -244,7 +255,9 @@ impl MessageChange {
     /// The chat address the change concerns, when it names one.
     pub(crate) fn chat(&self) -> Option<&ChatId> {
         match self {
-            Self::Received(message) | Self::Sending(message) => Some(&message.chat),
+            Self::Received(message)
+            | Self::Sending(message)
+            | Self::Copied { copy: message, .. } => Some(&message.chat),
             Self::Edited { chat, .. }
             | Self::Deleted { chat, .. }
             | Self::Removed { chat, .. }

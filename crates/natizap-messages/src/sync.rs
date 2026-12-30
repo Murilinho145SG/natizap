@@ -6,7 +6,9 @@ use natizap_protocol::whatsapp_rust::types::events::{
 };
 use natizap_protocol::whatsapp_rust::types::presence::ReceiptType;
 use natizap_protocol::whatsapp_rust::wacore::types::wire_enums::EncMediaType;
-use natizap_protocol::{ChatId, Content, ContentKind, Extra, MissedCall, Ringing, SealedVote};
+use natizap_protocol::{
+    ChatId, Content, ContentKind, Extra, MediaCopy, MissedCall, Ringing, SealedVote,
+};
 
 use crate::log::calls::missed_message;
 use crate::message::{Delivery, Message, MessageChange, ViewOnce};
@@ -168,38 +170,68 @@ fn live_change(inbound: &InboundMessage) -> Option<MessageChange> {
         };
     }
 
-    let content = Content::of(&inbound.message)?;
+    let id = inbound.info.id.to_string();
+    let (content, pairing) = read(&inbound.message, &id)?;
     let in_group = source.is_group && !source.is_from_me;
-    Some(MessageChange::Received(Message {
-        chat,
-        id: inbound.info.id.to_string(),
-        from_me: source.is_from_me,
-        sender: in_group.then(|| ChatId::new(&source.sender.to_string())),
-        author: in_group
-            .then(|| inbound.info.push_name.to_string())
-            .filter(|name| !name.is_empty()),
-        sent_at: inbound.info.timestamp.as_secs(),
-        kind: content.kind,
-        text: content.text,
-        quote: content.quote,
-        media: content.media,
-        extra: content.extra,
-        forwarding: content.forwarding,
-        link: content.link,
-        secret: content.secret,
-        view_once: view_once(content.view_once, source.is_from_me),
-        media_file: None,
-        media_poster: None,
-        starred: false,
-        sender_phone: in_group
-            .then_some(source.sender_alt.as_ref())
-            .flatten()
-            .map(|alt| ChatId::new(&alt.to_string()))
-            .filter(|alt| alt.phone_number().is_some()),
-        edited: false,
-        deleted: false,
-        delivery: Delivery::Sent,
-    }))
+    Some(filed(
+        pairing,
+        Message {
+            chat,
+            id,
+            from_me: source.is_from_me,
+            sender: in_group.then(|| ChatId::new(&source.sender.to_string())),
+            author: in_group
+                .then(|| inbound.info.push_name.to_string())
+                .filter(|name| !name.is_empty()),
+            sent_at: inbound.info.timestamp.as_secs(),
+            kind: content.kind,
+            text: content.text,
+            quote: content.quote,
+            media: content.media,
+            extra: content.extra,
+            forwarding: content.forwarding,
+            link: content.link,
+            secret: content.secret,
+            view_once: view_once(content.view_once, source.is_from_me),
+            media_file: None,
+            media_poster: None,
+            starred: false,
+            sender_phone: in_group
+                .then_some(source.sender_alt.as_ref())
+                .flatten()
+                .map(|alt| ChatId::new(&alt.to_string()))
+                .filter(|alt| alt.phone_number().is_some()),
+            edited: false,
+            deleted: false,
+            delivery: Delivery::Sent,
+        },
+    ))
+}
+
+/// Which message a photo or video is another copy of, and whether it is the
+/// better one.
+type Pairing = (String, bool);
+
+/// What `message`, whose id is `id`, shows, and its [`Pairing`] when it is
+/// another copy of a photo or video.
+fn read(message: &wa::Message, id: &str) -> Option<(Content, Option<Pairing>)> {
+    match MediaCopy::of(message, id) {
+        Some(copy) => Some((copy.content, Some((copy.original, copy.better)))),
+        None => Content::of(message).map(|content| (content, None)),
+    }
+}
+
+/// `message` as it is filed: on its own, or in the place of the one it is a
+/// copy of.
+fn filed(pairing: Option<Pairing>, message: Message) -> MessageChange {
+    match pairing {
+        Some((original, better)) => MessageChange::Copied {
+            original,
+            better,
+            copy: message,
+        },
+        None => MessageChange::Received(message),
+    }
 }
 
 /// Where a message that opens only once starts out: one sent from this
@@ -406,45 +438,49 @@ fn missed_call_stub(info: &wa::WebMessageInfo) -> Option<Content> {
 
 fn history_content(chat: &ChatId, info: &wa::WebMessageInfo) -> Option<MessageChange> {
     let key = info.key.as_option()?;
-    let content = match info.message.as_option() {
-        Some(message) => Content::of(message)?,
-        None => missed_call_stub(info)?,
+    let id = key.id.clone()?;
+    let (content, pairing) = match info.message.as_option() {
+        Some(message) => read(message, &id)?,
+        None => (missed_call_stub(info)?, None),
     };
     let from_me = key.from_me.unwrap_or(false);
     let in_group = chat.is_group() && !from_me;
     let sender = info.participant.as_ref().or(key.participant.as_ref());
-    Some(MessageChange::Received(Message {
-        chat: chat.clone(),
-        id: key.id.clone()?,
-        from_me,
-        sender: sender.filter(|_| in_group).map(|jid| ChatId::new(jid)),
-        author: info.push_name.clone().filter(|_| in_group),
-        sent_at: info
-            .message_timestamp
-            .and_then(|s| i64::try_from(s).ok())
-            .unwrap_or(0),
-        kind: content.kind,
-        text: content.text,
-        quote: content.quote,
-        media: content.media,
-        extra: content.extra,
-        forwarding: content.forwarding,
-        link: content.link,
-        // The history keeps it beside the message too.
-        secret: content.secret.or_else(|| info.message_secret.clone()),
-        view_once: view_once(content.view_once, from_me),
-        media_file: None,
-        media_poster: None,
-        starred: false,
-        sender_phone: None,
-        edited: false,
-        deleted: false,
-        delivery: if from_me {
-            history_delivery(info)
-        } else {
-            Delivery::Sent
+    Some(filed(
+        pairing,
+        Message {
+            chat: chat.clone(),
+            id,
+            from_me,
+            sender: sender.filter(|_| in_group).map(|jid| ChatId::new(jid)),
+            author: info.push_name.clone().filter(|_| in_group),
+            sent_at: info
+                .message_timestamp
+                .and_then(|s| i64::try_from(s).ok())
+                .unwrap_or(0),
+            kind: content.kind,
+            text: content.text,
+            quote: content.quote,
+            media: content.media,
+            extra: content.extra,
+            forwarding: content.forwarding,
+            link: content.link,
+            // The history keeps it beside the message too.
+            secret: content.secret.or_else(|| info.message_secret.clone()),
+            view_once: view_once(content.view_once, from_me),
+            media_file: None,
+            media_poster: None,
+            starred: false,
+            sender_phone: None,
+            edited: false,
+            deleted: false,
+            delivery: if from_me {
+                history_delivery(info)
+            } else {
+                Delivery::Sent
+            },
         },
-    }))
+    ))
 }
 
 #[cfg(test)]

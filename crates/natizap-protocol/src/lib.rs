@@ -29,6 +29,7 @@ mod lists;
 mod live_call;
 mod markup;
 mod media;
+mod media_copy;
 mod outgoing;
 mod own;
 mod place;
@@ -67,6 +68,7 @@ pub use live_call::{
 };
 pub use markup::{LinkKind, Mark, Marked};
 pub use media::{HdThumbnail, Media, MediaOrigin, Received};
+pub use media_copy::MediaCopy;
 pub use outgoing::{Forward, Outgoing, SentMedia};
 pub use own::Me;
 pub use place::Place;

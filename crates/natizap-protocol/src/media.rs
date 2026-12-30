@@ -46,6 +46,10 @@ pub struct Media {
     /// A video note: a short round video, recorded with the camera, that
     /// plays inside a circle.
     pub round: bool,
+    /// WhatsApp's id of the message that brought this file, when it is a
+    /// better copy sent after the message it shows in (see
+    /// [`crate::MediaCopy`]).
+    pub copy_id: Option<String>,
     /// Where the encrypted file lives on WhatsApp's servers.
     pub direct_path: String,
     /// Key to decrypt the file.

@@ -59,6 +59,13 @@ impl MessageStore {
                     insert(&tx, message)?;
                     receipts::catch_up(&tx, &message.chat, &message.id)?;
                 }
+                MessageChange::Copied {
+                    original,
+                    better,
+                    copy,
+                } => {
+                    copies::file(&tx, original, *better, copy)?;
+                }
                 MessageChange::Edited { chat, id, text } => {
                     tx.prepare_cached(
                         "UPDATE messages SET text = ?3, edited = 1 WHERE chat = ?1 AND id = ?2",
@@ -90,11 +97,7 @@ impl MessageStore {
                         record_upload(&tx, chat, id, media)?;
                     }
                     if let Some(sound) = sound {
-                        let sound = extra::encode(&Extra::Sound(Box::new(sound.clone())));
-                        tx.prepare_cached(
-                            "UPDATE messages SET extra = ?3 WHERE chat = ?1 AND id = ?2",
-                        )?
-                        .execute(params![chat.as_str(), id, sound])?;
+                        record_sound(&tx, chat, id, sound)?;
                     }
                     receipts::catch_up(&tx, chat, id)?;
                     self.stamps.claim(&tx, id)?;
@@ -108,9 +111,13 @@ impl MessageStore {
                 } => progress(&tx, ids, *delivery, by, *at)?,
                 MessageChange::MediaSaved {
                     message_id,
+                    copy_id,
                     file,
                     direct_path,
-                } => save_media(&tx, message_id, file, direct_path.as_deref())?,
+                } => {
+                    let copy_id = copy_id.as_deref();
+                    save_media(&tx, message_id, copy_id, file, direct_path.as_deref())?;
+                }
                 MessageChange::Pinned { message_id, until } => {
                     tx.prepare_cached("UPDATE messages SET pinned_until = ?2 WHERE id = ?1")?
                         .execute(params![message_id, until])?;
@@ -142,12 +149,7 @@ impl MessageStore {
                 // Opened into `Voted` by `open_votes` before it is kept.
                 MessageChange::VoteArrived(_) => {}
                 MessageChange::OpenedOnce { message_id } => view_once::open(&tx, message_id)?,
-                MessageChange::Rejected { chat, local_id } => {
-                    tx.prepare_cached(
-                        "UPDATE messages SET delivery = 'failed' WHERE chat = ?1 AND id = ?2",
-                    )?
-                    .execute(params![chat.as_str(), local_id])?;
-                }
+                MessageChange::Rejected { chat, local_id } => reject(&tx, chat, local_id)?,
             }
         }
         tx.commit()
@@ -333,6 +335,26 @@ fn react(
     Ok(())
 }
 
+/// Keeps where the sound uploaded with message `id` lives.
+fn record_sound(
+    tx: &rusqlite::Transaction<'_>,
+    chat: &ChatId,
+    id: &str,
+    sound: &Media,
+) -> rusqlite::Result<()> {
+    let sound = extra::encode(&Extra::Sound(Box::new(sound.clone())));
+    tx.prepare_cached("UPDATE messages SET extra = ?3 WHERE chat = ?1 AND id = ?2")?
+        .execute(params![chat.as_str(), id, sound])?;
+    Ok(())
+}
+
+/// Marks message `local_id` as one that could not be sent.
+fn reject(tx: &rusqlite::Transaction<'_>, chat: &ChatId, local_id: &str) -> rusqlite::Result<()> {
+    tx.prepare_cached("UPDATE messages SET delivery = 'failed' WHERE chat = ?1 AND id = ?2")?
+        .execute(params![chat.as_str(), local_id])?;
+    Ok(())
+}
+
 /// Where a sent file went: what this account's other devices, and a later
 /// download, need.
 fn record_upload(
@@ -477,6 +499,7 @@ fn insert(tx: &rusqlite::Transaction<'_>, message: &Message) -> rusqlite::Result
     Ok(())
 }
 
+mod copies;
 mod extra;
 mod votes;
 
@@ -549,14 +572,21 @@ fn save_poster(
 fn save_media(
     tx: &rusqlite::Transaction<'_>,
     message_id: &str,
+    copy_id: Option<&str>,
     file: &Path,
     direct_path: Option<&str>,
 ) -> rusqlite::Result<()> {
     tx.prepare_cached(
         "UPDATE messages SET media_file = ?2, \
-         media_direct_path = COALESCE(?3, media_direct_path) WHERE id = ?1",
+         media_direct_path = COALESCE(?3, media_direct_path) \
+         WHERE id = ?1 AND media_copy_id IS ?4",
     )?
-    .execute(params![message_id, file.to_string_lossy(), direct_path])
+    .execute(params![
+        message_id,
+        file.to_string_lossy(),
+        direct_path,
+        copy_id
+    ])
     .map(drop)
 }
 

@@ -207,6 +207,7 @@ impl MessageLog {
         self.fetching.insert(fetch.message_id.clone(), vec![then]);
         let retry = background.then(|| fetch.clone());
         let path = fetch.path_in(&self.media_dir);
+        let copy_id = fetch.media.copy_id.clone();
         let copy = (fetch.origin.chat.clone(), fetch.save_name());
         let protocol = self.protocol.read(cx);
         // An expired link cannot serve the file; the phone that sent it is
@@ -257,16 +258,13 @@ impl MessageLog {
                     return;
                 }
                 match saved {
-                    Ok(direct_path) => log.saved(kind, &message_id, &path, direct_path, copy, cx),
-                    // Stays in `fetching` so a failing file is not retried on
-                    // every refresh, until the connection comes back; what
-                    // waited on it is dropped.
+                    Ok(direct_path) => {
+                        let from = (copy_id, direct_path);
+                        log.saved(kind, &message_id, &path, from, copy, cx);
+                    }
                     Err(error) => {
                         tracing::warn!(%error, "could not download an attachment");
-                        if let Some(waiting) = log.fetching.get_mut(&message_id) {
-                            waiting.clear();
-                        }
-                        log.failed.fetches.insert(message_id);
+                        log.fetch_failed(message_id);
                     }
                 }
                 if background {
@@ -294,15 +292,26 @@ impl MessageLog {
         cx.notify();
     }
 
+    /// Leaves message `message_id`'s attachment in `fetching`, so a failing
+    /// file is not retried on every refresh, until the connection comes
+    /// back; what waited on it is dropped.
+    fn fetch_failed(&mut self, message_id: String) {
+        if let Some(waiting) = self.fetching.get_mut(&message_id) {
+            waiting.clear();
+        }
+        self.failed.fetches.insert(message_id);
+    }
+
     /// Files message `message_id`'s attachment, downloaded to `path` from
-    /// `chat`, copies it out under `name` when the user asked for copies,
+    /// `chat`: which copy of it, and the link it came from when that is a
+    /// new one. It copies it out under `name` when the user asked for copies,
     /// and does what waited on it.
     fn saved(
         &mut self,
         kind: ContentKind,
         message_id: &str,
         path: &Path,
-        direct_path: Option<String>,
+        (copy_id, direct_path): (Option<String>, Option<String>),
         (chat, name): (ChatId, String),
         cx: &mut Context<Self>,
     ) {
@@ -310,6 +319,7 @@ impl MessageLog {
         let waiting = self.fetching.remove(message_id).unwrap_or_default();
         self.send_input(Input::from(MessageChange::MediaSaved {
             message_id: message_id.to_owned(),
+            copy_id,
             file: path.to_owned(),
             direct_path,
         }));
