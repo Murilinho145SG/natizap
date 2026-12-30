@@ -15,13 +15,16 @@ use natizap_playback::{Heard, Recorder};
 use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply, StatusLink};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonVariant, Icon, Submitted, TextInput, Tr as _, avatar};
+use natizap_ui::{
+    Alert, AlertTone, Button, ButtonVariant, Icon, Submitted, TextInput, Tr as _, avatar,
+};
 
 use crate::book::StatusBook;
 use crate::pane::when;
 use crate::post::{Post, Poster};
 
 mod reply;
+mod saving;
 mod stage;
 
 /// How long a text or photo shows.
@@ -91,6 +94,8 @@ pub struct StatusViewer {
     viewers_open: bool,
     /// The post on screen ran out and the next is about to show.
     advancing: bool,
+    /// What came of saving the post on screen.
+    notice: Option<(AlertTone, SharedString)>,
     focus: FocusHandle,
 }
 
@@ -161,6 +166,7 @@ impl StatusViewer {
             recorder: None,
             viewers_open: false,
             advancing: false,
+            notice: None,
             focus,
         };
         viewer.at_post = viewer.poster(cx).map_or(0, |poster| poster.start());
@@ -203,6 +209,7 @@ impl StatusViewer {
         self.paused = None;
         self.player = None;
         self.viewers_open = false;
+        self.notice = None;
         let Some(post) = self.post(cx) else {
             return;
         };
@@ -388,6 +395,14 @@ impl Render for StatusViewer {
             .occlude()
             .child(self.top(&poster, &post, progress, title, picture, cx))
             .child(self.stage(&post, cx))
+            .children(self.notice.clone().map(|(tone, said)| {
+                div()
+                    .flex_none()
+                    .pb_2()
+                    .flex()
+                    .justify_center()
+                    .child(Alert::new(tone, said))
+            }))
             .child(self.bottom(&post, cx));
         deferred(anchored().position(point(px(0.0), px(0.0))).child(layer))
             .with_priority(2)
@@ -457,6 +472,7 @@ impl StatusViewer {
                                     .children(post.link.clone().map(link_button)),
                             ),
                     )
+                    .children(Self::save_button(post, cx))
                     .child(
                         Button::new("close-status")
                             .icon(Icon::Close)

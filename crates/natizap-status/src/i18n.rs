@@ -23,6 +23,16 @@ pub const PT_BR: Catalog = &[
     ("Yesterday, {time}", "Ontem, {time}"),
     ("Reply…", "Responder…"),
     ("Close (Esc)", "Fechar (Esc)"),
+    ("Save as…", "Salvar como…"),
+    ("Saved", "Salvo"),
+    (
+        "This status is no longer available to save.",
+        "Este status não está mais disponível para salvar.",
+    ),
+    (
+        "Could not save the status: {error}",
+        "Não foi possível salvar o status: {error}",
+    ),
     ("Seen by {count}", "Visto por {count}"),
     (
         "Recording… press the microphone to send",
