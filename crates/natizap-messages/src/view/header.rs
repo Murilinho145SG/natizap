@@ -126,6 +126,7 @@ pub(super) fn header(
         .child(
             div()
                 .ml_auto()
+                .flex_none()
                 .flex()
                 .items_center()
                 .gap_1()
@@ -171,13 +172,15 @@ fn who(
     let theme = *cx.theme();
     div()
         .id("chat-header-who")
-        .flex_1()
+        // As wide as who it names, so only they light up; a long name
+        // still gives way to the buttons.
         .min_w_0()
         .h_full()
         .flex()
         .items_center()
         .gap_3()
-        .px_2()
+        .pl_2()
+        .pr_4()
         .my_1()
         .rounded_full()
         .cursor_pointer()
@@ -186,7 +189,6 @@ fn who(
         .child(avatar(chat.id.as_str(), &chat.title, picture, px(38.0)))
         .child(
             div()
-                .flex_1()
                 .min_w_0()
                 .flex()
                 .flex_col()
