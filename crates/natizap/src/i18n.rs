@@ -153,6 +153,7 @@ const PT_BR: Catalog = &[
         "Guia de passagem: mande uma mensagem ou clique duas vezes para fixá-la",
     ),
     ("Close tab", "Fechar guia"),
+    ("Close window", "Fechar janela"),
     ("Next tab", "Próxima guia"),
     ("Previous tab", "Guia anterior"),
     ("New space", "Novo espaço"),

@@ -14,7 +14,7 @@ use natizap_ui::{CommandChosen, CommandPalette, PaletteDismissed, dialog, shortc
 
 use super::{Place, Root};
 use crate::keys::{
-    GoBack, GoForward, OpenSettings, ShowCalendar, ShowCalls, ShowChannels, ShowChats,
+    CloseWindow, GoBack, GoForward, OpenSettings, ShowCalendar, ShowCalls, ShowChannels, ShowChats,
     ShowCommunities, ShowPalette, ShowShortcuts, ShowStatus,
 };
 
@@ -42,6 +42,7 @@ impl Root {
                 cx.listener(|root, _: &ShowPalette, window, cx| root.open_palette(window, cx)),
             )
             .on_action(cx.listener(Self::toggle_full_screen))
+            .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .on_action(cx.listener(|root, _: &GoBack, _, cx| root.go_back(cx)))
             .on_action(cx.listener(|root, _: &GoForward, _, cx| root.go_forward(cx)))
             .on_action(cx.listener(Self::lock_now))

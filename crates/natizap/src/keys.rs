@@ -13,6 +13,8 @@ actions!(
         OpenComponents,
         /// Ends natizap, tray and all.
         Quit,
+        /// Closes the window; natizap goes on in the tray.
+        CloseWindow,
         /// Closes natizap and opens it again.
         Restart,
         /// Opens the settings.
@@ -87,6 +89,11 @@ pub(crate) fn hotkeys() -> Rc<[HotkeyGroup]> {
         Hotkey::new(Shortcut::new("alt-left"), "Go back", GoBack),
         Hotkey::new(Shortcut::new("alt-right"), "Go forward", GoForward),
         Hotkey::new(Shortcut::new("f11"), "Full screen", ToggleFullScreen),
+        Hotkey::new(
+            Shortcut::new("secondary-shift-w"),
+            "Close window",
+            CloseWindow,
+        ),
         Hotkey::new(Shortcut::new("secondary-q"), "Quit natizap", Quit),
         // For working on natizap, not for using it.
         Hotkey::new(
