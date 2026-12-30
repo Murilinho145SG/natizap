@@ -5,10 +5,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, WeakEntity, Window};
+use gpui::{AnyElement, App, Context, Entity, Pixels, Point, SharedString, WeakEntity, Window};
 use natizap_protocol::{ChatAction, ChatId};
 use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, Tr as _, fill};
 
+use super::lists::NewListForm;
 use super::{ChatListView, ChatOpenedBeside, ChatOpenedInTab, EarlierRequested, Folder};
 use crate::actions::MAX_PINNED;
 use crate::list::ChatRow;
@@ -22,10 +23,14 @@ pub(super) enum ChatPopup {
     /// The phone's lists, to put the chat in or take it out of, where the
     /// menu was.
     Lists(ChatId, Point<Pixels>),
+    /// Naming a new list.
+    NewList(Entity<NewListForm>),
     /// Asking before something that cannot be taken back.
     Asking(ChatId, Question),
     /// Saying why one more chat cannot be pinned.
     PinLimit,
+    /// Saying why a group could not be left.
+    NotLeft(SharedString),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +38,7 @@ pub(super) enum Question {
     Block,
     Clear,
     Delete,
+    Leave,
 }
 
 /// The user cleared or deleted a chat from the list: the messages filed
@@ -45,6 +51,15 @@ pub struct ChatForgotten {
     /// messages did, starred ones aside.
     pub deleted: bool,
 }
+
+/// The user wants to see who or what a chat is with, from its menu.
+#[derive(Debug, Clone)]
+pub struct InfoRequested(pub ChatRow);
+
+/// The user wants to lock a chat, but natizap has no password to lock it
+/// behind yet: the app shows where one is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LockWanted;
 
 /// The user let a chat through Do Not Disturb from its menu, or stopped
 /// letting it through.
@@ -73,7 +88,7 @@ impl ChatListView {
         cx.notify();
     }
 
-    fn close_popup(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn close_popup(&mut self, cx: &mut Context<Self>) {
         if self.popup.take().is_some() {
             cx.notify();
         }
@@ -102,6 +117,8 @@ impl ChatListView {
             ChatPopup::Asking(chat, question) => {
                 ask(*question, row(chat, cx)?, cx).into_any_element()
             }
+            ChatPopup::NewList(form) => form.clone().into_any_element(),
+            ChatPopup::NotLeft(error) => not_left(error, cx).into_any_element(),
             ChatPopup::PinLimit => pin_limit(cx).into_any_element(),
         })
     }
@@ -109,7 +126,6 @@ impl ChatListView {
     /// Archive, mute, pin and mark read as on the phone, then blocking,
     /// clearing and deleting, which ask first.
     fn menu(&self, row: &ChatRow, at: Point<Pixels>, cx: &mut Context<Self>) -> Menu {
-        let can_pin = self.list.read(cx).can_pin();
         let unread = row.unread > 0 || row.marked_unread;
         let (archived, locked) = (
             self.folder == Folder::Archive,
@@ -151,6 +167,7 @@ impl ChatListView {
                     });
                 }
             });
+        menu = Self::info_item(menu, row, cx);
         let lock = |locking: bool| {
             let (view, row) = (view.clone(), row.clone());
             move |_: &mut Window, cx: &mut App| {
@@ -174,25 +191,25 @@ impl ChatListView {
                 }),
                 act(ChatAction::Archive(!archived)),
             );
-            if self.lock_available {
-                menu = menu.action(Icon::Lock, cx.tr("Lock chat"), lock(true));
-            }
+            menu = if self.lock_available {
+                menu.action(Icon::Lock, cx.tr("Lock chat"), lock(true))
+            } else {
+                // Chats are locked behind natizap's password: it is set
+                // first.
+                let view = view.clone();
+                menu.action(Icon::Lock, cx.tr("Lock chat"), move |_, cx| {
+                    let _ = view.update(cx, |this, cx| {
+                        this.close_popup(cx);
+                        cx.emit(LockWanted);
+                    });
+                })
+            };
         }
         menu = self.quiet_items(menu, row, cx);
         // Archived chats cannot be pinned, as on the phone; locked ones
         // are not in the list to be pinned in.
         if !archived && !locked {
-            menu = if row.pinned {
-                menu.action(Icon::Pin, cx.tr("Unpin chat"), act(ChatAction::Pin(false)))
-            } else if can_pin {
-                menu.action(Icon::Pin, cx.tr("Pin chat"), act(ChatAction::Pin(true)))
-            } else {
-                menu.action(
-                    Icon::Pin,
-                    cx.tr("Pin chat"),
-                    show(&view, ChatPopup::PinLimit),
-                )
-            };
+            menu = self.pin_item(menu, row, cx);
         }
         menu = if unread {
             menu.action(
@@ -207,48 +224,9 @@ impl ChatListView {
                 act(ChatAction::MarkRead(false)),
             )
         };
-        menu = self.lists_item(menu, row, at, cx);
+        menu = Self::lists_item(menu, row, at, cx);
         let menu = Self::with_earlier(menu, row, cx);
         self.lasting(menu.separator(), row, cx)
-    }
-
-    /// Adds what opens the phone's lists, when it has any.
-    fn lists_item(&self, menu: Menu, row: &ChatRow, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
-        if self.list.read(cx).lists().is_empty() {
-            return menu;
-        }
-        menu.action(
-            Icon::List,
-            cx.tr("Lists…"),
-            show(&cx.weak_entity(), ChatPopup::Lists(row.id.clone(), at)),
-        )
-    }
-
-    /// The phone's lists, those holding the chat ticked. It stays open as
-    /// they are picked, so a chat can go in several.
-    fn lists_menu(&self, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
-        let view = cx.weak_entity();
-        let menu = Menu::new().on_dismiss({
-            let view = view.clone();
-            move |_, cx| {
-                let _ = view.update(cx, ChatListView::close_popup);
-            }
-        });
-        let lists = self.list.read(cx).lists().clone();
-        lists.iter().fold(menu, |menu, list| {
-            let listed = row.lists.contains(&list.id);
-            let (view, row, id) = (view.clone(), row.clone(), list.id.clone());
-            menu.action(
-                if listed { Icon::Check } else { Icon::Plus },
-                list.name.clone(),
-                move |_, cx| {
-                    let _ = view.update(cx, |this, cx| {
-                        this.list
-                            .update(cx, |list, cx| list.set_in_list(&row, &id, !listed, cx));
-                    });
-                },
-            )
-        })
     }
 
     /// Asking the phone for the chat's messages older than those kept
@@ -259,6 +237,42 @@ impl ChatListView {
             let _ = view.update(cx, |this, cx| {
                 this.close_popup(cx);
                 cx.emit(EarlierRequested(row.clone()));
+            });
+        })
+    }
+
+    /// Pinning the chat, or no longer; the phone pins only so many.
+    fn pin_item(&self, menu: Menu, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
+        let view = cx.weak_entity();
+        if !row.pinned && !self.list.read(cx).can_pin() {
+            return menu.action(
+                Icon::Pin,
+                cx.tr("Pin chat"),
+                show(&view, ChatPopup::PinLimit),
+            );
+        }
+        let (row, pin) = (row.clone(), !row.pinned);
+        let label = if pin { "Pin chat" } else { "Unpin chat" };
+        menu.action(Icon::Pin, cx.tr(label), move |_, cx| {
+            let _ = view.update(cx, |this, cx| {
+                this.close_popup(cx);
+                this.list.read(cx).act(&row, ChatAction::Pin(pin), cx);
+            });
+        })
+    }
+
+    /// Showing who or what the chat is with, without opening it.
+    fn info_item(menu: Menu, row: &ChatRow, cx: &mut Context<Self>) -> Menu {
+        let (view, about) = (cx.weak_entity(), row.clone());
+        let label = if row.id.is_group() {
+            "Group info"
+        } else {
+            "Contact info"
+        };
+        menu.action(Icon::Contact, cx.tr(label), move |_, cx| {
+            let _ = view.update(cx, |this, cx| {
+                this.close_popup(cx);
+                cx.emit(InfoRequested(about.clone()));
             });
         })
     }
@@ -327,15 +341,16 @@ impl ChatListView {
         }
         menu = menu.action(Icon::Clear, cx.tr("Clear chat"), ask(Question::Clear));
         // A group's chat goes only once the user left the group.
-        if !row.id.is_group() {
-            menu = menu.danger(Icon::Trash, cx.tr("Delete chat"), ask(Question::Delete));
+        if row.id.is_group() {
+            menu.danger(Icon::Leave, cx.tr("Leave group"), ask(Question::Leave))
+        } else {
+            menu.danger(Icon::Trash, cx.tr("Delete chat"), ask(Question::Delete))
         }
-        menu
     }
 }
 
 /// Opens `popup` in place of the menu.
-fn show(
+pub(super) fn show(
     view: &WeakEntity<ChatListView>,
     popup: ChatPopup,
 ) -> impl Fn(&mut Window, &mut App) + use<> {
@@ -377,6 +392,11 @@ fn ask(question: Question, row: ChatRow, cx: &mut Context<ChatListView>) -> Aler
             "The chat and its messages are removed from this computer and your phone.",
             "Delete chat",
         ),
+        Question::Leave => (
+            fill(cx.tr("Leave {name}?"), &[("name", &row.title)]),
+            "You will stop getting its messages. An admin can add you again.",
+            "Leave group",
+        ),
     };
     AlertDialog::new(title, close.clone())
         .description(cx.tr(description))
@@ -396,6 +416,19 @@ impl ChatListView {
                 self.list
                     .update(cx, |list, cx| list.set_blocked(row, true, cx));
             }
+            Question::Leave => {
+                let leaving = self.list.read(cx).leave(row, cx);
+                cx.spawn(async move |this, cx| {
+                    if let Err(error) = leaving.await {
+                        tracing::warn!(%error, "could not leave a group");
+                        let _ = this.update(cx, |view, cx| {
+                            view.popup = Some(ChatPopup::NotLeft(error.to_string().into()));
+                            cx.notify();
+                        });
+                    }
+                })
+                .detach();
+            }
             Question::Clear | Question::Delete => {
                 let deleted = question == Question::Delete;
                 let action = if deleted {
@@ -414,6 +447,22 @@ impl ChatListView {
             }
         }
     }
+}
+
+/// Why a group could not be left.
+fn not_left(error: &str, cx: &mut Context<ChatListView>) -> AlertDialog {
+    let view = cx.weak_entity();
+    let close = move |_: &mut Window, cx: &mut App| {
+        let _ = view.update(cx, ChatListView::close_popup);
+    };
+    AlertDialog::new(
+        fill(
+            cx.tr("Could not leave the group: {error}"),
+            &[("error", error)],
+        ),
+        close.clone(),
+    )
+    .action(cx.tr("OK"), ButtonVariant::Primary, close)
 }
 
 /// Why one more chat cannot be pinned.

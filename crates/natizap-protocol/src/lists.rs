@@ -40,6 +40,39 @@ pub(crate) async fn lists(client: Arc<Client>) -> Result<Vec<PhoneList>, ActionE
     Ok(shown(&view))
 }
 
+/// Makes the list `name`, after those there are.
+pub(crate) async fn create(client: Arc<Client>, name: String) -> Result<PhoneList, ActionError> {
+    let refused = |error: &_| ActionError::refused(error);
+    let labels = client.labels();
+    let labels = labels.guard().map_err(|error| refused(&error))?;
+    labels
+        .rebuild_if_uninitialized()
+        .await
+        .map_err(|error| refused(&error))?;
+    let view = labels.view_all().await.map_err(|error| refused(&error))?;
+    let id = free_id(&view);
+    labels
+        .write_label(&ChatLabel::custom(&id, &name))
+        .await
+        .map_err(|error| refused(&error))?;
+    Ok(PhoneList {
+        id,
+        name,
+        chats: Vec::new(),
+    })
+}
+
+/// An id no list has: the phone numbers them, and writing to one in use
+/// would replace that list.
+fn free_id(view: &ChatLabelsView) -> String {
+    let last = view
+        .labels
+        .iter()
+        .filter_map(|label| label.id.parse::<u64>().ok())
+        .max();
+    last.map_or(1, |last| last + 1).to_string()
+}
+
 /// Puts the chat known by `addresses`, the one it is filed under first,
 /// in the list `id`, or takes it out, on all the account's devices.
 pub(crate) async fn set_in_list(
@@ -137,6 +170,7 @@ mod tests {
             )],
         );
 
+        assert_eq!(free_id(&view), "9", "a hidden list keeps its number");
         let lists = shown(&view);
         let names: Vec<&str> = lists.iter().map(|list| list.name.as_str()).collect();
         assert_eq!(names, ["Work", "New customer"]);

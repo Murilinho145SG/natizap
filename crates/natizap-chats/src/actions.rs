@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use gpui::{App, AppContext as _, Context, Entity, Task};
 use natizap_protocol::whatsapp_rust::prelude::EventKind;
-use natizap_protocol::{ChatAction, ChatId, Protocol};
+use natizap_protocol::{ActionError, ChatAction, ChatId, Protocol};
 
 use crate::book::ChatChange;
 use crate::list::{ChatList, ChatRow, Input, unix_now};
@@ -65,6 +65,11 @@ impl ChatList {
         row.addresses
             .iter()
             .any(|address| self.blocked.contains(address))
+    }
+
+    /// Leaves the group of `row`; its chat stays, to be read.
+    pub(crate) fn leave(&self, row: &ChatRow, cx: &App) -> Task<Result<(), ActionError>> {
+        self.protocol.read(cx).leave_group(&row.id, cx)
     }
 
     /// Blocks the person behind `row`, or unblocks them; the list shows it

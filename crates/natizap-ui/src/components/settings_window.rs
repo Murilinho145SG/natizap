@@ -98,6 +98,15 @@ impl SettingsWindow {
         });
         self
     }
+
+    /// Shows the page called `title`, as it was given, when there is one.
+    #[must_use]
+    pub fn at(mut self, title: &str) -> Self {
+        if let Some(page) = self.pages.iter().position(|page| page.title == title) {
+            self.shown = page;
+        }
+        self
+    }
 }
 
 impl SettingsWindow {

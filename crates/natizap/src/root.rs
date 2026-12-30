@@ -227,7 +227,7 @@ impl Root {
         Self::follow_window(window, cx);
         Self::follow_forwards(messages, window, cx);
         Self::share_names(&chats, messages, cx);
-        Self::follow_list_menu(&chat_list, &chats, messages, cx);
+        Self::follow_list_menu(&chat_list, &chats, messages, window, cx);
         Self::feed_notifier(&notifier, &chats, messages, window, cx);
         Self::follow_calendar(&calendar, &chats, cx);
         Self::follow_communities(&communities, &chats, cx);

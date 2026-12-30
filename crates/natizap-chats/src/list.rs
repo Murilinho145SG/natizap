@@ -193,6 +193,8 @@ pub(crate) enum Input {
     Change(ChatChange),
     /// The phone's lists, as it keeps them now.
     Lists(Vec<PhoneList>),
+    /// A list the user made here.
+    ListMade(PhoneList),
     /// A chat the user put in the phone's list `list`, or took out.
     Listed {
         list: String,

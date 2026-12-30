@@ -3,8 +3,8 @@
 //! cleared or deleted, older ones asked of the phone, and the open chat's
 //! header.
 
-use gpui::{Context, Entity};
-use natizap_chats::{ChatForgotten, ChatList, ChatListView, EarlierRequested};
+use gpui::{Context, Entity, Window};
+use natizap_chats::{ChatForgotten, ChatList, ChatListView, EarlierRequested, InfoRequested};
 use natizap_messages::{ConversationView, DraftsChanged, MessageLog};
 
 use super::Root;
@@ -31,8 +31,18 @@ impl Root {
         chat_list: &Entity<ChatListView>,
         chats: &Entity<ChatList>,
         messages: &Entity<MessageLog>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        cx.subscribe_in(
+            chat_list,
+            window,
+            |root, _, InfoRequested(row), window, cx| {
+                let title = row.title.clone();
+                root.show_profile(&row.id, &row.id, title, row.verified, window, cx);
+            },
+        )
+        .detach();
         cx.subscribe(chat_list, |root, _, forgotten: &ChatForgotten, cx| {
             root.messages
                 .read(cx)

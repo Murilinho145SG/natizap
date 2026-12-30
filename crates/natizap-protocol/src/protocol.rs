@@ -293,6 +293,13 @@ impl Protocol {
         self.connection.run(cx, lists::lists)
     }
 
+    /// Makes a list of chats called `name`, with none in it yet, on all of
+    /// this account's devices.
+    pub fn create_list(&self, name: String, cx: &App) -> Task<Result<PhoneList, ActionError>> {
+        self.connection
+            .run(cx, move |client| lists::create(client, name))
+    }
+
     /// Puts a chat in the phone's list `list`, or takes it out, on all of
     /// this account's devices. `addresses` are all the chat goes by, the
     /// one it is filed under first.

@@ -85,6 +85,13 @@ fn handle(book: &mut ChatBook, store: &mut ChatStore, lists: &mut Vec<PhoneList>
             keep_lists(store, lists);
         }
         Input::Lists(_) => {}
+        Input::ListMade(list) => {
+            // The phone's own word of it may have come first.
+            if lists.iter().all(|known| known.id != list.id) {
+                lists.push(list);
+                keep_lists(store, lists);
+            }
+        }
         Input::Listed {
             list,
             addresses,
