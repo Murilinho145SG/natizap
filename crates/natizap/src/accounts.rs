@@ -76,7 +76,14 @@ impl Account {
         } = Stores::new(path, models, cx);
         let pictures =
             cx.new(|cx| ProfilePictures::new(protocol.clone(), path.join("avatars"), cx));
-        let notifier = cx.new(|cx| Notifier::new(&protocol, path.join("notifications.conf"), cx));
+        let notifier = cx.new(|cx| {
+            Notifier::new(
+                &protocol,
+                path.join("notifications.conf"),
+                path.join("alerts.db"),
+                cx,
+            )
+        });
         // A reminder rings with the window closed too.
         let reminding = notifier.clone();
         cx.subscribe(&messages, move |_, due: &ReminderDue, cx| {

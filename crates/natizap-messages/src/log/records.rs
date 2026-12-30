@@ -7,6 +7,7 @@ use gpui::{App, AppContext as _, Task};
 use natizap_protocol::{ChatId, ContentKind};
 use natizap_ui::theme::Theme;
 
+use super::backlog::read;
 use super::{MessageLog, OpenChat};
 use crate::export::{Export, Words};
 use crate::message::Message;
@@ -95,6 +96,23 @@ impl MessageLog {
         cx.background_spawn(async move {
             searching
                 .await
+                .into_iter()
+                .map(MessageRecord::from)
+                .collect()
+        })
+    }
+
+    /// The messages `ids` name among those filed under any of `chats`, in
+    /// no order; those not kept are missing. Read off the UI thread.
+    pub fn records(
+        &self,
+        chats: Vec<ChatId>,
+        ids: Vec<String>,
+        cx: &App,
+    ) -> Task<Vec<MessageRecord>> {
+        let path = self.store_path.clone();
+        cx.background_spawn(async move {
+            read(&path, |store| store.named(&chats, &ids))
                 .into_iter()
                 .map(MessageRecord::from)
                 .collect()

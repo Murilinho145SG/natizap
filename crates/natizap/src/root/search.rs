@@ -2,9 +2,10 @@
 //! messages' search, its results show under the chats, and a result opens
 //! its message.
 
-use gpui::{AppContext as _, Context, Entity};
+use gpui::{AppContext as _, Context, Entity, SharedString};
 use natizap_chats::{ChatList, ChatListView, QueryChanged};
 use natizap_messages::{MessageLog, MessageSearch, SearchHitOpened};
+use natizap_protocol::ChatId;
 
 use super::Root;
 
@@ -39,19 +40,32 @@ impl Root {
         })
         .detach();
 
-        let rows = chats.clone();
-        cx.subscribe(&search, move |root, _, hit: &SearchHitOpened, cx| {
-            let addresses = rows
-                .read(cx)
-                .rows()
-                .iter()
-                .chain(rows.read(cx).archived().iter())
-                .find(|row| row.id == hit.chat || row.addresses.contains(&hit.chat))
-                .map_or_else(|| vec![hit.chat.clone()], |row| row.addresses.to_vec());
-            root.focused_view().update(cx, |conversation, cx| {
-                conversation.go_to(hit.id.clone(), hit.sent_at, addresses, cx);
-            });
+        cx.subscribe(&search, |root, _, hit: &SearchHitOpened, cx| {
+            root.open_message(&hit.chat, hit.id.clone(), hit.sent_at, cx);
         })
         .detach();
+    }
+
+    /// Goes to message `id` of `chat`, sent at `sent_at`, in the focused
+    /// pane.
+    pub(super) fn open_message(
+        &mut self,
+        chat: &ChatId,
+        id: SharedString,
+        sent_at: i64,
+        cx: &mut Context<Self>,
+    ) {
+        let addresses = {
+            let chats = self.chats.read(cx);
+            chats
+                .rows()
+                .iter()
+                .chain(chats.archived().iter())
+                .find(|row| row.id == *chat || row.addresses.contains(chat))
+                .map_or_else(|| vec![chat.clone()], |row| row.addresses.to_vec())
+        };
+        self.focused_view().update(cx, |conversation, cx| {
+            conversation.go_to(id, sent_at, addresses, cx);
+        });
     }
 }

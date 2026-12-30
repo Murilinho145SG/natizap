@@ -42,6 +42,7 @@ use places::PlaceViews;
 
 mod accounts;
 mod agents;
+mod alerts;
 mod arrangement;
 mod brand;
 mod calendar;
@@ -116,9 +117,9 @@ pub(crate) struct Root {
     picker: Option<Entity<ChatPicker>>,
     /// Naming a new group, once its people are chosen.
     new_group: Option<Entity<natizap_groups::NewGroupForm>>,
-    /// Asking which packs a sticker goes in, or making one, while either
-    /// is on screen.
-    sticker_dialog: Option<gpui::AnyView>,
+    /// A dialog over the chats: asking which packs a sticker goes in,
+    /// making one, or listing the messages that held an alert word.
+    dialog: Option<gpui::AnyView>,
     /// The open chat's profile, beside the conversation.
     profile: Option<Entity<ProfilePanel>>,
     messages: Entity<MessageLog>,
@@ -259,7 +260,7 @@ impl Root {
             stickers,
             picker: None,
             new_group: None,
-            sticker_dialog: None,
+            dialog: None,
             profile: None,
             messages: messages.clone(),
             history: History::default(),
@@ -360,7 +361,7 @@ impl Root {
             || self.palette.take().is_some()
             || self.picker.take().is_some()
             || self.new_group.take().is_some()
-            || self.sticker_dialog.take().is_some()
+            || self.dialog.take().is_some()
             || self.settings.take().is_some()
             || self.status_viewer.take().is_some()
             || self.status_composer.take().is_some()

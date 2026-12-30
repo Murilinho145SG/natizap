@@ -2,6 +2,8 @@
 //! muted or archived chat, found whatever their case and accents and only
 //! as whole words, so "urgente" is not found in "urgentemente".
 
+use std::ops::Range;
+
 /// The words and phrases the user wants to hear about anywhere.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AlertWords {
@@ -100,13 +102,37 @@ const THROUGH_FOCUS: &str = "alerts_through_focus";
 
 /// `text`'s words in small letters without accents.
 fn tokens(text: &str) -> Vec<String> {
-    text.chars()
-        .flat_map(char::to_lowercase)
-        .map(plain)
-        .collect::<String>()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_owned)
+    placed(text).into_iter().map(|(_, token)| token).collect()
+}
+
+/// `text`'s words, as [`tokens`] gives them, each with where it is.
+fn placed(text: &str) -> Vec<(Range<usize>, String)> {
+    let mut words: Vec<(Range<usize>, String)> = Vec::new();
+    for (at, c) in text.char_indices().filter(|(_, c)| c.is_alphanumeric()) {
+        let end = at + c.len_utf8();
+        let letters = c.to_lowercase().map(plain);
+        match words.last_mut() {
+            Some((range, token)) if range.end == at => {
+                range.end = end;
+                token.extend(letters);
+            }
+            _ => words.push((at..end, letters.collect())),
+        }
+    }
+    words
+}
+
+/// Where `text` holds `word`, a word or a phrase, as [`AlertWords::found`]
+/// finds it.
+pub(crate) fn occurrences(word: &str, text: &str) -> Vec<Range<usize>> {
+    let word = tokens(word);
+    if word.is_empty() {
+        return Vec::new();
+    }
+    placed(text)
+        .windows(word.len())
+        .filter(|window| window.iter().map(|(_, token)| token).eq(&word))
+        .filter_map(|window| Some(window.first()?.0.start..window.last()?.0.end))
         .collect()
 }
 
@@ -126,7 +152,7 @@ fn plain(c: char) -> char {
 
 #[cfg(test)]
 mod tests {
-    use super::AlertWords;
+    use super::{AlertWords, occurrences};
 
     fn words(list: &[&str]) -> AlertWords {
         let mut words = AlertWords::default();
@@ -161,6 +187,17 @@ mod tests {
             Some("reunião amanhã")
         );
         assert_eq!(words.found("amanhã tem reunião"), None);
+    }
+
+    #[test]
+    fn says_where_a_word_or_phrase_is() {
+        let text = "Ação: a REUNIÃO,  amanhã; reunião amanhã";
+        let found: Vec<&str> = occurrences("reuniao amanha", text)
+            .into_iter()
+            .map(|range| &text[range])
+            .collect();
+        assert_eq!(found, ["REUNIÃO,  amanhã", "reunião amanhã"]);
+        assert_eq!(occurrences("reuni", text).len(), 0);
     }
 
     #[test]

@@ -9,6 +9,7 @@ use natizap_chats::{
     ChatAt, ChatSelected, ChatStep, ChatSwitcher, NewChat, NextChat, NextUnreadChat, PersonChosen,
     PickerDismissed, PreviousChat, SwitchChat,
 };
+use natizap_notifications::ShowAlertMatches;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{CommandChosen, CommandPalette, PaletteDismissed, dialog, shortcuts_sheet};
 
@@ -47,6 +48,9 @@ impl Root {
             .on_action(cx.listener(|root, _: &GoForward, _, cx| root.go_forward(cx)))
             .on_action(cx.listener(Self::lock_now))
             .on_action(cx.listener(Self::toggle_focus))
+            .on_action(cx.listener(|root, _: &ShowAlertMatches, window, cx| {
+                root.toggle_alert_matches(window, cx);
+            }))
             .on_action(Self::go_to::<ShowChats>(Place::Chats, cx))
             .on_action(Self::go_to::<ShowStatus>(Place::Status, cx))
             .on_action(Self::go_to::<ShowCalls>(Place::Calls, cx))
@@ -164,7 +168,7 @@ impl Root {
     /// Gives the keyboard back after a dialog took it: to the conversation
     /// when a chat is open, else to the window itself, so that shortcuts
     /// and actions still have somewhere to land.
-    fn restore_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn restore_focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         if self
             .messages
             .read(cx)

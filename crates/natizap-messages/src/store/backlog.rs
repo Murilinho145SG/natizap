@@ -2,12 +2,34 @@
 //! updates and missed calls, stored as messages before those features had
 //! a store of their own, and the stickers that came with a sound.
 
-use rusqlite::params;
+use natizap_protocol::ChatId;
+use rusqlite::{params, params_from_iter};
 
 use super::{MessageStore, message_from_row};
 use crate::message::Message;
 
 impl MessageStore {
+    /// The messages `ids` name among those filed under any of `chats`.
+    pub(crate) fn named(&self, chats: &[ChatId], ids: &[String]) -> rusqlite::Result<Vec<Message>> {
+        let marks = |count: usize| vec!["?"; count].join(", ");
+        self.connection
+            .prepare(&format!(
+                "SELECT * FROM messages WHERE chat IN ({}) AND id IN ({})",
+                marks(chats.len()),
+                marks(ids.len())
+            ))?
+            .query_map(
+                params_from_iter(
+                    chats
+                        .iter()
+                        .map(ChatId::as_str)
+                        .chain(ids.iter().map(String::as_str)),
+                ),
+                message_from_row,
+            )?
+            .collect()
+    }
+
     /// The status updates received since `since`, oldest first.
     pub(crate) fn statuses_since(&self, since: i64) -> rusqlite::Result<Vec<Message>> {
         self.connection

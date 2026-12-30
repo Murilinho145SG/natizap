@@ -13,6 +13,10 @@ use crate::{Preferences, Tone};
 /// A message someone else sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Arrival {
+    /// WhatsApp's id for it.
+    pub(crate) id: String,
+    /// When it was sent, in Unix seconds.
+    pub(crate) sent_at: i64,
     /// Every address its chat is known under.
     pub(crate) chat: Vec<ChatId>,
     pub(crate) group: bool,
@@ -56,6 +60,8 @@ fn arrival(inbound: &InboundMessage) -> Option<Arrival> {
             .collect()
     };
     Some(Arrival {
+        id: inbound.info.id.to_string(),
+        sent_at: inbound.info.timestamp.as_secs(),
         chat,
         group: source.is_group,
         author,
@@ -138,6 +144,8 @@ pub(crate) mod tests {
 
     pub(crate) fn arrival(ids: &[&str]) -> Arrival {
         Arrival {
+            id: "A1".into(),
+            sent_at: 10,
             chat: ids.iter().copied().map(ChatId::new).collect(),
             group: ids.iter().any(|id| id.ends_with("@g.us")),
             author: vec![ChatId::new(PERSON)],

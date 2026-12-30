@@ -5,10 +5,10 @@
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, FontWeight, SharedString, Stateful, div, px, rgb, svg};
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Icon, Switch, TextInput, Tr as _};
+use natizap_ui::{Button, ButtonVariant, Icon, Switch, TextInput, Tr as _};
 
 use super::NotificationSettings;
-use crate::AlertWords;
+use crate::{AlertWords, ShowAlertMatches};
 
 impl NotificationSettings {
     /// Applies `change` to the alert words.
@@ -91,6 +91,17 @@ impl NotificationSettings {
                             },
                         ),
                     ),
+            )
+            .child(
+                div().flex().pt_1().child(
+                    Button::new("alert-matches")
+                        .icon(Icon::List)
+                        .variant(ButtonVariant::Secondary)
+                        .label(cx.tr("See matching messages"))
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(ShowAlertMatches), cx);
+                        }),
+                ),
             )
     }
 
