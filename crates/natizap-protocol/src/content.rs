@@ -2,6 +2,7 @@ use whatsapp_rust::prelude::{MessageExt as _, wa};
 
 use crate::LinkPreview;
 use crate::call_log::CallOutcome;
+use crate::media_copy::pairing;
 
 use crate::ChatId;
 use crate::buttons::{self, Buttons};
@@ -334,9 +335,18 @@ pub(crate) fn context_info(message: &wa::Message) -> Option<&wa::ContextInfo> {
 
 impl Content {
     /// Reads the content of `message`, or `None` for messages that are not
-    /// shown on their own (reactions, edits, protocol housekeeping).
+    /// shown on their own (reactions, edits, protocol housekeeping, another
+    /// copy of a photo already sent, which [`crate::MediaCopy`] reads).
     #[must_use]
     pub fn of(message: &wa::Message) -> Option<Self> {
+        match pairing(message) {
+            Some(_) => None,
+            None => Self::read(message),
+        }
+    }
+
+    /// Reads the content of `message`, another copy of a photo too.
+    pub(crate) fn read(message: &wa::Message) -> Option<Self> {
         let outer = message;
         let message = message.get_base_message();
         let text = message

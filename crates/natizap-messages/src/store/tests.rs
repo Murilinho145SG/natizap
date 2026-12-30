@@ -164,6 +164,7 @@ fn keeps_the_link_a_file_was_uploaded_again_to() -> rusqlite::Result<()> {
     store.apply(&[MessageChange::Received(sticker)])?;
     store.apply(&[MessageChange::MediaSaved {
         message_id: "s".into(),
+        copy_id: None,
         file: PathBuf::from("/tmp/s.webp"),
         direct_path: Some("/v/fresh".into()),
     }])?;
@@ -200,6 +201,7 @@ fn keeps_media_details_and_where_the_file_was_saved() -> rusqlite::Result<()> {
     store.apply(&[MessageChange::Received(photo.clone())])?;
     store.apply(&[MessageChange::MediaSaved {
         message_id: "p".into(),
+        copy_id: None,
         file: PathBuf::from("/tmp/p.jpg"),
         direct_path: None,
     }])?;

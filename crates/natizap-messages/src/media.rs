@@ -20,13 +20,15 @@ pub(crate) struct Fetch {
 impl Fetch {
     /// The attachment of `message`, if it has one that can be fetched.
     pub(crate) fn of(message: &Message) -> Option<Self> {
+        let media = message.media.clone()?;
+        let brought_by = media.copy_id.clone();
         Some(Self {
             message_id: message.id.clone(),
             kind: message.kind,
-            media: message.media.clone()?,
+            media,
             origin: MediaOrigin {
                 chat: message.chat.clone(),
-                message_id: message.id.clone(),
+                message_id: brought_by.unwrap_or_else(|| message.id.clone()),
                 from_me: message.from_me,
                 sender: message.sender.clone(),
             },
@@ -61,7 +63,10 @@ impl Fetch {
     /// open recognizably; the message id keeps names unique.
     pub(crate) fn path_in(&self, dir: &Path) -> PathBuf {
         let id: String = self
-            .message_id
+            .media
+            .copy_id
+            .as_ref()
+            .unwrap_or(&self.message_id)
             .chars()
             .filter(char::is_ascii_alphanumeric)
             .collect();

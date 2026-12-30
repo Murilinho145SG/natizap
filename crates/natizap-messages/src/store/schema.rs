@@ -206,4 +206,6 @@ pub(super) const MIGRATIONS: &[&str] = &[
             AND total(before > sent_at OR after < sent_at) > 0
             AND total(before < sent_at OR after > sent_at) = 0
      );",
+    // The message a better copy of the photo or video came in.
+    "ALTER TABLE messages ADD COLUMN media_copy_id TEXT;",
 ];

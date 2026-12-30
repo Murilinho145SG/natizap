@@ -250,6 +250,7 @@ pub(crate) async fn upload(
         pages: None,
         gif: outgoing.gif,
         round: outgoing.round,
+        copy_id: None,
         direct_path: upload.direct_path.clone(),
         media_key: upload.media_key.to_vec(),
         file_sha256: upload.file_sha256.to_vec(),
