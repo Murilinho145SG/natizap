@@ -21,6 +21,7 @@ fn message(sent_at: i64, from_me: bool, sender: Option<&str>) -> Message {
         text: Some("hi".into()),
         edited: false,
         deleted: false,
+        kept: Kept::default(),
         delivery: Delivery::Sent,
         quote: None,
         media: None,

@@ -164,7 +164,12 @@ fn live_change(inbound: &InboundMessage) -> Option<MessageChange> {
                     .as_option()
                     .and_then(Content::of)?
                     .text;
-                Some(MessageChange::Edited { chat, id, text })
+                Some(MessageChange::Edited {
+                    chat,
+                    id,
+                    text,
+                    at: inbound.info.timestamp.as_secs(),
+                })
             }
             _ => None,
         };
@@ -203,6 +208,7 @@ fn live_change(inbound: &InboundMessage) -> Option<MessageChange> {
                 .filter(|alt| alt.phone_number().is_some()),
             edited: false,
             deleted: false,
+            kept: crate::message::Kept::default(),
             delivery: Delivery::Sent,
         },
     ))
@@ -286,6 +292,7 @@ fn kept_on_phone(unavailable: &UndecryptableMessage) -> Option<MessageChange> {
         sender_phone: None,
         edited: false,
         deleted: false,
+        kept: crate::message::Kept::default(),
         delivery: Delivery::Sent,
     }))
 }
@@ -474,6 +481,7 @@ fn history_content(chat: &ChatId, info: &wa::WebMessageInfo) -> Option<MessageCh
             sender_phone: None,
             edited: false,
             deleted: false,
+            kept: crate::message::Kept::default(),
             delivery: if from_me {
                 history_delivery(info)
             } else {

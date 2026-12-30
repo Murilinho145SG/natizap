@@ -120,9 +120,10 @@ impl ConversationView {
     }
 }
 
-/// Whether a reply can quote `bubble`: deleted messages and calls cannot.
+/// Whether a reply can quote `bubble`: deleted messages, kept here or not,
+/// and calls cannot.
 fn repliable(bubble: &Bubble) -> bool {
-    matches!(bubble.body, Body::Content { .. } | Body::ViewOnce { .. })
+    matches!(bubble.body, Body::Content { .. } | Body::ViewOnce { .. }) && !bubble.kept.revoked
 }
 
 /// The message before (`earlier`) or after `current` among `bubbles`,

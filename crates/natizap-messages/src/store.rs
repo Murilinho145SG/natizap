@@ -13,6 +13,7 @@ use crate::message::{Delivery, Message, MessageChange, Reaction, ViewOnce};
 pub(crate) struct MessageStore {
     connection: Connection,
     stamps: Stamps,
+    keeping: Keeping,
 }
 
 impl MessageStore {
@@ -45,6 +46,7 @@ impl MessageStore {
         Ok(Self {
             connection,
             stamps: Stamps::default(),
+            keeping: Keeping::default(),
         })
     }
 
@@ -66,18 +68,10 @@ impl MessageStore {
                 } => {
                     copies::file(&tx, original, *better, copy)?;
                 }
-                MessageChange::Edited { chat, id, text } => {
-                    tx.prepare_cached(
-                        "UPDATE messages SET text = ?3, edited = 1 WHERE chat = ?1 AND id = ?2",
-                    )?
-                    .execute(params![chat.as_str(), id, text])?;
+                MessageChange::Edited { chat, id, text, at } => {
+                    kept::edit(&tx, self.keeping, chat, id, text.as_deref(), *at)?;
                 }
-                MessageChange::Deleted { chat, id } => {
-                    tx.prepare_cached(
-                        "UPDATE messages SET text = NULL, deleted = 1 WHERE chat = ?1 AND id = ?2",
-                    )?
-                    .execute(params![chat.as_str(), id])?;
-                }
+                MessageChange::Deleted { chat, id } => kept::revoke(&tx, self.keeping, chat, id)?,
                 MessageChange::Removed { chat, id } => forget::remove(&tx, chat, id)?,
                 MessageChange::Accepted {
                     chat,
@@ -310,7 +304,8 @@ impl MessageStore {
         self.connection.execute_batch(
             "DELETE FROM messages; DELETE FROM reactions; DELETE FROM votes;
                  DELETE FROM drafts; DELETE FROM scheduled; DELETE FROM receipts;
-                 DELETE FROM reminders; DELETE FROM photo_text;",
+                 DELETE FROM reminders; DELETE FROM photo_text;
+                 DELETE FROM versions;",
         )
     }
 }
@@ -506,7 +501,9 @@ mod votes;
 pub(crate) use votes::Vote;
 mod backlog;
 mod drafts;
+mod kept;
 mod photo_text;
+pub(crate) use kept::{Keeping, Version};
 mod quick;
 mod transcripts;
 pub(crate) use quick::QuickReply;

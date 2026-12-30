@@ -16,7 +16,7 @@ use crate::library::Library;
 use crate::media::{Fetch, PosterJob};
 use crate::message::{Message, MessageChange};
 use crate::overview::{self, ChatOverview};
-use crate::store::{MessageStore, QuickReply, Reminder, Scheduled};
+use crate::store::{Keeping, MessageStore, QuickReply, Reminder, Scheduled};
 use crate::sync::Sync;
 use crate::text_search::{Case, Kind};
 
@@ -31,6 +31,7 @@ mod gifs;
 pub use forwarding::ForwardRequested;
 pub(crate) use forwarding::Forwarded;
 mod held;
+mod keeping;
 mod members;
 mod older;
 use held::Held;
@@ -129,6 +130,8 @@ enum Input {
     Names(Arc<HashMap<ChatId, PersonName>>),
     /// Something kept beside the messages, touching none.
     Aside(Aside),
+    /// What to keep of messages edited or deleted from now on.
+    Keep(Keeping),
 }
 
 /// What the store keeps beside the messages.
@@ -375,6 +378,8 @@ impl MessageLog {
                 transcribed,
             ],
         };
+        // Before any event: the worker reads its inputs in order.
+        log.send_input(Input::Keep(log.prefs.keeping));
         log.resume_reading_photos(cx);
         log
     }

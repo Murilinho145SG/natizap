@@ -17,6 +17,7 @@ fn message(index: usize) -> Message {
         text: Some("hi".into()),
         edited: false,
         deleted: false,
+        kept: crate::message::Kept::default(),
         delivery: Delivery::Sent,
         quote: None,
         media: None,

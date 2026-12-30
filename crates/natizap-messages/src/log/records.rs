@@ -48,9 +48,11 @@ impl From<Message> for MessageRecord {
             author: message.author,
             sent_at: message.sent_at,
             kind: message.kind,
-            text: message.text,
-            file: message.media_file,
-            deleted: message.deleted,
+            // What the user keeps of a deleted message is for their eyes,
+            // not for the agents and features reading it from here.
+            text: message.text.filter(|_| !message.kept.revoked),
+            file: message.media_file.filter(|_| !message.kept.revoked),
+            deleted: message.deleted || message.kept.revoked,
         }
     }
 }

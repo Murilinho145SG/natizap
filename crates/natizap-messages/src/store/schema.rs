@@ -208,4 +208,16 @@ pub(super) const MIGRATIONS: &[&str] = &[
      );",
     // The message a better copy of the photo or video came in.
     "ALTER TABLE messages ADD COLUMN media_copy_id TEXT;",
+    // What stays readable of messages deleted for everyone and of edited
+    // ones, when the user asks for it. `versions` counts those kept.
+    "ALTER TABLE messages ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE messages ADD COLUMN edited_at INTEGER;
+     ALTER TABLE messages ADD COLUMN versions INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE versions (
+        chat TEXT NOT NULL,
+        id TEXT NOT NULL,
+        text TEXT NOT NULL,
+        written_at INTEGER NOT NULL
+     );
+     CREATE INDEX versions_by_message ON versions (chat, id);",
 ];

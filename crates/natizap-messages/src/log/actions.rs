@@ -76,6 +76,7 @@ impl MessageLog {
             chat,
             id: message_id,
             text: Some(text),
+            at: Local::now().timestamp(),
         }));
         cx.background_spawn(async move {
             if let Err(error) = editing.await {

@@ -16,6 +16,7 @@ pub(super) fn message(chat: &str, id: &str, sent_at: i64, text: &str) -> Message
         text: Some(text.into()),
         edited: false,
         deleted: false,
+        kept: crate::message::Kept::default(),
         delivery: Delivery::Sent,
         quote: None,
         media: None,
@@ -85,6 +86,7 @@ fn keeps_the_first_copy_and_applies_edits_and_deletions() -> rusqlite::Result<()
             chat: chat.clone(),
             id: "a".into(),
             text: Some("hi".into()),
+            at: 15,
         },
         MessageChange::Received(message("1@lid", "b", 20, "oops")),
         MessageChange::Deleted {
@@ -593,6 +595,7 @@ fn forgets_old_text_once_edited_or_deleted() -> rusqlite::Result<()> {
             chat: chat.clone(),
             id: "a".into(),
             text: Some("segunda versão".into()),
+            at: 15,
         },
         MessageChange::Deleted {
             chat: chat.clone(),

@@ -83,6 +83,16 @@ impl ViewOnce {
     }
 }
 
+/// What the user asked to keep of a message after its sender changed it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Kept {
+    /// It was deleted for everyone and is still readable here, unlike a
+    /// [`Message::deleted`] one.
+    pub(crate) revoked: bool,
+    /// What it said before its edits is here too.
+    pub(crate) versions: bool,
+}
+
 /// One message in a chat.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(
@@ -111,6 +121,8 @@ pub(crate) struct Message {
     pub(crate) edited: bool,
     /// Deleted for everyone.
     pub(crate) deleted: bool,
+    /// What stayed readable of it, as the user asked.
+    pub(crate) kept: Kept,
     /// Delivery state of messages sent from here.
     pub(crate) delivery: Delivery,
     /// The message this one replies to.
@@ -157,6 +169,8 @@ pub(crate) enum MessageChange {
         chat: ChatId,
         id: String,
         text: Option<String>,
+        /// When, in Unix seconds.
+        at: i64,
     },
     /// A message was deleted for everyone.
     Deleted { chat: ChatId, id: String },

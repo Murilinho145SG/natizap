@@ -351,6 +351,7 @@ pub(super) fn outgoing_message(
         text: None,
         edited: false,
         deleted: false,
+        kept: crate::message::Kept::default(),
         delivery: Delivery::Sending,
         media: None,
         media_file: None,

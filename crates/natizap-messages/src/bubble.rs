@@ -435,14 +435,17 @@ fn padded(bubble: &Bubble, view: &WeakEntity<ConversationView>, theme: Theme, cx
         .px(px(10.0))
         .py(px(6.0))
         .children(author(bubble, view, theme, cx))
-        .children(forwarded(bubble, theme, cx))
+        .children(mark(bubble, theme, cx))
 }
 
-/// "Forwarded", or "Forwarded many times", as the phone marks them.
-fn forwarded(bubble: &Bubble, theme: Theme, cx: &App) -> Option<Div> {
-    let label = match bubble.forwarding? {
-        Forwarding::Once => "Forwarded",
-        Forwarding::Often => "Forwarded many times",
+/// What heads a bubble under its author: that it was deleted and is kept
+/// here, or "Forwarded", or "Forwarded many times", as the phone marks them.
+fn mark(bubble: &Bubble, theme: Theme, cx: &App) -> Option<Div> {
+    let (icon, label) = match bubble.forwarding {
+        _ if bubble.kept.revoked => (Icon::Trash, "Deleted for everyone"),
+        Some(Forwarding::Once) => (Icon::Forward, "Forwarded"),
+        Some(Forwarding::Often) => (Icon::Forward, "Forwarded many times"),
+        None => return None,
     };
     Some(
         div()
@@ -454,7 +457,7 @@ fn forwarded(bubble: &Bubble, theme: Theme, cx: &App) -> Option<Div> {
             .text_color(rgb(theme.muted))
             .child(
                 svg()
-                    .path(Icon::Forward.path())
+                    .path(icon.path())
                     .size(px(13.0))
                     .text_color(rgb(theme.muted)),
             )
