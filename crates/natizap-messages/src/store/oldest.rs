@@ -15,7 +15,7 @@ impl MessageStore {
         let placeholders = vec!["?"; chats.len()].join(", ");
         let mut statement = self.connection.prepare(&format!(
             "SELECT * FROM messages WHERE chat IN ({placeholders})
-             ORDER BY sent_at, rowid LIMIT 1"
+             ORDER BY sent_at, turn, rowid LIMIT 1"
         ))?;
         let mut rows = statement.query_map(
             params_from_iter(

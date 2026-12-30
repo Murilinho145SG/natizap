@@ -12,6 +12,7 @@ use crate::message::{Delivery, Message, MessageChange, Reaction, ViewOnce};
 #[derive(Debug)]
 pub(crate) struct MessageStore {
     connection: Connection,
+    stamps: Stamps,
 }
 
 impl MessageStore {
@@ -41,7 +42,10 @@ impl MessageStore {
         migrating.commit()?;
         search::follow_arabic(&connection)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
-        Ok(Self { connection })
+        Ok(Self {
+            connection,
+            stamps: Stamps::default(),
+        })
     }
 
     /// Applies a batch of changes in one transaction.
@@ -93,7 +97,9 @@ impl MessageStore {
                         .execute(params![chat.as_str(), id, sound])?;
                     }
                     receipts::catch_up(&tx, chat, id)?;
+                    self.stamps.claim(&tx, id)?;
                 }
+                MessageChange::Stamped { id, at } => self.stamps.stamp(&tx, id, *at)?,
                 MessageChange::Progressed {
                     ids,
                     delivery,
@@ -163,7 +169,7 @@ impl MessageStore {
         let placeholders = vec!["?"; chats.len()].join(", ");
         let mut statement = self.connection.prepare(&format!(
             "SELECT * FROM messages WHERE chat IN ({placeholders}) AND sent_at < ?
-             ORDER BY sent_at DESC, rowid DESC LIMIT {limit}"
+             ORDER BY sent_at DESC, turn DESC, rowid DESC LIMIT {limit}"
         ))?;
         let before = before.unwrap_or(i64::MAX);
         let mut messages = statement
@@ -484,6 +490,8 @@ pub(crate) use quick::QuickReply;
 mod receipts;
 mod reminders;
 pub(crate) use reminders::Reminder;
+mod stamps;
+use stamps::Stamps;
 mod scheduled;
 pub(crate) use scheduled::Scheduled;
 mod forget;

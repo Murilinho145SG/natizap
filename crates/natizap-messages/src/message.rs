@@ -170,6 +170,10 @@ pub(crate) enum MessageChange {
     },
     /// WhatsApp did not accept a message.
     Rejected { chat: ChatId, local_id: String },
+    /// WhatsApp's own time, in Unix seconds, for a message this account
+    /// sent: this computer's clock may be off, and the rest of the chat goes
+    /// by WhatsApp's. Matched by the id WhatsApp gave it.
+    Stamped { id: String, at: i64 },
     /// Messages this account sent got further. Receipts can name the chat by
     /// a different address than the message was filed under, so they match
     /// by id alone; ids are unique.
@@ -249,6 +253,7 @@ impl MessageChange {
             | Self::Reacted { chat, .. }
             | Self::Forgotten { chat, .. } => Some(chat),
             Self::Progressed { .. }
+            | Self::Stamped { .. }
             | Self::MediaSaved { .. }
             | Self::PosterSaved { .. }
             | Self::Starred { .. }

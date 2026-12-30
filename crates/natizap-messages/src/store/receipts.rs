@@ -201,10 +201,10 @@ mod tests {
         connection.execute_batch(&format!(
             "PRAGMA user_version = {repair};
              INSERT INTO messages (chat, id, from_me, sent_at, kind, edited, deleted, delivery)
-             VALUES ('ana@lid', 'read', 1, 10, 'Text', 0, 0, 'sent'),
-                    ('bia@lid', 'arrived', 1, 10, 'Text', 0, 0, 'sent'),
-                    ('caio@lid', 'mine', 1, 10, 'Text', 0, 0, 'sent'),
-                    ('duda@lid', 'failed', 1, 10, 'Text', 0, 0, 'failed');
+             VALUES ('ana@lid', 'read', 1, 10, 'Message', 0, 0, 'sent'),
+                    ('bia@lid', 'arrived', 1, 10, 'Message', 0, 0, 'sent'),
+                    ('caio@lid', 'mine', 1, 10, 'Message', 0, 0, 'sent'),
+                    ('duda@lid', 'failed', 1, 10, 'Message', 0, 0, 'failed');
              INSERT INTO receipts (message_id, reader, delivered_at, read_at)
              VALUES ('read', 'ana@lid', 11, 12), ('arrived', 'bia@lid', 11, NULL),
                     ('mine', 'me@lid', 11, NULL), ('failed', 'duda@lid', 11, 12);"

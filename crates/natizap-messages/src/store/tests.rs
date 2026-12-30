@@ -770,3 +770,39 @@ fn keeps_a_video_note_round() -> rusqlite::Result<()> {
     assert!(kept[0].media.as_ref().is_some_and(|media| media.round));
     Ok(())
 }
+
+#[test]
+fn history_filed_backwards_reads_forwards() -> rusqlite::Result<()> {
+    let connection = Connection::open_in_memory()?;
+    search::define_functions(&connection)?;
+    // The store as it was just before the repair.
+    let repair = MIGRATIONS
+        .iter()
+        .position(|migration| migration.contains("SET turn"))
+        .unwrap_or(MIGRATIONS.len());
+    for migration in &MIGRATIONS[..repair] {
+        connection.execute_batch(migration)?;
+    }
+    connection.execute_batch(&format!("PRAGMA user_version = {repair};"))?;
+    // A history, newest first, then messages as they arrived.
+    for (id, at) in [
+        ("d", 30),
+        ("c", 20),
+        ("b", 20),
+        ("a", 10),
+        ("e", 40),
+        ("f", 40),
+        ("g", 50),
+    ] {
+        connection.execute(
+            "INSERT INTO messages (chat, id, from_me, sent_at, kind, edited, deleted, delivery)
+             VALUES ('1@lid', ?1, 0, ?2, 'Message', 0, 0, 'sent')",
+            params![id, at],
+        )?;
+    }
+    let mut store = MessageStore::init(connection)?;
+    store.apply(&[MessageChange::Received(message("1@lid", "h", 50, "new"))])?;
+    let kept = store.latest(&[ChatId::new("1@lid")], 10)?;
+    assert_eq!(ids(&kept), ["a", "b", "c", "d", "e", "f", "g", "h"]);
+    Ok(())
+}

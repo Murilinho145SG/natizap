@@ -190,4 +190,20 @@ pub(super) const MIGRATIONS: &[&str] = &[
      UPDATE messages SET delivery = 'read'
         WHERE from_me = 1 AND delivery IN ('sent', 'delivered') AND id IN (
             SELECT message_id FROM receipts WHERE read_at IS NOT NULL);",
+    // Orders messages of the same second before `rowid` does. The history
+    // came newest first and was filed that way, so those of the same second
+    // read backwards: they are told by their neighbours as filed, later ones
+    // before or earlier ones after, and turned around.
+    "ALTER TABLE messages ADD COLUMN turn INTEGER NOT NULL DEFAULT 0;
+     WITH filed AS (
+        SELECT chat, sent_at,
+            lag(sent_at) OVER by_filing AS before, lead(sent_at) OVER by_filing AS after
+        FROM messages WINDOW by_filing AS (PARTITION BY chat ORDER BY rowid)
+     )
+     UPDATE messages SET turn = -rowid WHERE (chat, sent_at) IN (
+        SELECT chat, sent_at FROM filed GROUP BY chat, sent_at
+        HAVING count(*) > 1
+            AND total(before > sent_at OR after < sent_at) > 0
+            AND total(before < sent_at OR after > sent_at) = 0
+     );",
 ];
