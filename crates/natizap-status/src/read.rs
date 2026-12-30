@@ -9,7 +9,7 @@ use natizap_protocol::whatsapp_rust::wacore_binary::JidExt as _;
 use natizap_protocol::{ChatId, Content, ContentKind, StatusLink};
 
 use crate::post::Post;
-use crate::store::{Change, Viewer};
+use crate::store::{Change, Reaction, Viewer};
 
 /// Protocol events status learns from.
 pub(crate) const STATUS_EVENTS: &[EventKind] = &[
@@ -26,7 +26,7 @@ pub(crate) fn changes(event: &Event) -> Vec<Change> {
             history
                 .status_v3_messages
                 .iter()
-                .filter_map(from_history)
+                .flat_map(from_history)
                 .collect()
         }),
         Event::Receipt(receipt)
@@ -42,6 +42,7 @@ pub(crate) fn changes(event: &Event) -> Vec<Change> {
                         id: id.to_string(),
                         viewer: viewer.clone(),
                         seen_at: receipt.timestamp.as_secs(),
+                        reaction: None,
                     })
                 })
                 .collect()
@@ -52,6 +53,10 @@ pub(crate) fn changes(event: &Event) -> Vec<Change> {
 
 fn live(inbound: &InboundMessage) -> Option<Change> {
     let source = &inbound.info.source;
+    let by = (!source.is_from_me).then(|| ChatId::new(&source.sender.to_non_ad().to_string()));
+    if let Some(reaction) = reaction(&inbound.message, by, inbound.info.timestamp.as_secs()) {
+        return Some(reaction);
+    }
     if !source.chat.is_status_broadcast() {
         return None;
     }
@@ -68,7 +73,38 @@ fn live(inbound: &InboundMessage) -> Option<Change> {
     )
 }
 
-fn from_history(info: &wa::WebMessageInfo) -> Option<Change> {
+/// The reaction to a status `message` is, if it is one, by `by`.
+fn reaction(message: &wa::Message, by: Option<ChatId>, sent_at: i64) -> Option<Change> {
+    let reaction = message.get_base_message().reaction_message.as_option()?;
+    let key = reaction.key.as_option()?;
+    // It may come in the reactor's own chat; the key says what it is to.
+    if key.remote_jid.as_deref() != Some("status@broadcast") {
+        return None;
+    }
+    Some(Change::Reacted(Reaction {
+        id: key.id.clone()?,
+        by,
+        emoji: reaction.text.clone().filter(|emoji| !emoji.is_empty()),
+        at: reaction.sender_timestamp_ms.unwrap_or(sent_at * 1000),
+    }))
+}
+
+/// A post the phone kept, and what this account reacted to it with.
+fn from_history(info: &wa::WebMessageInfo) -> Vec<Change> {
+    let reacted = info.reactions.iter().filter_map(|reaction| {
+        let mine = reaction.key.as_option()?.from_me.unwrap_or(false);
+        mine.then_some(())?;
+        Some(Change::Reacted(Reaction {
+            id: info.key.as_option()?.id.clone()?,
+            by: None,
+            emoji: reaction.text.clone().filter(|emoji| !emoji.is_empty()),
+            at: reaction.sender_timestamp_ms.unwrap_or(0),
+        }))
+    });
+    post_from_history(info).into_iter().chain(reacted).collect()
+}
+
+fn post_from_history(info: &wa::WebMessageInfo) -> Option<Change> {
     let key = info.key.as_option()?;
     let mine = key.from_me.unwrap_or(false);
     let poster = info
@@ -116,8 +152,8 @@ fn change(
             .map(|id| Change::Removed { poster, id });
     }
     let content = Content::of(message)?;
-    // Status updates are text, photos and videos; the rest (reactions to
-    // statuses, for one) has nothing to show here.
+    // Status updates are text, photos and videos; the rest has nothing to
+    // show here.
     if !matches!(
         content.kind,
         ContentKind::Text | ContentKind::Photo | ContentKind::Video
@@ -140,6 +176,43 @@ fn change(
         file: None,
         seen,
         mine,
+        reaction: None,
         link: StatusLink::of(message),
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use natizap_protocol::whatsapp_rust::prelude::MessageField;
+
+    use super::*;
+
+    fn reaction_to(chat: &str, emoji: &str) -> wa::Message {
+        let mut key = wa::MessageKey::default();
+        key.remote_jid = Some(chat.to_owned());
+        key.id = Some("a".into());
+        let mut reaction = wa::message::ReactionMessage::default();
+        reaction.key = MessageField::some(key);
+        reaction.text = Some(emoji.to_owned());
+        reaction.sender_timestamp_ms = Some(7);
+        let mut message = wa::Message::default();
+        message.reaction_message = MessageField::some(reaction);
+        message
+    }
+
+    fn read(message: &wa::Message) -> Option<Reaction> {
+        match reaction(message, None, 1)? {
+            Change::Reacted(reaction) => Some(reaction),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn reads_reactions_to_statuses_and_to_nothing_else() {
+        let hearted = read(&reaction_to("status@broadcast", "❤️"));
+        assert_eq!(hearted.and_then(|r| r.emoji).as_deref(), Some("❤️"));
+        let taken_back = read(&reaction_to("status@broadcast", ""));
+        assert_eq!(taken_back.map(|r| (r.emoji, r.at)), Some((None, 7)));
+        assert_eq!(read(&reaction_to("1@lid", "❤️")), None);
+    }
 }

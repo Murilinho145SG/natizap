@@ -33,6 +33,8 @@ pub struct Post {
     pub seen: bool,
     /// This account posted it.
     pub mine: bool,
+    /// What this account reacted with, if it did.
+    pub reaction: Option<String>,
     /// Where it leads, such as a song on Spotify.
     pub link: Option<StatusLink>,
 }
@@ -127,6 +129,7 @@ mod tests {
             file: None,
             seen,
             mine: poster == "me",
+            reaction: None,
             link: None,
         }
     }

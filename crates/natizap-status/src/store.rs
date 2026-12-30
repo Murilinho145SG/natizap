@@ -45,6 +45,16 @@ const MIGRATIONS: &[&str] = &[
     // Posts seen on another device, by id: word of one often comes before
     // the post itself, which still has to be decrypted or synced.
     "CREATE TABLE seen_elsewhere (id TEXT PRIMARY KEY, at INTEGER NOT NULL);",
+    // The latest reaction of each person to a post, by its id, `reactor`
+    // empty for this account's own; `emoji` is empty once taken back. `at`
+    // is in milliseconds.
+    "CREATE TABLE reactions (
+        id TEXT NOT NULL,
+        reactor TEXT NOT NULL,
+        emoji TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (id, reactor)
+    );",
 ];
 
 /// Someone who saw one of this account's posts.
@@ -56,6 +66,21 @@ pub struct Viewer {
     pub viewer: ChatId,
     /// When, in Unix seconds.
     pub seen_at: i64,
+    /// What they reacted with, if they did.
+    pub reaction: Option<String>,
+}
+
+/// A reaction to a post.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Reaction {
+    /// Which post.
+    pub(crate) id: String,
+    /// Who reacted; `None` for this account.
+    pub(crate) by: Option<ChatId>,
+    /// With what; `None` once taken back.
+    pub(crate) emoji: Option<String>,
+    /// When, in Unix milliseconds.
+    pub(crate) at: i64,
 }
 
 /// A change to the stored status updates.
@@ -77,6 +102,8 @@ pub(crate) enum Change {
         id: String,
         file: PathBuf,
     },
+    /// Someone reacted to a post, or took their reaction back.
+    Reacted(Reaction),
     /// Someone saw one of this account's posts.
     Viewed(Viewer),
 }
@@ -137,6 +164,7 @@ impl StatusStore {
                         params![poster.as_str(), id, file.to_string_lossy()],
                     )?;
                 }
+                Change::Reacted(reaction) => react(&tx, reaction)?,
                 Change::Viewed(viewer) => {
                     tx.execute(
                         "INSERT OR IGNORE INTO viewers VALUES (?1, ?2, ?3)",
@@ -161,7 +189,13 @@ impl StatusStore {
         self.connection
             .execute("DELETE FROM seen_elsewhere WHERE at < ?1", params![since])?;
         self.connection
-            .prepare("SELECT * FROM posts ORDER BY sent_at")?
+            .execute("DELETE FROM reactions WHERE at < ?1", params![since * 1000])?;
+        self.connection
+            .prepare(
+                "SELECT posts.*, nullif(reactions.emoji, '') AS reaction FROM posts
+                 LEFT JOIN reactions ON reactions.id = posts.id AND reactions.reactor = ''
+                 ORDER BY sent_at",
+            )?
             .query_map([], post_from_row)?
             .collect()
     }
@@ -169,16 +203,47 @@ impl StatusStore {
     /// Who saw this account's posts, earliest first.
     pub(crate) fn viewers(&self) -> rusqlite::Result<Vec<Viewer>> {
         self.connection
-            .prepare("SELECT id, viewer, seen_at FROM viewers ORDER BY seen_at")?
+            .prepare(
+                "SELECT viewers.id, viewer, seen_at, nullif(emoji, '') FROM viewers
+                 LEFT JOIN reactions
+                 ON reactions.id = viewers.id AND reactions.reactor = viewers.viewer
+                 ORDER BY seen_at",
+            )?
             .query_map([], |row| {
                 Ok(Viewer {
                     id: row.get(0)?,
                     viewer: ChatId::new(&row.get::<_, String>(1)?),
                     seen_at: row.get(2)?,
+                    reaction: row.get(3)?,
                 })
             })?
             .collect()
     }
+}
+
+/// Keeps `reaction` unless a later one of the same person is known: the
+/// phone's history may bring an older one after it.
+fn react(tx: &rusqlite::Transaction<'_>, reaction: &Reaction) -> rusqlite::Result<()> {
+    let reactor = reaction.by.as_ref().map_or("", ChatId::as_str);
+    tx.execute(
+        "INSERT INTO reactions VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (id, reactor) DO UPDATE SET emoji = excluded.emoji, at = excluded.at
+         WHERE excluded.at >= at",
+        params![
+            reaction.id,
+            reactor,
+            reaction.emoji.as_deref().unwrap_or_default(),
+            reaction.at
+        ],
+    )?;
+    // Whoever reacts has seen it, whether or not they send receipts.
+    if reaction.by.is_some() {
+        tx.execute(
+            "INSERT OR IGNORE INTO viewers VALUES (?1, ?2, ?3)",
+            params![reaction.id, reactor, reaction.at / 1000],
+        )?;
+    }
+    Ok(())
 }
 
 fn insert(tx: &rusqlite::Transaction<'_>, post: &Post) -> rusqlite::Result<()> {
@@ -261,6 +326,7 @@ fn post_from_row(row: &Row<'_>) -> rusqlite::Result<Post> {
         file: row.get::<_, Option<String>>("file")?.map(PathBuf::from),
         seen: row.get("seen")?,
         mine: row.get("mine")?,
+        reaction: row.get("reaction")?,
         link: row
             .get::<_, Option<String>>("link_label")?
             .map(|label| -> rusqlite::Result<StatusLink> {
@@ -294,6 +360,7 @@ mod tests {
             file: None,
             seen: false,
             mine: false,
+            reaction: None,
             link: None,
         }
     }
@@ -363,6 +430,37 @@ mod tests {
     }
 
     #[test]
+    fn keeps_the_latest_reaction_of_each_person() -> rusqlite::Result<()> {
+        let mut store = StatusStore::in_memory()?;
+        let now = 10 * DAY;
+        let bia = ChatId::new("2@lid");
+        let react = |by: Option<&ChatId>, emoji: Option<&str>, at: i64| {
+            Change::Reacted(Reaction {
+                id: "a".into(),
+                by: by.cloned(),
+                emoji: emoji.map(str::to_owned),
+                at: now * 1000 + at,
+            })
+        };
+        store.apply(&[
+            Change::Posted(Box::new(post("a", now - 10))),
+            react(None, Some("😂"), 2),
+            react(None, Some("❤️"), 1),
+            react(Some(&bia), Some("👏"), 1),
+        ])?;
+        assert_eq!(store.recent(now)?[0].reaction.as_deref(), Some("😂"));
+        let viewers = store.viewers()?;
+        assert_eq!(viewers.len(), 1, "who reacted saw it");
+        assert_eq!(viewers[0].viewer, bia);
+        assert_eq!(viewers[0].reaction.as_deref(), Some("👏"));
+
+        store.apply(&[react(None, None, 3), react(Some(&bia), None, 3)])?;
+        assert_eq!(store.recent(now)?[0].reaction, None);
+        assert_eq!(store.viewers()?[0].reaction, None);
+        Ok(())
+    }
+
+    #[test]
     fn forgets_what_is_older_than_a_day_or_deleted() -> rusqlite::Result<()> {
         let mut store = StatusStore::in_memory()?;
         let now = 10 * DAY;
@@ -378,6 +476,7 @@ mod tests {
                 id: "old".into(),
                 viewer: ChatId::new("2@lid"),
                 seen_at: now - DAY,
+                reaction: None,
             }),
         ])?;
         let ids: Vec<String> = store.recent(now)?.into_iter().map(|p| p.id).collect();

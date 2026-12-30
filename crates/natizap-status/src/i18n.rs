@@ -25,6 +25,11 @@ pub const PT_BR: Catalog = &[
     ("Close (Esc)", "Fechar (Esc)"),
     ("Save as…", "Salvar como…"),
     ("Saved", "Salvo"),
+    ("Another reaction", "Outra reação"),
+    (
+        "Could not react: {error}",
+        "Não foi possível reagir: {error}",
+    ),
     (
         "This status is no longer available to save.",
         "Este status não está mais disponível para salvar.",

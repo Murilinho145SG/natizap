@@ -16,13 +16,15 @@ use natizap_profiles::ProfilePictures;
 use natizap_protocol::{ChatId, ContentKind, Reply, StatusLink};
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{
-    Alert, AlertTone, Button, ButtonVariant, Icon, Submitted, TextInput, Tr as _, avatar,
+    Alert, AlertTone, Button, ButtonVariant, EmojiPicker, Icon, Submitted, TextInput, Tr as _,
+    avatar,
 };
 
 use crate::book::StatusBook;
 use crate::pane::when;
 use crate::post::{Post, Poster};
 
+mod reacting;
 mod reply;
 mod saving;
 mod stage;
@@ -33,7 +35,7 @@ const STILL: Duration = Duration::from_secs(5);
 const VIDEO: Duration = Duration::from_secs(15);
 /// A press shorter than this is a tap that steps; longer, a hold.
 const TAP: Duration = Duration::from_millis(220);
-/// Quick reactions, sent as a reply, as on the phone.
+/// The reactions offered at once, the default heart first.
 const QUICK: [&str; 6] = ["❤️", "😂", "😮", "😢", "🙏", "👏"];
 
 /// The user closed the status.
@@ -96,6 +98,8 @@ pub struct StatusViewer {
     advancing: bool,
     /// What came of saving the post on screen.
     notice: Option<(AlertTone, SharedString)>,
+    /// Every emoji to react with, while asked for.
+    emoji: Option<Entity<EmojiPicker>>,
     focus: FocusHandle,
 }
 
@@ -167,6 +171,7 @@ impl StatusViewer {
             viewers_open: false,
             advancing: false,
             notice: None,
+            emoji: None,
             focus,
         };
         viewer.at_post = viewer.poster(cx).map_or(0, |poster| poster.start());
@@ -210,6 +215,7 @@ impl StatusViewer {
         self.player = None;
         self.viewers_open = false;
         self.notice = None;
+        self.emoji = None;
         let Some(post) = self.post(cx) else {
             return;
         };
@@ -322,6 +328,7 @@ impl StatusViewer {
 
     fn on_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
         match event.keystroke.key.as_str() {
+            "escape" if self.emoji.is_some() => self.close_emoji(cx),
             "escape" => cx.emit(StatusClosed),
             "left" => self.back(cx),
             "right" => self.forward(cx),
@@ -542,6 +549,7 @@ mod tests {
                 file: None,
                 seen: false,
                 mine: false,
+                reaction: None,
                 link: None,
             }],
         }

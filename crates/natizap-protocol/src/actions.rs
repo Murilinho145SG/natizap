@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use gpui::{App, AppContext as _, Task};
 use gpui_tokio::Tokio;
 use whatsapp_rust::prelude::{Client, MessageBuilderExt as _, MessageExt as _, MessageField, wa};
+use whatsapp_rust::wacore_binary::JidExt as _;
 use whatsapp_rust::{Jid, MessageId, MessageRef, PinDuration, RevokeType};
 
 use crate::ChatId;
@@ -508,9 +509,12 @@ pub(crate) async fn react(
     emoji: Option<String>,
 ) -> Result<(), ActionError> {
     let from_me = sender.is_none();
-    // Only group messages name their author in the key.
+    // Group messages and statuses name their author in the key; WhatsApp
+    // sends a status' reaction to that author alone.
     let participant = match &sender {
-        Some(sender) if chat.to_string().ends_with("@g.us") => Some(jid(sender)?.to_string()),
+        Some(sender) if chat.is_group() || chat.is_status_broadcast() => {
+            Some(jid(sender)?.to_string())
+        }
         _ => None,
     };
     let mut key = wa::MessageKey::default();
