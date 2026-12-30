@@ -192,6 +192,12 @@ fn show(
         });
     }
     if seat.opened || seat.refresh {
+        if chat.id.is_group() {
+            seat.members.tags = store.member_tags(&chat.addresses).unwrap_or_else(|error| {
+                tracing::error!(%error, "could not read a group's tags");
+                HashMap::new()
+            });
+        }
         let (rows, resend, oldest) = thread(store, chat, &seat.members, seat.reach, seat.extra);
         if let Output::Thread { older, .. } = &rows {
             seat.older = *older;

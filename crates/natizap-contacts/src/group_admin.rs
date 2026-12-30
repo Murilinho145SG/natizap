@@ -4,6 +4,7 @@
 
 mod view;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui::prelude::*;
@@ -12,7 +13,8 @@ use gpui::{
     Point, SharedString, Task, Window,
 };
 use natizap_protocol::{
-    ActionError, ChatId, GROUP_DESCRIPTION_LIMIT, GROUP_NAME_LIMIT, GroupRule, MemberChange,
+    ActionError, ChatId, GROUP_DESCRIPTION_LIMIT, GROUP_NAME_LIMIT, GroupRule, MEMBER_TAG_LIMIT,
+    Member, MemberChange, MemberTag,
 };
 use natizap_ui::{Submitted, TextInput, Tr as _, fill};
 
@@ -28,6 +30,8 @@ pub struct MembersAddRequested;
 pub(crate) enum GroupField {
     Name,
     Description,
+    /// The tag this account shows in it.
+    Tag,
 }
 
 impl GroupField {
@@ -35,6 +39,7 @@ impl GroupField {
         match self {
             Self::Name => GROUP_NAME_LIMIT,
             Self::Description => GROUP_DESCRIPTION_LIMIT,
+            Self::Tag => MEMBER_TAG_LIMIT,
         }
     }
 }
@@ -68,6 +73,46 @@ pub(crate) struct Admin {
 }
 
 impl EventEmitter<MembersAddRequested> for ProfilePanel {}
+
+/// This account set its tag in the group whose profile shows, or cleared
+/// it when empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnTagSet(pub String);
+
+impl EventEmitter<OwnTagSet> for ProfilePanel {}
+
+impl ProfilePanel {
+    /// Shows the tags kept of the group's members, by address: they may be
+    /// newer than the server's answer, which came when the profile opened.
+    pub fn set_member_tags(&mut self, tags: HashMap<ChatId, MemberTag>, cx: &mut Context<Self>) {
+        if self.tags != tags {
+            self.tags = tags;
+            cx.notify();
+        }
+    }
+
+    /// The tag this account shows in the group.
+    pub(crate) fn own_tag(&self, cx: &App) -> Option<String> {
+        let protocol = self.protocol.read(cx);
+        let member = self.group.as_ref()?.members.iter().find(|member| {
+            protocol.is_own(&member.address)
+                || member
+                    .phone
+                    .as_ref()
+                    .is_some_and(|phone| protocol.is_own(phone))
+        })?;
+        tag_of(member, &self.tags)
+    }
+}
+
+/// The newest tag of `member`, from the server and from those kept.
+pub(crate) fn tag_of(member: &Member, kept: &HashMap<ChatId, MemberTag>) -> Option<String> {
+    MemberTag::newest([
+        member.tag.as_ref(),
+        kept.get(&member.address),
+        member.phone.as_ref().and_then(|phone| kept.get(phone)),
+    ])
+}
 
 impl ProfilePanel {
     /// Whether this account may change the group's name, picture and
@@ -175,17 +220,19 @@ impl ProfilePanel {
                 .as_ref()
                 .and_then(|group| group.description.clone())
                 .unwrap_or_default(),
+            GroupField::Tag => self.own_tag(cx).unwrap_or_default(),
         };
         let input = cx.new(|cx| {
             let input = TextInput::new(
                 match field {
                     GroupField::Name => "Group name",
                     GroupField::Description => "Group description",
+                    GroupField::Tag => "Your tag in this group",
                 },
                 cx,
             );
             match field {
-                GroupField::Name => input,
+                GroupField::Name | GroupField::Tag => input,
                 GroupField::Description => input.wrapping(),
             }
         });
@@ -230,6 +277,15 @@ impl ProfilePanel {
                     saving,
                     "Could not change the description: {error}",
                     |_, (), _| {},
+                    cx,
+                );
+            }
+            GroupField::Tag => {
+                let saving = protocol.set_member_tag(&self.chat, text.clone(), cx);
+                self.run_change(
+                    saving,
+                    "Could not change your tag: {error}",
+                    |_, (), cx| cx.emit(OwnTagSet(text)),
                     cx,
                 );
             }

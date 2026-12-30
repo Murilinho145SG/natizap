@@ -69,6 +69,8 @@ pub struct ProfilePanel {
     pub(crate) pictures: Entity<ProfilePictures>,
     /// What people are called, to name a group's members.
     pub(crate) names: Arc<HashMap<ChatId, PersonName>>,
+    /// The tags kept of the group's members.
+    pub(crate) tags: HashMap<ChatId, natizap_protocol::MemberTag>,
     /// Every member is listed, not only the first.
     pub(crate) all_members: bool,
     pub(crate) summary: Option<ChatSummary>,
@@ -148,6 +150,7 @@ impl ProfilePanel {
             protocol: protocol.clone(),
             pictures: pictures.clone(),
             names: Arc::default(),
+            tags: HashMap::new(),
             all_members: false,
             summary: None,
             settings: None,

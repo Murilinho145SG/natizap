@@ -220,4 +220,13 @@ pub(super) const MIGRATIONS: &[&str] = &[
         written_at INTEGER NOT NULL
      );
      CREATE INDEX versions_by_message ON versions (chat, id);",
+    // The tags members of groups set for themselves, by each address they
+    // are known under; empty once cleared.
+    "CREATE TABLE member_tags (
+        chat TEXT NOT NULL,
+        person TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        set_at INTEGER NOT NULL,
+        PRIMARY KEY (chat, person)
+     );",
 ];

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use gpui::{App, SharedString};
-use natizap_protocol::{ChatId, PersonName};
+use natizap_protocol::{ChatId, MemberTag, PersonName};
 use natizap_ui::Tr as _;
 use natizap_ui::name_tint;
 use natizap_ui::theme::Theme;
@@ -28,6 +28,8 @@ pub(crate) struct Author {
     /// Their role under their name, e.g. "Community admin", in English
     /// to translate where drawn.
     pub(crate) role: Option<&'static str>,
+    /// The tag they set for themselves in the group.
+    pub(crate) tag: Option<SharedString>,
 }
 
 /// The colour a name is drawn in, chosen while the theme is not at hand
@@ -65,6 +67,9 @@ pub(crate) struct Members {
     pub(crate) community_admins: Vec<ChatId>,
     /// Each member's phone-number address by their other address.
     pub(crate) phones: HashMap<ChatId, ChatId>,
+    /// The tags members set for themselves, by address; empty once
+    /// cleared.
+    pub(crate) tags: HashMap<ChatId, MemberTag>,
     /// What people are called, by address, for messages that came without
     /// a name and for names saved in the address book.
     pub(crate) names: Arc<HashMap<ChatId, PersonName>>,
@@ -224,6 +229,10 @@ impl Author {
                 .iter()
                 .any(|admin| admin == sender || admin == phone_address)
                 .then_some("Community admin"),
+            tag: MemberTag::newest(
+                [sender, phone_address].map(|address| senders.members.tags.get(address)),
+            )
+            .map(Into::into),
         }
     }
 }

@@ -531,6 +531,14 @@ impl Protocol {
             .is_ok_and(|client| actions::own_addresses(&client).contains(chat))
     }
 
+    /// This account's own addresses; none until the device is linked.
+    #[must_use]
+    pub fn own_addresses(&self) -> Vec<ChatId> {
+        self.connection
+            .client()
+            .map_or_else(|_| Vec::new(), |client| actions::own_addresses(&client))
+    }
+
     /// What `chat`'s profile shows: their about line, and a business's
     /// public details.
     pub fn profile(&self, chat: &ChatId, cx: &App) -> Task<Result<Profile, ActionError>> {

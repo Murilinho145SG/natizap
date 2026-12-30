@@ -190,6 +190,7 @@ impl MessageLog {
         cx.spawn(async move |this, cx| match loading.await {
             Ok(group) => {
                 let _ = this.update(cx, |log, cx| {
+                    log.keep_tags(chat.clone(), &group);
                     let members = Members {
                         community_admins: if group.community_announcements {
                             group.admins.clone()

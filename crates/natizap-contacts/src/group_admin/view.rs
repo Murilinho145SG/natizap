@@ -52,7 +52,7 @@ impl ProfilePanel {
                 .children(self.requests(theme, cx));
         }
         if self.is_member(cx) {
-            section = section.child(
+            section = section.child(self.tag_row(theme, cx)).child(
                 clickable(
                     row(Icon::Leave, cx.tr("Leave group"), theme),
                     "leave-group",
@@ -74,6 +74,28 @@ impl ProfilePanel {
                 .text_color(rgb(theme.muted))
                 .child(note)
         })))
+    }
+
+    /// This account's tag in the group, which a click writes.
+    fn tag_row(&self, theme: Theme, cx: &mut Context<Self>) -> AnyElement {
+        let tag = self.own_tag(cx);
+        clickable(
+            row(Icon::Contact, cx.tr("Your tag in this group"), theme),
+            "own-tag",
+            theme,
+        )
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(13.5))
+                .text_color(rgb(theme.muted))
+                .child(tag.unwrap_or_else(|| cx.tr("None").to_owned())),
+        )
+        .on_click(cx.listener(|panel, _, window, cx| {
+            panel.start_editing(GroupField::Tag, window, cx);
+        }))
+        .into_any_element()
     }
 
     /// An admin's rows: adding people, and the invite link once shown.

@@ -147,7 +147,9 @@ answers by showing the contacts' `ProfilePanel` beside it. The panel emits
 answers with `ConversationView::show_tile`, `ConversationView::browse_media`
 and `ConversationView::browse_starred`. A group's profile runs the group
 for its admins (name, description, picture, members, rules, invite link,
-join requests) and lets anyone leave; its `MembersAddRequested` the binary
+join requests) and lets anyone leave or set their own tag there
+(`OwnTagSet`, which the binary hands to `MessageLog::own_tag_set`: the
+message store keeps every member's tag and gives them back to the panel); its `MembersAddRequested` the binary
 answers with the chats' `ChatPicker::people`, handing the people chosen
 to `ProfilePanel::add_members`. A person's profile lists the groups
 shared with them, from the contacts' `GroupsInCommon`, which asks who is

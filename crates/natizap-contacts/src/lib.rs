@@ -19,7 +19,7 @@ mod panel;
 mod sections;
 mod upcoming;
 
-pub use group_admin::MembersAddRequested;
+pub use group_admin::{MembersAddRequested, OwnTagSet};
 pub use groups_in_common::GroupsInCommon;
 pub use i18n::PT_BR;
 pub use members::PersonOpened;

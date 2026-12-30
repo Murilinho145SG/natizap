@@ -9,10 +9,11 @@ use gpui::{
     App, Context, Div, FontWeight, MouseButton, MouseDownEvent, SharedString, Stateful, div, px,
     rgb, svg,
 };
-use natizap_protocol::{ChatId, GroupInfo, Member, PersonName, Role};
+use natizap_protocol::{ChatId, GroupInfo, Member, MemberTag, PersonName, Role};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{BadgeTone, Icon, Tr as _, avatar, badge, fill, separator};
 
+use crate::group_admin::tag_of;
 use crate::panel::ProfilePanel;
 
 /// The user picked someone in a group to see their profile.
@@ -42,6 +43,8 @@ pub(crate) struct Listed {
     /// Their number, beside a name that is not saved.
     pub(crate) phone: Option<String>,
     pub(crate) role: Role,
+    /// The tag they set for themselves.
+    pub(crate) tag: Option<String>,
     pub(crate) own: bool,
 }
 
@@ -50,6 +53,7 @@ pub(crate) struct Listed {
 pub(crate) fn listed(
     members: &[Member],
     names: &HashMap<ChatId, PersonName>,
+    tags: &HashMap<ChatId, MemberTag>,
     is_own: impl Fn(&ChatId) -> bool,
 ) -> Vec<Listed> {
     let mut listed: Vec<(bool, Listed)> = members
@@ -87,6 +91,7 @@ pub(crate) fn listed(
                 name,
                 phone,
                 role: member.role,
+                tag: tag_of(member, tags),
                 own,
             };
             (saved.is_some(), entry)
@@ -113,7 +118,7 @@ impl ProfilePanel {
     /// The group's member count heading, its members and how it began.
     pub(crate) fn members(&self, group: &GroupInfo, cx: &mut Context<Self>) -> Div {
         let theme = *cx.theme();
-        let listed = listed(&group.members, &self.names, |address| {
+        let listed = listed(&group.members, &self.names, &self.tags, |address| {
             self.protocol.read(cx).is_own(address)
         });
         let total = listed.len();
@@ -260,14 +265,26 @@ fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
-                .text_size(px(14.5))
-                .text_color(rgb(theme.text))
-                .child(if member.own {
-                    cx.tr("You").to_owned()
-                } else {
-                    member.name.clone()
-                }),
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(14.5))
+                        .text_color(rgb(theme.text))
+                        .child(if member.own {
+                            cx.tr("You").to_owned()
+                        } else {
+                            member.name.clone()
+                        }),
+                )
+                .children(member.tag.clone().map(|tag| {
+                    div()
+                        .truncate()
+                        .text_size(px(12.5))
+                        .text_color(rgb(theme.muted))
+                        .child(tag)
+                })),
         )
         .child(
             div()
@@ -339,6 +356,7 @@ mod tests {
             address: ChatId::new(address),
             phone: phone.map(ChatId::new),
             role,
+            tag: None,
         }
     }
 
@@ -366,7 +384,9 @@ mod tests {
                 },
             ),
         ]);
-        let listed = listed(&members, &names, |address| address.as_str() == "4@lid");
+        let listed = listed(&members, &names, &HashMap::new(), |address| {
+            address.as_str() == "4@lid"
+        });
         let shown: Vec<(&str, Option<&str>)> = listed
             .iter()
             .map(|member| (member.name.as_str(), member.phone.as_deref()))
@@ -380,5 +400,25 @@ mod tests {
                 ("~ Caio", Some("+55 11 91111-1111")),
             ]
         );
+    }
+
+    #[test]
+    fn a_tag_kept_here_wins_over_an_older_one_from_the_server() {
+        let tag = |text: &str, set_at| MemberTag {
+            text: text.into(),
+            set_at,
+        };
+        let phone = "5511911111111@s.whatsapp.net";
+        let tagged = Member {
+            tag: Some(tag("Síndica", 10)),
+            ..member("1@lid", Some(phone), Role::Member)
+        };
+        let shown = |kept| {
+            let kept = HashMap::from([(ChatId::new(phone), kept)]);
+            tag_of(&tagged, &kept)
+        };
+        assert_eq!(shown(tag("Vizinha", 20)).as_deref(), Some("Vizinha"));
+        assert_eq!(shown(tag("Vizinha", 5)).as_deref(), Some("Síndica"));
+        assert_eq!(shown(tag("", 20)), None);
     }
 }

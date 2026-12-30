@@ -63,7 +63,7 @@ fn jids(people: &[ChatId]) -> Result<Vec<Jid>, ActionError> {
 
 impl Protocol {
     /// Runs `action` on group `chat` once its address reads.
-    fn on_group<R, F>(
+    pub(crate) fn on_group<R, F>(
         &self,
         chat: &ChatId,
         cx: &App,
