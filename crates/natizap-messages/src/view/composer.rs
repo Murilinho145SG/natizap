@@ -66,7 +66,7 @@ impl ConversationView {
                 .update(cx, |composer, cx| composer.clear(window, cx));
             return;
         }
-        let reply = self.replying.take().map(|replying| replying.reply);
+        let reply = self.take_reply(cx);
         let (text, mentions) = self.take_mentions(&text);
         self.unread.caught_up();
         let open = self
@@ -147,7 +147,7 @@ impl ConversationView {
             &preview,
             window,
             |this, _, sent: &PreviewSent, window, cx| {
-                let reply = this.replying.take().map(|replying| replying.reply);
+                let reply = this.take_reply(cx);
                 let PreviewSent { files, send_as } = sent.clone();
                 let pane = this.pane;
                 this.log.update(cx, |log, cx| {

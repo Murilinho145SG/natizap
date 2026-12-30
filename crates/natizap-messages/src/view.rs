@@ -454,6 +454,14 @@ impl ConversationView {
         cx.notify();
     }
 
+    /// The message the next one sent replies to, which it takes: the
+    /// composer goes back to a plain message.
+    pub fn take_reply(&mut self, cx: &mut Context<Self>) -> Option<Reply> {
+        let replying = self.replying.take()?;
+        cx.notify();
+        Some(replying.reply)
+    }
+
     /// Opens an attachment, downloading it first: videos in the carousel,
     /// anything else as the system or its bubble plays it.
     pub(crate) fn open_media(&mut self, media: &MediaView, cx: &mut Context<Self>) {

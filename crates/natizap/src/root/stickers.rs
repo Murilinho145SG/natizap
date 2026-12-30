@@ -27,14 +27,20 @@ impl Root {
         // The tray stays open after a sticker is sent, as on the phone, to
         // send another.
         let (sending, files) = (messages.clone(), shelf.clone());
+        let replying = conversation.downgrade();
         cx.subscribe(&picker, move |_, _, StickerPicked(favorite), cx| {
             let favorite = favorite.clone();
             // A sticker still downloading shows from where it will land.
             let file = favorite
                 .file
                 .unwrap_or_else(|| files.read(cx).file_for(&favorite.sticker));
+            let reply = replying
+                .update(cx, ConversationView::take_reply)
+                .ok()
+                .flatten();
+            let (sticker, sound_file) = (favorite.sticker, favorite.sound_file);
             sending.update(cx, |log, cx| {
-                log.send_sticker(pane, favorite.sticker, Some(file), favorite.sound_file, cx);
+                log.send_sticker(pane, sticker, Some(file), sound_file, reply, cx);
             });
         })
         .detach();

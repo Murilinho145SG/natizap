@@ -127,7 +127,8 @@ pub(crate) struct Kept {
 }
 
 /// Sends `kept` to `to` again, as a `kind` message of this account's own,
-/// not marked as forwarded; a sticker takes its `sound` along. A file is
+/// not marked as forwarded, replying to `reply`; a sticker takes its
+/// `sound` along. A file is
 /// not uploaded again while WhatsApp's servers still hold it; once its link
 /// expired it goes up again from this computer's copy, so the answer says
 /// where it now lives.
@@ -137,9 +138,13 @@ pub(crate) async fn send_again(
     kind: ContentKind,
     kept: Kept,
     sound: Option<Kept>,
+    reply: Option<Reply>,
 ) -> Result<SentMedia, ActionError> {
     let (media, fresh) = standing(&client, kind, kept).await?;
     let mut message = media_message(kind, &media, None, fresh);
+    if let Some(reply) = reply {
+        message.set_context_info(reply_context(&client, reply)?);
+    }
     let sound = match sound {
         Some(sound) => match standing(&client, ContentKind::Audio, sound).await {
             Ok((sound, fresh)) => {

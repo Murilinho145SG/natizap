@@ -171,7 +171,7 @@ impl ConversationView {
         }
         match recorder.stop() {
             Ok(take) => {
-                let reply = self.replying.take().map(|replying| replying.reply);
+                let reply = self.take_reply(cx);
                 self.log
                     .update(cx, |log, cx| log.send_note(self.pane, take, reply, cx));
             }
