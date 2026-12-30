@@ -87,7 +87,7 @@ sonora = "0.3"
 ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 # Must match the version GPUI uses for RenderImage frames.
 hayro = "0.9"
-image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 # Draws Lottie stickers. All Rust: anyone can send one, and a memory bug in
 # a C++ renderer would be theirs to use.
 rasterlottie = { version = "0.3", default-features = false, features = ["images"] }
