@@ -223,7 +223,12 @@ impl StatusViewer {
             book.mark_seen(&post, cx);
             book.want(&post, cx);
         });
-        self.ask_player(cx);
+        // Once this update is over: the first post shows while the viewer is
+        // still being made, and nobody hears it yet.
+        let viewer = cx.weak_entity();
+        cx.defer(move |cx| {
+            let _ = viewer.update(cx, Self::ask_player);
+        });
         cx.notify();
     }
 
