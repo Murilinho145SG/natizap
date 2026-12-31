@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use gpui::prelude::*;
 use gpui::{
-    App, ClickEvent, Context, Div, FontWeight, Pixels, SharedString, Stateful, Window, div, px,
-    rgb, svg,
+    App, ClickEvent, Context, Div, FontWeight, Hsla, MouseButton, Pixels, SharedString, Stateful,
+    Window, div, px, rgb, svg,
 };
 use natizap_protocol::ChatId;
 use natizap_ui::Tr as _;
@@ -88,9 +88,10 @@ pub(super) fn header_alone(header: impl IntoElement) -> Div {
     div().pt(px(GAP)).pb(px(GAP)).child(header)
 }
 
-/// The chat's picture, name and, for a person, their number, which ask
-/// for the chat's profile when clicked, and the chat's buttons; with
-/// other panes beside, it drags its pane and maximizes or closes it.
+/// The chat's picture, name and, for a person, their number, and the
+/// chat's buttons. All of it but the buttons asks for the chat's profile
+/// when clicked, and lights up so; with other panes beside, it drags its
+/// pane and maximizes or closes it.
 pub(super) fn header(
     chat: &OpenChat,
     picture: Option<PathBuf>,
@@ -122,7 +123,12 @@ pub(super) fn header(
         .rounded(theme.capsule())
         .bg(theme.glass_fill())
         .map(|header| theme.glass(header))
-        .child(who(chat, picture, subtitle, agent, cx))
+        .cursor_pointer()
+        // As see-through as the glass, or the messages under it would
+        // vanish as it lights up.
+        .hover(|header| header.bg(Hsla::from(rgb(theme.raised)).opacity(theme.glass_fill().a)))
+        .on_click(cx.listener(|this, _, _, cx| this.request_profile(cx)))
+        .child(who(chat, picture, subtitle, agent, theme))
         .child(
             div()
                 .ml_auto()
@@ -130,6 +136,9 @@ pub(super) fn header(
                 .flex()
                 .items_center()
                 .gap_1()
+                // A press on a button, or between two, is not one on the
+                // bar around them.
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 // Channels and broadcast lists cannot be called.
                 .when(chat.id.is_conversation(), |buttons| {
                     buttons.children(call_buttons(&chat.id, cx))
@@ -159,33 +168,22 @@ pub(super) fn header(
         )
 }
 
-/// Who the chat is with: their picture, name and the line under it,
-/// which opens their profile and lights up so; the buttons beside it
-/// light up on their own.
+/// Who the chat is with: their picture, name and the line under it.
 fn who(
     chat: &OpenChat,
     picture: Option<PathBuf>,
     subtitle: Option<String>,
     agent: Option<SharedString>,
-    cx: &mut Context<ConversationView>,
-) -> Stateful<Div> {
-    let theme = *cx.theme();
+    theme: Theme,
+) -> Div {
     div()
-        .id("chat-header-who")
-        // As wide as who it names, so only they light up; a long name
-        // still gives way to the buttons.
+        // A long name gives way to the buttons.
         .min_w_0()
-        .h_full()
         .flex()
         .items_center()
         .gap_3()
         .pl_2()
         .pr_4()
-        .my_1()
-        .rounded(theme.capsule())
-        .cursor_pointer()
-        .hover(|who| who.bg(rgb(theme.raised)))
-        .on_click(cx.listener(|this, _, _, cx| this.request_profile(cx)))
         .child(avatar(chat.id.as_str(), &chat.title, picture, px(38.0)))
         .child(
             div()
