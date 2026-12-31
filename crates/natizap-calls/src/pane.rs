@@ -100,7 +100,7 @@ impl CallsPane {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .cursor_pointer()
                     .hover(|row| row.bg(theme.hover))
                     .on_click(cx.listener(move |_, _, _, cx| {

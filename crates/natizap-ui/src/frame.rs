@@ -14,7 +14,7 @@ use crate::theme::Theme;
 /// Width of the invisible band around the window that resizes it, also used
 /// for the shadow.
 const EDGE: Pixels = px(10.0);
-const CORNER_RADIUS: Pixels = px(10.0);
+const CORNER_RADIUS: f32 = 10.0;
 /// Height of a [`title_strip`].
 pub const TITLE_STRIP_HEIGHT: Pixels = px(40.0);
 /// macOS's close, minimize and zoom buttons: 12 points high, with their
@@ -125,16 +125,16 @@ pub fn bare_window_frame(
         .when(!tiling.left, Styled::border_l_1)
         .when(!tiling.right, Styled::border_r_1)
         .when(!(tiling.top || tiling.left), |body| {
-            body.rounded_tl(CORNER_RADIUS)
+            body.rounded_tl(theme.corner(CORNER_RADIUS))
         })
         .when(!(tiling.top || tiling.right), |body| {
-            body.rounded_tr(CORNER_RADIUS)
+            body.rounded_tr(theme.corner(CORNER_RADIUS))
         })
         .when(!(tiling.bottom || tiling.left), |body| {
-            body.rounded_bl(CORNER_RADIUS)
+            body.rounded_bl(theme.corner(CORNER_RADIUS))
         })
         .when(!(tiling.bottom || tiling.right), |body| {
-            body.rounded_br(CORNER_RADIUS)
+            body.rounded_br(theme.corner(CORNER_RADIUS))
         })
         .when(!tiling.is_tiled(), |body| {
             body.shadow(vec![
@@ -277,7 +277,7 @@ fn window_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_md()
+        .rounded(theme.corner(6.0))
         .text_color(rgb(theme.muted))
         .hover(move |style| style.bg(rgb(hover)).text_color(rgb(theme.text)))
         // Keep the title bar from starting a window move under the button.

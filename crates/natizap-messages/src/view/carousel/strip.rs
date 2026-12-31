@@ -46,7 +46,7 @@ pub(super) fn strip(carousel: &Carousel, cx: &mut Context<ConversationView>) -> 
             .items_center()
             .justify_center()
             .overflow_hidden()
-            .rounded_md()
+            .rounded(theme.corner(6.0))
             .bg(rgb(theme.raised))
             .border_2()
             .border_color(if current {

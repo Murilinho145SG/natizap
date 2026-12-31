@@ -391,7 +391,7 @@ impl ConversationView {
             .gap_3()
             .mx_3()
             .px_4()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(theme.glass_fill())
             .map(|bar| theme.glass(bar))
             .text_size(px(13.5))

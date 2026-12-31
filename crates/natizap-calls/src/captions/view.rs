@@ -133,7 +133,7 @@ pub(crate) fn captions_strip(
                     .max_w(widest)
                     .px_3()
                     .py_1p5()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .bg(rgb(theme.panel))
                     .flex()
                     .flex_col()

@@ -132,7 +132,7 @@ impl FocusSettings {
             .w(px(44.0))
             .py_1()
             .text_center()
-            .rounded_full()
+            .rounded(theme.capsule())
             .border_1()
             .border_color(rgb(if chosen { theme.accent } else { theme.line }))
             .text_size(px(13.0))

@@ -20,7 +20,7 @@ pub fn keycaps(shortcut: Shortcut, theme: Theme) -> Div {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_md()
+                .rounded(theme.corner(6.0))
                 .bg(rgb(theme.raised))
                 .border_1()
                 .border_color(rgb(theme.line))

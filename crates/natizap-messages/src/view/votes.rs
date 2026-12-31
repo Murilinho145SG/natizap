@@ -52,7 +52,7 @@ impl ConversationView {
             .flex()
             .flex_col()
             .gap_4()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .text_color(rgb(theme.text))

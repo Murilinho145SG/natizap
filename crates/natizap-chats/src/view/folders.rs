@@ -162,7 +162,7 @@ fn folder_row(
         .flex()
         .items_center()
         .gap_3()
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .cursor_pointer()
         .hover(|row| row.bg(rgb(theme.raised)))
         .text_color(rgb(theme.muted))

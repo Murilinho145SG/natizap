@@ -75,9 +75,10 @@ impl StickerMaker {
             .items_center()
             .justify_center();
         let Some(drawn) = self.drawn.clone() else {
-            return frame.rounded_xl().bg(rgb(theme.raised)).when(
-                !self.busy && self.source.is_none(),
-                |frame| {
+            return frame
+                .rounded(theme.corner(12.0))
+                .bg(rgb(theme.raised))
+                .when(!self.busy && self.source.is_none(), |frame| {
                     frame.child(
                         Button::new("sticker-picture")
                             .icon(Icon::Plus)
@@ -87,8 +88,7 @@ impl StickerMaker {
                                 Self::pick(cx, Self::read_picture);
                             })),
                     )
-                },
-            );
+                });
         };
         frame.child(
             div()

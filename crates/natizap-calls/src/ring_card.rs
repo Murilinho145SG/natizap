@@ -146,7 +146,7 @@ impl Render for RingCard {
             .relative()
             .w(px(WIDTH))
             .overflow_hidden()
-            .rounded_2xl()
+            .rounded(theme.corner(16.0))
             .bg(rgb(theme.raised))
             .when_else(dragging, Styled::cursor_grabbing, Styled::cursor_grab)
             .on_mouse_down(

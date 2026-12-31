@@ -128,7 +128,7 @@ pub fn action_card(
         .items_center()
         .gap_3()
         .p_3()
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .bg(rgb(theme.panel))
         .map(|card| theme.glass_low(card))
         .cursor_pointer()

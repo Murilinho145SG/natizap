@@ -192,7 +192,7 @@ impl CallStage {
             .top_2()
             .left_2()
             .p_1()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(theme.scrim)
             .child(button.variant(ButtonVariant::Ghost).round())
     }
@@ -221,7 +221,7 @@ impl CallStage {
         let corners = if size == Size::Focused {
             px(0.0)
         } else {
-            px(10.0)
+            theme.corner(10.0)
         };
         let missing = picture.is_none();
         let painted = self.paints.of(tile).paint(picture, corners, window);
@@ -308,7 +308,7 @@ fn name_tag(label: gpui::SharedString, theme: Theme) -> impl IntoElement {
         .truncate()
         .px_2()
         .py(px(2.0))
-        .rounded_md()
+        .rounded(theme.corner(6.0))
         .bg(theme.scrim)
         .text_xs()
         .child(label)

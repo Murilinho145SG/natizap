@@ -187,9 +187,9 @@ impl RenderOnce for Button {
             })
             .map(|button| {
                 if self.round {
-                    button.rounded_full()
+                    button.rounded(theme.capsule())
                 } else {
-                    button.rounded_lg()
+                    button.rounded(theme.corner(8.0))
                 }
             })
             .when_some(background, |button, background| button.bg(rgb(background)))

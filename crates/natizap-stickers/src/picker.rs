@@ -325,7 +325,7 @@ impl StickerPicker {
             .flex()
             .items_center()
             .gap_1p5()
-            .rounded_full()
+            .rounded(theme.capsule())
             .text_size(px(13.0))
             .font_weight(FontWeight::MEDIUM)
             .text_color(rgb(ink))
@@ -555,7 +555,7 @@ fn maker_cell(cx: &mut Context<StickerPicker>) -> Stateful<Div> {
         .flex()
         .items_center()
         .justify_center()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .bg(rgb(theme.raised))
         .cursor_pointer()
         .hover(|cell| cell.bg(rgb(theme.line)))
@@ -580,7 +580,7 @@ fn cell(index: usize, kept: KeptSticker, cx: &mut Context<StickerPicker>) -> Sta
         .relative()
         .size(px(CELL))
         .p_1()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .child(shown)
         .when(sounding, |cell| {
             cell.child(
@@ -589,7 +589,7 @@ fn cell(index: usize, kept: KeptSticker, cx: &mut Context<StickerPicker>) -> Sta
                     .top_0()
                     .right_0()
                     .p_0p5()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.panel))
                     .child(
                         svg()

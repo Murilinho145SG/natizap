@@ -339,7 +339,7 @@ impl Root {
                 .right_0()
                 .bottom_0()
                 .w(px(wide))
-                .rounded(px(SHEET_RADIUS))
+                .rounded(theme.corner(SHEET_RADIUS))
                 .bg(rgb(theme.panel))
                 .map(|over| theme.glass(over))
                 // Over the conversation: its clicks stay here, or the
@@ -361,7 +361,7 @@ fn call_sheet(theme: Theme) -> Div {
 /// beside the conversation. What it holds draws on its fill.
 fn sheet(theme: Theme) -> Div {
     div()
-        .rounded(px(SHEET_RADIUS))
+        .rounded(theme.corner(SHEET_RADIUS))
         .bg(rgb(theme.panel))
         .map(|sheet| theme.glass_low(sheet))
 }

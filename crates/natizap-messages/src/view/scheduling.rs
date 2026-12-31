@@ -111,7 +111,7 @@ impl ConversationView {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded_full()
+                                .rounded(theme.capsule())
                                 .cursor_pointer()
                                 .hover(|style| style.bg(rgb(theme.raised)))
                                 .on_mouse_down(

@@ -66,7 +66,7 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list and the lists the phone keeps chats in, `messages.db` for messages, `notifications.conf` for notification
-settings and the alert words that notify even in muted chats, `alerts.db` for which messages held one, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
+settings and the alert words that notify even in muted chats, `alerts.db` for which messages held one, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass, corners and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
@@ -496,6 +496,11 @@ Keep this table current when a crate is added, renamed or removed.
   the original except where a colour would not read. Every native theme
   keeps text, names, links and code readable on its surfaces; a test
   checks the contrast.
+- Corners come from the theme too: `Theme::corner` for a surface's or a
+  control's, by its size when the interface is round, and
+  `Theme::capsule` for what is then a capsule, so the user's
+  `CornerStyle` changes them together. Only shapes round on purpose
+  (pictures of people, dots, knobs, tracks) use `rounded_full`.
 - Floating surfaces (bubbles, menus, the composer field) are glass:
   `Theme::glass` gives them a faint rim (`edge`) and a soft shadow.
   There is no backdrop blur: GPUI cannot blur behind an element, and GNOME

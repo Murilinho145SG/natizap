@@ -98,7 +98,7 @@ impl ConversationView {
             .gap_2()
             .max_h(px(360.0))
             .overflow_y_scroll()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.raised))
             .text_size(px(13.0))
             .text_color(rgb(theme.text));
@@ -242,7 +242,7 @@ impl ConversationView {
             .gap_2()
             .px_2()
             .py_1()
-            .rounded_md()
+            .rounded(theme.corner(6.0))
             .cursor_pointer()
             .hover(|row| row.bg(rgb(theme.pane)))
             .on_click(cx.listener(move |this, _, _, cx| this.go_to_pick(&gone_to, cx)))

@@ -262,7 +262,7 @@ pub(crate) fn capsule(theme: Theme) -> Div {
         .flex()
         .items_center()
         .gap_1()
-        .rounded_full()
+        .rounded(theme.capsule())
         .bg(theme.scrim)
         .map(|capsule| theme.glass_low(capsule))
         .text_size(px(11.5))
@@ -409,7 +409,7 @@ fn pressable(media: Stateful<Div>) -> Stateful<Div> {
 /// here yet, as on the phone.
 fn sticker(media: &MediaView, view: &WeakEntity<ConversationView>, theme: Theme) -> AnyElement {
     let (media, view) = (media.clone(), view.clone());
-    picture(&media, Corners::all(px(PICTURE_CORNER)), theme)
+    picture(&media, Corners::all(theme.corner(PICTURE_CORNER)), theme)
         .id("media")
         .map(pressable)
         .on_click(move |_, _, cx| {
@@ -439,7 +439,7 @@ fn download_badge(media: &MediaView, theme: Theme) -> Div {
                 .gap_1p5()
                 .px_3()
                 .py_1p5()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .bg(theme.scrim)
                 .text_size(px(13.0))
                 .font_weight(FontWeight::MEDIUM)

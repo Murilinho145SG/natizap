@@ -105,7 +105,7 @@ impl ConversationView {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .rounded_md()
+                    .rounded(theme.corner(6.0))
                     .cursor_pointer()
                     .when(index == lit, |row| row.bg(rgb(theme.raised)))
                     .hover(|row| row.bg(rgb(theme.raised)))
@@ -142,7 +142,7 @@ impl ConversationView {
                     div()
                         .max_w(px(480.0))
                         .py_1()
-                        .rounded_xl()
+                        .rounded(theme.corner(12.0))
                         .bg(rgb(theme.panel))
                         .map(|list| theme.glass(list))
                         .children(rows),

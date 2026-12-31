@@ -62,7 +62,7 @@ impl ConversationView {
             .flex()
             .flex_col()
             .gap_4()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .child(
@@ -76,7 +76,7 @@ impl ConversationView {
                 div()
                     .px_3()
                     .py_2()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .bg(rgb(theme.raised))
                     .text_size(px(13.5))
                     .text_color(rgb(theme.text))

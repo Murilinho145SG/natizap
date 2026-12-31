@@ -103,7 +103,7 @@ impl NotificationSettings {
             .gap_1p5()
             .px_3()
             .py_1p5()
-            .rounded_full()
+            .rounded(theme.capsule())
             .border_1()
             .border_color(rgb(if selected { theme.accent } else { theme.line }))
             .text_size(px(13.0))

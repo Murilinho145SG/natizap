@@ -123,7 +123,7 @@ impl StatusViewer {
                 .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(player.clone())
                 .into_any_element(),
-            (ContentKind::Text, ..) => text_post(post).into_any_element(),
+            (ContentKind::Text, ..) => text_post(post, theme).into_any_element(),
             (_, _, file) => {
                 let source: Option<ImageSource> = match (post.kind, file) {
                     (ContentKind::Photo, Some(file)) => Some(file.clone().into()),
@@ -188,12 +188,12 @@ fn aspect(post: &Post) -> Option<f32> {
 }
 
 /// A text post: its words large on its background colour.
-fn text_post(post: &Post) -> impl IntoElement {
+fn text_post(post: &Post, theme: Theme) -> impl IntoElement {
     let background = argb_to_rgba(post.background.unwrap_or(STATUS_BACKGROUNDS[7]));
     div()
         .size_full()
         .max_w(px(720.0))
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .bg(rgba(background))
         .p_8()
         .flex()

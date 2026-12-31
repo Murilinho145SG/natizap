@@ -128,7 +128,7 @@ fn option_row(
         ))
         .relative()
         .h(px(ROW_HEIGHT))
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .overflow_hidden()
         .bg(rgb(theme.text).opacity(0.03))
         .child(
@@ -253,7 +253,7 @@ fn mark(multiple: bool, chosen: bool, theme: Theme) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .when(multiple, |mark| mark.rounded(px(4.0)))
+        .when(multiple, |mark| mark.rounded(theme.corner(4.0)))
         .when(!multiple, Styled::rounded_full)
         .when(!chosen, |mark| {
             mark.border_1().border_color(rgb(theme.muted))

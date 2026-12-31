@@ -114,7 +114,7 @@ impl SendPreview {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded_full()
+                                .rounded(theme.capsule())
                                 .bg(rgb(theme.panel))
                                 .border_1()
                                 .border_color(rgb(theme.accent))
@@ -153,7 +153,7 @@ impl SendPreview {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded_lg()
+                        .rounded(theme.corner(8.0))
                         .border_1()
                         .border_color(rgb(theme.line))
                         .cursor_pointer()
@@ -237,7 +237,7 @@ fn big_preview(file: &Staged, cx: &App) -> Div {
                 pictures(PictureSize::Full).size_full().child(
                     img(picture)
                         .size_full()
-                        .rounded(px(8.0))
+                        .rounded(theme.corner(8.0))
                         .object_fit(ObjectFit::Contain),
                 ),
             )
@@ -268,7 +268,7 @@ fn big_preview(file: &Staged, cx: &App) -> Div {
         .items_center()
         .gap_3()
         .p_8()
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .bg(rgb(theme.panel))
         .map(|surface| theme.glass(surface))
         .child(
@@ -315,7 +315,7 @@ fn thumbnail(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .bg(rgb(theme.panel))
         .border_2()
         .border_color(rgb(if selected { theme.accent } else { theme.line }))
@@ -324,7 +324,7 @@ fn thumbnail(
         .child(match picture {
             Some(picture) => img(picture)
                 .size_full()
-                .rounded_md()
+                .rounded(theme.corner(6.0))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
             None => svg()
@@ -343,7 +343,7 @@ fn thumbnail(
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .bg(rgb(theme.raised))
                 .border_1()
                 .border_color(rgb(theme.line))

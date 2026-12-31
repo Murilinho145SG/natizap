@@ -119,7 +119,7 @@ impl Root {
             .flex()
             .items_center()
             .gap_4()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .text_size(px(13.5))
             .child(div().flex_1().min_w_0().truncate().child(event.title))
             .child(

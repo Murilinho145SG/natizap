@@ -64,7 +64,7 @@ impl RenderOnce for Rail {
             .flex_col()
             .justify_between()
             .py_3()
-            .rounded(px(RAIL_RADIUS))
+            .rounded(theme.corner(RAIL_RADIUS))
             .bg(rgb(theme.panel))
             .map(|rail| theme.glass_low(rail))
             // In a short window with several accounts the places scroll

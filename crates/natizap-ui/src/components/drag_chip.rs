@@ -47,7 +47,7 @@ fn chip(title: SharedString, theme: Theme) -> Div {
             .py_1p5()
             .max_w(px(260.0))
             .truncate()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(rgb(theme.raised))
             .text_sm()
             .font_weight(FontWeight::MEDIUM)

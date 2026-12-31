@@ -68,7 +68,7 @@ impl Tray {
 pub(super) fn frame(panel: Div, theme: Theme) -> Div {
     panel
         .w(px(EMOJI_PICKER_WIDTH))
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .overflow_hidden()
         .bg(rgb(theme.panel))
         .map(|surface| theme.glass(surface))
@@ -140,7 +140,7 @@ impl ConversationView {
             .flex()
             .items_center()
             .gap_1p5()
-            .rounded_full()
+            .rounded(theme.capsule())
             .cursor_pointer()
             .text_size(px(13.0))
             .text_color(rgb(if current { theme.text } else { theme.muted }))

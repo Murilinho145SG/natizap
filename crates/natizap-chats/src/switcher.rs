@@ -165,7 +165,7 @@ fn hints(theme: natizap_ui::theme::Theme, cx: &gpui::App) -> gpui::Div {
             .child(
                 div()
                     .px_1p5()
-                    .rounded_md()
+                    .rounded(theme.corner(6.0))
                     .bg(rgb(theme.raised))
                     .text_color(rgb(theme.text))
                     .child(keys),
@@ -213,7 +213,7 @@ impl ChatSwitcher {
             .flex()
             .items_center()
             .gap_3()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .cursor_pointer()
             .when(lit, |row| row.bg(rgb(theme.raised)))
             .hover(|row| row.bg(theme.hover))
@@ -334,7 +334,7 @@ impl Render for ChatSwitcher {
             .h(px(420.0))
             .flex()
             .flex_col()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()
@@ -352,7 +352,7 @@ impl Render for ChatSwitcher {
                     .m_3()
                     .px_4()
                     .py_2p5()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.raised))
                     .text_color(rgb(theme.text))
                     .child(self.search.clone()),

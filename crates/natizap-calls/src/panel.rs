@@ -191,12 +191,12 @@ impl Render for VideoPanel {
         let video = call.video.clone();
         let remote = self.remote.paint(
             video.as_ref().and_then(|video| video.remote.clone()),
-            px(CORNERS),
+            cx.theme().corner(CORNERS),
             window,
         );
         let preview = self.preview.paint(
             video.as_ref().and_then(VideoShown::own_picture),
-            px(8.0),
+            cx.theme().corner(8.0),
             window,
         );
         let place = self.place(size);
@@ -231,7 +231,7 @@ impl Render for VideoPanel {
                     .glass(div())
                     .size_full()
                     .relative()
-                    .rounded(px(CORNERS))
+                    .rounded(theme.corner(CORNERS))
                     .bg(rgb(theme.deep))
                     .child(remote)
                     .when(!showing, |stage| {
@@ -323,7 +323,7 @@ impl VideoPanel {
             .items_center()
             .gap_1()
             .p_1()
-            .rounded_full()
+            .rounded(cx.theme().capsule())
             .bg(cx.theme().glass_fill())
             .map(|capsule| cx.theme().glass(capsule))
             .opacity(0.0)
@@ -456,7 +456,7 @@ fn own_picture(
                 .relative()
                 .w(width)
                 .h(height)
-                .rounded_lg()
+                .rounded(theme.corner(8.0))
                 .border_1()
                 .border_color(theme.edge)
                 .bg(rgb(theme.panel))

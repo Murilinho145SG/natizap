@@ -186,7 +186,7 @@ impl ChannelFeed {
             .flex_col()
             .gap_2()
             .p_3()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.raised))
             .map(|card| theme.glass_low(card))
             .on_mouse_down(
@@ -356,7 +356,7 @@ fn reactions(
                 .flex()
                 .items_center()
                 .gap_1()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .bg(rgb(theme.pane))
                 .border_1()
                 .border_color(rgb(theme.line))
@@ -391,7 +391,7 @@ fn quick_reactions(
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .cursor_pointer()
                 .hover(|button| button.bg(theme.hover))
                 .on_click(cx.listener(move |feed, _, _, cx| {

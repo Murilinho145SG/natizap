@@ -126,7 +126,7 @@ impl Render for SharePicker {
             .flex()
             .flex_col()
             .gap_4()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()
@@ -181,7 +181,7 @@ fn card(
         .flex()
         .flex_col()
         .gap_1()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .cursor_pointer()
         .hover(|card| card.bg(theme.hover))
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -192,7 +192,7 @@ fn card(
                 .relative()
                 .w(px(THUMBNAIL.0))
                 .h(px(THUMBNAIL.1))
-                .rounded_md()
+                .rounded(theme.corner(6.0))
                 .bg(rgb(theme.deep))
                 .child(painted),
         )

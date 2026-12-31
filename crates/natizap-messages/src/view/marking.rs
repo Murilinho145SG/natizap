@@ -171,7 +171,7 @@ impl ConversationView {
             .items_center()
             .gap_3()
             .pl_2()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .cursor_pointer()
             .when(marked, |row| row.bg(theme.selection))
             // Caught on the way down, so links, media and menus inside the

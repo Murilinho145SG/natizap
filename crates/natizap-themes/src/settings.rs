@@ -3,7 +3,7 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, SharedString, Subscription, Window, div, px, rgb};
-use natizap_ui::theme::{ActiveTheme as _, Theme};
+use natizap_ui::theme::{ActiveTheme as _, CornerStyle, Theme};
 use natizap_ui::{
     Button, ButtonSize, ButtonVariant, Icon, Language, Switch, Tr as _, section_title,
 };
@@ -100,7 +100,7 @@ impl ThemeSettings {
             .child(
                 div()
                     .h(px(52.0))
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .border_2()
                     .border_color(rgb(if chosen { theme.accent } else { theme.line }))
                     .bg(rgb(shown.pane))
@@ -120,14 +120,14 @@ impl ThemeSettings {
                                 div()
                                     .w(px(28.0))
                                     .h(px(8.0))
-                                    .rounded_full()
+                                    .rounded(theme.capsule())
                                     .bg(rgb(shown.raised)),
                             )
                             .child(
                                 div()
                                     .w(px(22.0))
                                     .h(px(8.0))
-                                    .rounded_full()
+                                    .rounded(theme.capsule())
                                     .bg(rgb(shown.accent)),
                             ),
                     ),
@@ -206,8 +206,8 @@ impl Render for ThemeSettings {
                             }))
                     })),
             )
-            .child(heading(Icon::Blur, cx.tr("Glass and motion")))
-            .child(self.glass_and_motion(theme, cx))
+            .child(heading(Icon::Blur, cx.tr("Shape and motion")))
+            .child(self.shape_and_motion(theme, cx))
             .child(heading(Icon::Palette, cx.tr("Theme")))
             .child(self.following(theme, cx));
         if let Some(draft) = &self.draft {
@@ -280,16 +280,35 @@ impl ThemeSettings {
         )
     }
 
-    /// How thick the glass is, whether it is see-through at all, and
-    /// whether things move.
-    fn glass_and_motion(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+    /// How rounded things are, how thick the glass is, whether it is
+    /// see-through at all, and whether things move.
+    fn shape_and_motion(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let book = self.book.read(cx);
         let (thickness, opaque, still) = (book.thickness(), book.opaque(), book.still());
+        let corners = book.corners();
         let (opaque_book, still_book) = (self.book.clone(), self.book.clone());
         div()
             .flex()
             .flex_col()
             .gap_3()
+            .child(setting(
+                cx.tr("Corners"),
+                cx.tr("How round bubbles and buttons are"),
+                div()
+                    .flex()
+                    .gap_1()
+                    .children(CornerStyle::ALL.into_iter().map(|choice| {
+                        Button::new(SharedString::from(format!("corners-{}", choice.label())))
+                            .label(cx.tr(choice.label()))
+                            .variant(ButtonVariant::Ghost)
+                            .selected(choice == corners)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.book
+                                    .update(cx, |book, cx| book.set_corners(choice, cx));
+                            }))
+                    })),
+                theme,
+            ))
             .child(setting(
                 cx.tr("Glass thickness"),
                 cx.tr("How much of what passes under it shows"),

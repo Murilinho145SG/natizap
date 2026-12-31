@@ -129,7 +129,7 @@ impl StatusViewer {
                             .min_w_0()
                             .px_4()
                             .py_2p5()
-                            .rounded_full()
+                            .rounded(theme.capsule())
                             .bg(rgba((theme.text << 8) | 0x14))
                             .text_size(px(14.5))
                             .on_mouse_down(

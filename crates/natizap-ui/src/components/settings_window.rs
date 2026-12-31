@@ -158,7 +158,7 @@ impl SettingsWindow {
                     .flex()
                     .items_center()
                     .gap_2p5()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .cursor_pointer()
                     .text_size(px(13.5))
                     .text_color(rgb(if on { theme.text } else { theme.muted }))
@@ -194,7 +194,7 @@ impl SettingsWindow {
             .flex_col()
             // The page lies on a sheet of its own, lower than the window's
             // glass, as the conversation does beside the chat list.
-            .rounded(px(18.0))
+            .rounded(theme.corner(18.0))
             .bg(rgb(theme.pane))
             .map(|sheet| theme.glass_low(sheet))
             .child(
@@ -252,7 +252,7 @@ fn foot_link(link: &SettingsLink, theme: Theme, cx: &App) -> gpui::Stateful<gpui
         .flex()
         .items_center()
         .gap_2p5()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .cursor_pointer()
         .hover(|link| link.bg(theme.hover))
         .on_click(move |_, _, cx| cx.open_url(&url))
@@ -299,7 +299,7 @@ impl Render for SettingsWindow {
             .max_w(window.viewport_size().width * 0.92)
             .h(height)
             .flex()
-            .rounded(px(26.0))
+            .rounded(theme.corner(26.0))
             .overflow_hidden()
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))

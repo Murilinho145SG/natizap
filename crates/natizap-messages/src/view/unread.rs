@@ -115,7 +115,7 @@ pub(super) fn unread_band(count: u32, sum_up: Option<AnyElement>, theme: Theme, 
                 .gap_1p5()
                 .px_3()
                 .py_1()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .bg(rgb(theme.panel))
                 .border_1()
                 .border_color(theme.selection)

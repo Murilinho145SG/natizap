@@ -103,7 +103,7 @@ impl Render for PasswordField {
             .flex()
             .items_center()
             .gap_0p5()
-            .rounded(px(10.0))
+            .rounded(theme.corner(10.0))
             .bg(rgb(theme.raised))
             .border_1()
             .border_color(rgb(if focused { theme.accent } else { theme.line }))

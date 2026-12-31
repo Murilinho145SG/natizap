@@ -223,7 +223,7 @@ impl ConversationView {
                 .flex()
                 .items_center()
                 .gap_2()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .bg(theme.glass_fill())
                 .map(|bar| theme.glass(bar))
                 .capture_key_down(cx.listener(|this, event, _, cx| this.find_key(event, cx)))

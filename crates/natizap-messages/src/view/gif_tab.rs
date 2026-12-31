@@ -184,7 +184,7 @@ impl ConversationView {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .bg(rgb(theme.deep))
                     .child(
                         svg()
@@ -233,7 +233,7 @@ impl ConversationView {
             .w(px(width))
             .h(px(CELL_HEIGHT))
             .relative()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .overflow_hidden()
             .bg(rgb(theme.deep))
             .cursor_pointer()
@@ -305,7 +305,7 @@ fn star(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(theme.capsule())
         .bg(rgb(theme.deep))
         .when(!favorite && !hovered, Styled::invisible)
         .tooltip(Tooltip::text(cx.tr(if favorite {

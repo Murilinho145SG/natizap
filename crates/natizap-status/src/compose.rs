@@ -152,7 +152,7 @@ impl StatusComposer {
         match &self.draft {
             Draft::Text { background } => div()
                 .h(px(220.0))
-                .rounded_lg()
+                .rounded(theme.corner(8.0))
                 .bg(rgba(STATUS_BACKGROUNDS[*background].rotate_left(8)))
                 .p_5()
                 .flex()
@@ -180,7 +180,7 @@ impl StatusComposer {
                         div()
                             .px_3()
                             .py_2()
-                            .rounded_lg()
+                            .rounded(theme.corner(8.0))
                             .border_1()
                             .border_color(rgb(theme.line))
                             .child(self.words.clone()),
@@ -200,7 +200,7 @@ impl Render for StatusComposer {
             .flex()
             .flex_col()
             .gap_4()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .text_color(rgb(theme.text))

@@ -88,7 +88,7 @@ impl Render for CallBar {
             .gap_2()
             .pl_1()
             .pr_1()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(rgb(theme.raised))
             .border_1()
             .border_color(rgb(theme.line))

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui::{AppContext as _, Context, EventEmitter, SharedString, Task, WindowAppearance};
 use natizap_ui::Language;
-use natizap_ui::theme::{GRAPHITE, Glass, NATIVE, Theme};
+use natizap_ui::theme::{CornerStyle, GRAPHITE, Glass, NATIVE, Theme};
 
 use crate::file::ThemeFile;
 use crate::picks::Picks;
@@ -80,6 +80,22 @@ impl Thickness {
     }
 }
 
+/// How `themes.conf` keeps a corner style.
+fn corners_key(corners: CornerStyle) -> &'static str {
+    match corners {
+        CornerStyle::Round => "round",
+        CornerStyle::Soft => "soft",
+        CornerStyle::Square => "square",
+    }
+}
+
+/// The corner style `themes.conf` keeps as `key`.
+fn kept_corners(key: &str) -> Option<CornerStyle> {
+    CornerStyle::ALL
+        .into_iter()
+        .find(|corners| corners_key(*corners) == key)
+}
+
 /// Every theme, and the one in use, applied as the app's theme.
 #[derive(Debug)]
 pub struct ThemeBook {
@@ -94,6 +110,8 @@ pub struct ThemeBook {
     thickness: Thickness,
     /// Glass drawn opaque, whatever its thickness.
     opaque: bool,
+    /// How rounded the interface is.
+    corners: CornerStyle,
     /// Things change at once instead of moving.
     still: bool,
     /// Where the choices are kept.
@@ -134,6 +152,9 @@ impl ThemeBook {
             settling: None,
             language,
             thickness,
+            corners: value("corners")
+                .and_then(|kept| kept_corners(&kept))
+                .unwrap_or(CornerStyle::Round),
             opaque: value("opaque").is_some_and(|kept| kept == "true"),
             still: value("still").is_some_and(|kept| kept == "true"),
             chosen_path,
@@ -171,17 +192,18 @@ impl ThemeBook {
     /// The theme in use, never a preview.
     #[must_use]
     pub fn theme(&self) -> Theme {
-        self.with_glass(self.theme_of(self.chosen()).unwrap_or(GRAPHITE))
+        self.dressed(self.theme_of(self.chosen()).unwrap_or(GRAPHITE))
     }
 
-    /// `theme` with the glass the user chose.
-    fn with_glass(&self, theme: Theme) -> Theme {
+    /// `theme` with the glass and the corners the user chose.
+    fn dressed(&self, theme: Theme) -> Theme {
         Theme {
             glass: if self.opaque {
                 Glass::Solid
             } else {
                 self.thickness.glass()
             },
+            corners: self.corners,
             ..theme
         }
     }
@@ -198,6 +220,18 @@ impl ThemeBook {
         self.opaque
     }
 
+    /// How rounded the interface is.
+    #[must_use]
+    pub(crate) fn corners(&self) -> CornerStyle {
+        self.corners
+    }
+
+    /// Rounds the interface as `corners` from now on, and keeps the choice.
+    pub(crate) fn set_corners(&mut self, corners: CornerStyle, cx: &mut Context<Self>) {
+        self.corners = corners;
+        self.look_changed(cx);
+    }
+
     /// Whether things change at once instead of moving.
     #[must_use]
     pub(crate) fn still(&self) -> bool {
@@ -209,13 +243,13 @@ impl ThemeBook {
     pub(crate) fn set_thickness(&mut self, thickness: Thickness, cx: &mut Context<Self>) {
         self.thickness = thickness;
         self.opaque = false;
-        self.glass_changed(cx);
+        self.look_changed(cx);
     }
 
     /// Draws the glass opaque, or see-through again, and keeps the choice.
     pub(crate) fn set_opaque(&mut self, opaque: bool, cx: &mut Context<Self>) {
         self.opaque = opaque;
-        self.glass_changed(cx);
+        self.look_changed(cx);
     }
 
     /// Lets things change at once instead of moving, or move again, and
@@ -227,7 +261,7 @@ impl ThemeBook {
         cx.notify();
     }
 
-    fn glass_changed(&mut self, cx: &mut Context<Self>) {
+    fn look_changed(&mut self, cx: &mut Context<Self>) {
         Self::apply(self.theme(), cx);
         self.keep(cx);
         cx.notify();
@@ -317,11 +351,12 @@ impl ThemeBook {
     /// Writes the choices down.
     fn keep(&self, cx: &mut Context<Self>) {
         let text = format!(
-            "{}language={}\nglass={}\nopaque={}\nstill={}\n",
+            "{}language={}\nglass={}\nopaque={}\ncorners={}\nstill={}\n",
             self.picks.format(),
             self.language.code(),
             self.thickness.key(),
             self.opaque,
+            corners_key(self.corners),
             self.still,
         );
         let path = self.chosen_path.clone();
@@ -336,7 +371,7 @@ impl ThemeBook {
     /// Draws with `theme` for now, without choosing it: the editor's live
     /// preview.
     pub(crate) fn preview(&self, theme: Theme, cx: &mut Context<Self>) {
-        Self::apply(self.with_glass(theme), cx);
+        Self::apply(self.dressed(theme), cx);
     }
 
     /// Draws with the chosen theme again, after a preview.
@@ -459,6 +494,14 @@ mod tests {
             assert_eq!(Thickness::kept(thickness.key()), Some(thickness));
         }
         assert_eq!(Thickness::kept("frosted"), None);
+    }
+
+    #[test]
+    fn reads_back_each_corner_style_it_keeps() {
+        for corners in CornerStyle::ALL {
+            assert_eq!(kept_corners(corners_key(corners)), Some(corners));
+        }
+        assert_eq!(kept_corners("oval"), None);
     }
 
     #[test]

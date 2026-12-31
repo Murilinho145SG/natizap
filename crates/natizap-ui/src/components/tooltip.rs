@@ -29,7 +29,7 @@ impl Render for Tooltip {
             div()
                 .px_2()
                 .py_1()
-                .rounded_md()
+                .rounded(theme.corner(6.0))
                 .bg(rgb(theme.panel))
                 .map(|surface| theme.glass(surface))
                 .text_size(px(12.0))

@@ -219,7 +219,7 @@ pub(crate) fn row(icon: Icon, label: &'static str, theme: Theme) -> Div {
         .flex()
         .items_center()
         .gap_4()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .child(
             svg()
                 .path(icon.path())
@@ -257,7 +257,7 @@ fn tile(tile: &Tile, theme: Theme) -> Div {
         .items_center()
         .justify_center()
         .overflow_hidden()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .bg(rgb(theme.deep))
         .child(match tile.image.clone() {
             // A fixed size: a relative one let GPUI size tall pictures by
@@ -265,7 +265,7 @@ fn tile(tile: &Tile, theme: Theme) -> Div {
             Some(image) => img(image)
                 .size(px(TILE))
                 .flex_none()
-                .rounded_lg()
+                .rounded(theme.corner(8.0))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
             None => svg()
@@ -287,7 +287,7 @@ fn tile(tile: &Tile, theme: Theme) -> Div {
                 .bottom_1()
                 .left_1()
                 .px_1()
-                .rounded_md()
+                .rounded(theme.corner(6.0))
                 .bg(theme.scrim)
                 .text_size(px(11.0))
                 .text_color(rgb(theme.text))

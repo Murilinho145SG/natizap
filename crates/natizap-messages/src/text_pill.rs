@@ -20,7 +20,7 @@ pub(crate) fn text_pill(
         .px_4()
         .py_2p5()
         // Pill-round on one line, softer as wrapped lines grow it.
-        .rounded(px(22.0))
+        .rounded(theme.corner(22.0))
         .bg(rgb(theme.raised))
         .map(|surface| theme.glass(surface))
         .text_size(px(14.5))

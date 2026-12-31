@@ -139,7 +139,7 @@ pub(crate) fn video_note(
                 .child(
                     div()
                         .px_1p5()
-                        .rounded_full()
+                        .rounded(theme.capsule())
                         .bg(theme.scrim)
                         .text_size(px(12.0))
                         .text_color(rgb(theme.text))
