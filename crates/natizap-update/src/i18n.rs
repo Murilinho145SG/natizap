@@ -38,6 +38,11 @@ pub const PT_BR: Catalog = &[
         "natizap can keep messages deleted for everyone, and what edited ones said before. It is off until you turn it on.",
         "O natizap pode guardar as mensagens apagadas para todos e o que as editadas diziam antes. Fica desligado até você ligar.",
     ),
+    ("A new video player", "Um novo player de vídeo"),
+    (
+        "Turn the volume down with the slider, the mouse wheel or M. The controls leave while you watch.",
+        "Abaixe o volume pelo controle, pela roda do mouse ou com o M. Os controles somem enquanto você assiste.",
+    ),
     (
         "Every alert word in one place",
         "Todas as palavras de alerta num lugar só",

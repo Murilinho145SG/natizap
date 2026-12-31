@@ -19,6 +19,12 @@ pub(crate) static EDITIONS: [Edition; 1] = [Edition {
             place: Some(NewsPlace::Appearance),
         },
         Highlight {
+            title: "A new video player",
+            text: "Turn the volume down with the slider, the mouse wheel or M. The controls leave while you watch.",
+            video: "news-player.mp4",
+            place: None,
+        },
+        Highlight {
             title: "Stickers from your photos",
             text: "Right-click a photo in a chat, cut it to a shape, add a sound if you like and send it.",
             video: "news-stickers.mp4",
