@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use gpui::{App, Context, EventEmitter, Task};
 use gpui_tokio::{JoinError, Tokio};
+use whatsapp_rust::PresencePolicy;
 use whatsapp_rust::prelude::*;
 use whatsapp_rust::wacore::store::DevicePropsOverride;
 
@@ -23,6 +24,7 @@ use crate::group::{self, GroupInfo};
 use crate::lists::{self, PhoneList};
 use crate::live_call::AnsweredHere;
 use crate::media::{self, Media, MediaOrigin, Received};
+use crate::online::Online;
 use crate::outgoing::{self, Forward, Kept, Outgoing, SentMedia};
 use crate::profile::{self, Profile};
 use crate::stickers::{self, Sticker};
@@ -59,6 +61,8 @@ pub struct Protocol {
     pub(crate) connection: Connection,
     /// Calls answered on this device, for the followers of calls to know.
     pub(crate) answered: AnsweredHere,
+    /// Whether WhatsApp is told the account is online here.
+    pub(crate) online: Online,
     client: Task<()>,
     /// The phone unlinked this device, so the stored keys are dead.
     unlinked: bool,
@@ -122,11 +126,13 @@ impl Protocol {
                 }
             }
         });
+        let online = Online::new(&fanout, cx);
         Self {
             store_path,
             fanout,
             connection,
             answered: AnsweredHere::default(),
+            online,
             client,
             unlinked: false,
             _tasks: [unlinks, catch_up],
@@ -499,29 +505,6 @@ impl Protocol {
             .run(cx, move |client| profile::picture(client, jid, full))
     }
 
-    /// Asks to hear when `chat`'s person comes online, leaves, types or
-    /// records, as presence and chat presence events. WhatsApp only tells
-    /// devices that are online themselves, so this one says it is.
-    pub fn watch_presence(&self, chat: &ChatId, cx: &App) -> Task<Result<(), ActionError>> {
-        let jid = match actions::jid(chat) {
-            Ok(jid) => jid,
-            Err(error) => return Task::ready(Err(error)),
-        };
-        self.connection.run(cx, move |client| async move {
-            let rejected = |error: &dyn std::fmt::Display| ActionError::Rejected(error.to_string());
-            client
-                .presence()
-                .set_available()
-                .await
-                .map_err(|error| rejected(&error))?;
-            client
-                .presence()
-                .subscribe(jid)
-                .await
-                .map_err(|error| rejected(&error))
-        })
-    }
-
     /// Whether `chat` is this account's own, where people message
     /// themselves. Unknown, so `false`, until the device is linked.
     #[must_use]
@@ -691,6 +674,9 @@ async fn run(
         .with_backend(store)
         .with_device_props(DevicePropsOverride::new().with_os(DEVICE_NAME))
         .with_event_handler(fanout)
+        // On its own the client says it is online whenever it connects (see
+        // `online`).
+        .with_presence_policy(PresencePolicy::Manual)
         .build()
         .await
         .map_err(StartError::Client)?;

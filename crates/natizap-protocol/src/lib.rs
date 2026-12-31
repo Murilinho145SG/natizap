@@ -31,6 +31,7 @@ mod markup;
 mod media;
 mod media_copy;
 mod member_tag;
+mod online;
 mod outgoing;
 mod own;
 mod place;

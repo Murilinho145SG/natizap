@@ -158,7 +158,10 @@ binary hands the panel every address the person goes by and the locked
 chats to leave out, and `ChatWanted` opens the group clicked. `Notifier` hears
 new messages itself; the binary tells it whether the window is focused,
 which chat `MessageLog` has open and which chats `ChatList` has muted or
-archived, and it chimes for messages anywhere else. While the window is in the
+archived, and it chimes for messages anywhere else. The binary tells the
+`Protocol` of the focus too (`Protocol::set_in_use`): the account is online
+here only while its window is used, since WhatsApp stops notifying the phone
+of an account online on the desktop. While the window is in the
 background it also posts system notifications; clicking one emits
 `NotificationOpened`, which the binary answers by opening that chat. Its
 Mark as read button emits `NotificationMarkedRead`, which the binary
