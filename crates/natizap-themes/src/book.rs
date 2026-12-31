@@ -2,12 +2,18 @@
 //! user made, and the language its interface speaks, kept across runs.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use gpui::{AppContext as _, Context, EventEmitter, SharedString};
+use gpui::{AppContext as _, Context, EventEmitter, SharedString, Task, WindowAppearance};
 use natizap_ui::Language;
 use natizap_ui::theme::{GRAPHITE, Glass, NATIVE, Theme};
 
 use crate::file::ThemeFile;
+use crate::picks::Picks;
+
+/// How long the system's light or dark is left to settle: as natizap
+/// starts it says light until it knows better.
+const SETTLING: Duration = Duration::from_millis(300);
 
 /// A theme the user can choose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,7 +85,9 @@ impl Thickness {
 pub struct ThemeBook {
     /// The themes the user made, by name, sorted.
     custom: Vec<(SharedString, ThemeFile)>,
-    chosen: SharedString,
+    picks: Picks,
+    /// Waiting for the system's light or dark to settle.
+    settling: Option<Task<()>>,
     /// The language the interface speaks.
     language: Language,
     /// How thick the glass is.
@@ -110,7 +118,9 @@ impl ThemeBook {
                 .find(|(key, _)| key.trim() == wanted)
                 .map(|(_, value)| value.trim().to_owned())
         };
-        let chosen = value("theme").map_or_else(|| "Graphite".into(), SharedString::from);
+        let picks = Picks::kept(value, |name| {
+            theme_among(&custom, name).map(|theme| theme.is_light())
+        });
         // Until the user picks one, the system's, when natizap speaks it.
         let language = value("language")
             .and_then(|code| Language::from_code(&code))
@@ -120,7 +130,8 @@ impl ThemeBook {
             .unwrap_or(Thickness::Regular);
         let book = Self {
             custom,
-            chosen,
+            picks,
+            settling: None,
             language,
             thickness,
             opaque: value("opaque").is_some_and(|kept| kept == "true"),
@@ -154,13 +165,13 @@ impl ThemeBook {
     /// The theme in use, by name.
     #[must_use]
     pub fn chosen(&self) -> &SharedString {
-        &self.chosen
+        self.picks.in_use()
     }
 
     /// The theme in use, never a preview.
     #[must_use]
     pub fn theme(&self) -> Theme {
-        self.with_glass(self.theme_of(&self.chosen).unwrap_or(GRAPHITE))
+        self.with_glass(self.theme_of(self.chosen()).unwrap_or(GRAPHITE))
     }
 
     /// `theme` with the glass the user chose.
@@ -235,18 +246,54 @@ impl ThemeBook {
     }
 
     fn theme_of(&self, name: &str) -> Option<Theme> {
-        self.choices()
-            .into_iter()
-            .find(|choice| choice.name == name)
-            .map(|choice| choice.theme)
+        theme_among(&self.custom, name)
     }
 
-    /// Draws with the theme called `name` from now on, and keeps the choice.
+    /// Draws with the theme called `name` from now on, and keeps the
+    /// choice; following the system, once it is as light or as dark.
     pub fn choose(&mut self, name: &SharedString, cx: &mut Context<Self>) {
-        let Some(theme) = self.theme_of(name).map(|theme| self.with_glass(theme)) else {
+        let Some(theme) = self.theme_of(name) else {
             return;
         };
-        self.chosen = name.clone();
+        self.picks.choose(name.clone(), theme.is_light());
+        self.picks_changed(cx);
+    }
+
+    /// Whether the system's light or dark says which theme is in use.
+    #[must_use]
+    pub(crate) fn follows_system(&self) -> bool {
+        self.picks.follows()
+    }
+
+    /// The theme in use while the system is light, or dark.
+    #[must_use]
+    pub(crate) fn preferred(&self, light: bool) -> &SharedString {
+        self.picks.preferred(light)
+    }
+
+    /// Follows the system between the light and the dark theme chosen, or
+    /// stays with the one in use, and keeps the choice.
+    pub(crate) fn follow_system(&mut self, follow: bool, cx: &mut Context<Self>) {
+        self.picks.set_system_light(system_light(cx));
+        self.picks.set_follow(follow);
+        self.picks_changed(cx);
+    }
+
+    /// The system may have turned light, or dark: whoever has a window
+    /// says so, as the system tells only windows.
+    pub fn system_changed(&mut self, cx: &mut Context<Self>) {
+        self.settling = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SETTLING).await;
+            let _ = this.update(cx, |book, cx| {
+                if book.picks.set_system_light(system_light(cx)) {
+                    book.picks_changed(cx);
+                }
+            });
+        }));
+    }
+
+    fn picks_changed(&mut self, cx: &mut Context<Self>) {
+        let theme = self.theme();
         Self::apply(theme, cx);
         cx.emit(ThemeChosen(theme));
         self.keep(cx);
@@ -270,8 +317,8 @@ impl ThemeBook {
     /// Writes the choices down.
     fn keep(&self, cx: &mut Context<Self>) {
         let text = format!(
-            "theme={}\nlanguage={}\nglass={}\nopaque={}\nstill={}\n",
-            self.chosen,
+            "{}language={}\nglass={}\nopaque={}\nstill={}\n",
+            self.picks.format(),
             self.language.code(),
             self.thickness.key(),
             self.opaque,
@@ -320,8 +367,8 @@ impl ThemeBook {
         self.choose(&name, cx);
     }
 
-    /// Deletes the user's theme called `name`; Graphite takes its place if
-    /// it was in use.
+    /// Deletes the user's theme called `name`; one of natizap's own takes
+    /// its place if it was chosen.
     pub(crate) fn delete(&mut self, name: &SharedString, cx: &mut Context<Self>) {
         self.custom.retain(|(custom, _)| custom != name);
         let path = self.dir.join(format!("{name}.theme"));
@@ -331,16 +378,32 @@ impl ThemeBook {
             }
         })
         .detach();
-        if self.chosen == *name {
-            self.choose(&"Graphite".into(), cx);
-        }
-        cx.notify();
+        self.picks.forget(name);
+        self.picks_changed(cx);
     }
 
     fn apply(theme: Theme, cx: &mut Context<Self>) {
         cx.set_global(theme);
         cx.refresh_windows();
     }
+}
+
+/// The theme called `name`, native or among the user's own.
+fn theme_among(custom: &[(SharedString, ThemeFile)], name: &str) -> Option<Theme> {
+    let native = NATIVE.iter().map(|(native, theme)| (*native, theme));
+    let own = custom.iter().map(|(own, file)| (own.as_ref(), &file.theme));
+    native
+        .chain(own)
+        .find(|(known, _)| *known == name)
+        .map(|(_, theme)| *theme)
+}
+
+/// Whether the system is light.
+fn system_light(cx: &Context<ThemeBook>) -> bool {
+    matches!(
+        cx.window_appearance(),
+        WindowAppearance::Light | WindowAppearance::VibrantLight
+    )
 }
 
 /// The user's themes in `dir`, by name, sorted.

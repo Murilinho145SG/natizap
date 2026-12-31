@@ -6,6 +6,13 @@ use natizap_ui::Catalog;
 pub const PT_BR: Catalog = &[
     ("Language", "Idioma"),
     ("Theme", "Tema"),
+    ("Follow the system", "Seguir o sistema"),
+    (
+        "One theme while the system is light, another while it is dark",
+        "Um tema enquanto o sistema está claro, outro enquanto está escuro",
+    ),
+    ("While it is light", "Enquanto está claro"),
+    ("While it is dark", "Enquanto está escuro"),
     ("Glass and motion", "Vidro e movimento"),
     ("Glass thickness", "Espessura do vidro"),
     (

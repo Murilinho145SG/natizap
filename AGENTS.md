@@ -283,6 +283,9 @@ something to read, a dot for a new status or a plan to add. The `ThemeBook` emit
 passes to the `Tray` (`Tray::set_theme`) and, on Linux, to the
 `Launcher`, so natizap's icon (`natizap-ui`'s `app_icon`) follows the
 theme in the tray and in the dock.
+Following the system, the book picks between the light and the dark theme
+the user chose, told by the window as the system changes
+(`ThemeBook::system_changed`).
 
 `natizap mcp` makes natizap an MCP server for AI agents: it relays its
 standard input and output (`natizap_mcp::relay`) to the natizap already
