@@ -17,6 +17,7 @@ use natizap_lock::AppLock;
 use natizap_mcp::McpServer;
 use natizap_messages::ReminderDue;
 use natizap_notifications::{Focus, Notifier};
+use natizap_player::Volume;
 use natizap_profiles::ProfilePictures;
 use natizap_session::SessionState;
 use natizap_spelling::Spelling;
@@ -48,6 +49,8 @@ pub(crate) struct Shared {
     pub(crate) lock: Entity<AppLock>,
     /// Do Not Disturb, for every account alike.
     pub(crate) focus: Entity<Focus>,
+    /// How loud videos play.
+    pub(crate) volume: Entity<Volume>,
     /// The sizes the user gave the window's parts.
     pub(crate) layout: Entity<Layout>,
 }

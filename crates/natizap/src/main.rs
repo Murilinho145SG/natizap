@@ -32,6 +32,7 @@ use natizap_calls::CallDesk;
 use natizap_layout::{LEAST_WINDOW, Layout};
 use natizap_lock::AppLock;
 use natizap_notifications::Focus;
+use natizap_player::Volume;
 use natizap_spelling::Spelling;
 use natizap_themes::ThemeBook;
 use natizap_ui::{
@@ -262,6 +263,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
         spelling: cx.new(|_| Spelling::new(data_dir)),
         lock: cx.new(|cx| AppLock::new(data_dir.join("lock.conf"), cx)),
         focus: cx.new(|cx| Focus::new(data_dir.join("focus.conf"), cx)),
+        volume: cx.new(|_| Volume::new(data_dir.join("player.conf"))),
         layout: cx.new(|_| Layout::new(Layout::path_in(data_dir))),
     }
 }

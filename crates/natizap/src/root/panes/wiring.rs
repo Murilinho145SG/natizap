@@ -90,8 +90,9 @@ impl Root {
         cx.subscribe_in(
             conversation,
             window,
-            |_, conversation, play: &PlayRequested, window, cx| {
-                let player = cx.new(|cx| PlayerView::new(&play.file, window, cx));
+            |root, conversation, play: &PlayRequested, _, cx| {
+                let volume = root.shared.volume.clone();
+                let player = cx.new(|cx| PlayerView::new(&play.file, volume, cx));
                 conversation.update(cx, |conversation, cx| {
                     conversation.show_player(&play.message_id, player.into(), cx);
                 });

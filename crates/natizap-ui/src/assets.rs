@@ -147,6 +147,10 @@ icons! {
     Lock => "lock.svg",
     /// natizap's mark: an "n" that is also a speech bubble.
     Logo => "logo.svg",
+    /// Sound, playing loud.
+    Volume => "volume.svg",
+    /// Sound, playing low.
+    VolumeLow => "volume-low.svg",
     /// Fills the whole screen.
     FullScreen => "fullscreen.svg",
     /// Leaves the whole screen.

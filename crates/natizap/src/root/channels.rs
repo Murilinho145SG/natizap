@@ -21,8 +21,9 @@ impl Root {
             cx.subscribe_in(
                 &feed,
                 window,
-                |_, feed, play: &ChannelPlayRequested, window, cx| {
-                    let player = cx.new(|cx| PlayerView::new(&play.file, window, cx));
+                |root, feed, play: &ChannelPlayRequested, _, cx| {
+                    let volume = root.shared.volume.clone();
+                    let player = cx.new(|cx| PlayerView::new(&play.file, volume, cx));
                     feed.update(cx, |feed, cx| {
                         feed.show_player(play.post, player.into(), cx);
                     });

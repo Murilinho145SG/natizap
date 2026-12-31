@@ -16,11 +16,12 @@ use crate::devices::{self, CallDevices};
 use crate::opus::OpusDecoder;
 use crate::resample::Resampler;
 use crate::voice_processing::VoiceProcessing;
+use crate::volume::Volume;
 
 mod sides;
 mod tap;
 
-use sides::{Microphone, Speaker, Volume, to_i16};
+use sides::{Microphone, Speaker, to_i16};
 use tap::Tap;
 
 /// How much sound the card takes at a time in a call: what it holds is

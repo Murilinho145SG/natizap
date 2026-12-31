@@ -40,8 +40,10 @@ mod screen_share;
 mod speed;
 mod turn;
 mod voice_processing;
+mod volume;
 
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
@@ -149,6 +151,11 @@ impl Playback {
         self.send(Command::Speed(speed));
     }
 
+    /// Multiplies the sound by `gain`: 1 as recorded, 0 silent.
+    pub fn set_volume(&self, gain: f32) {
+        self.shared.volume.set(gain);
+    }
+
     /// Where playback is now.
     #[must_use]
     pub fn position(&self) -> Duration {
@@ -162,13 +169,16 @@ impl Playback {
     }
 
     /// The newest picture whose time has come, dropping older ones that
-    /// were never shown. `None` when the shown picture is still current.
+    /// were never shown; after a seek, the first one, even while paused. `None` when the shown picture is still current.
     #[must_use]
     pub fn due_picture(&self) -> Option<Picture> {
         let now = self.position();
         let mut pictures = self.shared.pictures();
         let mut due = None;
-        while pictures.front().is_some_and(|picture| picture.at <= now) {
+        while let Some(picture) = pictures.front()
+            && (picture.at <= now || self.shared.sought.load(Ordering::Relaxed))
+        {
+            self.shared.sought.store(false, Ordering::Relaxed);
             due = pictures.pop_front();
         }
         due.map(|picture| picture.image)
@@ -192,4 +202,33 @@ pub(crate) enum PlaybackError {
     /// The sound card refused the stream.
     #[error("sound output failed: {0}")]
     Audio(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_paused_seek_shows_where_it_went() {
+        let shared = Arc::new(Shared::default());
+        let (commands, _received) = mpsc::channel();
+        let playback = Playback {
+            shared: Arc::clone(&shared),
+            commands,
+        };
+        shared.clock.set_paused(true);
+        shared.pictures().extend([1, 2].map(|at| decode::Picture {
+            at: Duration::from_secs(at),
+            image: Picture {
+                width: 0,
+                height: 0,
+                bgra: Vec::new(),
+            },
+        }));
+        assert!(playback.due_picture().is_none());
+        shared.sought.store(true, Ordering::Relaxed);
+        assert!(playback.due_picture().is_some());
+        // Only the first: the next one waits for its time.
+        assert!(playback.due_picture().is_none());
+    }
 }

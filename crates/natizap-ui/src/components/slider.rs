@@ -12,6 +12,7 @@ use gpui::{
 use crate::theme::ActiveTheme as _;
 
 type ChangeHandler = Rc<dyn Fn(f32, &mut Window, &mut App)>;
+type ReleaseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The knob's size.
 const KNOB: f32 = 14.0;
@@ -26,6 +27,7 @@ pub struct Slider {
     value: f32,
     mark: Option<f32>,
     on_change: Option<ChangeHandler>,
+    on_release: Option<ReleaseHandler>,
 }
 
 impl std::fmt::Debug for Slider {
@@ -45,6 +47,7 @@ impl Slider {
             value: value.clamp(0.0, 1.0),
             mark: None,
             on_change: None,
+            on_release: None,
         }
     }
 
@@ -60,6 +63,13 @@ impl Slider {
     #[must_use]
     pub fn on_change(mut self, handler: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// Runs once the pointer lets go, after the last change.
+    #[must_use]
+    pub fn on_release(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_release = Some(Rc::new(handler));
         self
     }
 }
@@ -88,7 +98,11 @@ impl RenderOnce for Slider {
         let value = self.value;
         let on_change = self.on_change;
         let pressing = (held.clone(), on_change.clone());
-        let following = (held.clone(), on_change);
+        let following = Following {
+            held: held.clone(),
+            on_change,
+            on_release: self.on_release,
+        };
         div()
             .id(self.id)
             .relative()
@@ -172,37 +186,51 @@ impl RenderOnce for Slider {
     }
 }
 
+/// What a held slider needs to follow the pointer.
+#[derive(Clone)]
+struct Following {
+    held: gpui::Entity<Held>,
+    on_change: Option<ChangeHandler>,
+    on_release: Option<ReleaseHandler>,
+}
+
+impl Following {
+    fn let_go(&self, window: &mut Window, cx: &mut App) {
+        self.held.update(cx, |held, cx| {
+            held.holding = false;
+            cx.notify();
+        });
+        if let Some(on_release) = &self.on_release {
+            on_release(window, cx);
+        }
+    }
+}
+
 /// While the slider is held, follows the pointer anywhere in the window,
 /// and lets go when the button is released.
-fn follow(window: &mut Window, (held, on_change): (gpui::Entity<Held>, Option<ChangeHandler>)) {
-    let moving = held.clone();
+fn follow(window: &mut Window, following: Following) {
+    let moving = following.clone();
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble {
             return;
         }
-        let state = moving.read(cx);
+        let state = moving.held.read(cx);
         let (holding, bounds) = (state.holding, state.bounds);
         if !holding {
             return;
         }
         if event.pressed_button != Some(MouseButton::Left) {
             // Released outside the window, where its release is not heard.
-            moving.update(cx, |held, cx| {
-                held.holding = false;
-                cx.notify();
-            });
+            moving.let_go(window, cx);
             return;
         }
-        if let (Some(bounds), Some(on_change)) = (bounds, &on_change) {
+        if let (Some(bounds), Some(on_change)) = (bounds, &moving.on_change) {
             on_change(fraction(bounds, event.position), window, cx);
         }
     });
-    window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+    window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble {
-            held.update(cx, |held, cx| {
-                held.holding = false;
-                cx.notify();
-            });
+            following.let_go(window, cx);
         }
     });
 }

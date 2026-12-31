@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -16,6 +17,7 @@ use ffmpeg_next as ffmpeg;
 use crate::audio::AudioOutput;
 use crate::clock::Clock;
 use crate::turn::Turn;
+use crate::volume::Volume;
 use crate::{Picture as Image, PlaybackError, Speed, Status};
 
 /// Widest picture worth decoding to; larger videos are scaled down while
@@ -49,7 +51,12 @@ pub(crate) struct Picture {
 #[derive(Default)]
 pub(crate) struct Shared {
     pub(crate) clock: Arc<Clock>,
+    pub(crate) volume: Arc<Volume>,
     pub(crate) pictures: Mutex<VecDeque<Picture>>,
+    /// No picture was shown since the last seek: the first one is due at
+    /// once, or seeking a paused video would leave the old one up. Only
+    /// changed while the pictures are locked.
+    pub(crate) sought: AtomicBool,
     pub(crate) status: Mutex<Status>,
 }
 
@@ -86,7 +93,7 @@ fn play(
         .map(|stream| VideoTrack::open(&stream))
         .transpose()?;
     let mut audio = match input.streams().best(Type::Audio).filter(|_| sound) {
-        Some(stream) => Some(AudioTrack::open(&stream, Arc::clone(&shared.clock))?),
+        Some(stream) => Some(AudioTrack::open(&stream, shared)?),
         None => None,
     };
     {
@@ -235,7 +242,11 @@ fn seek(
         audio.reset_tempo()?;
         audio.output.clear();
     }
-    shared.pictures().clear();
+    {
+        let mut pictures = shared.pictures();
+        pictures.clear();
+        shared.sought.store(true, Ordering::Relaxed);
+    }
     shared.clock.restart_at(to);
     shared.status().ended = false;
     Ok(())
@@ -321,14 +332,14 @@ struct AudioTrack {
 impl AudioTrack {
     fn open(
         stream: &ffmpeg::format::stream::Stream<'_>,
-        clock: Arc<Clock>,
+        shared: &Shared,
     ) -> Result<Self, PlaybackError> {
         let decoder = timed(
             codec::context::Context::from_parameters(stream.parameters())?,
             stream.time_base(),
         )
         .audio()?;
-        let output = AudioOutput::open(clock)?;
+        let output = AudioOutput::open(Arc::clone(&shared.clock), Arc::clone(&shared.volume))?;
         let layout = if decoder.channel_layout().is_empty() {
             ChannelLayout::default(i32::from(decoder.channels()))
         } else {

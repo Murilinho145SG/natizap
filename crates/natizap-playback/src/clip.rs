@@ -38,7 +38,7 @@ impl Clip {
         reason = "clips are seconds long, far inside f64's exact range"
     )]
     pub fn play(samples: &[f32], rate: u32) -> Result<Self, ClipError> {
-        let output = AudioOutput::open(Arc::default())?;
+        let output = AudioOutput::open(Arc::default(), Arc::default())?;
         let resampled = resample(samples, rate, output.rate);
         let channels = usize::from(output.channels);
         let interleaved: Vec<f32> = resampled
