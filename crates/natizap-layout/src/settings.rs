@@ -75,7 +75,7 @@ impl WindowSettings {
                 .w(FIELD_WIDTH)
                 .px_3()
                 .py_1p5()
-                .rounded_lg()
+                .rounded(theme.corner(8.0))
                 .bg(rgb(theme.raised))
                 .child(input.clone())
         };
@@ -110,7 +110,7 @@ impl WindowSettings {
             .gap_3()
             .px_3()
             .py_2()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .cursor_pointer()
             .when(selected, |row| row.bg(rgb(theme.raised)))
             .hover(|row| row.bg(rgb(theme.raised)))

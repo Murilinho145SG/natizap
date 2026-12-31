@@ -193,7 +193,7 @@ impl CallStage {
             .gap_3()
             .px_3()
             .py_2()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(theme.glass_fill())
             .map(|capsule| theme.glass(capsule))
             .child(mute_button(
@@ -275,7 +275,7 @@ impl CallStage {
             .items_center()
             .gap_1()
             .p_1()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(theme.glass_fill())
             .map(|capsule| theme.glass(capsule))
             .when(main && !full, |row| {

@@ -173,7 +173,7 @@ impl Render for ColorPicker {
         let picked: Hsla = rgb(to_rgb(self.hue, self.saturation, self.value)).into();
         let square = Self::draggable(Part::Square, &self.square, cx)
             .h(px(SQUARE_HEIGHT))
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .overflow_hidden()
             .bg(pure)
             // White fades out to the right, black in towards the bottom.
@@ -232,7 +232,7 @@ impl Render for ColorPicker {
             .flex()
             .flex_col()
             .gap_3()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.raised))
             .map(|surface| theme.glass(surface))
             .occlude()

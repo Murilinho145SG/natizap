@@ -218,7 +218,7 @@ impl NewGroupForm {
             .gap_2()
             .px_4()
             .py_2()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(rgb(theme.raised))
             .child(div().flex_1().min_w_0().child(self.name.clone()))
             .child(
@@ -246,7 +246,7 @@ impl Render for NewGroupForm {
             .flex_col()
             .items_center()
             .gap_4()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()

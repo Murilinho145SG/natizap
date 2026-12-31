@@ -424,7 +424,7 @@ impl ConversationView {
                 pictures(PictureSize::Full).size_full().child(
                     img(source)
                         .size_full()
-                        .rounded(px(8.0))
+                        .rounded(theme.corner(8.0))
                         .object_fit(ObjectFit::Contain),
                 ),
             ),
@@ -443,7 +443,7 @@ impl ConversationView {
                     .bottom_3()
                     .px_3()
                     .py_1()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.deep))
                     .text_size(px(12.5))
                     .text_color(rgb(theme.muted))

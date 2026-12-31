@@ -135,7 +135,7 @@ impl BackupSettings {
                     div()
                         .px(px(10.0))
                         .py(px(8.0))
-                        .rounded(px(8.0))
+                        .rounded(theme.corner(8.0))
                         .bg(rgb(theme.deep))
                         .border_1()
                         .border_color(rgb(theme.line))
@@ -350,7 +350,7 @@ impl BackupSettings {
                     .h(px(36.0))
                     .flex()
                     .items_center()
-                    .rounded(px(8.0))
+                    .rounded(theme.corner(8.0))
                     .bg(rgb(theme.raised))
                     .text_size(px(13.0))
                     .child(div().flex_1().min_w_0().child(self.key_field.clone())),

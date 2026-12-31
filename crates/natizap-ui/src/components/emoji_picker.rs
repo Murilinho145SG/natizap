@@ -159,7 +159,7 @@ impl Render for EmojiPicker {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded_md()
+                    .rounded(theme.corner(6.0))
                     .cursor_pointer()
                     .text_size(px(18.0))
                     .when(index == current, |icon| icon.bg(rgb(theme.raised)))
@@ -203,7 +203,7 @@ impl Render for EmojiPicker {
                                         .flex()
                                         .items_center()
                                         .justify_center()
-                                        .rounded_md()
+                                        .rounded(theme.corner(6.0))
                                         .cursor_pointer()
                                         .hover(|cell| cell.bg(rgb(theme.raised)))
                                         .on_click(cx.listener(move |_, _, _, cx| {

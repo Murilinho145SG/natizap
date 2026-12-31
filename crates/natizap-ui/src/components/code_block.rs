@@ -23,7 +23,7 @@ pub fn code_block(code: impl Into<SharedString>, theme: Theme) -> Div {
         .line_height(px(18.0))
         .px(px(10.0))
         .py(px(8.0))
-        .rounded(px(8.0))
+        .rounded(theme.corner(8.0))
         .bg(rgb(theme.deep))
         .border_1()
         .border_color(rgb(theme.line))

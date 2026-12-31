@@ -13,7 +13,15 @@ pub const PT_BR: Catalog = &[
     ),
     ("While it is light", "Enquanto está claro"),
     ("While it is dark", "Enquanto está escuro"),
-    ("Glass and motion", "Vidro e movimento"),
+    ("Shape and motion", "Forma e movimento"),
+    ("Corners", "Cantos"),
+    (
+        "How round bubbles and buttons are",
+        "Quanto balões e botões são redondos",
+    ),
+    ("Round", "Redondo"),
+    ("Soft", "Suave"),
+    ("Square", "Quadrado"),
     ("Glass thickness", "Espessura do vidro"),
     (
         "How much of what passes under it shows",

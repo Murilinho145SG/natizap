@@ -23,9 +23,9 @@ use std::rc::Rc;
 mod samples;
 
 use samples::{
-    DemoPage, alerts, arranging, avatars, badges, buttons, code_sample, keycaps_and_link_card,
-    place_sample, progress_bars, rail_demo, row, sample_hotkeys, section, shortcuts_sample,
-    skeleton_row,
+    DemoPage, alerts, arranging, avatars, badges, buttons, code_sample, corner_styles,
+    keycaps_and_link_card, place_sample, progress_bars, rail_demo, row, sample_hotkeys, section,
+    shortcuts_sample, skeleton_row,
 };
 
 /// The components window's content.
@@ -83,6 +83,7 @@ impl Render for Gallery {
                 ),
                 theme,
             ))
+            .child(section("Corners", corner_styles(theme), theme))
             .child(section("Switch", self.switches(cx), theme))
             .child(section("Slider", self.sliders(cx), theme))
             .child(section("Code block", code_sample(theme), theme))
@@ -270,7 +271,7 @@ impl Gallery {
             .relative()
             .w(px(320.0))
             .h(px(160.0))
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .bg(rgb(theme.panel))
             .child(
                 div()

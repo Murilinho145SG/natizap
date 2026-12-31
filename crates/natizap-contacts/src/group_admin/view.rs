@@ -188,7 +188,7 @@ impl ProfilePanel {
                         .w_full()
                         .px_3()
                         .py_2()
-                        .rounded_lg()
+                        .rounded(theme.corner(8.0))
                         .bg(rgb(theme.raised))
                         .child(input.clone()),
                 )

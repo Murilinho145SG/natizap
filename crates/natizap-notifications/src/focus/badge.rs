@@ -41,7 +41,7 @@ impl Render for FocusBadge {
                 .gap_1p5()
                 .px_2p5()
                 .py_1()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .border_1()
                 .border_color(rgb(theme.line))
                 .text_size(px(12.5))

@@ -70,7 +70,7 @@ impl NotificationSettings {
                 div()
                     .px_3()
                     .py_1p5()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .border_1()
                     .border_color(rgb(theme.line))
                     .child(field.clone()),
@@ -117,7 +117,7 @@ impl NotificationSettings {
             .pl_3()
             .pr_2()
             .py_1()
-            .rounded_full()
+            .rounded(theme.capsule())
             .border_1()
             .border_color(rgb(theme.line))
             .text_size(px(13.0))
@@ -126,7 +126,7 @@ impl NotificationSettings {
                 div()
                     .id(SharedString::from(format!("alert-word-remove-{index}")))
                     .cursor_pointer()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .p_0p5()
                     .hover(|button| button.bg(rgb(theme.raised)))
                     .on_click(cx.listener(move |this, _, _, cx| {

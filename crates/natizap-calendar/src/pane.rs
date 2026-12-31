@@ -86,7 +86,7 @@ impl CalendarPane {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.raised))
                     .text_size(px(14.0))
                     .child(
@@ -140,7 +140,7 @@ impl CalendarPane {
             .flex()
             .flex_col()
             .gap_2()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.raised))
             .border_1()
             .border_color(rgb(theme.accent))
@@ -229,7 +229,7 @@ impl CalendarPane {
             .flex()
             .items_center()
             .gap_3()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .hover(|row| row.bg(theme.hover))
             .when_some(chat, |row, chat| {
                 row.cursor_pointer().on_click(
@@ -328,7 +328,7 @@ fn day_tile(date: NaiveDate, theme: Theme) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .bg(rgb(theme.raised))
         .font_family(DISPLAY_FONT)
         .text_size(px(17.0))

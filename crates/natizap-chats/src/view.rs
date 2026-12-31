@@ -481,12 +481,18 @@ fn placeholder_rows(theme: Theme) -> Div {
                         .gap_2()
                         .child(skeleton(
                             ("chat-title", index),
-                            div().w(relative(0.45)).h(px(12.0)).rounded_md(),
+                            div()
+                                .w(relative(0.45))
+                                .h(px(12.0))
+                                .rounded(theme.corner(6.0)),
                             theme,
                         ))
                         .child(skeleton(
                             ("chat-preview", index),
-                            div().w(relative(0.8)).h(px(10.0)).rounded_md(),
+                            div()
+                                .w(relative(0.8))
+                                .h(px(10.0))
+                                .rounded(theme.corner(6.0)),
                             theme,
                         )),
                 )

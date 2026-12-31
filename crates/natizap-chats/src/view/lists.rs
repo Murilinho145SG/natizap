@@ -114,7 +114,7 @@ impl Render for NewListForm {
             .flex()
             .flex_col()
             .gap_4()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()
@@ -136,7 +136,7 @@ impl Render for NewListForm {
                 div()
                     .px_4()
                     .py_2()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.raised))
                     .child(self.name.clone()),
             )

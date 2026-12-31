@@ -389,7 +389,7 @@ fn shape(
 
     padded(bubble, view, theme, cx)
         .children(bubble.media.as_ref().map(|media| {
-            let corners = Corners::all(px(PICTURE_CORNER));
+            let corners = Corners::all(theme.corner(PICTURE_CORNER));
             render_media(media, view, shown.download(media), corners, theme, cx)
         }))
         .children(
@@ -476,7 +476,7 @@ fn frame(bubble: &Bubble, theme: Theme) -> Div {
     div()
         .flex()
         .flex_col()
-        .rounded(px(BUBBLE_CORNER))
+        .rounded(theme.corner(BUBBLE_CORNER))
         .bg(rgb(if bubble.from_me {
             theme.outgoing
         } else {
@@ -488,8 +488,8 @@ fn frame(bubble: &Bubble, theme: Theme) -> Div {
         .map(|shape| match (bubble.starts_burst, bubble.from_me) {
             // The corner nearest the sender stays sharp on a burst's first
             // bubble, pointing at who said it.
-            (true, true) => shape.rounded_tr(px(SHARP_CORNER)),
-            (true, false) => shape.rounded_tl(px(SHARP_CORNER)),
+            (true, true) => shape.rounded_tr(theme.corner(SHARP_CORNER)),
+            (true, false) => shape.rounded_tl(theme.corner(SHARP_CORNER)),
             _ => shape,
         })
 }

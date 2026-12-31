@@ -5,9 +5,11 @@
 
 use gpui::{App, Global};
 
+mod corners;
 mod dark;
 mod glass;
 
+pub use corners::CornerStyle;
 pub use glass::Glass;
 mod light;
 mod read_mark;
@@ -77,6 +79,8 @@ pub struct Theme {
     /// How much of what passes under glass shows through it: the user's
     /// choice, laid over whichever palette is in use.
     pub glass: Glass,
+    /// How rounded surfaces and controls are: the user's choice too.
+    pub corners: CornerStyle,
     /// Darkens a picture under text or icons drawn on it; `0xRRGGBBAA`.
     pub scrim: Translucent,
     /// The rim of glass surfaces; `0xRRGGBBAA`.

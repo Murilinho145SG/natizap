@@ -109,7 +109,7 @@ impl Render for QuickReply {
                 div()
                     .px_3()
                     .py_1p5()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .bg(rgb(theme.raised))
                     .text_size(px(13.5))
                     .line_clamp(2)
@@ -135,7 +135,7 @@ impl Render for QuickReply {
                     .px_4()
                     .flex()
                     .items_center()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.raised))
                     .text_size(px(14.0))
                     .child(self.input.clone()),

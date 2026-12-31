@@ -54,7 +54,7 @@ pub(crate) fn quote_block(
     };
     div()
         .flex()
-        .rounded(px(8.0))
+        .rounded(theme.corner(8.0))
         .overflow_hidden()
         .bg(rgb(theme.deep))
         .child(div().w(px(3.0)).flex_none().bg(rgb(color)))
@@ -89,7 +89,7 @@ pub(crate) fn quote_block(
                 .w(px(48.0))
                 .flex_none()
                 .self_stretch()
-                .rounded_r(px(8.0))
+                .rounded_r(theme.corner(8.0))
                 .object_fit(ObjectFit::Cover)
         }))
 }

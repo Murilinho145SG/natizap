@@ -288,7 +288,7 @@ fn speed_menu(
                 .id("voice-speed")
                 .px_1p5()
                 .py_0p5()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .text_size(px(11.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 // Faster than normal is worth noticing.
@@ -330,7 +330,7 @@ fn speed_list(
             .p_1()
             .flex()
             .flex_col()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()
@@ -340,7 +340,7 @@ fn speed_list(
                     .id(speed.label())
                     .px_2()
                     .py_1()
-                    .rounded_md()
+                    .rounded(theme.corner(6.0))
                     .text_size(px(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(if speed == current {

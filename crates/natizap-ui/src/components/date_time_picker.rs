@@ -150,7 +150,7 @@ impl DateTimePicker {
             let picked = day == chosen;
             day_cell()
                 .id(("picker-day", day.ordinal()))
-                .rounded_full()
+                .rounded(theme.capsule())
                 .text_size(px(13.0))
                 .text_color(rgb(if picked {
                     theme.accent_ink

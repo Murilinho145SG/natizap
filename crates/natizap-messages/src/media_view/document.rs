@@ -88,7 +88,7 @@ pub(super) fn card(
         .max_w_full()
         .flex()
         .flex_col()
-        .rounded(px(DOCUMENT_CORNER))
+        .rounded(theme.corner(DOCUMENT_CORNER))
         .overflow_hidden()
         .bg(rgb(theme.deep))
         .map(pressable)
@@ -109,7 +109,7 @@ fn first_page(media: &MediaView, theme: Theme) -> Option<AnyElement> {
             img(preview)
                 .w_full()
                 .h(px(DOCUMENT_PREVIEW))
-                .rounded_t(px(DOCUMENT_CORNER))
+                .rounded_t(theme.corner(DOCUMENT_CORNER))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
         );
@@ -121,7 +121,7 @@ fn first_page(media: &MediaView, theme: Theme) -> Option<AnyElement> {
             .h(px(DOCUMENT_PAGE))
             .flex_none()
             .overflow_hidden()
-            .rounded_t(px(DOCUMENT_CORNER))
+            .rounded_t(theme.corner(DOCUMENT_CORNER))
             .border_b_1()
             .border_color(rgb(theme.line))
             .child(
@@ -156,7 +156,7 @@ fn tile(extension: Option<String>, theme: Theme) -> Div {
                 .px(px(4.0))
                 .flex()
                 .items_center()
-                .rounded(px(4.0))
+                .rounded(theme.corner(4.0))
                 .bg(rgb(theme.accent))
                 .text_size(px(9.5))
                 .font_weight(FontWeight::BOLD)

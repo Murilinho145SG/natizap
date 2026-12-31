@@ -142,7 +142,7 @@ impl ChannelFeed {
             .w(px(width))
             .max_w_full()
             .aspect_ratio(width / height)
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .overflow_hidden()
             .when(!sticker, |frame| frame.bg(rgb(theme.deep)))
             .children(picture.map(|picture| {
@@ -260,7 +260,7 @@ impl ChannelFeed {
                         div()
                             .px_4()
                             .py_2()
-                            .rounded_full()
+                            .rounded(theme.capsule())
                             .bg(theme.scrim)
                             .text_color(gpui::white())
                             .child(note),

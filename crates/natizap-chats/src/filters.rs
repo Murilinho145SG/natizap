@@ -107,7 +107,7 @@ pub(crate) fn search_field(input: &Entity<TextInput>, theme: Theme) -> Div {
         .flex()
         .items_center()
         .gap_2()
-        .rounded_full()
+        .rounded(theme.capsule())
         .bg(rgb(theme.raised))
         .text_size(px(14.0))
         .child(
@@ -201,7 +201,7 @@ fn chip(
         .flex()
         .items_center()
         .gap_1()
-        .rounded_full()
+        .rounded(theme.capsule())
         .border_1()
         .text_size(px(13.0))
         .font_weight(FontWeight::MEDIUM)

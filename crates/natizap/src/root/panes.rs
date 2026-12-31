@@ -365,7 +365,7 @@ impl Root {
                     div()
                         .absolute()
                         .inset_0()
-                        .rounded(px(RIM_RADIUS))
+                        .rounded(theme.corner(RIM_RADIUS))
                         .border_2()
                         .border_color(rgb(theme.accent)),
                 )

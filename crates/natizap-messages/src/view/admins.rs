@@ -82,7 +82,7 @@ impl ConversationView {
                     .gap_3()
                     .px_2()
                     .py_1p5()
-                    .rounded_lg()
+                    .rounded(theme.corner(8.0))
                     .cursor_pointer()
                     .hover(|row| row.bg(rgb(theme.raised)))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -122,7 +122,7 @@ impl ConversationView {
             .max_h(px(MOST_HEIGHT))
             .overflow_y_scroll()
             .p_1()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .text_color(rgb(theme.text))

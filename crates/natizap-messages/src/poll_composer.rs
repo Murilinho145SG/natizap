@@ -96,7 +96,7 @@ impl Render for PollComposer {
                     .flex_col()
                     .gap_3()
                     .p_5()
-                    .rounded_xl()
+                    .rounded(theme.corner(12.0))
                     .bg(rgb(theme.panel))
                     .text_color(rgb(theme.text))
                     // Clicks inside must not reach the scrim, which closes it.
@@ -173,7 +173,7 @@ fn field(input: &Entity<TextInput>, theme: Theme) -> Div {
     div()
         .px_3()
         .py_2()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .border_1()
         .border_color(rgb(theme.line))
         .child(input.clone())

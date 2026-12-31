@@ -83,7 +83,7 @@ impl ChannelsPane {
             .flex()
             .items_center()
             .gap_3()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .cursor_pointer()
             .when(open, |row| row.bg(rgb(theme.raised)))
             .hover(|row| row.bg(theme.hover))
@@ -221,7 +221,7 @@ impl Render for ChannelsPane {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .rounded_full()
+                    .rounded(theme.capsule())
                     .bg(rgb(theme.raised))
                     .text_size(px(14.0))
                     .child(

@@ -34,7 +34,7 @@ pub fn shortcuts_sheet(groups: &[HotkeyGroup], theme: Theme, cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap_5()
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .bg(rgb(theme.panel))
         .map(|surface| theme.glass(surface))
         .child(

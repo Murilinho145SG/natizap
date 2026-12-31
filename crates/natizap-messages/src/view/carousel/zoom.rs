@@ -7,6 +7,7 @@ use gpui::{
     Context, CursorStyle, Div, ImageSource, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
     Pixels, Point, ScrollEvent, Size, div, img, point, px,
 };
+use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{PictureSize, pictures};
 
 use super::{SIDE, TOP_BAR, strip};
@@ -140,7 +141,7 @@ pub(super) fn photo(
                     .top(px(origin.y))
                     .w(px(size.x))
                     .h(px(size.y))
-                    .rounded(px(8.0))
+                    .rounded(cx.theme().corner(8.0))
                     .object_fit(ObjectFit::Contain),
             ),
         )

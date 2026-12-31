@@ -82,7 +82,7 @@ fn drop_zone(theme: Theme, cx: &App) -> impl IntoElement {
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .rounded_xl()
+                .rounded(theme.corner(12.0))
                 .border_2()
                 .border_dashed()
                 .border_color(rgb(theme.line))

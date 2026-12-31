@@ -321,7 +321,7 @@ impl ImageEditor {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .when(chosen, |button| button.bg(rgb(theme.raised)))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_weight(weight, cx)))

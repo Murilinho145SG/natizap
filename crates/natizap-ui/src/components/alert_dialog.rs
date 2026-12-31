@@ -76,7 +76,7 @@ impl RenderOnce for AlertDialog {
             .flex()
             .flex_col()
             .gap_2()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.panel))
             .map(|surface| theme.glass(surface))
             .occlude()

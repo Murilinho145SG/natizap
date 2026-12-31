@@ -15,7 +15,7 @@ pub(crate) fn day_pill(day: NaiveDate, cx: &App) -> Div {
     div()
         .px_3()
         .py_1()
-        .rounded_full()
+        .rounded(theme.capsule())
         .bg(rgb(theme.panel))
         .text_size(px(12.0))
         .text_color(rgb(theme.muted))

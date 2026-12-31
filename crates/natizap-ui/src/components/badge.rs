@@ -33,7 +33,7 @@ pub fn badge(text: impl Into<SharedString>, tone: BadgeTone, theme: Theme) -> Di
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(theme.capsule())
         .bg(rgb(background))
         .text_color(rgb(ink))
         .text_size(px(11.5))

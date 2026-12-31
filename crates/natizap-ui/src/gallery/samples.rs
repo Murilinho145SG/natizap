@@ -16,7 +16,7 @@ use crate::components::shortcuts_sheet::shortcuts_sheet;
 use crate::components::skeleton::skeleton;
 use crate::components::tabs::tabs_demo;
 use crate::hotkeys::{Hotkey, HotkeyGroup};
-use crate::theme::{ActiveTheme as _, Theme};
+use crate::theme::{ActiveTheme as _, CornerStyle, Theme};
 use crate::{Icon, Shortcut, avatar};
 use gpui::prelude::*;
 use gpui::{
@@ -105,6 +105,43 @@ pub(super) fn badges(theme: Theme) -> Div {
         .child(verified_seal(18.0, theme))
 }
 
+/// A bubble, a card and a control in every corner style.
+pub(super) fn corner_styles(theme: Theme) -> Div {
+    row().children(CornerStyle::ALL.map(|corners| {
+        let theme = Theme { corners, ..theme };
+        theme
+            .glass(div())
+            .rounded(theme.corner(26.0))
+            .bg(theme.glass_fill())
+            .w(px(180.0))
+            .p_4()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_3()
+            .child(corners.label())
+            .child(
+                theme
+                    .glass_low(div())
+                    .rounded(theme.corner(14.0))
+                    .bg(rgb(theme.outgoing))
+                    .px_3()
+                    .py_2()
+                    .child("On my way"),
+            )
+            .child(
+                div()
+                    .rounded(theme.capsule())
+                    .bg(rgb(theme.accent))
+                    .text_color(rgb(theme.accent_ink))
+                    .px_4()
+                    .py_1()
+                    .child("Send"),
+            )
+            .child(badge("3", BadgeTone::Accent, theme))
+    }))
+}
+
 pub(super) fn avatars() -> Div {
     row()
         .child(avatar("a", "Ana", None, px(28.0)))
@@ -169,12 +206,12 @@ pub(super) fn skeleton_row(theme: Theme) -> AnyElement {
                 .gap_2()
                 .child(skeleton(
                     "title",
-                    div().w(px(140.0)).h(px(12.0)).rounded_md(),
+                    div().w(px(140.0)).h(px(12.0)).rounded(theme.corner(6.0)),
                     theme,
                 ))
                 .child(skeleton(
                     "preview",
-                    div().w_full().h(px(10.0)).rounded_md(),
+                    div().w_full().h(px(10.0)).rounded(theme.corner(6.0)),
                     theme,
                 )),
         )
@@ -280,7 +317,7 @@ pub(super) fn place_sample(theme: Theme) -> Div {
 pub(super) fn empty_sample(theme: Theme) -> Div {
     div()
         .h(px(260.0))
-        .rounded_xl()
+        .rounded(theme.corner(12.0))
         .overflow_hidden()
         .child(empty_state(
             Icon::Chats,

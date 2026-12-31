@@ -142,7 +142,7 @@ pub(super) fn landing_shade(rect: Rect, theme: Theme) -> Div {
             .top(px(rect.y))
             .w(px(rect.width))
             .h(px(rect.height))
-            .rounded(px(RIM_RADIUS))
+            .rounded(theme.corner(RIM_RADIUS))
     };
     div()
         .absolute()

@@ -64,7 +64,7 @@ pub fn tab(
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded_full()
+        .rounded(theme.capsule())
         .hover(|style| style.bg(rgb(theme.line)))
         .on_click(move |_: &ClickEvent, window, cx| {
             cx.stop_propagation();
@@ -94,7 +94,7 @@ pub fn tab(
         .gap_1p5()
         .pl(px(if leading.is_some() { 5.0 } else { 12.0 }))
         .pr_1()
-        .rounded_full()
+        .rounded(theme.capsule())
         .cursor_pointer()
         .text_sm()
         .map(|tab| {

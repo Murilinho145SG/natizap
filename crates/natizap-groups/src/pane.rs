@@ -125,7 +125,7 @@ impl CommunitiesPane {
             .flex()
             .items_center()
             .gap_3()
-            .rounded_lg()
+            .rounded(theme.corner(8.0))
             .when(open, |row| row.bg(rgb(theme.raised)))
             .when(member, |row| {
                 row.cursor_pointer()

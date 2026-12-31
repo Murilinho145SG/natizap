@@ -47,7 +47,7 @@ pub(super) fn sticker_bubble(
                     media,
                     view,
                     downloading,
-                    Corners::all(px(PICTURE_CORNER)),
+                    Corners::all(theme.corner(PICTURE_CORNER)),
                     theme,
                     cx,
                 ))
@@ -95,7 +95,7 @@ pub(super) fn picture_bubble(
         media,
         view,
         downloading,
-        fill.corners(Edges::all(true)),
+        fill.corners(Edges::all(true), theme),
         theme,
         cx,
     ));
@@ -127,12 +127,15 @@ pub(super) fn album_bubble(
             ..media.clone()
         };
         // Only the album's own corners follow the bubble's.
-        let corners = fill.corners(Edges {
-            top: place.top(),
-            right: place.right(),
-            bottom: place.bottom(height),
-            left: place.left(),
-        });
+        let corners = fill.corners(
+            Edges {
+                top: place.top(),
+                right: place.right(),
+                bottom: place.bottom(height),
+                left: place.left(),
+            },
+            theme,
+        );
         div()
             .id(("album-tile", index))
             .absolute()
@@ -222,7 +225,7 @@ impl Fill {
 
     /// The corners of a picture reaching the bubble's sides `reach` names;
     /// a corner follows the bubble's only where both its sides reach it.
-    fn corners(self, reach: Edges<bool>) -> Corners<Pixels> {
+    fn corners(self, reach: Edges<bool>, theme: Theme) -> Corners<Pixels> {
         let Edges {
             top,
             right,
@@ -233,9 +236,9 @@ impl Fill {
             if !reaches {
                 px(0.0)
             } else if top && self.sharp == Some(side) {
-                px(SHARP_CORNER - 1.0)
+                theme.corner(SHARP_CORNER - 1.0)
             } else {
-                px(INNER_CORNER)
+                theme.corner(INNER_CORNER)
             }
         };
         Corners {

@@ -133,7 +133,7 @@ impl LockScreen {
             .flex_col()
             .items_center()
             .gap_3()
-            .rounded(px(16.0))
+            .rounded(theme.corner(16.0))
             .bg(rgb(theme.panel))
             .map(|card| theme.glass(card))
             .on_key_down(cx.listener(|_, event: &KeyDownEvent, _, cx| {

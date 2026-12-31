@@ -60,7 +60,7 @@ impl RenderOnce for Alert {
             .gap_3()
             .px_4()
             .py_3()
-            .rounded_xl()
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.raised))
             .map(|surface| theme.glass(surface))
             .child(

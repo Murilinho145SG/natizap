@@ -263,7 +263,7 @@ impl Render for ProfilePanel {
                         pictures(PictureSize::Full).size(side).child(
                             img(picture)
                                 .size_full()
-                                .rounded(px(12.0))
+                                .rounded(theme.corner(12.0))
                                 .object_fit(ObjectFit::Cover),
                         ),
                         move |_, cx| {
@@ -502,12 +502,12 @@ impl ProfilePanel {
                     .gap_3()
                     .child(skeleton(
                         "about-label",
-                        div().w(px(60.0)).h(px(10.0)).rounded_md(),
+                        div().w(px(60.0)).h(px(10.0)).rounded(theme.corner(6.0)),
                         theme,
                     ))
                     .child(skeleton(
                         "about-text",
-                        div().w_full().h(px(14.0)).rounded_md(),
+                        div().w_full().h(px(14.0)).rounded(theme.corner(6.0)),
                         theme,
                     )),
             );

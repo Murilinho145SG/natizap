@@ -263,7 +263,7 @@ impl ChatSettings {
             div()
                 .px_3()
                 .py_1p5()
-                .rounded_lg()
+                .rounded(theme.corner(8.0))
                 .bg(rgb(theme.raised))
                 .text_size(px(13.5))
                 .child(input.clone())

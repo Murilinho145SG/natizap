@@ -32,7 +32,7 @@ impl StatusViewer {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded_full()
+                .rounded(theme.capsule())
                 .text_size(px(24.0))
                 .cursor_pointer()
                 .map(|quick| {
@@ -74,7 +74,7 @@ impl StatusViewer {
                                     .occlude()
                                     .w(px(EMOJI_PICKER_WIDTH))
                                     .h(px(EMOJI_PICKER_HEIGHT))
-                                    .rounded_xl()
+                                    .rounded(theme.corner(12.0))
                                     .overflow_hidden()
                                     .bg(rgb(theme.panel))
                                     .map(|surface| theme.glass(surface))

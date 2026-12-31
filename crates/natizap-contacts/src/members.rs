@@ -179,7 +179,7 @@ impl ProfilePanel {
                         .id("all-members")
                         .px_2()
                         .py_2()
-                        .rounded_lg()
+                        .rounded(theme.corner(8.0))
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme.raised)))
                         .text_size(px(14.5))
@@ -227,7 +227,7 @@ impl ProfilePanel {
             div()
                 .id(("member-more", index))
                 .p_1()
-                .rounded_md()
+                .rounded(theme.corner(6.0))
                 .hover(|button| button.bg(rgb(theme.line)))
                 .on_mouse_down(
                     MouseButton::Left,
@@ -254,7 +254,7 @@ fn member_row(member: &Listed, picture: Option<std::path::PathBuf>, theme: Theme
         .flex()
         .items_center()
         .gap_3()
-        .rounded_lg()
+        .rounded(theme.corner(8.0))
         .child(avatar(
             member.address.as_str(),
             member.name.trim_start_matches("~ "),

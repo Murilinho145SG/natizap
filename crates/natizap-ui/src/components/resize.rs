@@ -180,7 +180,7 @@ pub(crate) fn resize_demo(theme: Theme) -> Div {
         div()
             .flex_1()
             .h(px(80.0))
-            .rounded(px(12.0))
+            .rounded(theme.corner(12.0))
             .bg(rgb(theme.raised))
     };
     div()

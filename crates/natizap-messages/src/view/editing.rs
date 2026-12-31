@@ -229,7 +229,7 @@ impl ConversationView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded_full()
+                        .rounded(theme.capsule())
                         .cursor_pointer()
                         .hover(|style| style.bg(rgb(theme.raised)))
                         // Acts on press, as the reply bar's close does.

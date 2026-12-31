@@ -78,7 +78,7 @@ impl Render for PairingView {
                 div()
                     .px_10()
                     .py_8()
-                    .rounded(px(28.0))
+                    .rounded(theme.corner(28.0))
                     .bg(rgb(theme.panel))
                     .map(|sheet| theme.glass(sheet))
                     .child(body),
@@ -94,7 +94,7 @@ impl PairingView {
             .mt_2()
             .px_5()
             .py_2p5()
-            .rounded_full()
+            .rounded(theme.capsule())
             .bg(rgb(theme.accent))
             .text_color(rgb(theme.accent_ink))
             .font_weight(FontWeight::SEMIBOLD)
@@ -249,7 +249,7 @@ fn qr_code(qr: &QrMatrix, theme: Theme) -> Div {
         .flex_none()
         .p(px(QR_QUIET_ZONE))
         .bg(rgb(0xff_ff_ff))
-        .rounded_2xl()
+        .rounded(theme.corner(16.0))
         .children(qr.rows().map(|row| {
             div().flex().children(
                 row.iter()
