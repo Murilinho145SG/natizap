@@ -6,6 +6,7 @@ mod book;
 mod editor;
 mod file;
 mod i18n;
+mod picks;
 mod settings;
 mod tokens;
 

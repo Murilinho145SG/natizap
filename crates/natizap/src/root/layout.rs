@@ -5,6 +5,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Context, Div, Pixels, SharedString, Window, WindowBounds, div, px, rgb};
 use natizap_calls::CallLayout;
 use natizap_session::SessionState;
+use natizap_themes::ThemeBook;
 use natizap_ui::Tr as _;
 use natizap_ui::motion::slide_in;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
@@ -44,8 +45,13 @@ impl Root {
     }
 
     /// Keeps how the window sits, to open it like that again; a call
-    /// filling the screen is not how the user left it.
+    /// filling the screen is not how the user left it. The window also
+    /// hears the system turn light or dark, for the theme to follow.
     pub(super) fn follow_window(window: &mut Window, cx: &mut Context<Self>) {
+        cx.observe_window_appearance(window, |root, _, cx| {
+            root.shared.themes.update(cx, ThemeBook::system_changed);
+        })
+        .detach();
         cx.observe_window_bounds(window, |root, window, cx| {
             if root.full_screen || root.desk.read(cx).full_screen() {
                 return;

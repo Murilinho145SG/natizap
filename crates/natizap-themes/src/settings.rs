@@ -176,6 +176,10 @@ impl Render for ThemeSettings {
         let chosen = book.chosen().clone();
         let choices = book.choices();
         let language = book.language();
+        let following = book
+            .follows_system()
+            .then(|| [true, false].map(|light| book.preferred(light).clone()));
+        let (light_label, dark_label) = (cx.tr("While it is light"), cx.tr("While it is dark"));
         let heading = |icon: Icon, text: &'static str| section_title(icon, text, theme);
         let section = div()
             .flex()
@@ -204,7 +208,8 @@ impl Render for ThemeSettings {
             )
             .child(heading(Icon::Blur, cx.tr("Glass and motion")))
             .child(self.glass_and_motion(theme, cx))
-            .child(heading(Icon::Palette, cx.tr("Theme")));
+            .child(heading(Icon::Palette, cx.tr("Theme")))
+            .child(self.following(theme, cx));
         if let Some(draft) = &self.draft {
             let editing = draft.editing().is_some();
             return section.child(draft.render(theme, cx)).child(actions(
@@ -232,25 +237,49 @@ impl Render for ThemeSettings {
                 cx,
             ));
         }
-        let cards: Vec<_> = choices
-            .iter()
-            .map(|choice| Self::card(choice, choice.name == chosen, theme, cx).into_any_element())
-            .collect();
-        section
-            .child(div().flex().flex_wrap().gap_3().children(cards))
-            .child(
-                div().child(
-                    Button::new("customize-theme")
-                        .icon(Icon::Edit)
-                        .label(cx.tr("Customize"))
-                        .variant(ButtonVariant::Secondary)
-                        .on_click(cx.listener(|this, _, window, cx| this.customize(window, cx))),
-                ),
-            )
+        let mut cards = |light: Option<bool>, chosen: &SharedString| {
+            let cards: Vec<_> = choices
+                .iter()
+                .filter(|choice| light.is_none_or(|light| choice.theme.is_light() == light))
+                .map(|choice| {
+                    Self::card(choice, choice.name == *chosen, theme, cx).into_any_element()
+                })
+                .collect();
+            div().flex().flex_wrap().gap_3().children(cards)
+        };
+        let section = match following {
+            Some([light, dark]) => section
+                .child(group_name(light_label, theme))
+                .child(cards(Some(true), &light))
+                .child(group_name(dark_label, theme))
+                .child(cards(Some(false), &dark)),
+            None => section.child(cards(None, &chosen)),
+        };
+        section.child(
+            div().child(
+                Button::new("customize-theme")
+                    .icon(Icon::Edit)
+                    .label(cx.tr("Customize"))
+                    .variant(ButtonVariant::Secondary)
+                    .on_click(cx.listener(|this, _, window, cx| this.customize(window, cx))),
+            ),
+        )
     }
 }
 
 impl ThemeSettings {
+    /// Whether the system's light or dark picks the theme.
+    fn following(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
+        let book = self.book.clone();
+        setting(
+            cx.tr("Follow the system"),
+            cx.tr("One theme while the system is light, another while it is dark"),
+            Switch::new("follow-system", self.book.read(cx).follows_system())
+                .on_toggle(move |on, _, cx| book.update(cx, |book, cx| book.follow_system(on, cx))),
+            theme,
+        )
+    }
+
     /// How thick the glass is, whether it is see-through at all, and
     /// whether things move.
     fn glass_and_motion(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
@@ -296,6 +325,14 @@ impl ThemeSettings {
                 theme,
             ))
     }
+}
+
+/// What a group of themes is for.
+fn group_name(name: &'static str, theme: Theme) -> Div {
+    div()
+        .text_size(px(12.5))
+        .text_color(rgb(theme.muted))
+        .child(name)
 }
 
 /// A setting: its name, a line saying what it does, and its control.
