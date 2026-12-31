@@ -103,7 +103,9 @@ impl MessageLog {
                 .iter()
                 .find(|address| address.phone_number().is_some())
                 .unwrap_or(&chat.id);
-            let watching = self.protocol.read(cx).watch_presence(person, cx);
+            let watching = self
+                .protocol
+                .update(cx, |protocol, cx| protocol.watch_presence(person, cx));
             cx.background_spawn(async move {
                 if let Err(error) = watching.await {
                     tracing::debug!(%error, "presence not watched");

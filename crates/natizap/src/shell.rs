@@ -186,11 +186,7 @@ impl Shell {
             return;
         };
         if let Some(left) = self.features(self.active) {
-            // Nothing of the account left is on screen any more.
-            left.notifier.update(cx, |notifier, _| {
-                notifier.set_focused(false);
-                notifier.set_open(HashSet::new());
-            });
+            off_screen(left, cx);
         }
         self.active = id;
         self.shared
@@ -376,10 +372,19 @@ impl Shell {
             .lock
             .update(cx, |lock, cx| lock.set_window_active(false, cx));
         if let Some(features) = self.features(self.active) {
-            features.notifier.update(cx, |notifier, _| {
-                notifier.set_focused(false);
-                notifier.set_open(HashSet::new());
-            });
+            off_screen(features, cx);
         }
     }
+}
+
+/// Nothing of the account of `features` is on screen any more: its
+/// messages notify again, here and on its phone.
+fn off_screen(features: &Features, cx: &mut App) {
+    features.notifier.update(cx, |notifier, _| {
+        notifier.set_focused(false);
+        notifier.set_open(HashSet::new());
+    });
+    features
+        .protocol
+        .update(cx, |protocol, _| protocol.set_in_use(false));
 }
