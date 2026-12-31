@@ -2,30 +2,59 @@ use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::prelude::*;
 use gpui::{
-    Bounds, Context, Corners, Div, FocusHandle, Focusable, KeyDownEvent, MouseButton, ObjectFit,
-    Pixels, RenderImage, Window, canvas, div, px, rgb, svg,
+    ClickEvent, Context, Corners, Div, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent,
+    ObjectFit, Pixels, RenderImage, ScrollDelta, ScrollEvent, Window, canvas, div, px, rgb, svg,
 };
 use image::{Frame, RgbaImage};
 use natizap_playback::Playback;
 use natizap_ui::theme::{ActiveTheme as _, Theme};
-use natizap_ui::{Button, ButtonSize, Icon, Tr as _, fill, progress};
+use natizap_ui::{Icon, Tr as _, fill};
+
+use crate::controls::{self, Scrub};
+use crate::volume::Volume;
+
+/// How far a touchpad scrolls for one step of the volume.
+const SCROLL_STEP: f32 = 24.0;
 
 /// Plays a video, with its own decoder and sound output: nothing outside
 /// natizap is opened. It fills the element it is placed in; whoever shows
-/// it owns closing it and moving on, so it answers only Space.
+/// it owns closing it and moving on, so it answers only Space, the up and
+/// down arrows and M.
 pub struct PlayerView {
     playback: Playback,
     picture: Option<Arc<RenderImage>>,
     /// Pictures replaced since the last frame, to free from the GPU atlas.
     retired: Vec<Arc<RenderImage>>,
-    paused: bool,
+    pub(crate) paused: bool,
+    /// The drag along the video, until the decoder catches up with it.
+    scrub: Option<Scrub>,
+    pub(crate) volume: Entity<Volume>,
+    /// When the user last moved or pressed something: the controls stay a
+    /// moment after it.
+    pub(crate) stirred: Instant,
+    /// How wide it was last drawn, for the controls to fit.
+    pub(crate) width: Rc<Cell<Pixels>>,
     focus: FocusHandle,
-    track: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// Whether it took the keyboard. It does as it is first drawn: until
+    /// then, what shows it finds the keyboard outside and takes it back.
+    focused: bool,
 }
+
+/// The user paused, resumed or moved the video, for whoever keeps time
+/// with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Steered {
+    /// Where it is now.
+    pub position: Duration,
+    /// Whether it is paused.
+    pub paused: bool,
+}
+
+impl EventEmitter<Steered> for PlayerView {}
 
 impl std::fmt::Debug for PlayerView {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -40,35 +69,92 @@ impl Focusable for PlayerView {
 }
 
 impl PlayerView {
-    /// Starts playing `path`, taking the keyboard so Space pauses it.
-    /// Playback stops when the view is dropped.
-    pub fn new(path: &Path, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
+    /// Starts playing `path` as loud as `volume` says; once drawn it takes
+    /// the keyboard, so Space pauses it. Playback stops when the view is dropped.
+    pub fn new(path: &Path, volume: Entity<Volume>, cx: &mut Context<Self>) -> Self {
+        let playback = Playback::start(path);
+        playback.set_volume(volume.read(cx).gain());
+        cx.observe(&volume, |player, volume, cx| {
+            player.playback.set_volume(volume.read(cx).gain());
+            cx.notify();
+        })
+        .detach();
         Self {
-            playback: Playback::start(path),
+            playback,
             picture: None,
             retired: Vec::new(),
             paused: false,
-            focus,
-            track: Rc::default(),
+            scrub: None,
+            volume,
+            stirred: Instant::now(),
+            width: Rc::new(Cell::new(Pixels::MAX)),
+            focus: cx.focus_handle(),
+            focused: false,
         }
     }
 
-    fn toggle_pause(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_pause(&mut self, cx: &mut Context<Self>) {
+        self.stirred = Instant::now();
+        let mut position = self.playback.position();
         if self.playback.status().ended {
-            self.seek(Duration::ZERO, cx);
+            position = Duration::ZERO;
+            self.playback.seek(position);
             self.paused = false;
         } else {
             self.paused = !self.paused;
         }
         self.playback.set_paused(self.paused);
+        self.steered(position, cx);
+    }
+
+    /// Follows a drag along the video to `to`.
+    pub(crate) fn scrub(&mut self, to: Duration, cx: &mut Context<Self>) {
+        self.stirred = Instant::now();
+        self.scrub = Some(match self.scrub {
+            Some(scrub) if !scrub.caught_up() => Scrub {
+                to,
+                held: true,
+                ..scrub
+            },
+            _ => self.seek(to, true),
+        });
+        self.steered(to, cx);
+    }
+
+    /// The drag ended where it last was.
+    pub(crate) fn let_go(&mut self, cx: &mut Context<Self>) {
+        if let Some(Scrub { to, .. }) = self.scrub {
+            self.scrub = Some(self.seek(to, false));
+            self.steered(to, cx);
+        }
+    }
+
+    fn seek(&self, to: Duration, held: bool) -> Scrub {
+        self.playback.seek(to);
+        Scrub {
+            to,
+            sought: Instant::now(),
+            arrived: false,
+            held,
+        }
+    }
+
+    fn steered(&mut self, position: Duration, cx: &mut Context<Self>) {
+        cx.emit(Steered {
+            position,
+            paused: self.paused,
+        });
         cx.notify();
     }
 
-    fn seek(&mut self, to: Duration, cx: &mut Context<Self>) {
-        self.playback.seek(to);
-        cx.notify();
+    pub(crate) fn toggle_mute(&mut self, cx: &mut Context<Self>) {
+        self.stirred = Instant::now();
+        self.volume.update(cx, Volume::toggle_mute);
+    }
+
+    fn step_volume(&mut self, steps: f32, cx: &mut Context<Self>) {
+        self.stirred = Instant::now();
+        self.volume.update(cx, |volume, cx| volume.step(steps, cx));
     }
 
     /// Takes the newest picture whose time has come.
@@ -76,6 +162,9 @@ impl PlayerView {
         let Some(picture) = self.playback.due_picture() else {
             return;
         };
+        if let Some(scrub) = &mut self.scrub {
+            scrub.arrived = true;
+        }
         let Some(buffer) = RgbaImage::from_raw(picture.width, picture.height, picture.bgra) else {
             return;
         };
@@ -86,27 +175,60 @@ impl PlayerView {
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        if event.keystroke.key == "space" {
-            self.toggle_pause(cx);
-            cx.stop_propagation();
+        if event.keystroke.modifiers.modified() {
+            return;
         }
+        match event.keystroke.key.as_str() {
+            "space" => self.toggle_pause(cx),
+            "up" => self.step_volume(1.0, cx),
+            "down" => self.step_volume(-1.0, cx),
+            "m" => self.toggle_mute(cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    fn on_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
+        let steps = match event.delta {
+            ScrollDelta::Lines(lines) => lines.y.signum(),
+            ScrollDelta::Pixels(pixels) => pixels.y / px(SCROLL_STEP),
+        };
+        if steps != 0.0 {
+            self.step_volume(steps, cx);
+        }
+        cx.stop_propagation();
     }
 }
 
 impl Render for PlayerView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        if !self.focused {
+            self.focused = true;
+            window.focus(&self.focus, cx);
+        }
         self.advance();
         for image in self.retired.drain(..) {
             if let Err(error) = window.drop_image(image) {
                 tracing::debug!(%error, "could not free a video frame");
             }
         }
+        self.scrub = self.scrub.filter(|scrub| !scrub.over());
         let status = self.playback.status();
-        let position = self.playback.position();
-        if !self.paused && !status.ended && status.error.is_none() {
+        let position = self
+            .scrub
+            .map_or_else(|| self.playback.position(), |scrub| scrub.to);
+        let failed = status.error.is_some();
+        let stopped = self.paused || status.ended;
+        // A drag over a paused video shows where it goes.
+        if !failed && (!stopped || self.scrub.is_some()) {
             window.request_animation_frame();
         }
+        let opacity = if stopped || self.scrub.is_some() || !status.has_video {
+            1.0
+        } else {
+            controls::opacity(self.stirred)
+        };
 
         let stage = match (&status.error, &self.picture, status.has_video) {
             (Some(error), ..) => notice(
@@ -116,7 +238,7 @@ impl Render for PlayerView {
                 ),
                 theme,
             ),
-            (None, Some(picture), true) => frame(picture.clone()),
+            (None, Some(picture), true) => frame(picture.clone(), theme.corner(12.0)),
             (None, None, true) => notice(cx.tr("Loading…").to_owned(), theme),
             (None, _, false) => div()
                 .size_full()
@@ -125,108 +247,47 @@ impl Render for PlayerView {
                 .justify_center()
                 .child(
                     svg()
-                        .path(Icon::Play.path())
+                        .path(Icon::Waveform.path())
                         .size(px(96.0))
                         .text_color(rgb(theme.line)),
                 ),
         };
 
+        let width = Rc::clone(&self.width);
         div()
             .id("player")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event, _, cx| this.on_key(event, cx)))
+            .on_mouse_move(cx.listener(|this, _, _, cx| {
+                this.stirred = Instant::now();
+                cx.notify();
+            }))
+            .on_scroll(cx.listener(|this, event, _, cx| this.on_wheel(event, cx)))
+            // Space clicks what has the keyboard too, and is heard above.
+            .on_click(cx.listener(|this, click: &ClickEvent, _, cx| {
+                if matches!(click, ClickEvent::Mouse(_)) {
+                    this.toggle_pause(cx);
+                }
+            }))
+            .relative()
             .size_full()
-            .flex()
-            .flex_col()
             .text_color(rgb(theme.text))
             .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .p_4()
-                    .child(div().size_full().relative().child(stage)),
+                canvas(
+                    move |bounds, _, _| width.set(bounds.size.width),
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_full(),
             )
-            .child(self.controls(position, status.duration, status.ended, cx))
-    }
-}
-
-impl PlayerView {
-    fn controls(
-        &self,
-        position: Duration,
-        duration: Option<Duration>,
-        ended: bool,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let theme = *cx.theme();
-        let total = duration.unwrap_or(Duration::ZERO);
-        let fraction = if total.is_zero() {
-            0.0
-        } else {
-            (position.as_secs_f32() / total.as_secs_f32()).clamp(0.0, 1.0)
-        };
-        let playing = !self.paused && !ended;
-        let track = Rc::clone(&self.track);
-        div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap_4()
-            .px_6()
-            .py_4()
-            .child(
-                Button::new("play-pause")
-                    .icon(if playing { Icon::Pause } else { Icon::Play })
-                    .size(ButtonSize::Large)
-                    .round()
-                    .tooltip(cx.tr(if playing {
-                        "Pause (Space)"
-                    } else {
-                        "Play (Space)"
-                    }))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_pause(cx))),
+            .child(stage)
+            .when(
+                stopped && !failed && status.has_video && self.scrub.is_none(),
+                |player| player.child(Self::big_play(cx)),
             )
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(rgb(theme.muted))
-                    .child(clock_label(position.min(total.max(position)))),
-            )
-            .child(
-                div()
-                    .id("progress")
-                    .flex_1()
-                    .h(px(20.0))
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
-                            let Some(bounds) = this.track.get() else {
-                                return;
-                            };
-                            let x = (event.position.x - bounds.origin.x) / bounds.size.width;
-                            this.seek(total.mul_f32(x.clamp(0.0, 1.0)), cx);
-                        }),
-                    )
-                    .child(
-                        progress(fraction, theme).relative().child(
-                            canvas(
-                                move |bounds, _, _| track.set(Some(bounds)),
-                                |_, (), _, _| {},
-                            )
-                            .absolute()
-                            .size_full(),
-                        ),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(rgb(theme.muted))
-                    .child(clock_label(total)),
-            )
+            .when(!failed && opacity > 0.0, |player| {
+                player.child(self.controls(position, &status, opacity, cx))
+            })
     }
 }
 
@@ -240,26 +301,13 @@ fn notice(message: String, theme: Theme) -> Div {
         .child(message)
 }
 
-fn clock_label(time: Duration) -> String {
-    let seconds = time.as_secs();
-    if seconds >= 3600 {
-        format!(
-            "{}:{:02}:{:02}",
-            seconds / 3600,
-            seconds / 60 % 60,
-            seconds % 60
-        )
-    } else {
-        format!("{}:{:02}", seconds / 60, seconds % 60)
-    }
-}
-
-/// The video's picture, as large as the stage allows with its shape kept.
+/// The video's picture, as large as the stage allows with its shape kept
+/// and its corners rounded by `corner`.
 ///
 /// Painted by hand: an image element sized to the stage in relative units
 /// is laid out by the picture's own shape, so an upright video grew far
 /// taller than the stage and showed cropped, as if zoomed in.
-fn frame(picture: Arc<RenderImage>) -> Div {
+fn frame(picture: Arc<RenderImage>, corner: Pixels) -> Div {
     div().absolute().inset_0().child(
         canvas(
             |_, _, _| {},
@@ -268,7 +316,7 @@ fn frame(picture: Arc<RenderImage>) -> Div {
                 if let Err(error) = window.paint_image(
                     fitted,
                     fitted,
-                    Corners::default(),
+                    Corners::all(corner),
                     Arc::clone(&picture),
                     0,
                     false,
@@ -279,16 +327,4 @@ fn frame(picture: Arc<RenderImage>) -> Div {
         )
         .size_full(),
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn labels_times_like_a_media_player() {
-        assert_eq!(clock_label(Duration::from_secs(7)), "0:07");
-        assert_eq!(clock_label(Duration::from_secs(125)), "2:05");
-        assert_eq!(clock_label(Duration::from_secs(3725)), "1:02:05");
-    }
 }

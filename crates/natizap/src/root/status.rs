@@ -5,7 +5,7 @@
 use gpui::{AppContext as _, Context, Entity, SharedString, Window};
 use natizap_chats::{ChatList, ChatListView, StatusRequested};
 use natizap_messages::MessageLog;
-use natizap_player::PlayerView;
+use natizap_player::{PlayerView, Steered};
 use natizap_protocol::ChatId;
 use natizap_status::{
     ComposerClosed, PostRequested, ReplyBody, StatusBook, StatusClosed, StatusComposer,
@@ -121,8 +121,16 @@ impl Root {
         cx.subscribe_in(
             &viewer,
             window,
-            |_, viewer, play: &StatusPlayRequested, window, cx| {
-                let player = cx.new(|cx| PlayerView::new(&play.file, window, cx));
+            |root, viewer, play: &StatusPlayRequested, _, cx| {
+                let volume = root.shared.volume.clone();
+                let player = cx.new(|cx| PlayerView::new(&play.file, volume, cx));
+                let timed = viewer.downgrade();
+                cx.subscribe(&player, move |_, _, steered: &Steered, cx| {
+                    let _ = timed.update(cx, |viewer, cx| {
+                        viewer.follow_player(steered.position, steered.paused, cx);
+                    });
+                })
+                .detach();
                 viewer.update(cx, |viewer, cx| {
                     viewer.show_player(&play.id, player.into(), cx);
                 });

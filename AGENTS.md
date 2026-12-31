@@ -66,7 +66,7 @@ Each feature crate owns its GPUI views, logic and local cache together
 share. Local data lives in the platform's per-user data directory, one
 file per owner (`session.db` for protocol keys, `chats.db` for the chat
 list and the lists the phone keeps chats in, `messages.db` for messages, `notifications.conf` for notification
-settings and the alert words that notify even in muted chats, `alerts.db` for which messages held one, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `themes.conf` for the chosen theme, language, glass, corners and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
+settings and the alert words that notify even in muted chats, `alerts.db` for which messages held one, `focus.conf` for Do Not Disturb (by hand, its schedule and the chats let through), `calls.conf` for the call settings (ringtone, devices, volumes, the ringing card's place, the docked call's height and the floating one's width), `conversation.conf` for chat settings, `player.conf` for how loud videos play, `themes.conf` for the chosen theme, language, glass, corners and motion and `themes/` for the user's own, `stickers.db` for favorite stickers and the packs made here, `status.db` for the last
 day's status updates and `media/status/` for their files, `calls.db` for
 the call history, `calendar.db` for the calendar's events and the plans
 waiting to be added, `channels.db` for the channels followed and their
@@ -194,6 +194,7 @@ which emits `OwnProfileClosed` to go back. Its Status button shows the
 status' `StatusPane` there instead; the pane's `StatusOpened` and the chat
 list's `StatusRequested` (a ringed avatar) open a `StatusViewer` over the
 window, whose `StatusPlayRequested` the binary answers with a `PlayerView`
+(whose `Steered`, a pause or a seek, it hands to `StatusViewer::follow_player`)
 and whose `StatusReply` it sends through `MessageLog` in the poster's chat.
 The binary tells the `StatusBook` who people are and who the account's
 contacts are, and the chat list who has a status
@@ -319,7 +320,7 @@ from `natizap-accounts`' `AccountDir`) and shares the rest among them
 (`Shared`: the shortcuts, the `ThemeBook`, the `Updater`, the
 `McpServer`, which serves the first account, the `Backups`, the
 `Spelling` every conversation's composer is checked with, the
-`AppLock`, the notifications' `Focus`, the window's `Layout` and the accounts' `AccountBook`). The window shows one account: the rail lists
+`AppLock`, the notifications' `Focus`, the player's `Volume`, the window's `Layout` and the accounts' `AccountBook`). The window shows one account: the rail lists
 the others with their unread chats, and the book's `AccountAsked` makes
 the `Shell` show another (a fresh `Root` on its features), add one to
 be linked, or unlink one and delete its folder at the next start. A
@@ -421,7 +422,7 @@ organizing rule of the codebase.
 | `natizap-notifications` | feature | Chimes for messages arriving outside the chat on screen, and Do Not Disturb. |
 | `natizap-outbox`   | shared  | Turns a picked file into a message or status to send.     |
 | `natizap-playback` | shared | Media engine: static FFmpeg decoding, cpal sound, clock. |
-| `natizap-player`   | feature | The video player the media carousel plays videos on.     |
+| `natizap-player`   | feature | The video player of the carousel, status and channels, and its volume. |
 | `natizap-profiles` | shared  | Profile pictures: fetched on sight, cached on disk, made to upload. |
 | `natizap-speech`   | shared  | Speech to text on this computer: whisper.cpp and its model. |
 | `natizap-spelling` | shared  | Spelling checked on this computer: Hunspell dictionaries, pt-BR and en. |

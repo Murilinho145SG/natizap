@@ -4,7 +4,6 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use cpal::StreamConfig;
 
@@ -12,6 +11,7 @@ use super::tap::Tap;
 use super::{CallFormat, Meter};
 use crate::resample::Resampler;
 use crate::voice_processing::VoiceProcessing;
+use crate::volume::Volume;
 
 /// Sound held back before the speaker starts, and again after it ran
 /// dry, so frames arriving a little late still play smoothly.
@@ -93,30 +93,6 @@ impl Microphone {
 
 /// The speaker's side: the call's frames, at the card's rate, on every
 /// channel, with a cushion against frames that come late.
-/// How loud the other end plays: 1 as they sent it, 0 silent, up to 2.
-#[derive(Debug)]
-pub(super) struct Volume(AtomicU32);
-
-impl Default for Volume {
-    fn default() -> Self {
-        Self(AtomicU32::new(1.0_f32.to_bits()))
-    }
-}
-
-impl Volume {
-    /// The loudest the other end plays: twice as loud as sent.
-    pub(super) const MOST: f32 = 2.0;
-
-    pub(super) fn set(&self, gain: f32) {
-        self.0
-            .store(gain.clamp(0.0, Self::MOST).to_bits(), Ordering::Relaxed);
-    }
-
-    fn get(&self) -> f32 {
-        f32::from_bits(self.0.load(Ordering::Relaxed))
-    }
-}
-
 pub(super) struct Speaker {
     channels: usize,
     volume: Arc<Volume>,

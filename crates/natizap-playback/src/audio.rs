@@ -10,6 +10,7 @@ use cpal::{
 
 use crate::PlaybackError;
 use crate::clock::Clock;
+use crate::volume::{Fader, Volume};
 
 /// How much sound the card takes at a time when playing media: enough to
 /// ride out a busy moment, little enough to keep sound with the pictures.
@@ -25,8 +26,9 @@ pub(crate) struct AudioOutput {
 }
 
 impl AudioOutput {
-    /// Opens the default output device for interleaved `f32` samples.
-    pub(crate) fn open(clock: Arc<Clock>) -> Result<Self, PlaybackError> {
+    /// Opens the default output device for interleaved `f32` samples,
+    /// played as loud as `volume` says.
+    pub(crate) fn open(clock: Arc<Clock>, volume: Arc<Volume>) -> Result<Self, PlaybackError> {
         let device = cpal::default_host()
             .default_output_device()
             .ok_or(PlaybackError::NoAudioDevice)?;
@@ -36,6 +38,7 @@ impl AudioOutput {
 
         let queue: Arc<Mutex<VecDeque<f32>>> = Arc::default();
         let playing = Arc::clone(&queue);
+        let mut fader = Fader::new(volume);
         let stream = device
             .build_output_stream(
                 config,
@@ -45,6 +48,7 @@ impl AudioOutput {
                     for (slot, sample) in out.iter_mut().zip(queue.drain(..available)) {
                         *slot = sample;
                     }
+                    fader.apply(&mut out[..available]);
                     // Underruns play silence and do not advance the clock, so
                     // video waits for sound instead of running ahead.
                     out[available..].fill(0.0);

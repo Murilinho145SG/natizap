@@ -9,8 +9,10 @@ pub const PT_BR: Catalog = &[
         "Não foi possível reproduzir este arquivo: {error}",
     ),
     ("Loading…", "Carregando…"),
+    ("Mute (M)", "Silenciar (M)"),
     ("Pause (Space)", "Pausar (Espaço)"),
     ("Play (Space)", "Reproduzir (Espaço)"),
+    ("Unmute (M)", "Ativar o som (M)"),
 ];
 
 #[cfg(test)]
