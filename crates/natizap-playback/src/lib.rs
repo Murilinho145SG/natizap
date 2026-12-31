@@ -11,7 +11,8 @@
 //! memory, [`CallAudio`] carries a call's sound to and from the sound
 //! card, and [`Camera`] and [`decode_video`] its video; [`gif_to_mp4`]
 //! makes a GIF into the video WhatsApp sends GIFs as, and [`NoteRecorder`]
-//! records video notes.
+//! records video notes. [`VideoLoop`] alone draws: a short video looping
+//! in place, for every feature that shows one.
 
 mod animation;
 mod audio;
@@ -25,6 +26,7 @@ mod feed;
 mod h264;
 mod inset;
 mod listen;
+mod looping;
 mod mp4;
 mod note;
 mod opus;
@@ -51,6 +53,7 @@ pub use devices::{CallDevices, Device, cameras, microphones, speakers};
 pub use feed::VideoFeed;
 pub use inset::Inset;
 pub use listen::samples as sound_samples;
+pub use looping::{Retired, VideoLoop};
 pub use note::{NOTE_LONGEST, NoteError, NoteRecorder, NoteTake, VideoNote, save_note};
 pub use poster::{MediaFileError, save_poster, still_jpeg};
 pub use probe::{Probe, probe};

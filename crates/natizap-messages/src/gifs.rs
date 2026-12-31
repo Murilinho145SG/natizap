@@ -2,14 +2,10 @@
 //! as the tray's GIF tab lists them, favorites first, and found by what
 //! their captions say and who sent them. Nothing is looked up online.
 
-mod inline;
-
 use std::collections::HashMap;
 use std::path::Path;
 
 use natizap_protocol::{ChatId, PersonName};
-
-pub(crate) use inline::{InlineGif, Retired};
 
 use crate::items::{MediaView, media_view};
 use crate::message::Message;
