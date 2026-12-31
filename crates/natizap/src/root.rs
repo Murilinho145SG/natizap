@@ -57,6 +57,7 @@ mod keys;
 mod layout;
 mod list_menu;
 mod locking;
+mod news;
 mod notify;
 mod opening;
 mod panes;
@@ -118,7 +119,8 @@ pub(crate) struct Root {
     /// Naming a new group, once its people are chosen.
     new_group: Option<Entity<natizap_groups::NewGroupForm>>,
     /// A dialog over the chats: asking which packs a sticker goes in,
-    /// making one, or listing the messages that held an alert word.
+    /// making one, listing the messages that held an alert word, or
+    /// telling what is new.
     dialog: Option<gpui::AnyView>,
     /// The open chat's profile, beside the conversation.
     profile: Option<Entity<ProfilePanel>>,
@@ -458,6 +460,7 @@ impl Render for Root {
         } else {
             (Some(strip), None)
         };
+        self.offer_news(window, cx);
         self.arrangement.note_focus(window);
         self.keep_keyboard_on_pane(window, cx);
         self.remember_panes(cx);

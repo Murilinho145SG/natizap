@@ -5976,6 +5976,7 @@ dependencies = [
  "flate2",
  "gpui",
  "minisign-verify",
+ "natizap-playback",
  "natizap-ui",
  "semver",
  "serde",

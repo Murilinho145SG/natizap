@@ -7,9 +7,13 @@
 //! new version. Without a window, [`Updater::unattended`] installs the
 //! update itself and exits, for the service running natizap to start the
 //! new version.
+//!
+//! [`News`] remembers which versions told what they brought, and
+//! [`WhatsNew`] is the dialog that tells it, once per version.
 
 mod i18n;
 mod install;
+mod news;
 mod release;
 
 use std::path::PathBuf;
@@ -25,6 +29,7 @@ use crate::install::{Install, Staged};
 use crate::release::Release;
 
 pub use i18n::PT_BR;
+pub use news::{News, NewsClosed, NewsPlace, NewsPlaceWanted, ShowNews, WhatsNew, hotkeys};
 
 /// How long after natizap starts it first looks: opening comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(30);
@@ -59,6 +64,9 @@ pub enum UpdateError {
     /// Writing the update failed.
     #[error("could not write the update")]
     Io(#[from] std::io::Error),
+    /// A highlight's video cannot be played.
+    #[error("could not read the video")]
+    Video(#[from] natizap_playback::MediaFileError),
     /// The package manager or installer did not install it.
     #[error("could not install the update: {0}")]
     Install(String),
@@ -136,7 +144,7 @@ impl Updater {
     }
 
     fn look(install: Install, cache: PathBuf, cx: &mut Context<Self>) -> Task<()> {
-        let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap_or(Version::new(0, 0, 0));
+        let current = news::running();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(FIRST_LOOK).await;
             loop {

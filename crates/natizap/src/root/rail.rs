@@ -19,6 +19,7 @@ use natizap_ui::{
     BadgeTone, Button, ButtonSize, ButtonVariant, Icon, RAIL_AVATAR, Rail, SettingsClosed,
     SettingsPage, SettingsWindow, avatar, badge, count_label, rail_avatar,
 };
+use natizap_update::ShowNews;
 
 use super::brand::mark;
 use super::{Place, Root};
@@ -233,6 +234,12 @@ impl Root {
         ];
         let settings = cx.new(|_| {
             SettingsWindow::new(pages)
+                .action(
+                    Icon::Star,
+                    "What's new",
+                    concat!("natizap ", env!("CARGO_PKG_VERSION")),
+                    ShowNews,
+                )
                 .link(Icon::Discord, "Community", "Discord", COMMUNITY)
                 .at(page)
         });

@@ -11,6 +11,7 @@ repository.workspace = true
 flate2.workspace = true
 gpui.workspace = true
 minisign-verify.workspace = true
+natizap-playback.workspace = true
 natizap-ui.workspace = true
 semver.workspace = true
 serde.workspace = true

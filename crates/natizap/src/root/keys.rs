@@ -12,6 +12,7 @@ use natizap_chats::{
 use natizap_notifications::ShowAlertMatches;
 use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{CommandChosen, CommandPalette, PaletteDismissed, dialog, shortcuts_sheet};
+use natizap_update::ShowNews;
 
 use super::{Place, Root};
 use crate::keys::{
@@ -51,6 +52,7 @@ impl Root {
             .on_action(cx.listener(|root, _: &ShowAlertMatches, window, cx| {
                 root.toggle_alert_matches(window, cx);
             }))
+            .on_action(cx.listener(|root, _: &ShowNews, window, cx| root.toggle_news(window, cx)))
             .on_action(Self::go_to::<ShowChats>(Place::Chats, cx))
             .on_action(Self::go_to::<ShowStatus>(Place::Status, cx))
             .on_action(Self::go_to::<ShowCalls>(Place::Calls, cx))

@@ -37,7 +37,7 @@ use natizap_themes::ThemeBook;
 use natizap_ui::{
     Assets, Gallery, bind_hotkeys, bind_text_input_keys, load_fonts, titlebar_options,
 };
-use natizap_update::Updater;
+use natizap_update::{News, Updater};
 use tracing_subscriber::EnvFilter;
 
 use crate::accounts::{Account, Shared};
@@ -244,6 +244,9 @@ fn shell(data_dir: &Path, executable: &Path, cx: &mut App) -> Entity<Shell> {
 
 /// What every account shares.
 fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
+    // The link's keys, there since natizap first linked: before the
+    // stores open and make the file.
+    let used_before = data_dir.join("session.db").exists();
     // First, so everything draws in the chosen theme from the start.
     let themes = cx.new(|cx| ThemeBook::new(data_dir, cx));
     i18n::follow(&themes, cx);
@@ -251,6 +254,7 @@ fn shared(data_dir: &Path, executable: &Path, cx: &mut App) -> Shared {
     Shared {
         hotkeys: keys::hotkeys(),
         updater: cx.new(|cx| Updater::new(executable, data_dir.join("updates"), cx)),
+        news: cx.new(|cx| News::new(data_dir, used_before, cx)),
         themes,
         mcp: stores::agents_server(data_dir, executable, cx),
         backups: cx.new(|cx| Backups::new(data_dir, cx)),
