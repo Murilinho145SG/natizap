@@ -5794,6 +5794,7 @@ dependencies = [
  "cpal",
  "ffmpeg-next",
  "futures",
+ "gpui",
  "image",
  "openh264",
  "pipewire",

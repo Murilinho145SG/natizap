@@ -5,12 +5,12 @@ use gpui::{
     AnyElement, App, Corners, Div, FontWeight, ImageSource, ObjectFit, Pixels, SharedString,
     Stateful, WeakEntity, div, img, px, rgb, svg,
 };
+use natizap_playback::VideoLoop;
 use natizap_protocol::ContentKind;
 use natizap_ui::theme::Theme;
 use natizap_ui::{Icon, Tr as _, fill, progress};
 use natizap_ui::{PictureSize, pictures};
 
-use crate::gifs::InlineGif;
 use crate::items::{MediaView, file_size};
 use crate::log::Download;
 use crate::round_video::{ring, video_note};
@@ -146,7 +146,7 @@ fn gif(
         .relative()
         .children(playing.map(|(file, retired)| {
             div().absolute().inset_0().child(
-                InlineGif::new(
+                VideoLoop::new(
                     SharedString::from(format!("gif-{}", media.fetch.message_id)),
                     file,
                     retired,

@@ -12,6 +12,7 @@ async-channel.workspace = true
 cpal.workspace = true
 ffmpeg-next.workspace = true
 futures.workspace = true
+gpui.workspace = true
 image.workspace = true
 openh264.workspace = true
 sonora.workspace = true

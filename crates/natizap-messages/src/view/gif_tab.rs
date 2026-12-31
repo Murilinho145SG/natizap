@@ -7,12 +7,13 @@ use gpui::{
     AnyElement, Context, Div, Entity, ImageSource, ObjectFit, SharedString, Stateful, WeakEntity,
     div, img, px, rgb, svg,
 };
+use natizap_playback::{Retired, VideoLoop};
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{EMOJI_PICKER_WIDTH, Icon, Menu, TextInput, Tooltip, Tr as _};
 use natizap_ui::{PictureSize, pictures};
 
 use super::ConversationView;
-use crate::gifs::{Gif, GifShelf, InlineGif, Retired};
+use crate::gifs::{Gif, GifShelf};
 use crate::items::{Bubble, MediaView};
 use crate::media_view::gif_badge;
 
@@ -220,7 +221,7 @@ impl ConversationView {
         let playing = tray.hovered.as_deref() == Some(id.as_str());
         let file = media.file.clone().filter(|file| file.exists());
         let shown: AnyElement = match (&file, playing) {
-            (Some(file), true) => InlineGif::new(
+            (Some(file), true) => VideoLoop::new(
                 SharedString::from(format!("tray-gif-{id}")),
                 file.clone(),
                 tray.retired.clone(),

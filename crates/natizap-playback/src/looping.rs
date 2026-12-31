@@ -1,5 +1,5 @@
-//! A GIF playing where it shows, silent and looping, as on the phone. It
-//! plays only while drawn: the moment it scrolls away its player is
+//! A short video playing where it shows, silent and looping, as WhatsApp's
+//! GIFs are on the phone. It plays only while drawn: the moment it scrolls away its player is
 //! dropped with the element's state, and its decoder thread with it.
 
 use std::cell::RefCell;
@@ -13,48 +13,50 @@ use gpui::{
     App, Context, Corners, ElementId, ObjectFit, Pixels, RenderImage, Task, Window, canvas, div,
 };
 use image::{Frame, RgbaImage};
-use natizap_playback::Playback;
 
-/// How often a playing GIF looks for its next picture: GIFs rarely run
-/// faster than this, and drawing more often would redraw the chat for
+use crate::Playback;
+
+/// How often a playing loop looks for its next picture: GIFs rarely run
+/// faster than this, and drawing more often would redraw the window for
 /// nothing.
 const TICK: Duration = Duration::from_millis(40);
 
-/// Pictures GIFs no longer show, waiting for a window to free them: GPUI
+/// Pictures loops no longer show, waiting for a window to free them: GPUI
 /// keeps a picture on the graphics card until it is dropped from the
-/// window that drew it, and a GIF that scrolled away has no window left.
+/// window that drew it, and a loop that scrolled away has no window left.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Retired(Rc<RefCell<Vec<Arc<RenderImage>>>>);
+pub struct Retired(Rc<RefCell<Vec<Arc<RenderImage>>>>);
 
 impl Retired {
     /// Keeps `picture`, no longer shown, until a window frees it.
-    pub(crate) fn keep(&self, picture: Arc<RenderImage>) {
+    pub fn keep(&self, picture: Arc<RenderImage>) {
         self.0.borrow_mut().push(picture);
     }
 
     /// Frees every picture waiting, from `window`.
-    pub(crate) fn free(&self, window: &mut Window) {
+    pub fn free(&self, window: &mut Window) {
         for picture in self.0.borrow_mut().drain(..) {
             if let Err(error) = window.drop_image(picture) {
-                tracing::debug!(%error, "could not free a GIF's picture");
+                tracing::debug!(%error, "could not free a loop's picture");
             }
         }
     }
 }
 
-/// A downloaded GIF, played where it is drawn.
-#[derive(IntoElement)]
-pub(crate) struct InlineGif {
+/// A video file played where it is drawn, silent, starting over at its end.
+#[derive(Debug, IntoElement)]
+pub struct VideoLoop {
     id: ElementId,
     file: PathBuf,
     retired: Retired,
     corners: Corners<Pixels>,
 }
 
-impl InlineGif {
-    /// The GIF in `file`, playing while drawn; `id` tells it apart from
-    /// the others drawn in the same place.
-    pub(crate) fn new(id: impl Into<ElementId>, file: PathBuf, retired: Retired) -> Self {
+impl VideoLoop {
+    /// The video in `file`, playing while drawn; `id` tells it apart from
+    /// the others drawn in the same place, and `retired` takes the pictures
+    /// it is done with.
+    pub fn new(id: impl Into<ElementId>, file: PathBuf, retired: Retired) -> Self {
         Self {
             id: id.into(),
             file,
@@ -63,19 +65,20 @@ impl InlineGif {
         }
     }
 
-    /// Rounds the GIF's corners by `corners`.
-    pub(crate) fn rounded(mut self, corners: Corners<Pixels>) -> Self {
+    /// Rounds the picture's corners by `corners`.
+    #[must_use]
+    pub fn rounded(mut self, corners: Corners<Pixels>) -> Self {
         self.corners = corners;
         self
     }
 }
 
-impl RenderOnce for InlineGif {
+impl RenderOnce for VideoLoop {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (file, retired) = (self.file, self.retired);
         retired.free(window);
         let player = window.use_keyed_state(self.id, cx, move |_, cx| {
-            GifLoop::new(Playback::start_silent(&file), retired, cx)
+            Looping::new(Playback::start_silent(&file), retired, cx)
         });
         let picture = player.read(cx).picture.clone();
         let corners = self.corners;
@@ -87,7 +90,7 @@ impl RenderOnce for InlineGif {
                     if let Err(error) =
                         window.paint_image(bounds, covered, corners, Arc::clone(&picture), 0, false)
                     {
-                        tracing::debug!(%error, "could not draw a GIF");
+                        tracing::debug!(%error, "could not draw a loop");
                     }
                 },
             )
@@ -96,15 +99,15 @@ impl RenderOnce for InlineGif {
     }
 }
 
-/// A GIF's player and the picture it shows.
-struct GifLoop {
+/// A loop's player and the picture it shows.
+struct Looping {
     playback: Playback,
     picture: Option<Arc<RenderImage>>,
     retired: Retired,
     _ticking: Task<()>,
 }
 
-impl GifLoop {
+impl Looping {
     fn new(playback: Playback, retired: Retired, cx: &mut Context<Self>) -> Self {
         let ticking = cx.spawn(async move |this, cx| {
             loop {
@@ -145,7 +148,7 @@ impl GifLoop {
     }
 }
 
-impl Drop for GifLoop {
+impl Drop for Looping {
     fn drop(&mut self) {
         if let Some(picture) = self.picture.take() {
             self.retired.keep(picture);
