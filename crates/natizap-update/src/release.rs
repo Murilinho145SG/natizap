@@ -67,13 +67,28 @@ struct Published {
 impl Release {
     /// The newest release, asked of GitHub.
     pub(crate) fn latest() -> Result<Self, UpdateError> {
+        Self::asked("latest")
+    }
+
+    /// The release of `version`, asked of GitHub.
+    pub(crate) fn of(version: &Version) -> Result<Self, UpdateError> {
+        let release = Self::asked(&format!("tags/v{version}"))?;
+        if release.version == *version {
+            Ok(release)
+        } else {
+            Err(UpdateError::SignedFor(release.version.to_string()))
+        }
+    }
+
+    /// The release GitHub's API has at `which`.
+    fn asked(which: &str) -> Result<Self, UpdateError> {
         // The repository named in the workspace is where releases go.
         let api = env!("CARGO_PKG_REPOSITORY").replacen(
             "https://github.com/",
             "https://api.github.com/repos/",
             1,
         );
-        let body = ureq::get(format!("{api}/releases/latest"))
+        let body = ureq::get(format!("{api}/releases/{which}"))
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/vnd.github+json")
             .call()?

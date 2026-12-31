@@ -18,6 +18,13 @@ pub(super) struct LockViews {
     chats: Option<Entity<LockScreen>>,
 }
 
+impl LockViews {
+    /// Whether a password is being asked for.
+    pub(super) fn asking(&self) -> bool {
+        self.screen.is_some() || self.chats.is_some()
+    }
+}
+
 impl Root {
     /// Follows `lock`: the chat list offers locking chats while it has a
     /// password, and the window locks with it. Returns the lock's screens

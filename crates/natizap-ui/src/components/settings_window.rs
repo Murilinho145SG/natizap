@@ -3,7 +3,8 @@
 
 use gpui::prelude::*;
 use gpui::{
-    AnyView, App, Context, EventEmitter, FontWeight, SharedString, Window, div, px, rgb, svg,
+    Action, AnyView, App, Context, EventEmitter, FontWeight, SharedString, Window, div, px, rgb,
+    svg,
 };
 
 use crate::assets::Icon;
@@ -42,19 +43,27 @@ impl SettingsPage {
     }
 }
 
-/// A place outside natizap, at the sidebar's foot.
+/// A way out of the settings, at the sidebar's foot.
 struct SettingsLink {
     icon: Icon,
     title: SharedString,
     place: SharedString,
-    url: SharedString,
+    leads: Leads,
+}
+
+/// Where a [`SettingsLink`] leads.
+enum Leads {
+    /// A page in the browser.
+    Out(SharedString),
+    /// Something else natizap does.
+    To(Box<dyn Action>),
 }
 
 /// Every feature's settings, one category at a time; emits
 /// [`SettingsClosed`].
 pub struct SettingsWindow {
     pages: Vec<SettingsPage>,
-    link: Option<SettingsLink>,
+    links: Vec<SettingsLink>,
     shown: usize,
 }
 
@@ -74,7 +83,7 @@ impl SettingsWindow {
     pub fn new(pages: Vec<SettingsPage>) -> Self {
         Self {
             pages,
-            link: None,
+            links: Vec::new(),
             shown: 0,
         }
     }
@@ -90,11 +99,29 @@ impl SettingsWindow {
         place: impl Into<SharedString>,
         url: impl Into<SharedString>,
     ) -> Self {
-        self.link = Some(SettingsLink {
+        self.links.push(SettingsLink {
             icon,
             title: title.into(),
             place: place.into(),
-            url: url.into(),
+            leads: Leads::Out(url.into()),
+        });
+        self
+    }
+
+    /// Like [`SettingsWindow::link`], but doing `action` in natizap.
+    #[must_use]
+    pub fn action(
+        mut self,
+        icon: Icon,
+        title: impl Into<SharedString>,
+        place: impl Into<SharedString>,
+        action: impl Action,
+    ) -> Self {
+        self.links.push(SettingsLink {
+            icon,
+            title: title.into(),
+            place: place.into(),
+            leads: Leads::To(Box::new(action)),
         });
         self
     }
@@ -110,7 +137,7 @@ impl SettingsWindow {
 }
 
 impl SettingsWindow {
-    /// The categories, the open one lit, and the link under them.
+    /// The categories, the open one lit, and the links under them.
     fn sidebar(&self, theme: Theme, cx: &mut Context<Self>) -> gpui::Div {
         div()
             .w(px(200.0))
@@ -141,7 +168,14 @@ impl SettingsWindow {
                     .gap_0p5()
                     .children(self.categories(theme, cx)),
             )
-            .children(self.link.as_ref().map(|link| foot_link(link, theme, cx)))
+            .child(
+                div().flex_none().mt_2().flex().flex_col().children(
+                    self.links
+                        .iter()
+                        .enumerate()
+                        .map(|(index, link)| foot_link(index, link, theme, cx)),
+                ),
+            )
     }
 
     fn categories(&self, theme: Theme, cx: &mut Context<Self>) -> Vec<gpui::Stateful<gpui::Div>> {
@@ -241,12 +275,15 @@ impl SettingsWindow {
     }
 }
 
-fn foot_link(link: &SettingsLink, theme: Theme, cx: &App) -> gpui::Stateful<gpui::Div> {
-    let url = link.url.clone();
+fn foot_link(
+    index: usize,
+    link: &SettingsLink,
+    theme: Theme,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let out = matches!(link.leads, Leads::Out(_));
     div()
-        .id("settings-link")
-        .flex_none()
-        .mt_2()
+        .id(("settings-link", index))
         .px_2()
         .py_1p5()
         .flex()
@@ -255,7 +292,18 @@ fn foot_link(link: &SettingsLink, theme: Theme, cx: &App) -> gpui::Stateful<gpui
         .rounded(theme.corner(8.0))
         .cursor_pointer()
         .hover(|link| link.bg(theme.hover))
-        .on_click(move |_, _, cx| cx.open_url(&url))
+        .map(|item| match &link.leads {
+            Leads::Out(url) => {
+                let url = url.clone();
+                item.on_click(move |_, _, cx| cx.open_url(&url))
+            }
+            Leads::To(action) => {
+                let action = action.boxed_clone();
+                item.on_click(move |_, window, cx| {
+                    window.dispatch_action(action.boxed_clone(), cx);
+                })
+            }
+        })
         .child(
             svg()
                 .path(link.icon.path())
@@ -279,13 +327,15 @@ fn foot_link(link: &SettingsLink, theme: Theme, cx: &App) -> gpui::Stateful<gpui
                         .child(SharedString::from(cx.tr_text(&link.place).to_owned())),
                 ),
         )
-        .child(
-            svg()
-                .path(Icon::PopOut.path())
-                .size(px(13.0))
-                .flex_none()
-                .text_color(rgb(theme.muted)),
-        )
+        .when(out, |item| {
+            item.child(
+                svg()
+                    .path(Icon::PopOut.path())
+                    .size(px(13.0))
+                    .flex_none()
+                    .text_color(rgb(theme.muted)),
+            )
+        })
 }
 
 impl Render for SettingsWindow {

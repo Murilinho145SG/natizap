@@ -22,7 +22,7 @@ use natizap_session::SessionState;
 use natizap_spelling::Spelling;
 use natizap_themes::ThemeBook;
 use natizap_ui::HotkeyGroup;
-use natizap_update::Updater;
+use natizap_update::{News, Updater};
 
 use crate::root::Features;
 use crate::stores::Stores;
@@ -35,6 +35,8 @@ pub(crate) struct Shared {
     /// them.
     pub(crate) hotkeys: Rc<[HotkeyGroup]>,
     pub(crate) updater: Entity<Updater>,
+    /// What each version brought, and which was shown.
+    pub(crate) news: Entity<News>,
     pub(crate) themes: Entity<ThemeBook>,
     /// Serves AI agents the first account.
     pub(crate) mcp: Entity<McpServer>,

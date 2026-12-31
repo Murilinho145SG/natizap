@@ -213,12 +213,9 @@ impl Gallery {
             ),
         ];
         let settings = cx.new(|_| {
-            SettingsWindow::new(pages).link(
-                Icon::Discord,
-                "Community",
-                "Discord",
-                "https://discord.com",
-            )
+            SettingsWindow::new(pages)
+                .action(Icon::Star, "What's new", "natizap", gpui::NoAction)
+                .link(Icon::Discord, "Community", "Discord", "https://discord.com")
         });
         cx.subscribe(&settings, |this, _, _: &SettingsClosed, cx| {
             this.settings = None;

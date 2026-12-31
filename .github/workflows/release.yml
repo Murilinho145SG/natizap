@@ -448,6 +448,17 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # The videos of this release's highlights, which natizap fetches once
+      # updated to show what is new; listed in the checksums like the rest.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          sparse-checkout: packaging/news
+          persist-credentials: false
+
+      - name: Add the highlights' videos
+        run: cp source/packaging/news/*.mp4 dist/
+
       - name: Write checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS

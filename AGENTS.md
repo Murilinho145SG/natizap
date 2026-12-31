@@ -79,7 +79,7 @@ attachments, `media/thumbs/` for the small copies media grids draw,
 `media/maps/` for the OpenStreetMap tiles and the maps of shared places
 drawn from them,
 `media/stickers/` for the files of favorite stickers and packs, `icons/` for the app icon
-drawn in the theme in use and `updates/` for downloaded update packages).
+drawn in the theme in use `updates/` for downloaded update packages and the videos of what is new while they show, and `news.conf` for the version whose news was last shown).
 The first account keeps its files there; each account added after it
 keeps its own, laid out the same, in `accounts/<n>/`, beside an
 `account.conf` naming it while it is offline. Themes, the speech,
@@ -229,7 +229,11 @@ and its `StickerOfPhotoWanted` (a photo's Create sticker), like the
 picker's `StickerMakerWanted`, with their `StickerMaker`: a photo cut to
 shape, with a sound if wanted, whose `StickerMade` goes to that chat. One
 made here goes up to WhatsApp only when it is sent or made a favorite. The `Updater` stands alone: the binary only shows it in
-the title strip. The `Calendar` hears messages itself and reads plans agreed
+the title strip. Beside it, `News` knows which version's highlights were
+shown, by the version running: after an update the binary shows them once
+in the `WhatsNew` dialog, as soon as the window is linked, unlocked, off
+a call and free of other dialogs, and again from the settings' foot or
+Ctrl+Alt+N; its `NewsPlaceWanted` leads to where a highlight is. The `Calendar` hears messages itself and reads plans agreed
 in them by rules, on this computer; the binary hands it the messages sent
 from here (`Calendar::heard_sent`, from `MessageSent`) and what people
 are called. Its Calendar button on the rail shows the calendar's
@@ -642,6 +646,17 @@ by responsibility, not by arbitrary line ranges.
 - Unit tests live next to the code in `#[cfg(test)] mod tests`; cross-crate or
   end-to-end tests live in the crate's `tests/` directory.
 - Never disable a test to get a change through; fix the cause.
+
+## Highlights of a release
+
+A release that brings something worth showing gets an edition at the top
+of `crates/natizap-update/src/news/editions.rs`: at most five highlights,
+each a title and a sentence, translated in the crate's catalog, and a
+short looping video in `packaging/news/`, in place of the last release's.
+Videos are recorded from natizap itself, 1200 by 750, in Graphite, with
+made-up people and messages only. The release workflow publishes them with
+the release, natizap fetches them from there, and the text is bundled. A
+release of small fixes gets none.
 
 ## Commits
 
