@@ -14,6 +14,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
 
 use super::ConversationView;
+use crate::log::Parcel;
 use crate::round_video::{NOTE_SIDE, ring, round_picture};
 
 /// How often the camera's newest picture, the clock and the ring are
@@ -170,11 +171,7 @@ impl ConversationView {
             return;
         }
         match recorder.stop() {
-            Ok(take) => {
-                let reply = self.take_reply(cx);
-                self.log
-                    .update(cx, |log, cx| log.send_note(self.pane, take, reply, cx));
-            }
+            Ok(take) => self.post(Parcel::Note(take), cx),
             Err(error) => self.note_failed(&error, cx),
         }
     }

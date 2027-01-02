@@ -1,6 +1,6 @@
 //! Taking a message back: with undo send on, a message waits a few seconds
-//! under a bar saying so before it goes, and Undo puts it back in the
-//! composer.
+//! under a bar saying so before it goes, and Undo puts what was written
+//! back in the composer.
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Window, div, px, rgb, svg};
@@ -10,23 +10,41 @@ use natizap_ui::{Button, ButtonVariant, Icon};
 
 use super::ConversationView;
 use crate::items::one_line;
-use crate::log::MessageLog;
+use crate::log::{MessageLog, Parcel};
 
 impl ConversationView {
-    /// Takes the held message back into the composer.
+    /// Takes the held message back: its text, and what it replies to, into
+    /// the composer. A sticker, a GIF or a recording is let go.
     fn undo_send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = self.log.update(cx, MessageLog::take_held) else {
+        let Some(held) = self.log.update(cx, MessageLog::take_held) else {
             return;
         };
-        self.composer.update(cx, |composer, cx| {
-            composer.clear(window, cx);
-            composer.insert(&text, window, cx);
-        });
+        // Unless another message is being replied to by now.
+        if self.replying.is_none() {
+            self.replying = self
+                .answered
+                .take()
+                .filter(|answered| held.reply.as_ref() == Some(&answered.reply));
+        }
+        if let Parcel::Text { text, .. } = &held.parcel {
+            self.composer.update(cx, |composer, cx| {
+                composer.clear(window, cx);
+                composer.insert(text, window, cx);
+            });
+        }
+        cx.notify();
     }
 
-    /// The bar over the composer while a message waits to go.
+    /// The bar over the composer while a message waits to go to the open
+    /// chat.
     pub(super) fn held_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let held = one_line(self.log.read(cx).held_text()?);
+        let log = self.log.read(cx);
+        let open = &log.open_chat(self.pane)?.id;
+        let held = log.held().filter(|held| held.chat == *open)?;
+        let held = match &held.parcel {
+            Parcel::Text { text, .. } => one_line(text),
+            other => cx.tr(other.kind().label()).to_owned(),
+        };
         let theme = *cx.theme();
         Some(
             div()

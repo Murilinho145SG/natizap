@@ -172,7 +172,12 @@ impl Root {
         let (quoted, pane) = (Some(reply.reply.clone()), self.focused_pane());
         messages.update(cx, |messages, cx| match &reply.body {
             ReplyBody::Text(text) => messages.send(pane, text.clone(), quoted, &[], cx),
-            ReplyBody::Voice(heard) => messages.send_voice(pane, heard.clone(), quoted, cx),
+            ReplyBody::Voice(heard) => {
+                if let Some(chat) = messages.open_chat(pane) {
+                    let chat = chat.id.clone();
+                    messages.send_voice(chat, heard.clone(), quoted, cx);
+                }
+            }
         });
     }
 }

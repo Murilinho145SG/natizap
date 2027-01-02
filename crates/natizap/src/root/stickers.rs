@@ -5,8 +5,7 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, WeakEntity, Window};
 use natizap_messages::{
-    ConversationView, MessageLog, Pane, StickerFavoriteToggled, StickerOfPhotoWanted,
-    StickerPackWanted,
+    ConversationView, StickerFavoriteToggled, StickerOfPhotoWanted, StickerPackWanted,
 };
 use natizap_stickers::{
     KeptSticker, PackChooser, PackChooserClosed, StickerMade, StickerMaker, StickerMakerClosed,
@@ -19,27 +18,23 @@ use super::Root;
 #[derive(Clone)]
 pub(super) struct StickerOutlet {
     shelf: Entity<StickerShelf>,
-    messages: Entity<MessageLog>,
     /// Weak: the pane's conversation goes when its pane closes.
     conversation: WeakEntity<ConversationView>,
-    pane: Pane,
 }
 
 impl StickerOutlet {
     /// Sends `kept` to the chat, as the reply being written if there is
     /// one.
     fn send(&self, kept: KeptSticker, cx: &mut App) {
-        // Closed since the sticker was started: no chat is its own to take.
-        let Ok(reply) = self.conversation.update(cx, ConversationView::take_reply) else {
-            return;
-        };
         // A sticker still downloading shows from where it will land.
         let file = kept
             .file
             .unwrap_or_else(|| self.shelf.read(cx).file_for(&kept.sticker));
         let (sticker, sound_file) = (kept.sticker, kept.sound_file);
-        self.messages.update(cx, |log, cx| {
-            log.send_sticker(self.pane, sticker, Some(file), sound_file, reply, cx);
+        // Fails when the pane closed since the sticker was started: no chat
+        // is its own to take.
+        let _ = self.conversation.update(cx, |conversation, cx| {
+            conversation.send_sticker(sticker, file, sound_file, cx);
         });
     }
 }
@@ -74,8 +69,6 @@ impl Root {
     pub(super) fn share_stickers(
         shelf: &Entity<StickerShelf>,
         conversation: &Entity<ConversationView>,
-        pane: Pane,
-        messages: &Entity<MessageLog>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -88,9 +81,7 @@ impl Root {
         // send another.
         let outlet = StickerOutlet {
             shelf: shelf.clone(),
-            messages: messages.clone(),
             conversation: conversation.downgrade(),
-            pane,
         };
         let sending = outlet.clone();
         cx.subscribe(&picker, move |_, _, StickerPicked(kept), cx| {

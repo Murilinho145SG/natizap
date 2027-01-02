@@ -18,6 +18,7 @@ use natizap_ui::{
 
 use super::ConversationView;
 use super::picking_time::Later;
+use crate::log::Parcel;
 use crate::quote::quote_block;
 use crate::send_preview::{PreviewClosed, PreviewSent, SendPreview, write_pasted};
 use crate::text_pill::text_pill;
@@ -66,27 +67,27 @@ impl ConversationView {
                 .update(cx, |composer, cx| composer.clear(window, cx));
             return;
         }
-        let reply = self.take_reply(cx);
         let (text, mentions) = self.take_mentions(&text);
         self.unread.caught_up();
-        let open = self
-            .log
-            .read(cx)
-            .open_chat(self.pane)
-            .map(|chat| chat.id.clone());
-        match open.filter(|_| self.log.read(cx).undo_send()) {
-            Some(chat) => self
-                .log
-                .update(cx, |log, cx| log.hold(chat, text, reply, mentions, cx)),
-            None => self.log.update(cx, |log, cx| {
-                log.send(self.pane, text, reply, &mentions, cx);
-            }),
-        }
+        self.post(Parcel::Text { text, mentions }, cx);
         // What was just sent shows, as on the phone.
         self.messages.scroll_to_end();
         self.away_from_end = false;
         self.composer
             .update(cx, |composer, cx| composer.clear(window, cx));
+    }
+
+    /// Sends `parcel` to the open chat, as the reply being written if there
+    /// is one.
+    pub(super) fn post(&mut self, parcel: Parcel, cx: &mut Context<Self>) {
+        let Some(chat) = self.log.read(cx).open_chat(self.pane) else {
+            return;
+        };
+        let chat = chat.id.clone();
+        self.answered = self.replying.clone();
+        let reply = self.take_reply(cx);
+        self.log
+            .update(cx, |log, cx| log.post(chat, parcel, reply, cx));
     }
 
     /// Taps a business's quick-reply button labelled `label` on

@@ -3,11 +3,12 @@
 
 use std::path::PathBuf;
 
+use chrono::Local;
 use gpui::{App, AppContext as _, Context, Task};
-use natizap_protocol::{ContentKind, Media, Reply};
+use natizap_protocol::{ChatId, ContentKind, Media, Reply};
 
 use super::sending::outgoing_message;
-use super::{Input, MessageLog, MessageSent, Pane};
+use super::{Input, MessageLog, MessageSent};
 use crate::gifs::GifShelf;
 use crate::message::MessageChange;
 use crate::store::MessageStore;
@@ -35,20 +36,17 @@ impl MessageLog {
         .detach();
     }
 
-    /// Sends the GIF `media` to the chat open in `pane`, replying to
-    /// `reply`. One whose link
+    /// Sends the GIF `media` to `chat`, replying to `reply`. One whose link
     /// expired goes up again from `file`, this computer's copy.
-    pub(crate) fn send_gif(
+    pub(super) fn send_gif(
         &mut self,
-        pane: Pane,
+        chat: ChatId,
         media: Media,
         file: Option<PathBuf>,
         reply: Option<Reply>,
         cx: &mut Context<Self>,
     ) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
-            return;
-        };
+        let (local_id, sent_at) = (self.next_local_id(), Local::now().timestamp());
         let mut message = outgoing_message(&chat, &local_id, sent_at, reply.as_ref());
         message.kind = ContentKind::Video;
         message.media = Some(Media {

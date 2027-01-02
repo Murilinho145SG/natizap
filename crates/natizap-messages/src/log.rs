@@ -35,6 +35,7 @@ mod keeping;
 mod members;
 mod older;
 use held::Held;
+pub(crate) use held::Parcel;
 pub(crate) use older::Earlier;
 use older::Older;
 mod pane;

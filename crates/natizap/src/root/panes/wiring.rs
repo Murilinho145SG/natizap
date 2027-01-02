@@ -77,7 +77,7 @@ impl Root {
         Self::take_plans(&view, cx);
         Self::share_drafts(&view, &wiring.chat_list, cx);
         Self::share_contacts(&view, pane, wiring, window, cx);
-        Self::share_stickers(&wiring.stickers, &view, pane, &wiring.messages, window, cx);
+        Self::share_stickers(&wiring.stickers, &view, window, cx);
         view
     }
 
