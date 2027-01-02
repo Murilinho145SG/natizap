@@ -12,6 +12,7 @@ mod maker;
 mod making;
 mod packing;
 mod picker;
+mod playing;
 mod shelf;
 mod store;
 

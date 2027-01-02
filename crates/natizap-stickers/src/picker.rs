@@ -5,26 +5,25 @@
 
 use gpui::prelude::*;
 use gpui::{
-    App, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight, KeyDownEvent,
-    MouseButton, ObjectFit, SharedString, Stateful, Window, div, img, px, rgb, svg,
+    App, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, MouseButton,
+    ObjectFit, SharedString, Stateful, Window, div, img, px, rgb, svg,
 };
 use natizap_protocol::Sticker;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{
-    AlertDialog, Button, ButtonSize, ButtonVariant, Icon, Tooltip, Tr as _, dialog, fill,
-};
+use natizap_ui::{AlertDialog, Button, ButtonSize, ButtonVariant, Icon, Tooltip, Tr as _, fill};
 use natizap_ui::{PictureSize, pictures};
 
 use crate::maker::StickerMakerWanted;
 use crate::packing::{PackChooser, PackChooserClosed, PackForm, PackFormClosed};
+use crate::playing::Playing;
 use crate::shelf::{KeptSticker, Pack, PackId, StickerShelf};
+
+mod large;
 
 /// Side of a sticker in the grid: five to a row of the tray.
 const CELL: f32 = 62.0;
 /// Space between stickers.
 const GAP: f32 = 6.0;
-/// Side of a sticker shown large.
-const LARGE: f32 = 280.0;
 
 /// The user picked a sticker to send.
 #[derive(Debug, Clone)]
@@ -98,6 +97,8 @@ pub struct StickerPicker {
     shelf: Entity<StickerShelf>,
     shown: Shown,
     over: Option<Over>,
+    /// The sound of the sticker shown large, while it is heard.
+    playing: Option<Playing>,
     /// Takes the keyboard for a sticker shown large, so Escape closes it
     /// rather than the tray.
     focus: FocusHandle,
@@ -116,6 +117,7 @@ impl StickerPicker {
             shelf,
             shown: Shown::default(),
             over: None,
+            playing: None,
             focus: cx.focus_handle(),
             before: None,
         }
@@ -145,6 +147,7 @@ impl StickerPicker {
 
     fn close_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.over = None;
+        self.playing = None;
         if let Some(before) = self.before.take() {
             window.focus(&before, cx);
         }
@@ -185,6 +188,7 @@ impl StickerPicker {
         )
         .detach();
         self.over = Some(Over::Choosing(chooser));
+        self.playing = None;
         cx.notify();
     }
 }
@@ -438,88 +442,6 @@ impl StickerPicker {
             }
         })
     }
-
-    /// A sticker shown large, to see it before it is sent, with what else
-    /// can be done with it.
-    fn large(
-        &self,
-        kept: &KeptSticker,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
-        let theme = *cx.theme();
-        let hash = &kept.sticker.hash;
-        let favorite = self
-            .shelf
-            .read(cx)
-            .favorites()
-            .any(|known| known.sticker.hash == *hash);
-        let (sending, starring, packing) =
-            (kept.clone(), kept.sticker.clone(), kept.sticker.clone());
-        let actions = div()
-            .flex()
-            .gap_2()
-            .when(kept.sendable(), |actions| {
-                actions.child(
-                    Button::new("sticker-send")
-                        .icon(Icon::Send)
-                        .label(cx.tr("Send"))
-                        .variant(ButtonVariant::Primary)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.emit(StickerPicked(sending.clone()));
-                            this.close_over(window, cx);
-                        })),
-                )
-            })
-            .child(
-                Button::new("sticker-star")
-                    .icon(Icon::Star)
-                    .label(cx.tr(if favorite {
-                        "Remove from favorites"
-                    } else {
-                        "Add to favorites"
-                    }))
-                    .variant(ButtonVariant::Secondary)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let sticker = starring.clone();
-                        this.shelf.update(cx, |shelf, cx| {
-                            shelf.set_favorite(sticker, None, !favorite, cx);
-                        });
-                    })),
-            )
-            .child(
-                Button::new("sticker-pack")
-                    .icon(Icon::Plus)
-                    .label(cx.tr("Keep in packs"))
-                    .variant(ButtonVariant::Secondary)
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        this.choose_packs(packing.clone(), window, cx);
-                    })),
-            );
-        let content = div()
-            .id("sticker-preview")
-            .occlude()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_4()
-            .child(
-                div()
-                    .size(px(LARGE))
-                    .child(picture(kept, "large", 48.0, cx)),
-            )
-            .child(actions);
-        let picker = cx.weak_entity();
-        dialog(
-            window,
-            content,
-            move |window, cx| {
-                let _ = picker.update(cx, |picker, cx| picker.close_over(window, cx));
-            },
-            theme,
-        )
-        .into_any_element()
-    }
 }
 
 /// The sticker, filling what holds it, or its mark while it is not here.
@@ -603,8 +525,7 @@ fn cell(index: usize, kept: KeptSticker, cx: &mut Context<StickerPicker>) -> Sta
             MouseButton::Right,
             cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
-                let over = Over::Sticker(Box::new(previewed.clone()));
-                this.show_over(over, window, cx);
+                this.preview(previewed.clone(), window, cx);
             }),
         )
         .when(sendable, |cell| {

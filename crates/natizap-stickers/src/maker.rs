@@ -3,7 +3,6 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
@@ -11,11 +10,12 @@ use gpui::{
     SharedString, Task, Window,
 };
 use image::{Frame, RgbaImage};
-use natizap_playback::{Clip, SOUND_RATE, sound_samples};
+use natizap_playback::{SOUND_RATE, sound_samples};
 use natizap_ui::Tr as _;
 
 use crate::making::{Cut, Framing, draw, open, write};
 use crate::packing::{PackChooser, PackChooserClosed};
+use crate::playing::Playing;
 use crate::shelf::{KeptSticker, StickerShelf};
 
 mod render;
@@ -100,8 +100,8 @@ pub struct StickerMaker {
     /// Where the pointer last dragged the picture from.
     dragging: Option<Point<Pixels>>,
     sound: Option<Sound>,
-    /// The sound heard, and what forgets it once it ends.
-    playing: Option<(Clip, Task<()>)>,
+    /// The sound, while it is heard.
+    playing: Option<Playing>,
     /// Whether a file is being read or the sticker written.
     busy: bool,
     error: Option<&'static str>,
@@ -299,21 +299,12 @@ impl StickerMaker {
         let Some(sound) = &self.sound else {
             return;
         };
-        match Clip::play(sound.stretch(), SOUND_RATE) {
-            Ok(clip) => {
-                // The sound card is still emptying its last buffer.
-                let ends = clip.length() + Duration::from_millis(150);
-                let ending = cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(ends).await;
-                    let _ = this.update(cx, |maker, cx| {
-                        maker.playing = None;
-                        cx.notify();
-                    });
-                });
-                self.playing = Some((clip, ending));
-            }
-            Err(error) => tracing::warn!(%error, "could not play a sticker's sound"),
-        }
+        let stretch = Task::ready(Some(sound.stretch().to_vec()));
+        self.playing = Some(Playing::start(
+            stretch,
+            |maker: &mut Self| &mut maker.playing,
+            cx,
+        ));
     }
 
     /// Changes which stretch of the sound plays, kept inside it.
