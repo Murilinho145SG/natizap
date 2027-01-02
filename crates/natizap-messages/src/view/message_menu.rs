@@ -7,7 +7,7 @@ use gpui::{
 use natizap_protocol::{ContentKind, PinFor};
 use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
+use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, is_right_to_left};
 
 use super::ConversationView;
 use super::header::PINNED_HEIGHT;
@@ -376,6 +376,7 @@ impl ConversationView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let theme = *cx.theme();
+        let text = pinned.text.read(|text| cx.tr(text));
         let index = self
             .log
             .read(cx)
@@ -412,10 +413,12 @@ impl ConversationView {
             )
             .child(
                 div()
+                    .flex_1()
                     .min_w_0()
                     .truncate()
+                    .when(is_right_to_left(&text), Styled::text_right)
                     .text_color(rgb(theme.text))
-                    .child(pinned.text.read(|text| cx.tr(text))),
+                    .child(text),
             )
     }
 

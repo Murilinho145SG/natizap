@@ -424,3 +424,12 @@ fn reactions_say_who_chose_each_emoji_this_account_first() {
         ]
     );
 }
+
+#[test]
+fn a_message_of_many_lines_reads_on_one() {
+    let mut message = message(0, true, None);
+    message.text = Some("السطر الأول\n\nالسطر الثاني\r\n  end".to_owned());
+    let shown = Summary::of(&message).read(|text| text);
+    assert_eq!(shown, "السطر الأول السطر الثاني end");
+    assert!(summary(&message).contains('\n'), "a reply keeps them");
+}

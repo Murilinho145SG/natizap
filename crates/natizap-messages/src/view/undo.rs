@@ -9,6 +9,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon};
 
 use super::ConversationView;
+use crate::items::one_line;
 use crate::log::MessageLog;
 
 impl ConversationView {
@@ -25,7 +26,7 @@ impl ConversationView {
 
     /// The bar over the composer while a message waits to go.
     pub(super) fn held_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let held = self.log.read(cx).held_text()?.to_owned();
+        let held = one_line(self.log.read(cx).held_text()?);
         let theme = *cx.theme();
         Some(
             div()
