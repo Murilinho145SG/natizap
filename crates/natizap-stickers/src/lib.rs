@@ -4,9 +4,10 @@
 //! [`StickerShelf`] keeps the favorites in sync with the phone, the packs,
 //! and the files of both downloaded; [`StickerPicker`] shows them to pick
 //! one, emitting [`StickerPicked`]; [`PackChooser`] asks which packs a
-//! sticker goes in; [`StickerMaker`] makes one of a photo, with a sound if
-//! wanted.
+//! sticker goes in; [`StickerMaker`] makes one of a photo, or of another
+//! sticker, with words and a sound if wanted.
 
+mod frames;
 mod i18n;
 mod maker;
 mod making;

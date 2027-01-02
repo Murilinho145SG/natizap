@@ -9,12 +9,13 @@ use gpui::{
     Context, Entity, EventEmitter, FocusHandle, PathPromptOptions, Pixels, Point, RenderImage,
     SharedString, Task, Window,
 };
-use image::{Frame, RgbaImage};
+use image::Delay;
 use natizap_drawing::Covered;
 use natizap_playback::{SOUND_RATE, sound_samples};
 use natizap_ui::{Submitted, TextInput, Tr as _};
 
-use crate::making::{Cut, Framing, compose, open, write};
+use crate::frames::{Frame, open};
+use crate::making::{Cut, Framing, compose, write};
 use crate::packing::{PackChooser, PackChooserClosed};
 use crate::playing::Playing;
 use crate::shelf::{KeptSticker, StickerShelf};
@@ -30,12 +31,21 @@ const LONGEST_SOUND: f32 = 10.0;
 /// The shortest.
 const SHORTEST_SOUND: f32 = 0.5;
 
-/// The user wants to make a sticker, of `picture` when one is chosen
-/// already.
+/// The user wants to make a sticker.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct StickerMakerWanted {
-    /// Where the picture is.
-    pub picture: Option<PathBuf>,
+pub enum StickerMakerWanted {
+    /// Of a picture yet to be chosen.
+    #[default]
+    Blank,
+    /// Of the photo kept here.
+    Photo(PathBuf),
+    /// Of another sticker, which stays as it is.
+    Sticker {
+        /// Where its picture is.
+        picture: PathBuf,
+        /// Where its sound is, when it has one.
+        sound: Option<PathBuf>,
+    },
 }
 
 /// A sticker was made, to be sent.
@@ -99,7 +109,10 @@ impl Sound {
 /// to send, and [`StickerMakerClosed`].
 pub struct StickerMaker {
     shelf: Entity<StickerShelf>,
-    source: Option<Arc<RgbaImage>>,
+    /// Whether the sticker is made of another one.
+    edits: bool,
+    /// The picture, or the frames of a sticker that moves; never empty.
+    source: Option<Arc<Vec<Frame>>>,
     framing: Framing,
     words: Vec<Words>,
     /// What each of the words covered of the sticker as last drawn.
@@ -112,6 +125,8 @@ pub struct StickerMaker {
     drawn: Option<Arc<RenderImage>>,
     /// Drawings replaced since the last frame, to free from the GPU atlas.
     retired: Vec<Arc<RenderImage>>,
+    /// Every frame of a sticker that moves, being drawn.
+    animating: Option<Task<()>>,
     /// Whether one is being drawn, and whether the framing moved meanwhile.
     drawing: bool,
     moved: bool,
@@ -120,8 +135,8 @@ pub struct StickerMaker {
     sound: Option<Sound>,
     /// The sound, while it is heard.
     playing: Option<Playing>,
-    /// Whether a file is being read or the sticker written.
-    busy: bool,
+    /// How many files are being read or written.
+    busy: usize,
     error: Option<&'static str>,
     choosing: Option<Entity<PackChooser>>,
     focus: FocusHandle,
@@ -156,6 +171,7 @@ impl StickerMaker {
         .detach();
         let mut maker = Self {
             shelf,
+            edits: false,
             source: None,
             framing: Framing::new(Cut::Rounded),
             words: Vec::new(),
@@ -164,18 +180,28 @@ impl StickerMaker {
             field,
             drawn: None,
             retired: Vec::new(),
+            animating: None,
             drawing: false,
             moved: false,
             dragging: None,
             sound: None,
             playing: None,
-            busy: false,
+            busy: 0,
             error: None,
             choosing: None,
             focus,
         };
-        if let Some(picture) = wanted.picture {
-            maker.read_picture(picture, cx);
+        match wanted {
+            StickerMakerWanted::Blank => {}
+            StickerMakerWanted::Photo(picture) => maker.read_picture(picture, cx),
+            StickerMakerWanted::Sticker { picture, sound } => {
+                maker.edits = true;
+                maker.framing = Framing::new(Cut::Whole);
+                maker.read_picture(picture, cx);
+                if let Some(sound) = sound {
+                    maker.read_sound(sound, cx.tr("Sticker's sound").into(), cx);
+                }
+            }
         }
         maker
     }
@@ -206,17 +232,17 @@ impl StickerMaker {
     }
 
     fn read_picture(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.busy = true;
+        self.busy += 1;
         self.error = None;
         cx.notify();
         let reading = cx.background_spawn(async move { open(&path) });
         cx.spawn(async move |this, cx| {
             let read = reading.await;
             let _ = this.update(cx, |maker, cx| {
-                maker.busy = false;
+                maker.busy -= 1;
                 match read {
-                    Ok(picture) => {
-                        maker.source = Some(Arc::new(picture));
+                    Ok(frames) => {
+                        maker.source = Some(Arc::new(frames));
                         maker.reframe(Framing::new(maker.framing.cut), cx);
                     }
                     Err(error) => {
@@ -230,22 +256,27 @@ impl StickerMaker {
         .detach();
     }
 
-    fn read_sound(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        self.busy = true;
-        self.error = None;
-        cx.notify();
+    /// Takes the sound in the file at `path`, going by the file's name.
+    fn take_sound(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let name = path
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
+        self.read_sound(path, name.into(), cx);
+    }
+
+    fn read_sound(&mut self, path: PathBuf, name: SharedString, cx: &mut Context<Self>) {
+        self.busy += 1;
+        self.error = None;
+        cx.notify();
         let reading = cx.background_spawn(async move { sound_samples(&path, SOUND_RATE) });
         cx.spawn(async move |this, cx| {
             let read = reading.await;
             let _ = this.update(cx, |maker, cx| {
-                maker.busy = false;
+                maker.busy -= 1;
                 match read {
                     Ok(samples) if !samples.is_empty() => {
                         let mut sound = Sound {
-                            name: name.into(),
+                            name,
                             samples: Arc::new(samples),
                             start: 0.0,
                             length: 0.0,
@@ -272,8 +303,10 @@ impl StickerMaker {
     }
 
     /// Draws the sticker as framed, off the UI thread, one at a time: a
-    /// drag asks faster than they are drawn.
+    /// drag asks faster than they are drawn. An animation is still while
+    /// it changes, and moves once it is let be.
     fn redraw(&mut self, cx: &mut Context<Self>) {
+        self.animating = None;
         let Some(source) = self.source.clone() else {
             return;
         };
@@ -284,13 +317,8 @@ impl StickerMaker {
         self.drawing = true;
         let (framing, words) = (self.framing, self.words.clone());
         let drawing = cx.background_spawn(async move {
-            let (mut picture, covered) = compose(&source, framing, &words);
-            // GPUI paints BGRA, whatever its frames' type says.
-            for pixel in picture.pixels_mut() {
-                pixel.0.swap(0, 2);
-            }
-            let drawn = Arc::new(RenderImage::new(vec![Frame::new(picture)]));
-            (drawn, covered)
+            let (frames, covered) = compose(&source[..1], framing, &words);
+            (drawing_of(frames), covered)
         });
         cx.spawn(async move |this, cx| {
             let (drawn, covered) = drawing.await;
@@ -300,11 +328,31 @@ impl StickerMaker {
                 maker.retired.extend(maker.drawn.replace(drawn));
                 if std::mem::take(&mut maker.moved) {
                     maker.redraw(cx);
+                } else {
+                    maker.animate(cx);
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Draws every frame of the sticker, when it has more than the one
+    /// shown.
+    fn animate(&mut self, cx: &mut Context<Self>) {
+        let Some(source) = self.source.clone().filter(|source| source.len() > 1) else {
+            return;
+        };
+        let (framing, words) = (self.framing, self.words.clone());
+        let drawing =
+            cx.background_spawn(async move { drawing_of(compose(&source, framing, &words).0) });
+        self.animating = Some(cx.spawn(async move |this, cx| {
+            let drawn = drawing.await;
+            let _ = this.update(cx, |maker, cx| {
+                maker.retired.extend(maker.drawn.replace(drawn));
+                cx.notify();
+            });
+        }));
     }
 
     fn drag(&mut self, to: Point<Pixels>, cx: &mut Context<Self>) {
@@ -317,7 +365,10 @@ impl StickerMaker {
         );
         self.dragging = Some((to, held));
         match held {
-            Dragged::Picture => self.reframe(self.framing.dragged(by, source), cx),
+            Dragged::Picture => {
+                let framing = self.framing.dragged(by, &source[0].picture);
+                self.reframe(framing, cx);
+            }
             Dragged::Words => self.drag_words(by, cx),
         }
     }
@@ -358,10 +409,10 @@ impl StickerMaker {
 
     /// Writes the sticker, then does `then` with it.
     fn make(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(source) = self.source.clone().filter(|_| !self.busy) else {
+        let Some(source) = self.source.clone().filter(|_| self.busy == 0) else {
             return;
         };
-        self.busy = true;
+        self.busy += 1;
         self.error = None;
         self.playing = None;
         cx.notify();
@@ -374,7 +425,7 @@ impl StickerMaker {
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
             let _ = this.update_in(cx, |maker, window, cx| {
-                maker.busy = false;
+                maker.busy -= 1;
                 match made {
                     Ok(kept) => maker.finish(kept, then, window, cx),
                     Err(error) => {
@@ -435,4 +486,19 @@ impl StickerMaker {
             }
         }
     }
+}
+
+/// `frames` as GPUI paints them: BGRA, whatever their type says.
+fn drawing_of(frames: Vec<Frame>) -> Arc<RenderImage> {
+    let frames: Vec<image::Frame> = frames
+        .into_iter()
+        .map(|frame| {
+            let mut picture = frame.picture;
+            for pixel in picture.pixels_mut() {
+                pixel.0.swap(0, 2);
+            }
+            image::Frame::from_parts(picture, 0, 0, Delay::from_saturating_duration(frame.lasts))
+        })
+        .collect();
+    Arc::new(RenderImage::new(frames))
 }

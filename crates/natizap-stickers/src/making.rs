@@ -1,28 +1,24 @@
 //! Making a sticker of a picture: cutting it to a square with a clear
-//! background, and writing it, with its sound, as WhatsApp takes them.
+//! background, and writing it, with its sound, among those kept.
 
-use std::io::Cursor;
 use std::path::Path;
 
 use image::imageops::{self, FilterType};
-use image::{DynamicImage, ImageDecoder as _, ImageReader, Rgba, RgbaImage};
+use image::{Rgba, RgbaImage};
 use natizap_drawing::Covered;
 use natizap_playback::save_sound;
 use natizap_protocol::{Media, Sticker};
 use sha2::{Digest as _, Sha256};
 
+use crate::frames::{EncodeError, Frame, encode};
 use crate::shelf::{KeptSticker, Part, file_path_in};
 use crate::words::Words;
 
 /// A sticker's side: WhatsApp takes no other.
 pub(crate) const SIDE: u32 = 512;
-/// How big a static sticker may be; WhatsApp refuses bigger ones.
-const MOST_BYTES: usize = 100_000;
-/// How good the picture is kept, the best that fits [`MOST_BYTES`].
-const QUALITIES: [f32; 6] = [90.0, 75.0, 60.0, 45.0, 30.0, 10.0];
-/// Bigger pictures are shrunk to this side first: they redraw as they are
-/// dragged.
-const WORKING_SIDE: u32 = 1600;
+/// How much worse than it could be a sticker is written at most, in
+/// hundredths, to tell it from others with its picture.
+const MOST_WORSE: f32 = 9.0;
 /// How round [`Cut::Rounded`]'s corners are.
 const CORNER: f32 = 72.0;
 /// How far in a picture can be zoomed.
@@ -103,21 +99,6 @@ fn dimensions(picture: &RgbaImage) -> (f32, f32) {
     (picture.width() as f32, picture.height() as f32)
 }
 
-/// Reads the picture at `path`, the right way up.
-pub(crate) fn open(path: &Path) -> image::ImageResult<RgbaImage> {
-    let bytes = std::fs::read(path)?;
-    let mut decoder = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()?
-        .into_decoder()?;
-    let turned = decoder.orientation()?;
-    let mut picture = DynamicImage::from_decoder(decoder)?;
-    picture.apply_orientation(turned);
-    if picture.width().max(picture.height()) > WORKING_SIDE {
-        picture = picture.resize(WORKING_SIDE, WORKING_SIDE, FilterType::Triangle);
-    }
-    Ok(picture.to_rgba8())
-}
-
 /// The sticker `framing` makes of `source`.
 #[expect(
     clippy::cast_possible_truncation,
@@ -169,19 +150,30 @@ fn draw(source: &RgbaImage, framing: Framing) -> RgbaImage {
     sticker
 }
 
-/// The sticker `framing` makes of `source` with `words` written on it, and
-/// what each of them covers, as fractions of its sides.
+/// The sticker `framing` makes of `source`'s frames with `words` written on
+/// it, and what each of them covers, as fractions of its sides.
 pub(crate) fn compose(
-    source: &RgbaImage,
+    source: &[Frame],
     framing: Framing,
     words: &[Words],
-) -> (RgbaImage, Vec<Option<Covered>>) {
-    let mut sticker = draw(source, framing);
+) -> (Vec<Frame>, Vec<Option<Covered>>) {
+    // Written once, however many frames they go over.
+    let mut written = RgbaImage::new(SIDE, SIDE);
     let covered = words
         .iter()
-        .map(|words| words.letter(&mut sticker))
+        .map(|words| words.letter(&mut written))
         .collect();
-    (sticker, covered)
+    let frames = source
+        .iter()
+        .map(|frame| {
+            let mut picture = draw(&frame.picture, framing);
+            if !words.is_empty() {
+                imageops::overlay(&mut picture, &written, 0, 0);
+            }
+            Frame { picture, ..*frame }
+        })
+        .collect();
+    (frames, covered)
 }
 
 /// How much of the pixel at `x`, `y` is inside a sticker with corners of
@@ -196,32 +188,42 @@ fn inside(x: u32, y: u32, radius: f32) -> f32 {
 /// Why a sticker could not be made.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum MakeError {
-    #[error("could not encode the picture")]
-    Encode,
+    #[error(transparent)]
+    Encode(#[from] EncodeError),
     #[error("could not write the sticker: {0}")]
     Write(#[from] std::io::Error),
     #[error("could not write its sound: {0}")]
     Sound(#[from] natizap_playback::RecordError),
 }
 
-/// Writes `picture`, a sticker as [`draw`] makes them, and the samples of
-/// its `sound` in `dir`, where the shelf keeps stickers' files.
+/// Writes `frames`, a sticker as [`compose`] makes them, and the samples of
+/// its `sound` in `dir`, where the shelf keeps stickers' files. A sticker
+/// goes by its picture alone, so one that differs from another only in its
+/// sound is written a little worse: it never takes the other's place.
 pub(crate) fn write(
     dir: &Path,
-    picture: &RgbaImage,
+    frames: &[Frame],
     sound: Option<&[f32]>,
 ) -> Result<KeptSticker, MakeError> {
-    let bytes = encode(picture)?;
-    let mut sticker = Sticker::of(Media {
-        mime: Some("image/webp".to_owned()),
-        size: Some(bytes.len() as u64),
-        width: Some(picture.width()),
-        height: Some(picture.height()),
-        file_sha256: Sha256::digest(&bytes).to_vec(),
-        ..Media::default()
-    });
     std::fs::create_dir_all(dir)?;
-    let file = file_path_in(dir, &sticker.hash, Part::Picture);
+    let mut worse = 0.0;
+    let (bytes, mut sticker, file) = loop {
+        let bytes = encode(frames, worse)?;
+        let sticker = Sticker::of(Media {
+            mime: Some("image/webp".to_owned()),
+            size: Some(bytes.len() as u64),
+            width: Some(SIDE),
+            height: Some(SIDE),
+            file_sha256: Sha256::digest(&bytes).to_vec(),
+            ..Media::default()
+        });
+        let file = file_path_in(dir, &sticker.hash, Part::Picture);
+        let sounds = sound.is_some() || file_path_in(dir, &sticker.hash, Part::Sound).exists();
+        if !file.exists() || !sounds || worse >= MOST_WORSE {
+            break (bytes, sticker, file);
+        }
+        worse += 1.0;
+    };
     std::fs::write(&file, &bytes)?;
     let mut sound_file = None;
     if let Some(samples) = sound {
@@ -245,25 +247,10 @@ pub(crate) fn write(
     })
 }
 
-/// `picture` as WebP, as good as fits in what WhatsApp takes.
-fn encode(picture: &RgbaImage) -> Result<Vec<u8>, MakeError> {
-    let encoder = webp::Encoder::from_rgba(picture, picture.width(), picture.height());
-    let mut smallest = Vec::new();
-    for quality in QUALITIES {
-        smallest = encoder
-            .encode_simple(false, quality)
-            .map_err(|_| MakeError::Encode)?
-            .to_vec();
-        if smallest.len() <= MOST_BYTES {
-            break;
-        }
-    }
-    Ok(smallest)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frames::tests::moving_dot;
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -307,25 +294,11 @@ mod tests {
     }
 
     #[test]
-    fn a_busy_picture_still_fits_what_whatsapp_takes() -> TestResult {
-        let mut seed = 7_u32;
-        let noise = RgbaImage::from_fn(SIDE, SIDE, |_, _| {
-            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let [red, green, blue, _] = seed.to_be_bytes();
-            Rgba([red, green, blue, 255])
-        });
-        let bytes = encode(&noise)?;
-        assert!(bytes.len() <= MOST_BYTES, "{} bytes", bytes.len());
-        let read = image::load_from_memory(&bytes)?;
-        assert_eq!((read.width(), read.height()), (SIDE, SIDE));
-        Ok(())
-    }
-
-    #[test]
     fn a_sticker_made_here_is_kept_with_its_sound() -> TestResult {
         let dir = std::env::temp_dir().join("natizap-making-test");
-        let picture = draw(&halves(300, 300), Framing::new(Cut::Rounded));
-        let kept = write(&dir, &picture, Some(&vec![0.1; 24_000]))?;
+        let picture = [Frame::still(halves(300, 300))];
+        let (made, _) = compose(&picture, Framing::new(Cut::Rounded), &[]);
+        let kept = write(&dir, &made, Some(&vec![0.1; 24_000]))?;
         assert!(kept.sendable());
         assert!(kept.sticker.media.only_here());
         assert!(kept.file.is_some_and(|file| file.exists()));
@@ -334,5 +307,46 @@ mod tests {
         assert!((23_000..26_000).contains(&heard.len()), "{}", heard.len());
         std::fs::remove_dir_all(&dir)?;
         Ok(())
+    }
+
+    #[test]
+    fn another_sound_makes_another_sticker_and_leaves_the_first_alone() -> TestResult {
+        let dir = std::env::temp_dir().join("natizap-making-again-test");
+        let picture = [Frame::still(halves(300, 300))];
+        let (made, _) = compose(&picture, Framing::new(Cut::Whole), &[]);
+        let first = write(&dir, &made, Some(&vec![0.1; 24_000]))?;
+        let sound = first.sound_file.ok_or("no sound written")?;
+        let before = std::fs::read(&sound)?;
+        let longer = write(&dir, &made, Some(&vec![0.1; 96_000]))?;
+        let silent = write(&dir, &made, None)?;
+        assert_ne!(longer.sticker.hash, first.sticker.hash);
+        assert_ne!(silent.sticker.hash, first.sticker.hash);
+        assert_eq!(std::fs::read(&sound)?, before);
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
+    }
+
+    #[test]
+    fn words_stay_put_over_a_moving_picture() {
+        let words = Words {
+            text: "HELLO".to_owned(),
+            ..Words::new(&[])
+        };
+        let frames = moving_dot(3);
+        let framing = Framing::new(Cut::Whole);
+        let (made, _) = compose(&frames, framing, std::slice::from_ref(&words));
+        // The dot moves above this, and the words are written below.
+        let lettered = |frame: &Frame| {
+            let pixels = frame.picture.enumerate_pixels();
+            let pixels = pixels.filter(|(_, y, _)| *y > 330);
+            pixels.map(|(_, _, pixel)| *pixel).collect::<Vec<_>>()
+        };
+        assert!(lettered(&made[0]).iter().any(|pixel| pixel[3] == 255));
+        assert!(
+            made.iter()
+                .all(|frame| lettered(frame) == lettered(&made[0]))
+        );
+        assert_eq!(made[1].lasts, frames[1].lasts);
+        assert_ne!(made[0].picture, made[1].picture, "it still moves");
     }
 }

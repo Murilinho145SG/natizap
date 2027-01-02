@@ -43,6 +43,8 @@ pub const PT_BR: Catalog = &[
         "Esse arquivo não é uma foto que o natizap consiga ler",
     ),
     ("Create sticker", "Criar figurinha"),
+    ("Edit sticker", "Editar figurinha"),
+    ("Sticker's sound", "Som da figurinha"),
     ("Choose", "Escolher"),
     ("Choose a photo", "Escolher uma foto"),
     ("Another photo", "Outra foto"),

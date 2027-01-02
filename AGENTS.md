@@ -231,9 +231,11 @@ the `StickerShelf`, which it also hands the sounds the message store kept
 The picker shows the favorites, the stickers of each kind and the packs
 the user makes, which stay on this computer; the conversation's
 `StickerPackWanted` the binary answers with the stickers' `PackChooser`,
-and its `StickerOfPhotoWanted` (a photo's Create sticker), like the
-picker's `StickerMakerWanted`, with their `StickerMaker`: a photo cut to
-shape, with words written on it and a sound if wanted, whose `StickerMade` goes to that chat. One
+its `StickerOfPhotoWanted` (a photo's Create sticker) and its
+`StickerEditWanted` (a sticker's Edit sticker), like the picker's
+`StickerMakerWanted`, with their `StickerMaker`: a photo cut to
+shape, or another sticker, which stays as it was and goes on moving if it
+did, with words written on it and a sound if wanted, whose `StickerMade` goes to that chat. One
 made here goes up to WhatsApp only when it is sent or made a favorite. The `Updater` stands alone: the binary only shows it in
 the title strip. Beside it, `News` knows which version's highlights were
 shown, by the version running: after an update the binary shows them once
