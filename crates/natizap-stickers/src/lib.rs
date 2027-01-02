@@ -15,6 +15,7 @@ mod picker;
 mod playing;
 mod shelf;
 mod store;
+mod words;
 
 pub use i18n::PT_BR;
 pub use maker::{StickerMade, StickerMaker, StickerMakerClosed, StickerMakerWanted};

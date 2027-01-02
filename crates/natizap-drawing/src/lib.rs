@@ -31,6 +31,9 @@ pub const INKS: [u32; 7] = [
 
 /// The space between lines of words, for each pixel of their size.
 const LEADING: f32 = 1.2;
+/// How far words kept whole on a picture stay from its edges, for each
+/// pixel of its shorter side.
+const MARGIN: f32 = 0.02;
 /// How thick an outline is, for each pixel of the words' size.
 const OUTLINE: f32 = 0.16;
 
@@ -67,14 +70,17 @@ pub struct Lettering<'a> {
     pub size: f32,
     /// Where the words stand.
     pub anchor: Anchor,
-    /// The widest they may be, in pixels: longer words are written
-    /// smaller, to fit.
-    pub most_width: Option<f32>,
+    /// Whether they are kept whole on the picture: written smaller when
+    /// too long for it, and moved when they would be past its edges.
+    pub whole: bool,
 }
 
 /// The part of a picture words cover, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Covered {
+    /// The point they were written at, which moves when they are kept
+    /// whole on the picture.
+    pub at: (f32, f32),
     /// The left edge.
     pub left: f32,
     /// The top edge.
@@ -142,12 +148,29 @@ pub fn write(image: &mut RgbaImage, at: (f32, f32), words: &Lettering<'_>) -> Op
     if words.text.trim().is_empty() {
         return None;
     }
+    let mut at = at;
     let mut tree = lay_out(image.dimensions(), at, words)?;
-    if let Some(most) = words.most_width {
-        let width = tree.root().abs_layer_bounding_box().width();
-        if width > most {
-            let size = words.size * most / width;
-            tree = lay_out(image.dimensions(), at, &Lettering { size, ..*words })?;
+    if words.whole {
+        let (width, height) = (float(image.width()), float(image.height()));
+        let margin = width.min(height) * MARGIN;
+        let bounds = tree.root().abs_layer_bounding_box();
+        let (most_width, most_height) = (width - 2.0 * margin, height - 2.0 * margin);
+        let smaller = (most_width / bounds.width())
+            .min(most_height / bounds.height())
+            .min(1.0);
+        let fitted = Lettering {
+            size: words.size * smaller,
+            ..*words
+        };
+        tree = lay_out(image.dimensions(), at, &fitted)?;
+        let bounds = tree.root().abs_layer_bounding_box();
+        let moved = (
+            inward(bounds.left(), bounds.right(), margin, width - margin),
+            inward(bounds.top(), bounds.bottom(), margin, height - margin),
+        );
+        if moved != (0.0, 0.0) {
+            at = (at.0 + moved.0, at.1 + moved.1);
+            tree = lay_out(image.dimensions(), at, &fitted)?;
         }
     }
     let bounds = tree.root().abs_layer_bounding_box();
@@ -162,11 +185,18 @@ pub fn write(image: &mut RgbaImage, at: (f32, f32), words: &Lettering<'_>) -> Op
     resvg::render(&tree, patch.offset, &mut pixmap.as_mut());
     blend(image, &pixmap, patch.left, patch.top);
     Some(Covered {
+        at,
         left: bounds.left(),
         top: bounds.top(),
         right: bounds.right(),
         bottom: bounds.bottom(),
     })
+}
+
+/// How far what spans `from` to `to` moves to be between `least` and
+/// `most`.
+fn inward(from: f32, to: f32, least: f32, most: f32) -> f32 {
+    (least - from).max(0.0) + (most - to).min(0.0)
 }
 
 /// Lays `words` out at `at` on a picture of `width` by `height` pixels.
@@ -345,7 +375,7 @@ mod tests {
         outline: None,
         size: 60.0,
         anchor: Anchor::Middle,
-        most_width: None,
+        whole: false,
     };
 
     fn clear() -> RgbaImage {
@@ -386,14 +416,23 @@ mod tests {
     }
 
     #[test]
-    fn long_words_shrink_to_fit() {
-        let words = Lettering {
-            text: "A very long thing to write on a sticker",
-            most_width: Some(300.0),
-            ..WORDS
-        };
-        let covered = write(&mut clear(), (200.0, 200.0), &words);
-        assert!(covered.is_some_and(|covered| covered.right - covered.left <= 303.0));
+    fn words_kept_whole_shrink_and_move_onto_the_picture() {
+        for (text, at) in [
+            ("A very long thing to write on a sticker", (200.0, 200.0)),
+            ("HELLO\nHELLO", (390.0, 395.0)),
+            ("1\n2\n3\n4\n5\n6\n7\n8\n9\n10", (0.0, 0.0)),
+        ] {
+            let words = Lettering {
+                text,
+                whole: true,
+                ..WORDS
+            };
+            let Some(covered) = write(&mut clear(), at, &words) else {
+                panic!("nothing written");
+            };
+            assert!(covered.left >= 0.0 && covered.right <= 400.0, "{covered:?}");
+            assert!(covered.top >= 0.0 && covered.bottom <= 400.0, "{covered:?}");
+        }
     }
 
     #[test]

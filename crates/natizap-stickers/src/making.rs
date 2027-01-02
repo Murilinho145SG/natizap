@@ -6,11 +6,13 @@ use std::path::Path;
 
 use image::imageops::{self, FilterType};
 use image::{DynamicImage, ImageDecoder as _, ImageReader, Rgba, RgbaImage};
+use natizap_drawing::Covered;
 use natizap_playback::save_sound;
 use natizap_protocol::{Media, Sticker};
 use sha2::{Digest as _, Sha256};
 
 use crate::shelf::{KeptSticker, Part, file_path_in};
+use crate::words::Words;
 
 /// A sticker's side: WhatsApp takes no other.
 pub(crate) const SIDE: u32 = 512;
@@ -123,7 +125,7 @@ pub(crate) fn open(path: &Path) -> image::ImageResult<RgbaImage> {
     clippy::cast_precision_loss,
     reason = "every value is a pixel inside the picture or the sticker"
 )]
-pub(crate) fn draw(source: &RgbaImage, framing: Framing) -> RgbaImage {
+fn draw(source: &RgbaImage, framing: Framing) -> RgbaImage {
     let (width, height) = dimensions(source);
     let framing = framing.dragged((0.0, 0.0), source);
     let span = framing.span(width, height);
@@ -165,6 +167,21 @@ pub(crate) fn draw(source: &RgbaImage, framing: Framing) -> RgbaImage {
         *alpha = (f32::from(*alpha) * inside(x, y, radius)) as u8;
     }
     sticker
+}
+
+/// The sticker `framing` makes of `source` with `words` written on it, and
+/// what each of them covers, as fractions of its sides.
+pub(crate) fn compose(
+    source: &RgbaImage,
+    framing: Framing,
+    words: &[Words],
+) -> (RgbaImage, Vec<Option<Covered>>) {
+    let mut sticker = draw(source, framing);
+    let covered = words
+        .iter()
+        .map(|words| words.letter(&mut sticker))
+        .collect();
+    (sticker, covered)
 }
 
 /// How much of the pixel at `x`, `y` is inside a sticker with corners of
