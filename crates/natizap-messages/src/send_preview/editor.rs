@@ -16,12 +16,11 @@ use gpui::{
 };
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, Frame, ImageDecoder as _, ImageReader, RgbaImage, imageops};
+use natizap_drawing::INKS;
 use natizap_ui::TextInput;
 
-use burn::Fonts;
 use edit::{Area, Op, Spot, apply, float, whole};
 
-mod burn;
 mod edit;
 mod pointer;
 mod render;
@@ -34,18 +33,6 @@ const WORKING_SIDE: u32 = 1600;
 const SENT_SIDE: u32 = 4096;
 /// How far from a corner of the crop a press still takes that corner.
 const CORNER_REACH: f32 = 16.0;
-
-/// The colors lines and words are drawn in. They are the photo's content,
-/// not the interface's, so they stay the same whatever theme is in use.
-pub(super) const INKS: [u32; 7] = [
-    0x00ff_ffff,
-    0x0016_1616,
-    0x00e5_3935,
-    0x00fd_d835,
-    0x0043_a047,
-    0x001e_88e5,
-    0x008e_24aa,
-];
 
 /// The user is done: the edited photo is at this path.
 #[derive(Debug, Clone)]
@@ -156,7 +143,6 @@ struct Writing {
 #[derive(Debug)]
 pub(super) struct ImageEditor {
     source: PathBuf,
-    fonts: Fonts,
     /// The small copy edited on screen, once read.
     base: Option<Arc<RgbaImage>>,
     ops: Vec<Op>,
@@ -222,7 +208,6 @@ impl ImageEditor {
         .detach();
         Self {
             source,
-            fonts: Fonts::new(),
             base: None,
             ops: Vec::new(),
             undone: Vec::new(),
@@ -250,11 +235,10 @@ impl ImageEditor {
             return;
         };
         let ops = self.ops.clone();
-        let fonts = self.fonts.clone();
         self.rendering = Some(cx.spawn(async move |this, cx| {
             let picture = cx
                 .background_spawn(async move {
-                    let mut image = apply((*base).clone(), &ops, &fonts);
+                    let mut image = apply((*base).clone(), &ops);
                     let aspect = float(image.width()) / float(image.height().max(1));
                     // GPUI takes pictures as BGRA.
                     for pixel in image.pixels_mut() {
@@ -408,10 +392,9 @@ impl ImageEditor {
         }
         let source = self.source.clone();
         let ops = self.ops.clone();
-        let fonts = self.fonts.clone();
         self.saving = Some(cx.spawn(async move |this, cx| {
             let written = cx
-                .background_spawn(async move { write_edited(&source, &ops, &fonts) })
+                .background_spawn(async move { write_edited(&source, &ops) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.saving = None;
@@ -443,7 +426,7 @@ fn open(path: &Path) -> Result<RgbaImage, image::ImageError> {
 /// Applies `ops` to the full photo at `source` and writes it beside the
 /// other files waiting to be sent: a PNG stays a PNG, keeping its
 /// transparency; anything else becomes a JPEG.
-fn write_edited(source: &Path, ops: &[Op], fonts: &Fonts) -> Result<PathBuf, image::ImageError> {
+fn write_edited(source: &Path, ops: &[Op]) -> Result<PathBuf, image::ImageError> {
     let mut image = open(source)?;
     if image.width().max(image.height()) > SENT_SIDE {
         let (width, height) = image.dimensions();
@@ -455,7 +438,7 @@ fn write_edited(source: &Path, ops: &[Op], fonts: &Fonts) -> Result<PathBuf, ima
             imageops::FilterType::Triangle,
         );
     }
-    let image = apply(image, ops, fonts);
+    let image = apply(image, ops);
     let png = source
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("png"));

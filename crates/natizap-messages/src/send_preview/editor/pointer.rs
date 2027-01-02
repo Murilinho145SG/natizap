@@ -2,10 +2,11 @@
 
 use gpui::prelude::*;
 use gpui::{Context, Focusable as _, Pixels, Point, Window};
+use natizap_drawing::INKS;
 use natizap_ui::{Submitted, TextInput};
 
 use super::edit::{Area, Op, Spot};
-use super::{CORNER_REACH, Drag, INKS, ImageEditor, Tool, Writing};
+use super::{CORNER_REACH, Drag, ImageEditor, Tool, Writing};
 
 impl ImageEditor {
     /// The point of the photo under `position`, kept on the photo.
