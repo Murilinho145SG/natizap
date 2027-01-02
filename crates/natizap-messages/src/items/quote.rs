@@ -160,6 +160,11 @@ impl Summary {
 
     /// The line, what the message is named read through `tr`.
     pub(crate) fn read(&self, tr: impl Fn(&'static str) -> &'static str) -> String {
+        one_line(&self.whole(tr))
+    }
+
+    /// All the message says, its line breaks kept.
+    fn whole(&self, tr: impl Fn(&'static str) -> &'static str) -> String {
         match (&self.text, self.kind) {
             (Some(text), ContentKind::Text) => text.clone(),
             (Some(caption), kind) => format!("{}: {caption}", tr(kind.label())),
@@ -168,8 +173,14 @@ impl Summary {
     }
 }
 
-/// One plain line describing a message, in English, as a reply carries
-/// it to WhatsApp.
+/// `text` on a single line, for where only one fits: GPUI breaks a line at
+/// every break in the text, however it is told to wrap.
+pub(crate) fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What a message says, plain and in English, as a reply carries it to
+/// WhatsApp.
 pub(crate) fn summary(message: &Message) -> String {
-    Summary::of(message).read(|text| text)
+    Summary::of(message).whole(|text| text)
 }

@@ -10,6 +10,7 @@ use natizap_ui::{Icon, Menu, Tr as _, fill};
 
 use super::ConversationView;
 use super::picking_time::Purpose;
+use crate::items::one_line;
 
 impl ConversationView {
     /// Sends what the composer holds at `at`, in Unix seconds, and
@@ -66,7 +67,13 @@ impl ConversationView {
             .read(cx)
             .scheduled_here(self.pane)
             .into_iter()
-            .map(|scheduled| (scheduled.id.clone(), scheduled.text.clone(), scheduled.at))
+            .map(|scheduled| {
+                (
+                    scheduled.id.clone(),
+                    one_line(&scheduled.text),
+                    scheduled.at,
+                )
+            })
             .collect();
         if rows.is_empty() {
             return None;

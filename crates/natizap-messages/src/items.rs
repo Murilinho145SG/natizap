@@ -496,7 +496,7 @@ mod quote;
 mod sent;
 
 use quote::quote_preview;
-pub(crate) use quote::{QuotePreview, Summary, summary};
+pub(crate) use quote::{QuotePreview, Summary, one_line, summary};
 pub(crate) use sent::with_sent;
 
 /// Whether `message` is a call, and how it went: the missed calls the
