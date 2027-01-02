@@ -5913,6 +5913,7 @@ dependencies = [
  "async-channel",
  "gpui",
  "image",
+ "natizap-drawing",
  "natizap-playback",
  "natizap-protocol",
  "natizap-ui",

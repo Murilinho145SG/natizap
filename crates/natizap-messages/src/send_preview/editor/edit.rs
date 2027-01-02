@@ -200,7 +200,7 @@ fn step(mut image: RgbaImage, op: &Op) -> RgbaImage {
                 outline: None,
                 size: size * shorter,
                 anchor: Anchor::Start,
-                most_width: None,
+                whole: false,
             };
             write(&mut image, at(spot), &words);
             image

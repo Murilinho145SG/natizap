@@ -1,5 +1,5 @@
-//! Making a sticker: a photo cut to shape, with a sound if wanted, then
-//! sent or kept.
+//! Making a sticker: a photo cut to shape, with words and a sound if
+//! wanted, then sent or kept.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -10,15 +10,18 @@ use gpui::{
     SharedString, Task, Window,
 };
 use image::{Frame, RgbaImage};
+use natizap_drawing::Covered;
 use natizap_playback::{SOUND_RATE, sound_samples};
-use natizap_ui::Tr as _;
+use natizap_ui::{Submitted, TextInput, Tr as _};
 
-use crate::making::{Cut, Framing, draw, open, write};
+use crate::making::{Cut, Framing, compose, open, write};
 use crate::packing::{PackChooser, PackChooserClosed};
 use crate::playing::Playing;
 use crate::shelf::{KeptSticker, StickerShelf};
+use crate::words::Words;
 
 mod render;
+mod writing;
 
 /// The preview's side on screen.
 const PREVIEW: f32 = 256.0;
@@ -49,6 +52,14 @@ enum Then {
     Send,
     Favorite,
     Pack,
+}
+
+/// What a drag on the preview moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dragged {
+    Picture,
+    /// The words taken up.
+    Words,
 }
 
 /// The sound chosen, and the stretch of it the sticker plays.
@@ -90,6 +101,13 @@ pub struct StickerMaker {
     shelf: Entity<StickerShelf>,
     source: Option<Arc<RgbaImage>>,
     framing: Framing,
+    words: Vec<Words>,
+    /// What each of the words covered of the sticker as last drawn.
+    covered: Vec<Option<Covered>>,
+    /// The words taken up, to change them.
+    writing: Option<usize>,
+    /// Where the words taken up are typed.
+    field: Entity<TextInput>,
     /// The sticker as it is framed, to show.
     drawn: Option<Arc<RenderImage>>,
     /// Drawings replaced since the last frame, to free from the GPU atlas.
@@ -97,8 +115,8 @@ pub struct StickerMaker {
     /// Whether one is being drawn, and whether the framing moved meanwhile.
     drawing: bool,
     moved: bool,
-    /// Where the pointer last dragged the picture from.
-    dragging: Option<Point<Pixels>>,
+    /// What is being dragged, and where the pointer last dragged it from.
+    dragging: Option<(Point<Pixels>, Dragged)>,
     sound: Option<Sound>,
     /// The sound, while it is heard.
     playing: Option<Playing>,
@@ -130,10 +148,20 @@ impl StickerMaker {
     ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let field = cx.new(|cx| TextInput::new("Write something", cx).wrapping());
+        cx.observe(&field, |maker, _, cx| maker.typed(cx)).detach();
+        cx.subscribe_in(&field, window, |maker, _, Submitted(_), window, cx| {
+            maker.stop_writing(window, cx);
+        })
+        .detach();
         let mut maker = Self {
             shelf,
             source: None,
             framing: Framing::new(Cut::Rounded),
+            words: Vec::new(),
+            covered: Vec::new(),
+            writing: None,
+            field,
             drawn: None,
             retired: Vec::new(),
             drawing: false,
@@ -254,19 +282,21 @@ impl StickerMaker {
             return;
         }
         self.drawing = true;
-        let framing = self.framing;
+        let (framing, words) = (self.framing, self.words.clone());
         let drawing = cx.background_spawn(async move {
-            let mut picture = draw(&source, framing);
+            let (mut picture, covered) = compose(&source, framing, &words);
             // GPUI paints BGRA, whatever its frames' type says.
             for pixel in picture.pixels_mut() {
                 pixel.0.swap(0, 2);
             }
-            Arc::new(RenderImage::new(vec![Frame::new(picture)]))
+            let drawn = Arc::new(RenderImage::new(vec![Frame::new(picture)]));
+            (drawn, covered)
         });
         cx.spawn(async move |this, cx| {
-            let drawn = drawing.await;
+            let (drawn, covered) = drawing.await;
             let _ = this.update(cx, |maker, cx| {
                 maker.drawing = false;
+                maker.covered = covered;
                 maker.retired.extend(maker.drawn.replace(drawn));
                 if std::mem::take(&mut maker.moved) {
                     maker.redraw(cx);
@@ -278,16 +308,18 @@ impl StickerMaker {
     }
 
     fn drag(&mut self, to: Point<Pixels>, cx: &mut Context<Self>) {
-        let (Some(from), Some(source)) = (self.dragging, &self.source) else {
+        let (Some((from, held)), Some(source)) = (self.dragging, &self.source) else {
             return;
         };
         let by = (
             f32::from(to.x - from.x) / PREVIEW,
             f32::from(to.y - from.y) / PREVIEW,
         );
-        let framing = self.framing.dragged(by, source);
-        self.dragging = Some(to);
-        self.reframe(framing, cx);
+        self.dragging = Some((to, held));
+        match held {
+            Dragged::Picture => self.reframe(self.framing.dragged(by, source), cx),
+            Dragged::Words => self.drag_words(by, cx),
+        }
     }
 
     /// Plays the stretch chosen, or stops it.
@@ -333,13 +365,12 @@ impl StickerMaker {
         self.error = None;
         self.playing = None;
         cx.notify();
-        let framing = self.framing;
+        let (framing, words) = (self.framing, self.words.clone());
         let sound = self.sound.as_ref().map(|sound| sound.stretch().to_vec());
         let dir = self.shelf.read(cx).dir().to_owned();
-        let making =
-            cx.background_spawn(
-                async move { write(&dir, &draw(&source, framing), sound.as_deref()) },
-            );
+        let making = cx.background_spawn(async move {
+            write(&dir, &compose(&source, framing, &words).0, sound.as_deref())
+        });
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
             let _ = this.update_in(cx, |maker, window, cx| {

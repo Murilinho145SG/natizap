@@ -1,10 +1,13 @@
 //! How the sticker maker is drawn: the sticker, the shapes and zoom under
 //! it, its sound, and what to do with it.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui::prelude::*;
 use gpui::{
-    App, Context, Div, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit,
-    SharedString, Window, div, img, px, rgb,
+    App, Context, Div, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ObjectFit, Point,
+    SharedString, Window, canvas, div, img, px, rgb,
 };
 use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{
@@ -30,10 +33,14 @@ impl Render for StickerMaker {
         let panel = panel("sticker-maker", theme)
             .w(px(440.0))
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    cx.emit(StickerMakerClosed);
+                    if this.writing.is_some() {
+                        this.stop_writing(window, cx);
+                    } else {
+                        cx.emit(StickerMakerClosed);
+                    }
                 }
             }))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
@@ -45,10 +52,13 @@ impl Render for StickerMaker {
             }))
             .child(heading(cx.tr("Create sticker")))
             .child(div().flex().justify_center().child(self.preview(theme, cx)))
-            .when(made, |panel| {
-                panel
+            .when(made, |panel| match self.words_tools(theme, cx) {
+                // In place of the rest, which would not all fit under it in
+                // a small window.
+                Some(tools) => panel.child(tools),
+                None => panel
                     .child(self.framing_tools(theme, cx))
-                    .child(self.sound_tools(theme, cx))
+                    .child(self.sound_tools(theme, cx)),
             })
             .children(self.error.map(|error| {
                 div()
@@ -90,22 +100,38 @@ impl StickerMaker {
                     )
                 });
         };
+        // Where the sticker is in the window, to tell what a press is on.
+        let placed = Rc::new(Cell::new(Point::default()));
+        let placing = Rc::clone(&placed);
         frame.child(
             div()
                 .id("sticker-frame")
+                .relative()
                 .size_full()
                 .cursor_grab()
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|this, event: &MouseDownEvent, _, _| {
-                        this.dragging = Some(event.position);
+                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                        // The dialog would take the keyboard from the words.
+                        window.prevent_default();
+                        let at = event.position - placed.get();
+                        this.press(event.position, at, window, cx);
                     }),
+                )
+                .child(
+                    canvas(
+                        move |bounds, _, _| placing.set(bounds.origin),
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
                 )
                 .child(
                     pictures(PictureSize::Sticker)
                         .size_full()
                         .child(img(drawn).size_full().object_fit(ObjectFit::Contain)),
-                ),
+                )
+                .children(self.words_frame(theme)),
         )
     }
 
@@ -177,7 +203,7 @@ impl StickerMaker {
     /// The sound the sticker plays, and which stretch of it.
     fn sound_tools(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
         let Some(sound) = &self.sound else {
-            return div().flex().child(
+            return div().flex().child(Self::add_words_button(cx)).child(
                 Button::new("sticker-sound")
                     .icon(Icon::Waveform)
                     .label(cx.tr("Add a sound"))
@@ -221,6 +247,7 @@ impl StickerMaker {
                         cx.notify();
                     })),
             );
+        let adding = Self::add_words_button(cx);
         let label = |template: &'static str, seconds: f32| -> SharedString {
             fill(cx.tr(template), &[("seconds", &format!("{seconds:.1}"))]).into()
         };
@@ -243,6 +270,7 @@ impl StickerMaker {
             .flex()
             .flex_col()
             .gap_2()
+            .child(div().flex().child(adding))
             .child(named)
             .child(slider_row(
                 label("Starts at {seconds} s", sound.start),
@@ -288,7 +316,7 @@ impl StickerMaker {
 }
 
 /// A slider under its name.
-fn slider_row(label: SharedString, slider: Slider, theme: Theme) -> Div {
+pub(super) fn slider_row(label: SharedString, slider: Slider, theme: Theme) -> Div {
     div()
         .flex()
         .items_center()
