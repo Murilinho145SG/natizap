@@ -9,41 +9,72 @@ use semver::Version;
 use super::{Edition, Highlight, NewsPlace};
 
 /// Every version with highlights, the newest first.
-pub(crate) static EDITIONS: [Edition; 1] = [Edition {
-    version: Version::new(0, 15, 0),
-    highlights: &[
-        Highlight {
-            title: "A look of your own",
-            text: "Choose round, soft or square corners, and let natizap follow the system between a light and a dark theme.",
-            video: "news-look.mp4",
-            place: Some(NewsPlace::Appearance),
-        },
-        Highlight {
-            title: "A new video player",
-            text: "Turn the volume down with the slider, the mouse wheel or M. The controls leave while you watch.",
-            video: "news-player.mp4",
-            place: None,
-        },
-        Highlight {
-            title: "Stickers from your photos",
-            text: "Right-click a photo in a chat, cut it to a shape, add a sound if you like and send it.",
-            video: "news-stickers.mp4",
-            place: None,
-        },
-        Highlight {
-            title: "Keep what was deleted",
-            text: "natizap can keep messages deleted for everyone, and what edited ones said before. It is off until you turn it on.",
-            video: "news-kept.mp4",
-            place: Some(NewsPlace::Chats),
-        },
-        Highlight {
-            title: "Every alert word in one place",
-            text: "Messages that held one of your alert words are listed together. Click one to go to it.",
-            video: "news-alerts.mp4",
-            place: Some(NewsPlace::AlertWords),
-        },
-    ],
-}];
+pub(crate) static EDITIONS: [Edition; 2] = [
+    Edition {
+        version: Version::new(0, 16, 0),
+        highlights: &[
+            Highlight {
+                title: "Write on your stickers",
+                text: "Add words while you make a sticker: drag them into place, and pick their color and size.",
+                video: "news-words.mp4",
+                place: None,
+            },
+            Highlight {
+                title: "Edit any sticker",
+                text: "Open a sticker from a chat or from your own and make another one of it. Animated ones keep moving.",
+                video: "news-edit.mp4",
+                place: None,
+            },
+            Highlight {
+                title: "Every pinned message",
+                text: "A chat shows all its pinned messages, up to four. Click the bar to go from one to the next.",
+                video: "news-pins.mp4",
+                place: None,
+            },
+            Highlight {
+                title: "Undo more than text",
+                text: "With undo send on, stickers, GIFs and voice messages wait a moment too, and you can take them back.",
+                video: "news-undo.mp4",
+                place: Some(NewsPlace::Chats),
+            },
+        ],
+    },
+    Edition {
+        version: Version::new(0, 15, 0),
+        highlights: &[
+            Highlight {
+                title: "A look of your own",
+                text: "Choose round, soft or square corners, and let natizap follow the system between a light and a dark theme.",
+                video: "news-look.mp4",
+                place: Some(NewsPlace::Appearance),
+            },
+            Highlight {
+                title: "A new video player",
+                text: "Turn the volume down with the slider, the mouse wheel or M. The controls leave while you watch.",
+                video: "news-player.mp4",
+                place: None,
+            },
+            Highlight {
+                title: "Stickers from your photos",
+                text: "Right-click a photo in a chat, cut it to a shape, add a sound if you like and send it.",
+                video: "news-stickers.mp4",
+                place: None,
+            },
+            Highlight {
+                title: "Keep what was deleted",
+                text: "natizap can keep messages deleted for everyone, and what edited ones said before. It is off until you turn it on.",
+                video: "news-kept.mp4",
+                place: Some(NewsPlace::Chats),
+            },
+            Highlight {
+                title: "Every alert word in one place",
+                text: "Messages that held one of your alert words are listed together. Click one to go to it.",
+                video: "news-alerts.mp4",
+                place: Some(NewsPlace::AlertWords),
+            },
+        ],
+    },
+];
 
 #[cfg(test)]
 mod tests {

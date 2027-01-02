@@ -23,6 +23,26 @@ pub const PT_BR: Catalog = &[
     ("Next", "Avançar"),
     ("Done", "Concluir"),
     ("Close", "Fechar"),
+    ("Write on your stickers", "Escreva nas suas figurinhas"),
+    (
+        "Add words while you make a sticker: drag them into place, and pick their color and size.",
+        "Ponha um texto ao criar uma figurinha: arraste para o lugar e escolha a cor e o tamanho.",
+    ),
+    ("Edit any sticker", "Edite qualquer figurinha"),
+    (
+        "Open a sticker from a chat or from your own and make another one of it. Animated ones keep moving.",
+        "Abra uma figurinha de uma conversa ou das suas e faça outra a partir dela. As animadas continuam se mexendo.",
+    ),
+    ("Every pinned message", "Todas as mensagens fixadas"),
+    (
+        "A chat shows all its pinned messages, up to four. Click the bar to go from one to the next.",
+        "A conversa mostra todas as mensagens fixadas, até quatro. Clique na barra para ir de uma à outra.",
+    ),
+    ("Undo more than text", "Desfaça mais que texto"),
+    (
+        "With undo send on, stickers, GIFs and voice messages wait a moment too, and you can take them back.",
+        "Com desfazer envio ligado, figurinhas, GIFs e mensagens de voz também esperam um instante, e dá para voltar atrás.",
+    ),
     ("A look of your own", "Do seu jeito"),
     (
         "Choose round, soft or square corners, and let natizap follow the system between a light and a dark theme.",
