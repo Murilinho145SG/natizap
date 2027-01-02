@@ -384,10 +384,14 @@ Questions, ideas and help with natizap are on
 
 ## License
 
+Copyright (C) 2026-2027 Murillo Deolino
+
 natizap is free software under the
 [GNU Affero General Public License v3.0 or later](LICENSE).
 Contributions are accepted under the [Contributor License Agreement](CLA.md);
 see [CONTRIBUTING.md](CONTRIBUTING.md#contributor-license-agreement).
+A fork keeps the copyright and license notices, in [NOTICE](NOTICE) and on the
+settings' About page, and says what it changed and when.
 
 It bundles third-party work under its own licenses: FFmpeg (LGPL-2.1-or-later,
 built from source and linked statically), and the Figtree, Bricolage Grotesque,

@@ -1,0 +1,24 @@
+natizap
+Copyright (C) 2026-2027 Murillo Deolino
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+License, in the LICENSE file, for more details.
+
+The source code is at https://github.com/Murilinho145SG/natizap
+
+natizap includes work of others, under their own licenses and copyright:
+
+- FFmpeg, LGPL-2.1-or-later
+- GPUI, by Zed Industries, Apache-2.0
+- whatsapp-rust, MIT
+- The Figtree, Bricolage Grotesque, JetBrains Mono and Noto Color Emoji
+  fonts, SIL Open Font License 1.1
+
+Cargo.lock lists every library natizap is built with.

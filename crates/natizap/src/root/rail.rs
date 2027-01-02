@@ -21,6 +21,7 @@ use natizap_ui::{
 };
 use natizap_update::ShowNews;
 
+use super::about::AboutPage;
 use super::brand::mark;
 use super::{Place, Root};
 
@@ -231,6 +232,7 @@ impl Root {
                 "Privacy",
                 cx.new(|cx| LockSettings::new(lock, cx)),
             ),
+            SettingsPage::new(Icon::Info, "About natizap", cx.new(|_| AboutPage)),
         ];
         let settings = cx.new(|_| {
             SettingsWindow::new(pages)

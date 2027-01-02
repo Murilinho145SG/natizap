@@ -45,6 +45,7 @@ RestartApplications=no
 Source: "..\..\target\release\natizap.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "natizap.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
+Source: "..\..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"
 
 [Icons]
 Name: "{autoprograms}\natizap"; Filename: "{app}\natizap.exe"; IconFilename: "{app}\natizap.ico"

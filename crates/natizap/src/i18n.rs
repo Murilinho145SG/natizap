@@ -99,6 +99,15 @@ const PT_BR: Catalog = &[
     ("Agents", "Agentes"),
     ("Privacy", "Privacidade"),
     ("Window", "Janela"),
+    ("About natizap", "Sobre o natizap"),
+    (
+        "natizap is free software: you may share it and change it under the GNU Affero \
+         General Public License, version 3 or later. It comes with no warranty.",
+        "O natizap é software livre: você pode compartilhá-lo e modificá-lo sob a GNU Affero \
+         General Public License, versão 3 ou posterior. Ele vem sem nenhuma garantia.",
+    ),
+    ("Source code", "Código-fonte"),
+    ("License", "Licença"),
     (
         "Pick a chat to read it here",
         "Escolha uma conversa para ler aqui",

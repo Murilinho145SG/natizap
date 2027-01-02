@@ -137,6 +137,8 @@ icons! {
     Page => "page.svg",
     /// Forward a message to another chat.
     Forward => "forward.svg",
+    /// What something is, e.g. the About page.
+    Info => "info.svg",
     /// A web link.
     Link => "link.svg",
     /// The lists a chat is in.

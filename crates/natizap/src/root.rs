@@ -40,6 +40,7 @@ use panes::{Panes, Spaces, Wiring, open_chat};
 pub(crate) use places::Place;
 use places::PlaceViews;
 
+mod about;
 mod accounts;
 mod agents;
 mod alerts;

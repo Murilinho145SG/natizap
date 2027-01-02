@@ -200,6 +200,7 @@ jobs:
           install -Dm644 packaging/linux/natizap.desktop "$archive/natizap.desktop"
           install -Dm644 brand/natizap-icon.png "$archive/natizap.png"
           install -Dm644 LICENSE "$archive/LICENSE"
+          install -Dm644 NOTICE "$archive/NOTICE"
           tar -C "$RUNNER_TEMP" -czf "dist/natizap-$version-$ARCH-linux.tar.gz" "natizap-$version"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -327,7 +328,7 @@ jobs:
           $version = "${{ steps.version.outputs.version }}"
           New-Item -ItemType Directory -Force dist | Out-Null
           & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "/DVersion=$version" "/DArch=${{ matrix.arch }}" packaging\windows\natizap.iss
-          Compress-Archive -Path target\release\natizap.exe, LICENSE `
+          Compress-Archive -Path target\release\natizap.exe, LICENSE, NOTICE `
             -DestinationPath "dist\natizap-$version-${{ matrix.arch }}-windows.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

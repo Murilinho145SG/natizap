@@ -187,8 +187,10 @@ the notifications' `NotificationSettings` and `FocusSettings`, the messages'
 `ChatSettings`, the calls' `CallSettings`, the layout's `WindowSettings`
 (how the window opens), the accounts'
 `AccountSettings`, the agents' `AgentSettings`, the backups'
-`BackupSettings` and the lock's `LockSettings`, over a link to natizap's
-Discord at the sidebar's foot, and
+`BackupSettings` and the lock's `LockSettings`, then the binary's own
+`AboutPage` (the version, the copyright and the license, which the AGPL
+has forks keep showing; `NOTICE` and the README say the same), over a
+link to natizap's Discord at the sidebar's foot, and
 your avatar opens the contacts' `OwnProfile` in place of the chat list,
 which emits `OwnProfileClosed` to go back. Its Status button shows the
 status' `StatusPane` there instead; the pane's `StatusOpened` and the chat

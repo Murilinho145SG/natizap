@@ -30,6 +30,8 @@ contents:
     dst: /usr/share/icons/hicolor/512x512/apps/natizap.png
   - src: LICENSE
     dst: /usr/share/licenses/natizap/LICENSE
+  - src: NOTICE
+    dst: /usr/share/licenses/natizap/NOTICE
   # Tells the in-app updater (natizap-update) which package manager installs
   # the next version. The release workflow writes the package's kind here
   # before building each one: contents set under `overrides` would replace
