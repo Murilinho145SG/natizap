@@ -12,6 +12,7 @@ use crate::components::scrollbar::scrollbar;
 use crate::components::separator::separator;
 use crate::components::settings_window::{SettingsClosed, SettingsPage, SettingsWindow};
 use crate::components::slider::Slider;
+use crate::components::swatches::swatches;
 use crate::components::switch::Switch;
 use crate::hotkeys::HotkeyGroup;
 use crate::theme::{ActiveTheme as _, DISPLAY_FONT, Theme, base_font};
@@ -45,6 +46,8 @@ pub struct Gallery {
     switch_on: bool,
     /// Where the demo slider stands.
     slider_value: f32,
+    /// Which of the demo swatches is chosen.
+    swatch: usize,
     scroll: ScrollHandle,
 }
 
@@ -86,6 +89,7 @@ impl Render for Gallery {
             .child(section("Corners", corner_styles(theme), theme))
             .child(section("Switch", self.switches(cx), theme))
             .child(section("Slider", self.sliders(cx), theme))
+            .child(section("Swatches", self.swatches(cx), theme))
             .child(section("Code block", code_sample(theme), theme))
             .child(section("Avatar", avatars(), theme))
             .child(section("Rail", rail_demo(theme), theme))
@@ -240,6 +244,25 @@ impl Gallery {
             }))
             .child(Switch::new("switch-on", true))
             .child(Switch::new("switch-off", false))
+    }
+
+    /// Colors to choose one of.
+    fn swatches(&self, cx: &mut Context<Self>) -> Div {
+        let theme = *cx.theme();
+        let colors = [theme.accent, theme.mint, theme.alert, theme.link];
+        let gallery = cx.weak_entity();
+        row().child(swatches(
+            "swatch-demo",
+            &colors,
+            self.swatch,
+            theme,
+            move |index, _, cx| {
+                let _ = gallery.update(cx, |gallery, cx| {
+                    gallery.swatch = index;
+                    cx.notify();
+                });
+            },
+        ))
     }
 
     /// A slider that moves, with a mark where nothing changes.

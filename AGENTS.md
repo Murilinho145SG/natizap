@@ -419,6 +419,7 @@ organizing rule of the codebase.
 | `natizap-calls`    | feature | Voice and video calls placed and answered, and their history. |
 | `natizap-chats`    | feature | Chat list synced from WhatsApp, cached in SQLite, and its view. |
 | `natizap-contacts` | feature | Profiles of people, businesses and groups, and your own, editable. |
+| `natizap-drawing`  | shared  | Lines and words drawn into pictures: photos before they go, stickers. |
 | `natizap-markup`   | shared  | Message text ready to draw: its markup in blocks and styled runs. |
 | `natizap-messages` | feature | Message store, the open conversation and sending.         |
 | `natizap-notifications` | feature | Chimes for messages arriving outside the chat on screen, and Do Not Disturb. |

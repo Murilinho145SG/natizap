@@ -100,9 +100,10 @@ rasterlottie = { version = "0.3", default-features = false, features = ["images"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # A RenderImage's frames, as GPUI takes them.
 smallvec = "1"
-# Lines and words drawn into a photo being edited. GPUI already builds it,
-# at this version, to draw icons.
-resvg = { version = "0.46", default-features = false, features = ["text"] }
+# Lines and words drawn into a photo being edited or a sticker. GPUI already
+# builds it, at this version, to draw icons. The system's fonts, mapped
+# rather than read into memory, have the scripts natizap's own lacks.
+resvg = { version = "0.46", default-features = false, features = ["memmap-fonts", "system-fonts", "text"] }
 # natizap's allocator on Linux, tuned in .cargo/config.toml: glibc's kept
 # hundreds of megabytes freed long ago.
 tikv-jemallocator = { version = "0.6", default-features = false, features = ["background_threads_runtime_support", "unprefixed_malloc_on_supported_platforms"] }
@@ -160,6 +161,7 @@ natizap-notifications = { path = "crates/natizap-notifications" }
 natizap-ocr = { path = "crates/natizap-ocr" }
 natizap-outbox = { path = "crates/natizap-outbox" }
 natizap-playback = { path = "crates/natizap-playback" }
+natizap-drawing = { path = "crates/natizap-drawing" }
 natizap-markup = { path = "crates/natizap-markup" }
 natizap-profiles = { path = "crates/natizap-profiles" }
 natizap-launcher = { path = "crates/natizap-launcher" }

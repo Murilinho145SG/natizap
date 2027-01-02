@@ -8,11 +8,12 @@ use gpui::{
     Bounds, Context, Corners, Div, FontWeight, Hsla, KeyDownEvent, MouseButton, PathBuilder,
     Pixels, Window, canvas, div, fill, point, px, rgb, rgba, size,
 };
+use natizap_drawing::INKS;
 use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _};
+use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon, Tr as _, swatches};
 
 use super::edit::{Area, Spot};
-use super::{Drag, INKS, ImageEditor, Placed, Ratio, Tool, Weight};
+use super::{Drag, ImageEditor, Placed, Ratio, Tool, Weight};
 use crate::keys::{RedoEdit, UndoEdit};
 
 /// What is outside the crop is dimmed this much.
@@ -300,17 +301,9 @@ impl ImageEditor {
     /// The inks and the thicknesses.
     fn inks(&self, cx: &mut Context<Self>) -> Div {
         let theme = *cx.theme();
-        let swatches = INKS.iter().enumerate().map(|(index, &ink)| {
-            let chosen = index == self.ink;
-            div()
-                .id(("ink", index))
-                .size(px(22.0))
-                .rounded_full()
-                .bg(rgb(ink))
-                .border_2()
-                .border_color(rgb(if chosen { theme.accent } else { theme.line }))
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| this.choose_ink(index, cx)))
+        let editor = cx.weak_entity();
+        let inks = swatches("ink", &INKS, self.ink, theme, move |index, _, cx| {
+            let _ = editor.update(cx, |editor, cx| editor.choose_ink(index, cx));
         });
         let weights = Weight::ALL.into_iter().enumerate().map(|(index, weight)| {
             let chosen = weight == self.weight;
@@ -331,7 +324,7 @@ impl ImageEditor {
             .flex()
             .items_center()
             .gap_2()
-            .children(swatches)
+            .child(inks)
             .child(div().w(px(10.0)))
             .children(weights)
     }

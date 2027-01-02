@@ -6,7 +6,7 @@
 use image::imageops;
 use image::{Rgba, RgbaImage};
 
-use super::burn::{self, Fonts};
+use natizap_drawing::{Anchor, Lettering, stroke, write};
 
 /// A count of pixels as a fraction's partner: exact, pictures being far
 /// smaller than 2^24 pixels a side.
@@ -161,14 +161,14 @@ pub(crate) enum Op {
 const SQUARE: f32 = 0.025;
 
 /// The picture `image` becomes after `ops`.
-pub(crate) fn apply(mut image: RgbaImage, ops: &[Op], fonts: &Fonts) -> RgbaImage {
+pub(crate) fn apply(mut image: RgbaImage, ops: &[Op]) -> RgbaImage {
     for op in ops {
-        image = step(image, op, fonts);
+        image = step(image, op);
     }
     image
 }
 
-fn step(mut image: RgbaImage, op: &Op, fonts: &Fonts) -> RgbaImage {
+fn step(mut image: RgbaImage, op: &Op) -> RgbaImage {
     let (width, height) = image.dimensions();
     let shorter = float(width.min(height));
     let at = |spot: &Spot| (spot.x * float(width), spot.y * float(height));
@@ -185,7 +185,7 @@ fn step(mut image: RgbaImage, op: &Op, fonts: &Fonts) -> RgbaImage {
             width: line,
         } => {
             let points: Vec<(f32, f32)> = points.iter().map(at).collect();
-            burn::stroke(&mut image, &points, *color, line * shorter);
+            stroke(&mut image, &points, *color, line * shorter);
             image
         }
         Op::Text {
@@ -194,7 +194,15 @@ fn step(mut image: RgbaImage, op: &Op, fonts: &Fonts) -> RgbaImage {
             color,
             size,
         } => {
-            burn::text(&mut image, at(spot), text, *color, size * shorter, fonts);
+            let words = Lettering {
+                text,
+                color: *color,
+                outline: None,
+                size: size * shorter,
+                anchor: Anchor::Start,
+                most_width: None,
+            };
+            write(&mut image, at(spot), &words);
             image
         }
         Op::Pixelate(area) => {
@@ -235,7 +243,6 @@ mod tests {
     use image::{Rgba, RgbaImage};
 
     use super::{Area, Op, Spot, apply};
-    use crate::send_preview::editor::burn::Fonts;
 
     /// A picture whose left half is black and right half white.
     fn halves(width: u32, height: u32) -> RgbaImage {
@@ -251,16 +258,11 @@ mod tests {
     #[test]
     fn turning_swaps_the_sides_and_four_turns_give_it_back() {
         let image = halves(40, 20);
-        let fonts = Fonts::new();
-        assert_eq!(
-            apply(image.clone(), &[Op::Rotate], &fonts).dimensions(),
-            (20, 40)
-        );
+        assert_eq!(apply(image.clone(), &[Op::Rotate]).dimensions(), (20, 40));
         assert_eq!(
             apply(
                 image.clone(),
                 &[Op::Rotate, Op::Rotate, Op::Rotate, Op::Rotate],
-                &fonts
             ),
             image
         );
@@ -268,7 +270,7 @@ mod tests {
 
     #[test]
     fn flipping_mirrors_left_and_right() {
-        let flipped = apply(halves(40, 20), &[Op::Flip], &Fonts::new());
+        let flipped = apply(halves(40, 20), &[Op::Flip]);
         assert_eq!(flipped.get_pixel(0, 0).0, [255, 255, 255, 255]);
         assert_eq!(flipped.get_pixel(39, 0).0, [0, 0, 0, 255]);
     }
@@ -281,7 +283,7 @@ mod tests {
             w: 0.5,
             h: 0.5,
         };
-        let cropped = apply(halves(40, 20), &[Op::Crop(area)], &Fonts::new());
+        let cropped = apply(halves(40, 20), &[Op::Crop(area)]);
         assert_eq!(cropped.dimensions(), (20, 10));
         assert!(
             cropped
@@ -300,7 +302,7 @@ mod tests {
         };
         // The right half of the cropped picture is still black.
         let ops = [Op::Crop(left), Op::Flip];
-        let image = apply(halves(40, 20), &ops, &Fonts::new());
+        let image = apply(halves(40, 20), &ops);
         assert!(image.pixels().all(|pixel| pixel.0 == [0, 0, 0, 255]));
     }
 
@@ -314,7 +316,7 @@ mod tests {
             }
         });
         let ops = [Op::Pixelate(Area::WHOLE)];
-        let hidden = apply(image, &ops, &Fonts::new());
+        let hidden = apply(image, &ops);
         let first = hidden.get_pixel(0, 0).0;
         assert!((120..=135).contains(&first[0]), "{first:?}");
         assert_eq!(hidden.get_pixel(0, 0), hidden.get_pixel(3, 3));
@@ -328,7 +330,7 @@ mod tests {
             color: 0xff_00_00,
             width: 0.05,
         }];
-        let drawn = apply(image, &ops, &Fonts::new());
+        let drawn = apply(image, &ops);
         assert_eq!(drawn.get_pixel(50, 50).0, [255, 0, 0, 255]);
         assert_eq!(drawn.get_pixel(50, 10).0, [255, 255, 255, 255]);
     }
@@ -342,7 +344,7 @@ mod tests {
             color: 0x00_00_ff,
             size: 0.3,
         }];
-        let written = apply(image, &ops, &Fonts::new());
+        let written = apply(image, &ops);
         let blue = |x0: u32, x1: u32| {
             (x0..x1)
                 .flat_map(|x| (0..100).map(move |y| (x, y)))

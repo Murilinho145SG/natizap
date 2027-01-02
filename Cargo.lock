@@ -5654,6 +5654,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "natizap-drawing"
+version = "0.15.0"
+dependencies = [
+ "image",
+ "natizap-ui",
+ "resvg",
+ "tracing",
+]
+
+[[package]]
 name = "natizap-groups"
 version = "0.15.0"
 dependencies = [
@@ -5732,6 +5742,7 @@ dependencies = [
  "gpui",
  "hayro",
  "image",
+ "natizap-drawing",
  "natizap-markup",
  "natizap-ocr",
  "natizap-outbox",
@@ -5742,7 +5753,6 @@ dependencies = [
  "natizap-spelling",
  "natizap-translate",
  "natizap-ui",
- "resvg",
  "rusqlite",
  "thiserror 2.0.21",
  "tracing",

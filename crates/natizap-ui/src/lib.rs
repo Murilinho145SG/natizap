@@ -69,6 +69,7 @@ pub use components::shortcuts_sheet::shortcuts_sheet;
 pub use components::skeleton::skeleton;
 pub use components::slider::Slider;
 pub use components::splash::{SPLASH_INTRO, SPLASH_OUT, splash};
+pub use components::swatches::swatches;
 pub use components::switch::Switch;
 pub use components::tabs::{TAB_HEIGHT, TAB_PICTURE, TabFace, tab, tab_row};
 pub use components::tooltip::Tooltip;
