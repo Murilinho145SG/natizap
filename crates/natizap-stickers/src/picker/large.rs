@@ -10,6 +10,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonVariant, Icon, Tr as _, dialog};
 
 use super::{Over, StickerPicked, StickerPicker, picture};
+use crate::maker::StickerMakerWanted;
 use crate::playing::Playing;
 use crate::shelf::KeptSticker;
 
@@ -62,23 +63,12 @@ impl StickerPicker {
             .any(|known| known.sticker.hash == *hash);
         let (sending, starring, packing) =
             (kept.clone(), kept.sticker.clone(), kept.sticker.clone());
-        let playing = self.playing.is_some();
         let actions = div()
             .flex()
+            .flex_wrap()
+            .justify_center()
             .gap_2()
-            .children(kept.sound_file.clone().map(|sound| {
-                Button::new("sticker-hear")
-                    .icon(if playing { Icon::Pause } else { Icon::Play })
-                    .variant(ButtonVariant::Secondary)
-                    .round()
-                    .tooltip(cx.tr(if playing { "Stop" } else { "Play" }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.playing.take().is_none() {
-                            this.play(sound.clone(), cx);
-                        }
-                        cx.notify();
-                    }))
-            }))
+            .children(self.hear_button(kept, cx))
             .when(kept.sendable(), |actions| {
                 actions.child(
                     Button::new("sticker-send")
@@ -115,7 +105,8 @@ impl StickerPicker {
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.choose_packs(packing.clone(), window, cx);
                     })),
-            );
+            )
+            .children(Self::edit_button(kept, cx));
         let content = div()
             .id("sticker-preview")
             .occlude()
@@ -139,5 +130,41 @@ impl StickerPicker {
             theme,
         )
         .into_any_element()
+    }
+
+    /// Hears the sound of `kept`, or stops it, when it has one.
+    fn hear_button(&self, kept: &KeptSticker, cx: &mut Context<Self>) -> Option<Button> {
+        let sound = kept.sound_file.clone()?;
+        let playing = self.playing.is_some();
+        let button = Button::new("sticker-hear")
+            .icon(if playing { Icon::Pause } else { Icon::Play })
+            .variant(ButtonVariant::Secondary)
+            .round()
+            .tooltip(cx.tr(if playing { "Stop" } else { "Play" }))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if this.playing.take().is_none() {
+                    this.play(sound.clone(), cx);
+                }
+                cx.notify();
+            }));
+        Some(button)
+    }
+
+    /// Makes another sticker of `kept`; none of a Lottie animation, which
+    /// is a drawing of shapes, not pictures to write on.
+    fn edit_button(kept: &KeptSticker, cx: &mut Context<Self>) -> Option<Button> {
+        let wanted = StickerMakerWanted::Sticker {
+            picture: kept.file.clone().filter(|_| !kept.sticker.lottie)?,
+            sound: kept.sound_file.clone(),
+        };
+        let button = Button::new("sticker-edit")
+            .icon(Icon::Edit)
+            .label(cx.tr("Edit sticker"))
+            .variant(ButtonVariant::Secondary)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.close_over(window, cx);
+                cx.emit(wanted.clone());
+            }));
+        Some(button)
     }
 }

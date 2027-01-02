@@ -1,7 +1,9 @@
 //! Sending photos, videos, voice notes, audio, documents and stickers.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use tokio::io::AsyncReadExt as _;
 
 use whatsapp_rust::Jid;
 use whatsapp_rust::prelude::{Client, MessageBuilderExt as _, MessageExt as _, MessageField, wa};
@@ -152,8 +154,13 @@ pub(crate) async fn send_again(
     sound: Option<Kept>,
     reply: Option<Reply>,
 ) -> Result<SentMedia, ActionError> {
+    let moves = kind == ContentKind::Sticker && moves(kept.file.as_deref()).await;
     let (media, fresh) = standing(&client, kind, kept).await?;
     let mut message = media_message(kind, &media, None, fresh);
+    if let Some(sticker) = message.sticker_message.as_option_mut().filter(|_| moves) {
+        // Phones show its first frame alone without it.
+        sticker.is_animated = Some(true);
+    }
     if let Some(reply) = reply {
         message.set_context_info(reply_context(&client, reply)?);
     }
@@ -180,6 +187,29 @@ pub(crate) async fn send_again(
         media,
         sound,
     })
+}
+
+/// Whether the sticker in `file` is an animated WebP; not when it is not
+/// here to tell.
+async fn moves(file: Option<&Path>) -> bool {
+    let Some(file) = file else {
+        return false;
+    };
+    let mut head = [0; WEBP_HEAD];
+    let read = async {
+        let mut file = tokio::fs::File::open(file).await?;
+        file.read_exact(&mut head).await
+    };
+    read.await.is_ok() && is_animated_webp(&head)
+}
+
+/// How much of a WebP file tells whether it is animated.
+const WEBP_HEAD: usize = 21;
+
+/// Whether `head`, the start of a file, is an animated WebP's: one in the
+/// extended format with the animation flag up.
+fn is_animated_webp(head: &[u8; WEBP_HEAD]) -> bool {
+    head.starts_with(b"RIFF") && head[8..16] == *b"WEBPVP8X" && head[20] & 0b10 != 0
 }
 
 /// `kept` where WhatsApp's servers hold it: as it is while its link works,
@@ -499,6 +529,23 @@ mod tests {
         assert!(sent.sticker_message.as_option().is_none());
         let read = Media::of(sent.get_base_message());
         assert!(read.is_some_and(|media| media.is_lottie()));
+    }
+
+    #[test]
+    fn an_animated_webp_is_told_by_its_head() {
+        let head = |format: &[u8; 4], flags: u8| {
+            let mut head = [0; WEBP_HEAD];
+            head[..4].copy_from_slice(b"RIFF");
+            head[8..12].copy_from_slice(b"WEBP");
+            head[12..16].copy_from_slice(format);
+            head[20] = flags;
+            head
+        };
+        // Clear pixels and an animation; clear pixels alone; a plain file,
+        // where the same byte is part of the picture.
+        assert!(is_animated_webp(&head(b"VP8X", 0b1_0010)));
+        assert!(!is_animated_webp(&head(b"VP8X", 0b1_0000)));
+        assert!(!is_animated_webp(&head(b"VP8 ", 0b10)));
     }
 
     #[test]

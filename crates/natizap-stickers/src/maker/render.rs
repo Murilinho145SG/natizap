@@ -50,7 +50,11 @@ impl Render for StickerMaker {
                     this.dragging = None;
                 }
             }))
-            .child(heading(cx.tr("Create sticker")))
+            .child(heading(cx.tr(if self.edits {
+                "Edit sticker"
+            } else {
+                "Create sticker"
+            })))
             .child(div().flex().justify_center().child(self.preview(theme, cx)))
             .when(made, |panel| match self.words_tools(theme, cx) {
                 // In place of the rest, which would not all fit under it in
@@ -88,7 +92,7 @@ impl StickerMaker {
             return frame
                 .rounded(theme.corner(12.0))
                 .bg(rgb(theme.raised))
-                .when(!self.busy && self.source.is_none(), |frame| {
+                .when(self.busy == 0 && self.source.is_none(), |frame| {
                     frame.child(
                         Button::new("sticker-picture")
                             .icon(Icon::Plus)
@@ -127,9 +131,12 @@ impl StickerMaker {
                     .size_full(),
                 )
                 .child(
-                    pictures(PictureSize::Sticker)
-                        .size_full()
-                        .child(img(drawn).size_full().object_fit(ObjectFit::Contain)),
+                    pictures(PictureSize::Sticker).size_full().child(
+                        img(drawn)
+                            .id("sticker-drawn")
+                            .size_full()
+                            .object_fit(ObjectFit::Contain),
+                    ),
                 )
                 .children(self.words_frame(theme)),
         )
@@ -209,7 +216,7 @@ impl StickerMaker {
                     .label(cx.tr("Add a sound"))
                     .size(ButtonSize::Small)
                     .variant(ButtonVariant::Ghost)
-                    .on_click(cx.listener(|_, _, _, cx| Self::pick(cx, Self::read_sound))),
+                    .on_click(cx.listener(|_, _, _, cx| Self::pick(cx, Self::take_sound))),
             );
         };
         let playing = self.playing.is_some();
@@ -285,7 +292,7 @@ impl StickerMaker {
     }
 
     fn actions(&self, cx: &mut Context<Self>) -> Div {
-        let ready = self.source.is_some() && !self.busy;
+        let ready = self.source.is_some() && self.busy == 0;
         div()
             .flex()
             .justify_end()

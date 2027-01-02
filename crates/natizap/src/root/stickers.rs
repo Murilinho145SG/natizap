@@ -5,7 +5,8 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, WeakEntity, Window};
 use natizap_messages::{
-    ConversationView, StickerFavoriteToggled, StickerOfPhotoWanted, StickerPackWanted,
+    ConversationView, StickerEditWanted, StickerFavoriteToggled, StickerOfPhotoWanted,
+    StickerPackWanted,
 };
 use natizap_stickers::{
     KeptSticker, PackChooser, PackChooserClosed, StickerMade, StickerMaker, StickerMakerClosed,
@@ -89,11 +90,12 @@ impl Root {
         })
         .detach();
         let making = outlet.clone();
+        let blank = outlet.clone();
         cx.subscribe_in(
             &picker,
             window,
             move |root, _, wanted: &StickerMakerWanted, window, cx| {
-                root.make_sticker(wanted.clone(), making.clone(), window, cx);
+                root.make_sticker(wanted.clone(), blank.clone(), window, cx);
             },
         )
         .detach();
@@ -101,8 +103,18 @@ impl Root {
             conversation,
             window,
             move |root, _, wanted: &StickerOfPhotoWanted, window, cx| {
-                let wanted = StickerMakerWanted {
-                    picture: Some(wanted.picture.clone()),
+                let wanted = StickerMakerWanted::Photo(wanted.picture.clone());
+                root.make_sticker(wanted, making.clone(), window, cx);
+            },
+        )
+        .detach();
+        cx.subscribe_in(
+            conversation,
+            window,
+            move |root, _, wanted: &StickerEditWanted, window, cx| {
+                let wanted = StickerMakerWanted::Sticker {
+                    picture: wanted.picture.clone(),
+                    sound: wanted.sound.clone(),
                 };
                 root.make_sticker(wanted, outlet.clone(), window, cx);
             },

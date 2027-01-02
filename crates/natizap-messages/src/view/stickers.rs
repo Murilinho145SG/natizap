@@ -10,7 +10,7 @@ use gpui::{
     svg,
 };
 use natizap_protocol::{ContentKind, Sticker};
-use natizap_ui::theme::ActiveTheme as _;
+use natizap_ui::theme::{ActiveTheme as _, Theme};
 use natizap_ui::{Button, ButtonVariant, Icon, Menu, Tr as _, dialog};
 use natizap_ui::{PictureSize, pictures};
 
@@ -48,25 +48,76 @@ pub struct StickerOfPhotoWanted {
     pub picture: PathBuf,
 }
 
+/// The user asked to make a sticker of another one: the app shows how.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StickerEditWanted {
+    /// Where its picture is.
+    pub picture: PathBuf,
+    /// Where its sound is, when it has one.
+    pub sound: Option<PathBuf>,
+}
+
+/// A picture to make a sticker of, while it downloads.
+#[derive(Debug)]
+pub(super) struct Making {
+    message_id: String,
+    /// The sticker it is, unless it is a photo.
+    edited: Option<MediaView>,
+}
+
 impl ConversationView {
-    /// Makes a sticker of the photo `media`, downloading it first if it is
-    /// not here yet.
+    /// Makes a sticker of the photo or the sticker `media`, downloading it
+    /// first if it is not here yet.
     pub(super) fn make_sticker_of(&mut self, media: &MediaView, cx: &mut Context<Self>) {
         let (fetch, file) = (media.fetch.clone(), media.file.clone());
-        self.making_sticker = Some(fetch.message_id.clone());
+        self.making_sticker = Some(Making {
+            message_id: fetch.message_id.clone(),
+            edited: Some(media.clone()).filter(|media| media.fetch.kind == ContentKind::Sticker),
+        });
         self.log.update(cx, |log, cx| {
             log.picture_for_sticker(fetch, file.as_deref(), cx);
         });
     }
 
-    /// Every pane hears of the photo; the one that asked passes it on.
+    /// Every pane hears of the picture; the one that asked passes it on.
     pub(super) fn picture_ready(&mut self, ready: &PictureReady, cx: &mut Context<Self>) {
-        if self.making_sticker.as_ref() == Some(&ready.message_id) {
-            self.making_sticker = None;
-            cx.emit(StickerOfPhotoWanted {
-                picture: ready.file.clone(),
-            });
+        let asked = |making: &mut Making| making.message_id == ready.message_id;
+        let Some(making) = self.making_sticker.take_if(asked) else {
+            return;
+        };
+        let picture = ready.file.clone();
+        match making.edited {
+            Some(sticker) => self.edit_sticker(picture, &sticker, cx),
+            None => cx.emit(StickerOfPhotoWanted { picture }),
         }
+    }
+
+    /// Passes the sticker `media`, whose picture is here, on to be edited,
+    /// once its sound is here too.
+    fn edit_sticker(&self, picture: PathBuf, media: &MediaView, cx: &mut Context<Self>) {
+        let log = self.log.read(cx);
+        let here = media.sound.as_ref().and_then(|sound| log.saved_file(sound));
+        let missing = media.sound.clone().filter(|_| here.is_none());
+        let Some(missing) = missing else {
+            cx.emit(StickerEditWanted {
+                picture,
+                sound: here,
+            });
+            return;
+        };
+        let fetching = self.log.update(cx, |log, cx| log.fetch_sound(missing, cx));
+        cx.spawn(async move |this, cx| {
+            // WhatsApp may hold it no longer: the picture is still worth
+            // editing.
+            let sound = fetching
+                .await
+                .inspect_err(|error| tracing::warn!(%error, "could not download a sticker's sound"))
+                .ok();
+            let _ = this.update(cx, |_, cx| {
+                cx.emit(StickerEditWanted { picture, sound });
+            });
+        })
+        .detach();
     }
 
     /// The favorite stickers to pick from, shown in the composer's tray
@@ -132,37 +183,11 @@ impl ConversationView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = *cx.theme();
-        let file = self.sticker_file(media, cx);
-        let shown: AnyElement = match file {
-            // Named, so an animated sticker plays.
-            Some(file) => pictures(PictureSize::Sticker)
-                .size(px(LARGE))
-                .child(
-                    img(file)
-                        .id(SharedString::from(format!(
-                            "large-{}",
-                            media.fetch.message_id
-                        )))
-                        .size_full()
-                        .object_fit(ObjectFit::Contain),
-                )
-                .into_any_element(),
-            None => div()
-                .size(px(LARGE))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    svg()
-                        .path(Icon::Download.path())
-                        .size(px(32.0))
-                        .text_color(rgb(theme.muted)),
-                )
-                .into_any_element(),
-        };
+        let shown = large(media, self.sticker_file(media, cx), theme);
         let favorite = self.is_favorite(media);
         let (toggling, closing) = (cx.weak_entity(), cx.weak_entity());
         let (packing, packed) = (cx.weak_entity(), media.clone());
+        let (editing, edited) = (cx.weak_entity(), media.clone());
         let media = media.clone();
         dialog(
             window,
@@ -177,6 +202,8 @@ impl ConversationView {
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
+                        .justify_center()
                         .gap_2()
                         .child(
                             Button::new("sticker-favorite")
@@ -204,7 +231,22 @@ impl ConversationView {
                                         cx.notify();
                                     });
                                 }),
-                        ),
+                        )
+                        .when(editable(&edited), |actions| {
+                            actions.child(
+                                Button::new("sticker-edit")
+                                    .icon(Icon::Edit)
+                                    .label(cx.tr("Edit sticker"))
+                                    .variant(ButtonVariant::Secondary)
+                                    .on_click(move |_, _, cx| {
+                                        let _ = editing.update(cx, |view, cx| {
+                                            view.close_sticker();
+                                            view.make_sticker_of(&edited, cx);
+                                            cx.notify();
+                                        });
+                                    }),
+                            )
+                        }),
                 ),
             move |_, cx| {
                 let _ = closing.update(cx, |view, cx| {
@@ -241,25 +283,74 @@ impl ConversationView {
         let favorite = self.is_favorite(&media);
         let view: WeakEntity<Self> = cx.weak_entity();
         let (packing, packed) = (view.clone(), media.clone());
-        menu.action(
-            Icon::Sticker,
-            cx.tr(if favorite {
-                "Remove from favorites"
-            } else {
-                "Add to favorites"
-            }),
-            move |_, cx| {
-                let _ = view.update(cx, |view, cx| {
+        let (editing, edited) = (view.clone(), media.clone());
+        let menu = menu
+            .action(
+                Icon::Sticker,
+                cx.tr(if favorite {
+                    "Remove from favorites"
+                } else {
+                    "Add to favorites"
+                }),
+                move |_, cx| {
+                    let _ = view.update(cx, |view, cx| {
+                        view.close_message_popup(cx);
+                        view.toggle_favorite(&media, cx);
+                    });
+                },
+            )
+            .action(Icon::Plus, cx.tr("Keep in packs"), move |_, cx| {
+                let _ = packing.update(cx, |view, cx| {
                     view.close_message_popup(cx);
-                    view.toggle_favorite(&media, cx);
+                    view.want_packs(&packed, cx);
                 });
-            },
-        )
-        .action(Icon::Plus, cx.tr("Keep in packs"), move |_, cx| {
-            let _ = packing.update(cx, |view, cx| {
+            });
+        if !editable(&edited) {
+            return menu;
+        }
+        menu.action(Icon::Edit, cx.tr("Edit sticker"), move |_, cx| {
+            let _ = editing.update(cx, |view, cx| {
                 view.close_message_popup(cx);
-                view.want_packs(&packed, cx);
+                view.make_sticker_of(&edited, cx);
             });
         })
     }
+}
+
+/// The sticker `media`, large, from `file`, or the mark of one still
+/// downloading.
+fn large(media: &MediaView, file: Option<PathBuf>, theme: Theme) -> AnyElement {
+    match file {
+        // Named, so an animated sticker plays.
+        Some(file) => pictures(PictureSize::Sticker)
+            .size(px(LARGE))
+            .child(
+                img(file)
+                    .id(SharedString::from(format!(
+                        "large-{}",
+                        media.fetch.message_id
+                    )))
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            )
+            .into_any_element(),
+        None => div()
+            .size(px(LARGE))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                svg()
+                    .path(Icon::Download.path())
+                    .size(px(32.0))
+                    .text_color(rgb(theme.muted)),
+            )
+            .into_any_element(),
+    }
+}
+
+/// Whether the sticker `media` can be made into another: a Lottie animation
+/// is a drawing of shapes, not pictures to write on.
+fn editable(media: &MediaView) -> bool {
+    !media.fetch.media.is_lottie()
 }
