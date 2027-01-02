@@ -7,7 +7,7 @@ use natizap_protocol::{ChatId, PinFor};
 
 use super::Pane;
 use super::{Input, MessageLog};
-use crate::message::MessageChange;
+use crate::message::{MessageChange, PinSpan};
 use crate::poll::Ballot;
 
 impl MessageLog {
@@ -133,8 +133,14 @@ impl MessageLog {
             self.protocol
                 .read(cx)
                 .pin(&chat, message_id.clone(), from_me, sender, pin, cx);
-        let until = pin.map(|pin| Local::now().timestamp() + pin.seconds());
-        self.send_input(Input::from(MessageChange::Pinned { message_id, until }));
+        let pin = pin.map(|pin| {
+            let at = Local::now().timestamp();
+            PinSpan {
+                at,
+                until: at + pin.seconds(),
+            }
+        });
+        self.send_input(Input::from(MessageChange::Pinned { message_id, pin }));
         cx.background_spawn(async move {
             if let Err(error) = pinning.await {
                 tracing::warn!(%error, "pin not sent");

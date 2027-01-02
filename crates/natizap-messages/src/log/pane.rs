@@ -39,7 +39,7 @@ impl Pane {
 pub(super) struct Thread {
     pub(super) open: OpenChat,
     pub(super) items: Arc<[Item]>,
-    pub(super) pinned: Option<Pinned>,
+    pub(super) pinned: Arc<[Pinned]>,
     /// Who runs it and who may write, when it is a group, once known.
     pub(super) group: Option<GroupInfo>,
     /// Whether the person in it, a one-to-one chat, is around.
@@ -79,9 +79,9 @@ impl MessageLog {
             .map_or_else(|| Arc::from([]), |thread| Arc::clone(&thread.items))
     }
 
-    /// The pinned message of `pane`'s chat, if any.
-    pub(crate) fn pinned(&self, pane: Pane) -> Option<&Pinned> {
-        self.thread(pane)?.pinned.as_ref()
+    /// The pinned messages of `pane`'s chat, the last pinned first.
+    pub(crate) fn pinned(&self, pane: Pane) -> &[Pinned] {
+        self.thread(pane).map_or(&[], |thread| &thread.pinned)
     }
 
     /// Who runs `pane`'s group and who may write in it, once known.
@@ -118,7 +118,7 @@ impl MessageLog {
             Thread {
                 open: chat.clone(),
                 items: Arc::from([]),
-                pinned: None,
+                pinned: Arc::from([]),
                 group: None,
                 seen: Presence::default(),
                 older: super::Older::default(),

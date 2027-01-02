@@ -229,4 +229,7 @@ pub(super) const MIGRATIONS: &[&str] = &[
         set_at INTEGER NOT NULL,
         PRIMARY KEY (chat, person)
      );",
+    // When a message was pinned, to tell the last pinned from those before;
+    // unknown for the ones pinned earlier.
+    "ALTER TABLE messages ADD COLUMN pinned_at INTEGER;",
 ];

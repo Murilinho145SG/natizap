@@ -20,7 +20,7 @@ use crate::log::{OpenChat, Pinned};
 const HEADER_HEIGHT: f32 = 58.0;
 /// Height of the find bar, which floats under the header while open.
 pub(super) const FIND_HEIGHT: f32 = 44.0;
-/// Height of the pinned message's bar, which floats under the header.
+/// Height of the pinned messages' bar, which floats under the header.
 pub(super) const PINNED_HEIGHT: f32 = 40.0;
 /// Room above the header, and between the pieces of glass under it.
 const GAP: f32 = 6.0;
@@ -40,18 +40,19 @@ pub(super) fn top_inset(finding: bool, pinned: bool) -> Pixels {
 
 impl ConversationView {
     /// `messages` scrolling under the glass floating over their top: the
-    /// `header`, then the find bar, the `pinned` message and the summary.
+    /// `header`, then the find bar, the `pinned` messages and the summary.
     pub(super) fn under_glass(
         &self,
         header: Stateful<Div>,
         messages: impl IntoElement,
-        pinned: Option<Pinned>,
+        pinned: &[Pinned],
         cx: &mut Context<Self>,
     ) -> Div {
         let glass = [
             Some(header.into_any_element()),
             self.find_bar(cx).map(IntoElement::into_any_element),
-            pinned.map(|pinned| self.pinned_bar(&pinned, cx).into_any_element()),
+            self.pinned_bar(pinned, cx)
+                .map(IntoElement::into_any_element),
             self.summary_card(cx).map(IntoElement::into_any_element),
         ];
         div()

@@ -159,6 +159,13 @@ pub(crate) struct Message {
     pub(crate) view_once: Option<ViewOnce>,
 }
 
+/// When a message was pinned, and until when it stays so, in Unix seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PinSpan {
+    pub(crate) at: i64,
+    pub(crate) until: i64,
+}
+
 /// One fact learned about the messages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum MessageChange {
@@ -229,11 +236,11 @@ pub(crate) enum MessageChange {
     },
     /// A still of a message's video was saved to `file`. Matched by id.
     PosterSaved { message_id: String, file: PathBuf },
-    /// Someone pinned a message for everyone until `until` (Unix seconds),
-    /// or unpinned it (`None`). Matched by id.
+    /// Someone pinned a message for everyone, or unpinned it (`None`).
+    /// Matched by id.
     Pinned {
         message_id: String,
-        until: Option<i64>,
+        pin: Option<PinSpan>,
     },
     /// This account starred or unstarred a message, here or on another
     /// device. Matched by id.

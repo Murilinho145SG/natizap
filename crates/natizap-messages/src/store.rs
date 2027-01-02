@@ -112,9 +112,15 @@ impl MessageStore {
                     let copy_id = copy_id.as_deref();
                     save_media(&tx, message_id, copy_id, file, direct_path.as_deref())?;
                 }
-                MessageChange::Pinned { message_id, until } => {
-                    tx.prepare_cached("UPDATE messages SET pinned_until = ?2 WHERE id = ?1")?
-                        .execute(params![message_id, until])?;
+                MessageChange::Pinned { message_id, pin } => {
+                    tx.prepare_cached(
+                        "UPDATE messages SET pinned_at = ?2, pinned_until = ?3 WHERE id = ?1",
+                    )?
+                    .execute(params![
+                        message_id,
+                        pin.map(|pin| pin.at),
+                        pin.map(|pin| pin.until)
+                    ])?;
                 }
                 MessageChange::Starred {
                     message_id,
@@ -227,13 +233,13 @@ impl MessageStore {
         Ok(usize::try_from(count).unwrap_or_default())
     }
 
-    /// The message pinned in any of `chats` that stays pinned longest past
-    /// `now` (Unix seconds), if any.
-    pub(crate) fn pinned(&self, chats: &[ChatId], now: i64) -> rusqlite::Result<Option<Message>> {
+    /// The messages still pinned in any of `chats` at `now` (Unix seconds),
+    /// the last pinned first.
+    pub(crate) fn pinned(&self, chats: &[ChatId], now: i64) -> rusqlite::Result<Vec<Message>> {
         let placeholders = vec!["?"; chats.len()].join(", ");
         let mut statement = self.connection.prepare(&format!(
             "SELECT * FROM messages WHERE chat IN ({placeholders}) AND pinned_until > ?
-             ORDER BY pinned_until DESC LIMIT 1"
+             ORDER BY pinned_at DESC, sent_at DESC"
         ))?;
         let mut values: Vec<Value> = chats
             .iter()
@@ -242,8 +248,7 @@ impl MessageStore {
         values.push(now.into());
         statement
             .query_map(params_from_iter(values), message_from_row)?
-            .next()
-            .transpose()
+            .collect()
     }
 
     /// The reactions on each of `messages`, by message id.

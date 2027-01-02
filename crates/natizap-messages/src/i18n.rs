@@ -236,6 +236,10 @@ pub const PT_BR: Catalog = &[
         "You can unpin at any time.",
         "Você pode desafixar a qualquer momento.",
     ),
+    (
+        "This chat already has as many pinned messages as WhatsApp allows: the oldest pin gives its place to this one.",
+        "Esta conversa já tem o máximo de mensagens fixadas que o WhatsApp permite: a mais antiga dá lugar a esta.",
+    ),
     ("1 selected", "1 selecionada"),
     ("{count} selected", "{count} selecionadas"),
     ("Message info", "Dados da mensagem"),
