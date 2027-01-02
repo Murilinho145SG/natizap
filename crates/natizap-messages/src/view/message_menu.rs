@@ -1,19 +1,15 @@
 //! What a right click on a message offers, and the question deleting asks.
 
 use gpui::prelude::*;
-use gpui::{
-    App, ClipboardItem, Context, Pixels, Point, SharedString, WeakEntity, div, px, rgb, svg,
-};
-use natizap_protocol::{ContentKind, PinFor};
+use gpui::{App, ClipboardItem, Context, Pixels, Point, SharedString, WeakEntity};
+use natizap_protocol::ContentKind;
 use natizap_ui::Tr as _;
-use natizap_ui::theme::ActiveTheme as _;
-use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu, is_right_to_left};
+use natizap_ui::{AlertDialog, ButtonVariant, Icon, Menu};
 
 use super::ConversationView;
-use super::header::PINNED_HEIGHT;
+use super::pins::with_pin;
 use super::saving::with_outside;
 use crate::items::{Body, Bubble, Item};
-use crate::log::Pinned;
 use crate::log::Translation;
 use crate::message::Delivery;
 
@@ -73,7 +69,8 @@ impl ConversationView {
                     .log
                     .read(cx)
                     .pinned(self.pane)
-                    .is_some_and(|pinned| pinned.id == bubble.id);
+                    .iter()
+                    .any(|pinned| pinned.id == bubble.id);
                 // A sticker's or a GIF's own action comes first.
                 let start = self.with_favorite_sticker(Menu::new(), &bubble, cx);
                 let start = self.with_favorite_gif(start, &bubble, cx);
@@ -109,7 +106,7 @@ impl ConversationView {
             }
             MessagePopup::Pinning(id) => {
                 let bubble = self.bubble(id, cx)?;
-                Some(Self::pin_dialog(&bubble, cx).into_any_element())
+                Some(self.pin_dialog(&bubble, cx).into_any_element())
             }
             MessagePopup::Reminding(id) => {
                 let bubble = self.bubble(id, cx)?;
@@ -325,103 +322,6 @@ impl ConversationView {
         dialog
     }
 
-    /// How long to pin for: 24 hours, 7 days or 30 days, as on the phone.
-    fn pin_dialog(bubble: &Bubble, cx: &mut Context<Self>) -> AlertDialog {
-        let view = cx.weak_entity();
-        let close = {
-            let view = view.clone();
-            move |_: &mut gpui::Window, cx: &mut App| {
-                let _ = view.update(cx, ConversationView::close_message_popup);
-            }
-        };
-        let mut dialog = AlertDialog::new(cx.tr("Choose how long your pin lasts"), close.clone())
-            .description(cx.tr("You can unpin at any time."))
-            .action(cx.tr("Cancel"), ButtonVariant::Ghost, close);
-        for pin in PinFor::ALL {
-            let view = view.clone();
-            let (id, from_me, sender) = (
-                bubble.id.to_string(),
-                bubble.from_me,
-                bubble.participant.clone(),
-            );
-            dialog = dialog.action(
-                cx.tr(pin.label()),
-                ButtonVariant::Secondary,
-                move |_, cx| {
-                    let _ = view.update(cx, |view, cx| {
-                        view.close_message_popup(cx);
-                        let pane = view.pane;
-                        view.log.update(cx, |log, cx| {
-                            log.set_pinned(
-                                pane,
-                                id.clone(),
-                                from_me,
-                                sender.as_ref(),
-                                Some(pin),
-                                cx,
-                            );
-                        });
-                    });
-                },
-            );
-        }
-        dialog
-    }
-
-    /// The pinned message under the header; clicking it scrolls to the
-    /// message when it is among those loaded.
-    pub(super) fn pinned_bar(
-        &self,
-        pinned: &Pinned,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let theme = *cx.theme();
-        let text = pinned.text.read(|text| cx.tr(text));
-        let index = self
-            .log
-            .read(cx)
-            .items(self.pane)
-            .iter()
-            .position(|item| matches!(item, Item::Bubble(bubble) if bubble.id == pinned.id));
-        div()
-            .id("pinned")
-            .h(px(PINNED_HEIGHT))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap_3()
-            .mx_3()
-            .px_4()
-            .rounded(theme.capsule())
-            .bg(theme.glass_fill())
-            .map(|bar| theme.glass(bar))
-            .text_size(px(13.5))
-            .when(index.is_some(), |bar| {
-                bar.cursor_pointer().hover(|bar| bar.bg(rgb(theme.raised)))
-            })
-            .on_click(cx.listener(move |this, _, _, _| {
-                if let Some(index) = index {
-                    this.messages.scroll_to_reveal_item(index);
-                }
-            }))
-            .child(
-                svg()
-                    .path(Icon::Pin.path())
-                    .size(px(15.0))
-                    .flex_none()
-                    .text_color(rgb(theme.muted)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .when(is_right_to_left(&text), Styled::text_right)
-                    .text_color(rgb(theme.text))
-                    .child(text),
-            )
-    }
-
     pub(super) fn close_message_popup(&mut self, cx: &mut Context<Self>) {
         if self.message_popup.take().is_some() {
             cx.notify();
@@ -521,40 +421,6 @@ fn with_forward(
     menu.action(Icon::Forward, cx.tr("Forward"), move |_, cx| {
         let _ = view.update(cx, |view, cx| view.forward(&bubble, cx));
     })
-}
-
-/// Pin asks for how long; unpin is immediate.
-fn with_pin(
-    menu: Menu,
-    bubble: &Bubble,
-    pinned: bool,
-    view: &WeakEntity<ConversationView>,
-    cx: &App,
-) -> Menu {
-    let view = view.clone();
-    let (id, from_me, sender) = (
-        bubble.id.clone(),
-        bubble.from_me,
-        bubble.participant.clone(),
-    );
-    menu.action(
-        Icon::Pin,
-        cx.tr(if pinned { "Unpin" } else { "Pin" }),
-        move |_, cx| {
-            let _ = view.update(cx, |view, cx| {
-                if pinned {
-                    view.close_message_popup(cx);
-                    let pane = view.pane;
-                    view.log.update(cx, |log, cx| {
-                        log.set_pinned(pane, id.to_string(), from_me, sender.as_ref(), None, cx);
-                    });
-                } else {
-                    view.message_popup = Some(MessagePopup::Pinning(id.clone()));
-                    cx.notify();
-                }
-            });
-        },
-    )
 }
 
 fn with_star(menu: Menu, bubble: &Bubble, view: &WeakEntity<ConversationView>, cx: &App) -> Menu {

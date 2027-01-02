@@ -158,6 +158,15 @@ impl Summary {
         }
     }
 
+    /// A text message saying `text`.
+    #[cfg(test)]
+    pub(crate) fn plain(text: &str) -> Self {
+        Self {
+            kind: ContentKind::Text,
+            text: Some(text.to_owned()),
+        }
+    }
+
     /// The line, what the message is named read through `tr`.
     pub(crate) fn read(&self, tr: impl Fn(&'static str) -> &'static str) -> String {
         one_line(&self.whole(tr))

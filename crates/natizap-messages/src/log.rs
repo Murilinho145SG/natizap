@@ -166,7 +166,7 @@ enum Output {
         items: Arc<[Item]>,
         fetch: Vec<Fetch>,
         posters: Vec<PosterJob>,
-        pinned: Option<Pinned>,
+        pinned: Arc<[Pinned]>,
         /// Where the messages before these are.
         older: Older,
     },
@@ -250,10 +250,15 @@ impl EventEmitter<PictureReady> for MessageLog {}
 impl EventEmitter<ForwardRequested> for MessageLog {}
 impl EventEmitter<ReminderDue> for MessageLog {}
 
-/// The open chat's pinned message, as the bar over the messages shows it.
+/// A message pinned in the open chat, as the bar over the messages shows
+/// it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Pinned {
     pub(crate) id: SharedString,
+    pub(crate) from_me: bool,
+    /// Who wrote it, in groups, unless `from_me`.
+    pub(crate) sender: Option<ChatId>,
+    pub(crate) sent_at: i64,
     pub(crate) text: Summary,
 }
 
@@ -478,7 +483,7 @@ impl MessageLog {
                 let mut shown = false;
                 for thread in self.threads_of(&chat) {
                     thread.items = Arc::clone(&items);
-                    thread.pinned.clone_from(&pinned);
+                    thread.pinned = Arc::clone(&pinned);
                     thread.older = older;
                     thread.settle_going_back();
                     shown = true;

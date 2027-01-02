@@ -1,4 +1,5 @@
 use super::*;
+use crate::message::PinSpan;
 use crate::text_search::{Case, Kind};
 use std::path::PathBuf;
 
@@ -348,26 +349,31 @@ fn finds_the_stickers_that_came_with_a_sound() -> rusqlite::Result<()> {
 }
 
 #[test]
-fn shows_a_pin_until_it_runs_out_or_is_undone() -> rusqlite::Result<()> {
+fn shows_each_pin_until_it_runs_out_or_is_undone() -> rusqlite::Result<()> {
     let mut store = MessageStore::in_memory()?;
     let chat = ChatId::new("1@lid");
-    store.apply(&[MessageChange::Received(message("1@lid", "a", 10, "plan"))])?;
-    let pinned_id = |store: &MessageStore, now| {
-        store
-            .pinned(std::slice::from_ref(&chat), now)
-            .map(|pinned| pinned.map(|message| message.id))
+    for (id, sent_at) in [("a", 10), ("b", 20), ("c", 30)] {
+        store.apply(&[MessageChange::Received(message(
+            "1@lid", id, sent_at, "plan",
+        ))])?;
+    }
+    let pin = |id: &str, span: Option<(i64, i64)>| MessageChange::Pinned {
+        message_id: id.into(),
+        pin: span.map(|(at, until)| PinSpan { at, until }),
     };
-    store.apply(&[MessageChange::Pinned {
-        message_id: "a".into(),
-        until: Some(1_000),
-    }])?;
-    assert_eq!(pinned_id(&store, 500)?.as_deref(), Some("a"));
-    assert_eq!(pinned_id(&store, 1_500)?, None);
-    store.apply(&[MessageChange::Pinned {
-        message_id: "a".into(),
-        until: None,
-    }])?;
-    assert_eq!(pinned_id(&store, 500)?, None);
+    let pinned = |store: &MessageStore, now| -> rusqlite::Result<Vec<String>> {
+        let pinned = store.pinned(std::slice::from_ref(&chat), now)?;
+        Ok(pinned.into_iter().map(|message| message.id).collect())
+    };
+    store.apply(&[
+        pin("b", Some((100, 1_000))),
+        pin("a", Some((200, 9_000))),
+        pin("c", Some((150, 9_000))),
+    ])?;
+    assert_eq!(pinned(&store, 500)?, ["a", "c", "b"], "last pinned first");
+    assert_eq!(pinned(&store, 1_500)?, ["a", "c"]);
+    store.apply(&[pin("a", None)])?;
+    assert_eq!(pinned(&store, 500)?, ["c", "b"]);
     Ok(())
 }
 

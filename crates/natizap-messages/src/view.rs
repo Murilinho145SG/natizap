@@ -54,6 +54,7 @@ mod message_menu;
 mod note_recorder;
 mod notes;
 mod picking_time;
+mod pins;
 mod plans;
 mod quick;
 mod reacting;
@@ -198,6 +199,9 @@ pub struct ConversationView {
     away_from_end: bool,
     /// Where the header's menu is open.
     chat_menu: Option<Point<Pixels>>,
+    /// The pinned message the bar shows, of several; the newest until it
+    /// is clicked.
+    pin_shown: Option<SharedString>,
     /// A voice note being recorded.
     recorder: Option<Recorder>,
     /// Why the microphone would not record, shown for a while.
@@ -376,6 +380,7 @@ impl ConversationView {
             shown_items: Arc::from([]),
             away_from_end: false,
             chat_menu: None,
+            pin_shown: None,
             recorder: None,
             mic_problem: None,
             dictation: Dictation::default(),
@@ -593,12 +598,12 @@ impl Render for ConversationView {
             // The app shows its own empty state with no chat open.
             return div().size_full().bg(rgb(theme.pane)).into_any_element();
         };
-        let pinned = log.pinned(self.pane).cloned();
+        let pinned = log.pinned(self.pane).to_vec();
         let agent = chat
             .addresses
             .iter()
             .find_map(|address| self.agents.get(address).cloned());
-        let inset = top_inset(self.find.is_some(), pinned.is_some());
+        let inset = top_inset(self.find.is_some(), !pinned.is_empty());
         let messages = self.message_list(&chat.id, inset, window, cx);
         let buttons = self.pane_buttons(cx);
         let header = header(&chat, picture, members, presence, agent, buttons, cx);
@@ -627,7 +632,7 @@ impl Render for ConversationView {
                     pane.child(header_alone(header))
                         .child(div().flex_1().min_h_0().child(preview))
                 } else {
-                    pane.child(self.under_glass(header, messages, pinned, cx))
+                    pane.child(self.under_glass(header, messages, &pinned, cx))
                 }
             })
             .when(self.sending.is_none(), |pane| {

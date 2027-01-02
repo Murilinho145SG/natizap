@@ -310,13 +310,18 @@ fn thread(
     let pinned = store
         .pinned(&chat.addresses, Local::now().timestamp())
         .unwrap_or_else(|error| {
-            tracing::error!(%error, "could not read the pinned message");
-            None
+            tracing::error!(%error, "could not read the pinned messages");
+            Vec::new()
         })
+        .into_iter()
         .map(|message| Pinned {
             id: message.id.clone().into(),
+            from_me: message.from_me,
+            sent_at: message.sent_at,
             text: Summary::of(&message),
-        });
+            sender: message.sender,
+        })
+        .collect();
     // Fewer than asked for: the store holds no more of the chat.
     let older = if messages.len() < limit {
         Older::OnPhone
