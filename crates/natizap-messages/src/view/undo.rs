@@ -43,6 +43,8 @@ impl ConversationView {
         let held = log.held().filter(|held| held.chat == *open)?;
         let held = match &held.parcel {
             Parcel::Text { text, .. } => one_line(text),
+            // The same word in every language, as on the GIF itself.
+            Parcel::Gif { .. } => "GIF".to_owned(),
             other => cx.tr(other.kind().label()).to_owned(),
         };
         let theme = *cx.theme();
