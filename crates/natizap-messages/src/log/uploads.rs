@@ -118,18 +118,16 @@ impl MessageLog {
         })
     }
 
-    /// Sends what the microphone heard as a voice note to the open chat,
-    /// replying to `reply`. It is encoded off the UI thread.
+    /// Sends what the microphone heard to `chat` as a voice note, replying
+    /// to `reply`. It is encoded off the UI thread.
     pub fn send_voice(
         &mut self,
-        pane: Pane,
+        chat: ChatId,
         heard: Heard,
         reply: Option<Reply>,
         cx: &mut Context<Self>,
     ) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
-            return;
-        };
+        let (local_id, sent_at) = (self.next_local_id(), Local::now().timestamp());
         let media_dir = self.media_dir.clone();
         let id = local_id.clone();
         cx.spawn(async move |this, cx| {
@@ -171,18 +169,16 @@ impl MessageLog {
         .detach();
     }
 
-    /// Sends the video note `take` to the open chat, replying to `reply`.
-    /// It is encoded off the UI thread.
-    pub(crate) fn send_note(
+    /// Sends the video note `take` to `chat`, replying to `reply`. It is
+    /// encoded off the UI thread.
+    pub(super) fn send_note(
         &mut self,
-        pane: Pane,
+        chat: ChatId,
         take: NoteTake,
         reply: Option<Reply>,
         cx: &mut Context<Self>,
     ) {
-        let Some((chat, local_id, sent_at)) = self.next_outgoing(pane) else {
-            return;
-        };
+        let (local_id, sent_at) = (self.next_local_id(), Local::now().timestamp());
         let media_dir = self.media_dir.clone();
         let id = local_id.clone();
         cx.spawn(async move |this, cx| {

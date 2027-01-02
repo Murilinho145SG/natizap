@@ -10,7 +10,7 @@ use gpui::{
 };
 use natizap_playback::Recorder;
 use natizap_profiles::ProfilePictures;
-use natizap_protocol::{ChatId, ContentKind, Reply};
+use natizap_protocol::{ChatId, ContentKind, Reply, Sticker};
 use natizap_spelling::Spelling;
 use natizap_ui::Tr as _;
 use natizap_ui::theme::ActiveTheme as _;
@@ -21,7 +21,7 @@ use crate::authors::Tint;
 use crate::carousel::Carousel;
 use crate::items::{Bubble, Item, MediaView};
 use crate::keys::{FindInChat, SumUpChat};
-use crate::log::{MessageLog, Pane, PictureReady, SoundReady};
+use crate::log::{MessageLog, Pane, Parcel, PictureReady, SoundReady};
 use crate::media_browser::MediaBrowser;
 use crate::poll::Ballot;
 use crate::poll_composer::PollComposer;
@@ -133,6 +133,8 @@ pub struct ConversationView {
     messages: ListState,
     shown_chat: Option<SharedString>,
     replying: Option<Replying>,
+    /// What the last message sent replied to, for when it is taken back.
+    answered: Option<Replying>,
     /// The message being edited in the composer, if one is.
     editing: EditState,
     /// What was being written in the chats not on screen.
@@ -347,6 +349,7 @@ impl ConversationView {
             messages,
             shown_chat: None,
             replying: None,
+            answered: None,
             editing: EditState::Idle,
             drafts: Drafts::default(),
             marking: None,
@@ -473,9 +476,27 @@ impl ConversationView {
         cx.notify();
     }
 
+    /// Sends `sticker` to the open chat, as the reply being written if there
+    /// is one, showing it from `file`, where it is or will be once
+    /// downloaded; `sound_file` is where its sound is.
+    pub fn send_sticker(
+        &mut self,
+        sticker: Sticker,
+        file: PathBuf,
+        sound_file: Option<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let parcel = Parcel::Sticker {
+            sticker: Box::new(sticker),
+            file: Some(file),
+            sound_file,
+        };
+        self.post(parcel, cx);
+    }
+
     /// The message the next one sent replies to, which it takes: the
     /// composer goes back to a plain message.
-    pub fn take_reply(&mut self, cx: &mut Context<Self>) -> Option<Reply> {
+    fn take_reply(&mut self, cx: &mut Context<Self>) -> Option<Reply> {
         let replying = self.replying.take()?;
         cx.notify();
         Some(replying.reply)

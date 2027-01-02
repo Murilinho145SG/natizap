@@ -11,6 +11,7 @@ use natizap_ui::theme::ActiveTheme as _;
 use natizap_ui::{Button, ButtonSize, ButtonVariant, Icon};
 
 use super::ConversationView;
+use crate::log::Parcel;
 
 /// How often the recording's clock is redrawn.
 const TICK: Duration = Duration::from_millis(250);
@@ -128,9 +129,7 @@ impl ConversationView {
         };
         if send {
             let heard = recorder.stop();
-            let reply = self.take_reply(cx);
-            self.log
-                .update(cx, |log, cx| log.send_voice(self.pane, heard, reply, cx));
+            self.post(Parcel::Voice(heard), cx);
         }
         cx.notify();
     }

@@ -15,6 +15,7 @@ use natizap_ui::{PictureSize, pictures};
 use super::ConversationView;
 use crate::gifs::{Gif, GifShelf};
 use crate::items::{Bubble, MediaView};
+use crate::log::Parcel;
 use crate::media_view::gif_badge;
 
 /// Space between GIFs, and around the grid.
@@ -131,10 +132,8 @@ impl ConversationView {
             .clone()
             .filter(|file| file.exists())
             .or_else(|| self.log.read(cx).saved_file(&media.fetch));
-        let (pane, sent) = (self.pane, media.fetch.media.clone());
-        let reply = self.take_reply(cx);
-        self.log
-            .update(cx, |log, cx| log.send_gif(pane, sent, file, reply, cx));
+        let media = Box::new(media.fetch.media.clone());
+        self.post(Parcel::Gif { media, file }, cx);
         self.tray.close();
         cx.notify();
     }
